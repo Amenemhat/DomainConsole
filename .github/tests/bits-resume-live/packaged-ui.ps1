@@ -74,6 +74,18 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
         } 'the collector result for the exact BITS job' 95
         $staleAt=([DateTimeOffset]$snapshot.Activity.CollectedUtc).AddSeconds(94)
         $null=Wait-Control {if([DateTimeOffset]::UtcNow -ge $staleAt){$true}} 'the original snapshot to expire' 110
+        # The hosted guest can begin its own maintenance during the ten minute hold.
+        # Wait for it to finish immediately before the click, without terminating it.
+        $idleUntil=[DateTime]::UtcNow.AddMinutes(5)
+        $stableChecks=0
+        $installer=New-Object -ComObject Microsoft.Update.Installer
+        do{
+            if($installer.IsBusy -or (Get-Process TiWorker,TrustedInstaller,MRT -ErrorAction SilentlyContinue)){$stableChecks=0}
+            else{$stableChecks++}
+            if($stableChecks -ge 3){break}
+            Start-Sleep -Seconds 3
+        }while([DateTime]::UtcNow -lt $idleUntil)
+        if($stableChecks -lt 3){throw 'The hosted Windows runner did not finish its own maintenance before the click'}
         $attemptAt=[DateTime]::Now
         if(!$select.Current.IsSelected){throw 'WSUS is not the selected view'}
         $continue=Find-Control $main $ae::AutomationIdProperty 'ContinueBits187'
