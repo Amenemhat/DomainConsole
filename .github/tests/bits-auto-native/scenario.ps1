@@ -110,7 +110,8 @@ try{
             PolicySource=$wsus;Automatic=$true;Proof=($proof.Clone());Operation=$id}
         $request.Proof.Revision=$ExpectedRevision
         $body=$logic.Replace('@@REQUEST@@',(Quote ($request|ConvertTo-Json -Depth 6 -Compress)))
-        $wrapper='$ErrorActionPreference="Stop";try{$value=& {'+"\n"+$body+"\n"+'}|ConvertFrom-Json -ErrorAction Stop;'+
+        $newline=[Environment]::NewLine
+        $wrapper='$ErrorActionPreference="Stop";try{$value=& {'+$newline+$body+$newline+'}|ConvertFrom-Json -ErrorAction Stop;'+
             '$value|ConvertTo-Json -Depth 12 -Compress|Set-Content (Join-Path $PSScriptRoot "result.tmp") -Encoding utf8;'+
             'Move-Item (Join-Path $PSScriptRoot "result.tmp") (Join-Path $PSScriptRoot "result.json") -Force}'+
             'catch{[IO.File]::WriteAllText((Join-Path $PSScriptRoot "error.txt"),$_.Exception.Message);exit 1}'

@@ -15,13 +15,13 @@ jobs:
       APP_SHA256: 093a6eaf2fd93bf8c1ee5c41b77993904d27d7e7baa319a1c72bfabef92584ed
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
       - name: Run the candidate controller against a real queued SYSTEM job
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          git fetch --no-tags --depth=1 origin $env:APP_COMMIT
+          if($LASTEXITCODE){throw 'Could not retrieve exact candidate sources'}
           git diff --exit-code $env:APP_COMMIT HEAD -- DomainConsole-CSharp
           if($LASTEXITCODE){throw 'Candidate sources differ'}
           $archive=Join-Path $env:RUNNER_TEMP 'dc-candidate187.zip'
