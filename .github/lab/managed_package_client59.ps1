@@ -27,7 +27,10 @@ New-Item -Path $policy -Force|Out-Null
 New-Item -Path (Join-Path $policy 'AU') -Force|Out-Null
 New-ItemProperty -LiteralPath $policy -Name WUServer -Value 'http://10.77.57.10:8530' -PropertyType String -Force|Out-Null
 New-ItemProperty -LiteralPath $policy -Name WUStatusServer -Value 'http://10.77.57.10:8530' -PropertyType String -Force|Out-Null
-New-ItemProperty -LiteralPath $policy -Name AcceptTrustedPublisherCert -Value 1 -PropertyType DWord -Force|Out-Null
+New-ItemProperty -LiteralPath $policy -Name AcceptTrustedPublisherCerts -Value 1 -PropertyType DWord -Force|Out-Null
+if((Get-ItemProperty -LiteralPath $policy -Name AcceptTrustedPublisherCerts).AcceptTrustedPublisherCerts -ne 1){
+    throw 'The private client policy for updates signed by its trusted publisher was not applied'
+}
 New-ItemProperty -LiteralPath (Join-Path $policy 'AU') -Name UseWUServer -Value 1 -PropertyType DWord -Force|Out-Null
 New-ItemProperty -LiteralPath (Join-Path $policy 'AU') -Name NoAutoUpdate -Value 1 -PropertyType DWord -Force|Out-Null
 Set-Content -LiteralPath (Join-Path $root 'allow-fixture-install.txt') -Value 'Private lab only'
