@@ -128,6 +128,21 @@ Suspend-BitsTransfer -BitsJob $transfer -Confirm:$false -ErrorAction Stop
             fresh = json.loads(ps("DCWSUS", bounded(console, activity)))
             checks["system_preflight"] = fresh
             save()
+            if not fresh["Limitation"] and (fresh["InstallerBusy"] or fresh["InstallationEvidence"]):
+                print("The new guest is servicing Windows; wait for it to finish without stopping any service", flush=True)
+                until = time.monotonic() + 360
+                while time.monotonic() < until:
+                    time.sleep(15)
+                    idle = ps("DCWSUS", r"""
+if(!(Get-Process TrustedInstaller,TiWorker,MRT -ErrorAction SilentlyContinue)){'idle'}
+""")
+                    if idle == "idle":
+                        break
+                else:
+                    raise TimeoutError("The disposable guest did not finish Windows servicing within six minutes")
+                fresh = json.loads(ps("DCWSUS", bounded(console, activity)))
+                checks["system_preflight_idle"] = fresh
+                save()
             downloads = [x for x in fresh["Downloads"] if x["Id"] == fixture["Id"]]
             if fresh["Limitation"] or fresh["InstallerBusy"] or fresh["InstallationEvidence"] or len(downloads) != 1:
                 raise RuntimeError("SYSTEM preflight did not return a clean snapshot of the same job")
