@@ -10,9 +10,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     env:
-      APP_COMMIT: 9411f6022d352513e90618744c204acbbb106442
-      APP_ARTIFACT: '15271122348'
-      APP_SHA256: 093a6eaf2fd93bf8c1ee5c41b77993904d27d7e7baa319a1c72bfabef92584ed
+      APP_COMMIT: d927481b4bd7532039259f02dbf3e813b02e9f61
+      APP_ARTIFACT: '15277520170'
+      APP_SHA256: c688544a5b8fe11255492cecd7dc3399d19c5bfaf691f1aa609f745fba041553
     steps:
       - uses: actions/checkout@v4
       - name: Run the candidate controller against a real queued SYSTEM job
@@ -22,7 +22,9 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin $env:APP_COMMIT
           if($LASTEXITCODE){throw 'Could not retrieve exact candidate sources'}
-          git diff --exit-code $env:APP_COMMIT HEAD -- DomainConsole-CSharp
+          git restore --source=$env:APP_COMMIT --worktree -- DomainConsole-CSharp
+          if($LASTEXITCODE){throw 'Could not read the exact candidate scripts'}
+          git diff --exit-code $env:APP_COMMIT -- DomainConsole-CSharp
           if($LASTEXITCODE){throw 'Candidate sources differ'}
           $archive=Join-Path $env:RUNNER_TEMP 'dc-candidate187.zip'
           curl.exe --fail --location --silent --show-error --max-time 90 --header "Authorization: Bearer $env:GH_TOKEN" --output $archive "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:APP_ARTIFACT/zip"
