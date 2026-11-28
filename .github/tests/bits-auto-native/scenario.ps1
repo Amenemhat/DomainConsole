@@ -85,7 +85,8 @@ try{
         $job=Get-BitsTransfer -AllUsers|Where-Object JobId -eq $chosen
         if($job.JobState -eq 'Queued'){$job}
     } 30 'Native background BITS did not stay queued behind the higher priority fixture'
-    $evidence.Queued=@{Guid=$chosen;State=[string]$queued.JobState;Bytes=$queued.BytesTransferred;Total=$queued.BytesTotal}
+    $queuedBytes=[long]$queued.BytesTransferred
+    $evidence.Queued=@{Guid=$chosen;State=[string]$queued.JobState;Bytes=$queuedBytes;Total=$queued.BytesTotal}
     Save-Evidence
     $commandFolder=Join-Path $root 'real-agent'
     New-Item -ItemType Directory -Path $commandFolder,$proofFolder|Out-Null
@@ -99,7 +100,7 @@ try{
     $logic=[IO.File]::ReadAllText((Join-Path $console 'Polling42/bits-resume187.ps1'))
     function Invoke-Automatic([int]$ExpectedRevision){
         $job=Get-BitsTransfer -AllUsers|Where-Object JobId -eq $chosen
-        if($job.JobState -ne 'Queued' -or [long]$job.BytesTransferred -ne [long]$queued.BytesTransferred){throw 'Original queued GUID changed before admission'}
+        if($job.JobState -ne 'Queued' -or [long]$job.BytesTransferred -ne $queuedBytes){throw 'Original queued GUID changed before admission'}
         $file=@($job.FileList)[0]
         $proof=@{Id=$chosen.ToString();UpdateId=$update;Revision=1;Url=$file.RemoteName;ObservedUtc=[DateTimeOffset]::UtcNow.ToString('o')}
         $state=@{Status='Running';ManagedSource54=$true;ManagedBits187=$proof
@@ -134,14 +135,14 @@ try{
     Save-Evidence
     if($evidence.Repeat.Message -notmatch 'уже была отмечена'){throw 'Fresh caller did not respect the persisted same-GUID attempt'}
     [IO.File]::WriteAllText((Join-Path $root 'release.txt'),'off')
-    $after=Wait-For {
+    $null=Wait-For {
         $job=Get-BitsTransfer -AllUsers|Where-Object JobId -eq $chosen
         $evidence.LastObserved=@{Guid=$job.JobId;Bytes=$job.BytesTransferred;State=[string]$job.JobState
             Error=[string]$job.ErrorDescription}
-        if($job.BytesTransferred -gt $queued.BytesTransferred){$job}
+        if([long]$evidence.LastObserved.Bytes -gt $queuedBytes){$true}
     } 145 'The original GUID did not move after the test scheduler blocker finished'
     $controlState=(Get-ScheduledTask -TaskName $control).State
-    $evidence.After=@{Guid=$after.JobId;Bytes=$after.BytesTransferred;State=[string]$after.JobState;Controller=[string]$controlState
+    $evidence.After=@{Guid=$evidence.LastObserved.Guid;Bytes=$evidence.LastObserved.Bytes;State=$evidence.LastObserved.State;Controller=[string]$controlState
         SameServicePid=$serviceBefore -eq (Get-CimInstance Win32_Service -Filter "Name='BITS'").ProcessId}
     Save-Evidence
     if($controlState -in 'Queued','Running' -or !$evidence.After.SameServicePid){throw 'Unexpected active controller or restarted service'}
