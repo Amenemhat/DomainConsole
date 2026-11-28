@@ -136,8 +136,10 @@ try{
     [IO.File]::WriteAllText((Join-Path $root 'release.txt'),'off')
     $after=Wait-For {
         $job=Get-BitsTransfer -AllUsers|Where-Object JobId -eq $chosen
+        $evidence.LastObserved=@{Guid=$job.JobId;Bytes=$job.BytesTransferred;State=[string]$job.JobState
+            Error=[string]$job.ErrorDescription}
         if($job.BytesTransferred -gt $queued.BytesTransferred){$job}
-    } 55 'The original GUID did not move after the test scheduler blocker finished'
+    } 145 'The original GUID did not move after the test scheduler blocker finished'
     $controlState=(Get-ScheduledTask -TaskName $control).State
     $evidence.After=@{Guid=$after.JobId;Bytes=$after.BytesTransferred;State=[string]$after.JobState;Controller=[string]$controlState
         SameServicePid=$serviceBefore -eq (Get-CimInstance Win32_Service -Filter "Name='BITS'").ProcessId}

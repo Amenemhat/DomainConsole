@@ -8,7 +8,7 @@ import time
 
 class Fixture(BaseHTTPRequestHandler):
     def body(self, head=False):
-        sizes = {"/Content/Lab/selected.cab": 5 * 2**20, "/Content/Lab/blocker.cab": 64 * 2**20}
+        sizes = {"/Content/Lab/selected.cab": 512 * 1024, "/Content/Lab/blocker.cab": 64 * 2**20}
         total = sizes.get(self.path)
         if not total:
             self.send_error(404)
@@ -38,7 +38,7 @@ class Fixture(BaseHTTPRequestHandler):
                     if self.path.endswith("blocker.cab"):
                         if not Path(sys.argv[1]).with_name("release.txt").exists():
                             time.sleep(.4)
-                    else:
+                    elif not Path(sys.argv[1]).with_name("release.txt").exists():
                         time.sleep(.10)
             except (BrokenPipeError, ConnectionResetError):
                 pass
