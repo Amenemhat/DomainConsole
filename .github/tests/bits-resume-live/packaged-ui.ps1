@@ -76,16 +76,39 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
         $null=Wait-Control {if([DateTimeOffset]::UtcNow -ge $staleAt){$true}} 'the original snapshot to expire' 110
         $attemptAt=[DateTime]::Now
         if(!$select.Current.IsSelected){throw 'WSUS is not the selected view'}
-        $bounds=$main.Current.BoundingRectangle
-        if([Math]::Abs($bounds.Width-1044) -gt 25 -or [Math]::Abs($bounds.Height-780) -gt 25){
-            throw "Unexpected window size for the verified screenshot layout: $bounds"
+        Add-Type -AssemblyName System.Windows.Forms
+        $continue=Find-Control $main $ae::AutomationIdProperty 'ContinueBits187'
+        $focusPath=@()
+        if($continue -and !$continue.Current.IsOffscreen -and $continue.Current.IsEnabled){
+            $continue.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        }else{
+            # The tab peer can omit its contents during enumeration, while focused controls still expose their peers.
+            $wsusView.SetFocus()
+            $found=$false
+            for($index=0;$index -lt 110;$index++){
+                $focused=$ae::FocusedElement
+                if($focused -and $focused.Current.ProcessId -eq $process.Id){
+                    $focusPath+=($focused.Current.AutomationId+'|'+$focused.Current.Name)
+                    if($focused.Current.IsEnabled -and ($focused.Current.AutomationId -eq 'ContinueBits187' -or
+                        $focused.Current.Name -like 'Продолжить скачивание*')){
+                        [Windows.Forms.SendKeys]::SendWait(' ')
+                        $found=$true
+                        break
+                    }
+                }
+                [Windows.Forms.SendKeys]::SendWait('{TAB}')
+                Start-Sleep -Milliseconds 60
+            }
+            if(!$found){throw 'The focus cycle did not reach the continuation button'}
         }
-        # The WPF tab template renders its content without UI Automation descendants.
-        # Click the button inside the exact window using the recorded 1044x780 layout.
-        if(![DCLabNativeWindows]::ClickVisible([IntPtr]$main.Current.NativeWindowHandle,[int]($bounds.X+370),[int]($bounds.Y+450))){
-            throw 'The verified rendered button is not on the visible console window'
-        }
-        $dialog=Wait-Control {Application-Window ("Продолжить скачивание · "+$computer)} 'the selection dialog' 45
+        $dialog=Wait-Control {
+            $errorBox=Application-Window 'Domain Console'
+            if($errorBox){
+                $errorText=Find-Control $errorBox $ae::AutomationIdProperty '65535'
+                if($errorText){throw $errorText.Current.Name}
+            }
+            Application-Window ("Продолжить скачивание · "+$computer)
+        } 'the selection dialog' 45
         $combo=$dialog.FindFirst($desc,[Windows.Automation.PropertyCondition]::new($ae::ControlTypeProperty,[Windows.Automation.ControlType]::ComboBox))
         $selection=$combo.GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
         if($selection.Count -ne 1){throw 'Expected one selected download for the single GUID in the collector result'}
@@ -109,7 +132,7 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
         return @{Message=$message;Action='Packaged WPF';DialogSelections=$selection.Count;OriginalGuid=$Id;OriginalBytes=$Received
             SystemTaskStarts=$starts.Count;ExpiredSnapshot=$snapshot.Activity.CollectedUtc;OriginalModification=$snapshot.Activity.Downloads[0].ModifiedUtc}
     }catch{
-        $failure=@{PackageSha256=$env:APP_SHA256;Failure=$_.Exception.Message;Guid=$Id;OriginalBytes=$Received}
+        $failure=@{PackageSha256=$env:APP_SHA256;Failure=$_.Exception.Message;Guid=$Id;OriginalBytes=$Received;FocusPath=$focusPath}
         $collector=Join-Path $env:ProgramData 'DomainConsoleCSharp\Snapshot41'
         foreach($name in 'state.json','Activity.json','Activity.error','error.txt','run.json'){
             $file=Join-Path $collector $name
