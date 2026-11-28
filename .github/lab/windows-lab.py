@@ -381,7 +381,7 @@ def main():
     checkpoint("wsus")
     if os.environ.get("DC_TEST_MANAGED_PACKAGE")=="1":
         from managed_package59 import exercise
-        exercise(root, ps, system, evidence, save)
+        exercise(root, ps, system, evidence, save, os.environ.get("DC_TEST_MANAGED_REBOOT") == "1")
         return
     if single_identity:
         sys.path.insert(0,str(here.parent / "tests" / "domain-scenario"))

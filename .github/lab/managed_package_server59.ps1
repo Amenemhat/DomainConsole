@@ -26,10 +26,16 @@ $exe=Join-Path $src 'LabUpdate.exe'
 Add-Type -OutputAssembly $exe -OutputType ConsoleApplication -TypeDefinition @'
 using System;
 using System.IO;
+using System.Threading;
 public static class LabUpdate {
     static int Main(){
         if (!Environment.MachineName.Equals("CLONE1", StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(@"C:\DomainConsoleLab\allow-fixture-install.txt")) return 2;
+        if (File.Exists(@"C:\DomainConsoleLab\hold-fixture-install.txt")) {
+            File.AppendAllText(@"C:\DomainConsoleLab\install-attempts.txt", "Started\r\n");
+            Thread.Sleep(180000);
+            return 3;
+        }
         File.WriteAllText(@"C:\DomainConsoleLab\fixture-installed.txt","Isolated WSUS fixture installed");
         return 0;
     }

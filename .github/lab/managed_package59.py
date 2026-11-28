@@ -14,7 +14,7 @@ def json_result(ps, node, script):
     return json.loads(ps(node, script))
 
 
-def exercise(root, ps, system, evidence, save):
+def exercise(root, ps, system, evidence, save, interrupt=False):
     here = Path(__file__).parent
     evidence["package"] = {"commit": os.environ["APP_COMMIT"], "run": os.environ["APP_RUN"],
                            "artifact": os.environ["APP_ARTIFACT"], "sha256": os.environ["APP_SHA256"]}
@@ -65,6 +65,10 @@ def exercise(root, ps, system, evidence, save):
                 raise
             checks["wua_before"] = json_result(ps, "CLONE1", r"Get-Content -LiteralPath C:\DomainConsoleLab\wua-before.json -Raw")
             save()
+            if interrupt:
+                from managed_reboot59 import run as verify_reboot
+                verify_reboot(ps, system, checks, save, publication["Id"])
+                return
             print("Run the shipped executor and verify installation, reboot evidence and the signed package's marker", flush=True)
             system("CLONE1", "install-managed-fixture", r"""
 $base='C:\DomainConsoleLab'

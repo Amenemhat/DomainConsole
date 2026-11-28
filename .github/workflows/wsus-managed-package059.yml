@@ -1,4 +1,4 @@
-name: Verify actual WUA install from a local WSUS package by 0.59
+name: Verify 0.59 WUA installation and recovery after a real client reboot
 on:
   push:
     branches: ['lab/0.59-managed-package']
@@ -9,14 +9,19 @@ jobs:
   managed-package:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        reboot: ['0', '1']
     env:
       DC_SINGLE_IDENTITY: '1'
       DC_SINGLE_NATURAL_ONLY: '1'
       DC_TEST_MANAGED_PACKAGE: '1'
-      APP_COMMIT: 9411f6022d352513e90618744c204acbbb106442
-      APP_RUN: '46163160584'
-      APP_ARTIFACT: '15271122348'
-      APP_SHA256: 093a6eaf2fd93bf8c1ee5c41b77993904d27d7e7baa319a1c72bfabef92584ed
+      DC_TEST_MANAGED_REBOOT: ${{ matrix.reboot }}
+      APP_COMMIT: d927481b4bd7532039259f02dbf3e813b02e9f61
+      APP_RUN: '46178082549'
+      APP_ARTIFACT: '15277520170'
+      APP_SHA256: c688544a5b8fe11255492cecd7dc3399d19c5bfaf691f1aa609f745fba041553
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +44,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: managed-wsus-package-059-evidence
+          name: managed-wsus-package-059-reboot-${{ matrix.reboot }}-evidence
           path: |
             ${{ runner.temp }}/dc-wsus-lab/evidence.json
             ${{ runner.temp }}/dc-wsus-lab/wua-trust.json
