@@ -3,6 +3,23 @@ if($env:COMPUTERNAME -ne 'DCWSUS' -or !(Test-Path 'C:\DomainConsoleLab\node.json
     throw 'Expected the private workgroup WSUS fixture only'
 }
 $root='C:\DomainConsoleLab'
+function Add-LabCertificate($certificatePath,$thumbprint,$store){
+    & "$env:SystemRoot\System32\certutil.exe" -f -addstore $store $certificatePath | Out-Null
+    if($LASTEXITCODE -ne 0 -or !(Test-Path "Cert:\LocalMachine\$store\$thumbprint")){
+        throw "The private WSUS certificate was not added to LocalMachine\$store (exit $LASTEXITCODE)"
+    }
+}
+Import-Module WebAdministration -ErrorAction Stop
+$tls=New-SelfSignedCertificate -DnsName 'localhost' -Type SSLServerAuthentication -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddDays(3)
+$tlsCertificatePath=Join-Path $root 'wsus-admin-tls.cer'
+Export-Certificate -Cert $tls -FilePath $tlsCertificatePath | Out-Null
+Add-LabCertificate $tlsCertificatePath $tls.Thumbprint 'Root'
+$binding=Get-WebBinding -Name 'WSUS Administration' -Protocol https -Port 8531
+if(!$binding){
+    New-WebBinding -Name 'WSUS Administration' -Protocol https -Port 8531 -IPAddress '*' | Out-Null
+    $binding=Get-WebBinding -Name 'WSUS Administration' -Protocol https -Port 8531
+}
+$binding.AddSslCertificate($tls.Thumbprint,'My')
 $src=Join-Path $root 'payload'
 New-Item -ItemType Directory -Path $src | Out-Null
 $exe=Join-Path $src 'LabUpdate.exe'
@@ -19,7 +36,7 @@ public static class LabUpdate {
 }
 '@
 [void][Reflection.Assembly]::LoadWithPartialName('Microsoft.UpdateServices.Administration')
-$wsus=[Microsoft.UpdateServices.Administration.AdminProxy]::GetUpdateServer('localhost',$false,8530)
+$wsus=[Microsoft.UpdateServices.Administration.AdminProxy]::GetUpdateServer('localhost',$true,8531)
 $configuration=$wsus.GetConfiguration()
 $secret=[guid]::NewGuid().ToString('N')+'!a9'
 $pfx=Join-Path $root 'wsus-fixture-signing.pfx'
@@ -29,10 +46,7 @@ try{
     Export-PfxCertificate -Cert $certificate -FilePath $pfx -Password (ConvertTo-SecureString $secret -AsPlainText -Force)|Out-Null
     Export-Certificate -Cert $certificate -FilePath $cer|Out-Null
     foreach($store in 'Root','TrustedPublisher'){
-        & "$env:SystemRoot\System32\certutil.exe" -f -addstore $store $cer | Out-Null
-        if($LASTEXITCODE -ne 0 -or !(Test-Path "Cert:\LocalMachine\$store\$($certificate.Thumbprint)")){
-            throw "The private WSUS certificate was not added to LocalMachine\$store (exit $LASTEXITCODE)"
-        }
+        Add-LabCertificate $cer $certificate.Thumbprint $store
     }
     $configuration.SetSigningCertificate($pfx,$secret)
     $configuration.Save()
