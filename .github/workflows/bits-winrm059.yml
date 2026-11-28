@@ -12,7 +12,7 @@ jobs:
     env:
       DC_BOOTSTRAP_ONLY: '1'
       DC_TEST_BITS_WINRM: '1'
-      APP_COMMIT: 9411f6022d352513e90618744c204acbbb106442
+      APP_COMMIT: d927481b4bd7532039259f02dbf3e813b02e9f61
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -24,7 +24,7 @@ jobs:
           test "$(git -C candidate rev-parse HEAD)" = "$APP_COMMIT"
           bash .github/lab/prepare-guests.sh
       - name: Compare WinRM and SYSTEM preflight on the same transfer
-        run: bash .github/lab/wait-for-guests.sh guest-exit 28
+        run: bash .github/lab/wait-for-guests.sh guest-exit 42
       - uses: actions/upload-artifact@v4
         if: always()
         with:

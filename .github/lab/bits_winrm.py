@@ -1,5 +1,6 @@
 """Confirm that BITS on a disposable Server 2019 can be read and resumed via WinRM."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -12,14 +13,17 @@ HOST = "10.77.57.1"
 GUEST = "10.77.57.10"
 ORIGIN = f"http://{HOST}:8765"
 DATA = b"DomainConsole BITS test\n" * 120000
+BLOCKER = "/Content/AA/blocker.cab"
 
 
 class Content(BaseHTTPRequestHandler):
     def serve_file(self, headers_only):
-        if self.client_address[0] != GUEST or self.path not in ("/Content/AA/selected.cab", "/Content/AA/peer.cab"):
+        if self.client_address[0] != GUEST or self.path not in ("/Content/AA/selected.cab", "/Content/AA/peer.cab", BLOCKER):
             self.send_error(404)
             return
-        start, end = 0, len(DATA) - 1
+        blocking = self.path == BLOCKER
+        size = 64 * 1024 * 1024 if blocking else len(DATA)
+        start, end = 0, size - 1
         header = self.headers.get("Range")
         if header:
             match = re.fullmatch(r"bytes=(\d+)-(\d*)", header)
@@ -35,13 +39,19 @@ class Content(BaseHTTPRequestHandler):
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Last-Modified", "Tue, 01 Sep 2026 00:00:00 GMT")
         if header:
-            self.send_header("Content-Range", f"bytes {start}-{end}/{len(DATA)}")
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.end_headers()
         if not headers_only:
             try:
                 for offset in range(start, end + 1, 16384):
-                    self.wfile.write(DATA[offset:min(end + 1, offset + 16384)])
-                    time.sleep(.15)
+                    stop = min(end + 1, offset + 16384)
+                    if blocking:
+                        self.wfile.write(b"\0" * (stop - offset))
+                        if not self.server.release.is_set():
+                            time.sleep(.4)
+                    else:
+                        self.wfile.write(DATA[offset:stop])
+                        time.sleep(.15)
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
@@ -109,16 +119,39 @@ do{
 }while([DateTime]::UtcNow -lt $end)
 if($transfer.BytesTransferred -le 0 -or $transfer.BytesTransferred -ge $transfer.BytesTotal){throw 'No partial transfer available'}
 Suspend-BitsTransfer -BitsJob $transfer -Confirm:$false -ErrorAction Stop
+Set-BitsTransfer -BitsJob $transfer -Priority Low
+$blocker=Start-BitsTransfer -Source "$policy/Content/AA/blocker.cab" -Destination 'C:\DomainConsoleLab\blocker.cab' -DisplayName 'DC lab scheduler fixture' -Asynchronous -Priority High -ProxyUsage NoProxy
+$end=[DateTime]::UtcNow.AddSeconds(30)
+do{
+    $blocker=Get-BitsTransfer -JobId $blocker.JobId
+    if($blocker.JobState -eq 'Transferring'){break}
+    Start-Sleep -Milliseconds 500
+}while([DateTime]::UtcNow -lt $end)
+if($blocker.JobState -ne 'Transferring'){throw 'The private BITS queue blocker did not start'}
+Resume-BitsTransfer -BitsJob $transfer -Asynchronous -Confirm:$false -ErrorAction Stop
 @{Id=$transfer.JobId.ToString();Peer=$jobs[1].JobId.ToString()
   Service=(Get-CimInstance Win32_Service -Filter "Name='BITS'").ProcessId}|ConvertTo-Json -Compress |
     Set-Content -LiteralPath C:\DomainConsoleLab\bits-fixture.json -Encoding utf8
 """.replace("@@ORIGIN@@", ORIGIN)
     with ThreadingHTTPServer((HOST, 8765), Content) as server:
+        server.release = threading.Event()
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            print("Start one partially received SYSTEM BITS download and its suspended peer", flush=True)
+            print("Hold a partially received native BITS job in Queued without console observations", flush=True)
             system("DCWSUS", "bits-winrm-fixture", seed, minutes=3)
             fixture = json.loads(ps("DCWSUS", r"Get-Content C:\DomainConsoleLab\bits-fixture.json -Raw"))
+            until = time.monotonic() + 12 * 60
+            while time.monotonic() < until:
+                old_enough = ps("DCWSUS", rf"""
+Import-Module BitsTransfer
+$job=Get-BitsTransfer -AllUsers|Where-Object JobId -eq ([guid]'{fixture['Id']}')
+if($job.JobState -eq 'Queued' -and ([DateTime]::UtcNow-$job.ModificationTime.ToUniversalTime()).TotalMinutes -ge 10){{'ready'}}
+""")
+                if old_enough == "ready":
+                    break
+                time.sleep(15)
+            else:
+                raise TimeoutError("The native job did not stay Queued for ten minutes")
             direct = json.loads(ps("DCWSUS", activity))
             checks["direct_winrm_wua"] = direct["Limitation"]
             save()
@@ -147,11 +180,29 @@ if(!(Get-Process TrustedInstaller,TiWorker,MRT -ErrorAction SilentlyContinue)){'
             if fresh["Limitation"] or fresh["InstallerBusy"] or fresh["InstallationEvidence"] or len(downloads) != 1:
                 raise RuntimeError("SYSTEM preflight did not return a clean snapshot of the same job")
             before = downloads[0]
-            if before["State"] != "Suspended" or not before["SystemOwned"] or before["Received"] <= 0:
-                raise RuntimeError("SYSTEM snapshot did not confirm the original partial transfer")
+            collected_at = datetime.fromisoformat(fresh["CollectedUtc"].replace("Z", "+00:00"))
+            modified_at = datetime.fromisoformat(before["ModifiedUtc"].replace("Z", "+00:00"))
+            age = (collected_at - modified_at).total_seconds()
+            if before["State"] != "Queued" or not before["SystemOwned"] or before["Received"] <= 0 or age < 600:
+                raise RuntimeError("SYSTEM snapshot did not confirm the original stagnant transfer")
             request = {k: before[k] for k in ("Id", "State", "Received", "Total", "RemoteName", "LocalName", "ModifiedUtc")}
-            request.update(PolicySource=fresh["PolicySource"], Automatic=False)
+            request.update(PolicySource=fresh["PolicySource"], Automatic=False, ManualJobAgeMinutes=10)
             checks["resume"] = json.loads(ps("DCWSUS", bounded(console, resume.replace("@@REQUEST@@", literal(json.dumps(request))))))
+            checks["native_age_seconds"] = age
+            save()
+            if not checks["resume"]["AwaitGrowth"]:
+                raise RuntimeError("The exact SYSTEM action did not accept the old Queued transfer")
+            server.release.set()
+            wait = time.monotonic() + 145
+            while time.monotonic() < wait:
+                transferred = ps("DCWSUS", rf"""
+Import-Module BitsTransfer
+$job=Get-BitsTransfer -AllUsers|Where-Object JobId -eq ([guid]'{fixture['Id']}')
+if($job.BytesTransferred -gt {before['Received']}){{'growth'}}
+""")
+                if transferred == "growth":
+                    break
+                time.sleep(6)
             sample = json.loads(ps("DCWSUS", rf"""
 Import-Module BitsTransfer
 $jobs=@(Get-BitsTransfer -AllUsers)
