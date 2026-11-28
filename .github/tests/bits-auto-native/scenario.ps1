@@ -123,7 +123,7 @@ try{
             $callers=@(foreach($number in 1,2){
                 $output=Join-Path $root ('caller-'+$number+'.json')
                 $errorFile=Join-Path $root ('caller-'+$number+'.error')
-                $body='try{& '+(Quote $script)+'|Set-Content -Encoding UTF8 -LiteralPath '+(Quote $output)+
+                $body='$ErrorActionPreference="Stop";$ProgressPreference="SilentlyContinue";try{& '+(Quote $script)+'|Set-Content -Encoding UTF8 -LiteralPath '+(Quote $output)+
                     '}catch{$_.Exception.Message|Set-Content -Encoding UTF8 -LiteralPath '+(Quote $errorFile)+';exit 1}'
                 $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($body))
                 $caller=Start-Process $exe -ArgumentList ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand '+$encoded) -PassThru -NoNewWindow
@@ -131,9 +131,10 @@ try{
             })
             return @(foreach($call in $callers){
                 if(!$call.Process.WaitForExit(55000)){throw 'Concurrent launcher did not finish'}
-                $call.Process.Refresh()
-                if($call.Process.ExitCode -eq 0){Get-Content -LiteralPath $call.Output -Raw -Encoding utf8 | ConvertFrom-Json}
-                else{[pscustomobject]@{Message=Get-Content -LiteralPath $call.Error -Raw -Encoding utf8;AwaitGrowth=$false}}
+                if(Test-Path -LiteralPath $call.Output){Get-Content -LiteralPath $call.Output -Raw -Encoding utf8 | ConvertFrom-Json}
+                elseif(Test-Path -LiteralPath $call.Error){
+                    [pscustomobject]@{Message=Get-Content -LiteralPath $call.Error -Raw -Encoding utf8;AwaitGrowth=$false}
+                }else{throw ('Concurrent launcher produced no receipt · '+$call.Process.Id)}
             })
         }
         $json=& $exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script
