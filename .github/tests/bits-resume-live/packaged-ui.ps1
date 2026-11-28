@@ -101,8 +101,15 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
         $confirm.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         $message=Wait-Control {
             foreach($file in Get-ChildItem (Join-Path $data 'Events') -Recurse -Filter '*.jsonl' -File -ErrorAction SilentlyContinue){
-                foreach($line in [IO.File]::ReadAllLines($file.FullName)){
-                    $event=$line|ConvertFrom-Json
+                try{
+                    $share=[IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+                    $stream=[IO.File]::Open($file.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,$share)
+                    $reader=[IO.StreamReader]::new($stream)
+                    try{$snapshotText=$reader.ReadToEnd()}finally{$reader.Dispose()}
+                }catch [IO.IOException]{continue}
+                foreach($line in $snapshotText -split "`n"){
+                    if([string]::IsNullOrWhiteSpace($line)){continue}
+                    try{$event=$line|ConvertFrom-Json -ErrorAction Stop}catch{continue}
                     if($event.Operation36 -eq "bits-resume|$Id" -and $event.Text -eq 'Продолжение скачивания BITS'){
                         if($event.Details -match 'Передача продолжилась .+ новых байт' -or
                             ($ExpectedState -eq 'Queued' -and $event.Details -match '^Запрос принят')){return [string]$event.Details}
