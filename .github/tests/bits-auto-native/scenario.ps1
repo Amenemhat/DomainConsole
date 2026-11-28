@@ -17,7 +17,7 @@ $dcRoot=Join-Path $env:ProgramData 'DomainConsoleCSharp'
 $id=[guid]::NewGuid().ToString('D')
 $update=[guid]::NewGuid().ToString('D')
 $proofFolder=Join-Path $dcRoot $id
-function Save-Evidence{[IO.File]::WriteAllText((Join-Path $root 'evidence.json'),($evidence|ConvertTo-Json -Depth 9),$utf8)}
+function Save-Evidence{[IO.File]::WriteAllText((Join-Path $root 'evidence.json'),($evidence|ConvertTo-Json -Depth 5),$utf8)}
 function Wait-For($Read,[int]$Seconds,$Why){
     $until=[DateTime]::UtcNow.AddSeconds($Seconds)
     do {
@@ -131,9 +131,11 @@ try{
             })
             return @(foreach($call in $callers){
                 if(!$call.Process.WaitForExit(55000)){throw 'Concurrent launcher did not finish'}
-                if(Test-Path -LiteralPath $call.Output){Get-Content -LiteralPath $call.Output -Raw -Encoding utf8 | ConvertFrom-Json}
-                elseif(Test-Path -LiteralPath $call.Error){
-                    [pscustomobject]@{Message=Get-Content -LiteralPath $call.Error -Raw -Encoding utf8;AwaitGrowth=$false}
+                if(Test-Path -LiteralPath $call.Output){
+                    $receipt=[IO.File]::ReadAllText($call.Output) | ConvertFrom-Json
+                    @{Message=[string]$receipt.Message;AwaitGrowth=[bool]$receipt.AwaitGrowth;CollectedUtc=[string]$receipt.CollectedUtc}
+                }elseif(Test-Path -LiteralPath $call.Error){
+                    @{Message=[IO.File]::ReadAllText($call.Error);AwaitGrowth=$false}
                 }else{throw ('Concurrent launcher produced no receipt · '+$call.Process.Id)}
             })
         }
@@ -147,7 +149,7 @@ try{
     Save-Evidence
     if($evidence.Refused.Message -notmatch 'пакета не подтверждено' -or (Test-Path $marker)){throw 'Wrong revision was not refused'}
     $evidence.Concurrent=@(Invoke-Automatic 1 -Concurrent)
-    $admitted=@($evidence.Concurrent | Where-Object Message -like 'Запрос принят.*')
+    $admitted=@($evidence.Concurrent | Where-Object {$_.Message -like 'Запрос принят.*'})
     $rejected=@($evidence.Concurrent | Where-Object {$_.Message -match 'другой консолью|повторный запуск не создан|уже была отмечена'})
     Save-Evidence
     if(!(Test-Path $marker) -or $admitted.Count -ne 1 -or $rejected.Count -ne 1){
