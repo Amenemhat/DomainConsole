@@ -2,6 +2,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
 public static class DCLabNativeWindows {
@@ -23,6 +24,54 @@ public static class DCLabNativeWindows {
         mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
         mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
         return true;
+    }
+    // Crop of the live button label in the English runner's Russian WPF window at 100% DPI.
+    // Match only the dark glyphs, so the click remains valid when the adjacent button appears or moves.
+    static readonly string[] ResumeLabel = new[] {
+        ".#######....................................................................................................................................................",
+        ".#.....#....................................................................................................................................................",
+        ".#.....#....###....###.....###....###.....###..#......#..#...#..####..#..........###..#..##..###...#...#..#.......####...###........#..#...#....##..........",
+        ".#.....#...#...#..#...#......#...#...#......#...#....#...#...#........#.........#.....#.........#..#...#..#...#...#...#.....#.......#..#...#......#.........",
+        ".#.....#.......#.............#..............#....####....#............#...............###.......#..#...#..#..#....#.................#..#......#.............",
+        ".#.....#...............#.....#..............#.....###....#.#..........####............##.....####..#...#..#.......####....###...#####..#.#....#####.........",
+        ".#.....#.......#..........#..#...........#..#....#.......#............#...............#.#...#...#...####..#.#.....#...#.............#..#......#.............",
+        ".#.....#...#...#..#...#......#...#...#...#..#...#....#...##...........#.........#.....#..#..#...#......#..##......#...#.#...#.......#..##............#......",
+        ".#.....#...####....###...######...###...#...#..#......#..#............####.......###..#...#..####......#..#.......####...####.......#..#.......####..#......",
+    };
+    public static bool ClickResumeLabel(IntPtr window, int left, int top, int width, int height) {
+        using (var bitmap = new Bitmap(width, height)) {
+            using (var graphics = Graphics.FromImage(bitmap)) {
+                var dc = graphics.GetHdc();
+                try { if (!PrintWindow(window, dc, 2)) return false; }
+                finally { graphics.ReleaseHdc(dc); }
+            }
+            int right = (int)(width * 0.74), bottom = Math.Min(height - 1, (int)(height * 0.89));
+            int startX = (int)(width * 0.23), startY = (int)(height * 0.30);
+            var dark = new bool[right, bottom];
+            for (int y = startY; y < bottom; y++) {
+                for (int x = startX; x < right; x++) {
+                    var pixel = bitmap.GetPixel(x, y);
+                    dark[x, y] = pixel.R < 170 && pixel.G < 170 && pixel.B < 170;
+                }
+            }
+            var hits = new List<Point>();
+            int labelWidth = ResumeLabel[0].Length;
+            for (int y = startY; y + ResumeLabel.Length <= bottom; y++) {
+                for (int x = startX; x + labelWidth <= right; x++) {
+                    if (!dark[x+1, y] || !dark[x+2, y] || !dark[x+3, y] || !dark[x+4, y]) continue;
+                    int missing = 0, extra = 0;
+                    for (int row = 0; row < ResumeLabel.Length && missing <= 42 && extra <= 60; row++) {
+                        for (int col = 0; col < labelWidth; col++) {
+                            bool seen = dark[x+col, y+row];
+                            if (ResumeLabel[row][col] == '#') { if (!seen) missing++; }
+                            else if (seen) extra++;
+                        }
+                    }
+                    if (missing <= 42 && extra <= 60) hits.Add(new Point { X = x, Y = y });
+                }
+            }
+            return hits.Count == 1 && ClickVisible(window, left + hits[0].X + labelWidth/2, top + hits[0].Y + 4);
+        }
     }
     public static IntPtr Locate(int process, string title, bool prefix) {
         var match=IntPtr.Zero;
@@ -49,7 +98,7 @@ public static class DCLabNativeWindows {
         return string.Join(", ",names);
     }
 }
-'@
+'@ -ReferencedAssemblies System.Drawing
 function Application-Window($title,[bool]$prefix=$false){
  $process.Refresh()
  if($process.HasExited){throw "Application process exited with code $($process.ExitCode)"}

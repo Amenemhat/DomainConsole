@@ -76,30 +76,15 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
         $null=Wait-Control {if([DateTimeOffset]::UtcNow -ge $staleAt){$true}} 'the original snapshot to expire' 110
         $attemptAt=[DateTime]::Now
         if(!$select.Current.IsSelected){throw 'WSUS is not the selected view'}
-        Add-Type -AssemblyName System.Windows.Forms
         $continue=Find-Control $main $ae::AutomationIdProperty 'ContinueBits187'
-        $focusPath=@()
         if($continue -and !$continue.Current.IsOffscreen -and $continue.Current.IsEnabled){
             $continue.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         }else{
-            # The tab peer can omit its contents during enumeration, while focused controls still expose their peers.
-            $wsusView.SetFocus()
-            $found=$false
-            for($index=0;$index -lt 110;$index++){
-                $focused=$ae::FocusedElement
-                if($focused -and $focused.Current.ProcessId -eq $process.Id){
-                    $focusPath+=($focused.Current.AutomationId+'|'+$focused.Current.Name)
-                    if($focused.Current.IsEnabled -and ($focused.Current.AutomationId -eq 'ContinueBits187' -or
-                        $focused.Current.Name -like 'Продолжить скачивание*')){
-                        [Windows.Forms.SendKeys]::SendWait(' ')
-                        $found=$true
-                        break
-                    }
-                }
-                [Windows.Forms.SendKeys]::SendWait('{TAB}')
-                Start-Sleep -Milliseconds 60
-            }
-            if(!$found){throw 'The focus cycle did not reach the continuation button'}
+            $null=Wait-Control {
+                $bounds=$main.Current.BoundingRectangle
+                if($bounds.Width -ge 900 -and $bounds.Width -le 1600 -and $bounds.Height -ge 690 -and $bounds.Height -le 1000 -and
+                    [DCLabNativeWindows]::ClickResumeLabel([IntPtr]$main.Current.NativeWindowHandle,[int]$bounds.X,[int]$bounds.Y,[int]$bounds.Width,[int]$bounds.Height)){$true}
+            } 'the uniquely matched rendered continuation button' 12
         }
         $dialog=Wait-Control {
             $errorBox=Application-Window 'Domain Console'
@@ -132,7 +117,7 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
         return @{Message=$message;Action='Packaged WPF';DialogSelections=$selection.Count;OriginalGuid=$Id;OriginalBytes=$Received
             SystemTaskStarts=$starts.Count;ExpiredSnapshot=$snapshot.Activity.CollectedUtc;OriginalModification=$snapshot.Activity.Downloads[0].ModifiedUtc}
     }catch{
-        $failure=@{PackageSha256=$env:APP_SHA256;Failure=$_.Exception.Message;Guid=$Id;OriginalBytes=$Received;FocusPath=$focusPath}
+        $failure=@{PackageSha256=$env:APP_SHA256;Failure=$_.Exception.Message;Guid=$Id;OriginalBytes=$Received}
         $collector=Join-Path $env:ProgramData 'DomainConsoleCSharp\Snapshot41'
         foreach($name in 'state.json','Activity.json','Activity.error','error.txt','run.json'){
             $file=Join-Path $collector $name
