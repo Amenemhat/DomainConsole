@@ -8,8 +8,14 @@ $web.Proxy=$null
 $web.DownloadFile('http://10.77.57.1:8765/DomainConsole.Agent.exe',(Join-Path $root 'DomainConsole.Agent.exe'))
 $web.DownloadFile('http://10.77.57.1:8765/wsus-publisher.cer',(Join-Path $root 'fixture.cer'))
 if((Get-FileHash -LiteralPath (Join-Path $root 'DomainConsole.Agent.exe') -Algorithm SHA256).Hash -ne '@@AGENT_SHA@@'){throw 'Agent bytes differ from the candidate ZIP'}
-Import-Certificate -FilePath (Join-Path $root 'fixture.cer') -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-Import-Certificate -FilePath (Join-Path $root 'fixture.cer') -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
+$certificatePath=Join-Path $root 'fixture.cer'
+$certificate=[Security.Cryptography.X509Certificates.X509Certificate2]::new($certificatePath)
+foreach($store in 'Root','TrustedPublisher'){
+    & "$env:SystemRoot\System32\certutil.exe" -f -addstore $store $certificatePath | Out-Null
+    if($LASTEXITCODE -ne 0 -or !(Test-Path "Cert:\LocalMachine\$store\$($certificate.Thumbprint)")){
+        throw "The private WSUS certificate was not added to LocalMachine\$store (exit $LASTEXITCODE)"
+    }
+}
 $policy='HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 New-Item -Path $policy -Force|Out-Null
 New-Item -Path (Join-Path $policy 'AU') -Force|Out-Null

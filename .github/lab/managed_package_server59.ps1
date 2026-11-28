@@ -28,8 +28,12 @@ $certificate=New-SelfSignedCertificate -Subject 'CN=DomainConsole disposable WSU
 try{
     Export-PfxCertificate -Cert $certificate -FilePath $pfx -Password (ConvertTo-SecureString $secret -AsPlainText -Force)|Out-Null
     Export-Certificate -Cert $certificate -FilePath $cer|Out-Null
-    Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root|Out-Null
-    Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher|Out-Null
+    foreach($store in 'Root','TrustedPublisher'){
+        & "$env:SystemRoot\System32\certutil.exe" -f -addstore $store $cer | Out-Null
+        if($LASTEXITCODE -ne 0 -or !(Test-Path "Cert:\LocalMachine\$store\$($certificate.Thumbprint)")){
+            throw "The private WSUS certificate was not added to LocalMachine\$store (exit $LASTEXITCODE)"
+        }
+    }
     $configuration.SetSigningCertificate($pfx,$secret)
     $configuration.Save()
 }finally{Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue}
@@ -38,21 +42,13 @@ $definition.PopulatePackageFromExe($exe)
 $definition.Title='DomainConsole isolated WUA fixture'
 $definition.Description='The installer writes one test evidence file on the private CLONE1 guest.'
 $definition.IsInstallable="<bar:WindowsVersion Comparison='GreaterThanOrEqualTo' MajorVersion='10' MinorVersion='0' />"
-$item=$definition.InstallableItems[0]
-$item.IsInstalledApplicabilityRule="<bar:FileExists Path='C:\DomainConsoleLab\fixture-installed.txt' />"
-$item.CommandLineExecutableName='LabUpdate.exe'
-$item.RebootByDefault=$false
-$item.DefaultResult=[Microsoft.UpdateServices.Administration.InstallationResult]::Failed
-$item.ReturnCodes.Clear()
-$ok=New-Object Microsoft.UpdateServices.Administration.ReturnCode
-$ok.ReturnCodeValue=0
-$ok.InstallationResult=[Microsoft.UpdateServices.Administration.InstallationResult]::Succeeded
-$item.ReturnCodes.Add($ok)
+$definition.IsInstalled="<bar:FileExists Path='C:\DomainConsoleLab\fixture-installed.txt' />"
 $sdp=Join-Path $root 'fixture.sdp'
 $definition.Save($sdp)
 $publisher=$wsus.GetPublisher($sdp)
 $publisher.PublishPackage($src,$null)
-$patch=$wsus.GetUpdate([guid]$definition.PackageId)
+$revision=New-Object Microsoft.UpdateServices.Administration.UpdateRevisionId -ArgumentList ([guid]$definition.PackageId)
+$patch=$wsus.GetUpdate($revision)
 if(!$patch){throw 'Published revision was not found by exact package identity'}
 $group=$wsus.GetComputerTargetGroups()|Where-Object Name -eq 'All Computers'|Select-Object -First 1
 if(!$group){throw 'The default group is absent on the private WSUS'}
