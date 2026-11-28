@@ -39,18 +39,21 @@ function Start-Sleep { param($Seconds) }
 
 $id=[guid]::NewGuid()
 $at=[datetime]::UtcNow
-foreach($name in 'paused','queued','moving','foreign','duplicate','busy','bytes-changed','missing','denied','growth','disappear','read-fails'){
+foreach($name in 'paused','queued','moving','foreign','duplicate','busy','bytes-changed','missing','denied','growth','disappear','read-fails','manual-old','manual-young','manual-time-changed'){
     $script:case=$name
     $request=Get-Content -LiteralPath $Fixture -Raw -Encoding UTF8 | ConvertFrom-Json
     $request.Id=$id.ToString()
-    $request.ModifiedUtc=$at.ToString('o')
+    $modified=if($name -in 'manual-old','manual-time-changed'){$at.AddMinutes(-12)}else{$at}
+    $request.ModifiedUtc=$modified.ToString('o')
+    if($name -like 'manual-*'){$request.ManualJobAgeMinutes=10}
     if($name -eq 'paused'){$request.State='Suspended'}
     $state=if($name -eq 'moving'){'Transferring'}else{$request.State}
     $owner=if($name -eq 'foreign'){'NT AUTHORITY\LOCAL SERVICE'}else{'NT AUTHORITY\SYSTEM'}
     $script:job=[pscustomobject]@{
         DisplayName='WU Client Download'; OwnerAccount=$owner; JobId=if($name -eq 'missing'){[guid]::NewGuid()}else{$id}
         JobState=$state; BytesTransferred=if($name -eq 'bytes-changed'){[long]$request.Received+1}else{[long]$request.Received}
-        BytesTotal=[long]$request.Total; ModificationTime=$at
+        BytesTotal=[long]$request.Total; CreationTime=$at.AddHours(-1)
+        ModificationTime=if($name -eq 'manual-time-changed'){$at}else{$modified}
         FileList=@(@{RemoteName=$request.RemoteName;LocalName=$request.LocalName})
     }
     $script:duplicate=[pscustomobject]@{JobId=[guid]::NewGuid();FileList=$script:job.FileList}
@@ -61,14 +64,15 @@ foreach($name in 'paused','queued','moving','foreign','duplicate','busy','bytes-
     $result=& ([ScriptBlock]::Create($raw.Replace("'{}'",$literal))) | ConvertFrom-Json
     $expected=switch($name) {
         'paused' {'Resume'}
-        {$_ -in 'queued','denied','growth','disappear','read-fails'} {'Suspend,Resume'}
+        {$_ -in 'queued','denied','growth','disappear','read-fails','manual-old'} {'Suspend,Resume'}
         default {''}
     }
     if(($script:calls -join ',') -ne $expected){throw "Wrong BITS actions for ${name}: $($script:calls -join ',') · $($result.Message)"}
-    if(($name -in 'queued','paused','read-fails') -ne [bool]$result.AwaitGrowth){throw "Wrong continuation state for ${name}"}
+    if(($name -in 'queued','paused','read-fails','manual-old') -ne [bool]$result.AwaitGrowth){throw "Wrong continuation state for ${name}"}
     if($name -eq 'disappear' -and $result.Message -notmatch 'больше не видно.+Windows Update'){throw 'Missing job was not diagnosed separately'}
     if($name -eq 'growth' -and $result.Message -notmatch '5 новых байт'){throw 'Byte growth was not confirmed'}
     if($name -eq 'denied' -and $result.Message -notmatch 'access denied'){throw 'Resume failure was hidden'}
+    if($name -eq 'manual-young' -and $result.Message -notmatch 'не подтвердил'){throw 'Young native timestamp was not refused'}
     Write-Output "PASS BITS resume $name"
 }
 
@@ -92,6 +96,8 @@ try {
     $request | Add-Member -NotePropertyName Proof -NotePropertyValue $proof
     $request | Add-Member -NotePropertyName Operation -NotePropertyValue ($operation.ToString())
     $request.Automatic=$true
+    $request.ModifiedUtc=$at.ToString('o')
+    $request.ManualJobAgeMinutes=0
     $script:case='automatic'
     $script:reads=0
     $script:calls=@()

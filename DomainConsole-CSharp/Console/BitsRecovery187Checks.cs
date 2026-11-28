@@ -19,6 +19,7 @@ public partial class MainWindow {
    RememberBits(host,endpoint,live,at);
   }
   bool Eligible()=>CanResumeBits187(endpoint,download,live,10,now);
+  bool ManualEligible()=>CanResumeBits187(endpoint,download,live,10,now,manual:true);
   try{
    Sample(now.AddMinutes(-10));
    if(Eligible())throw new Exception("A single queued sample was treated as a stalled download.");
@@ -51,9 +52,23 @@ public partial class MainWindow {
    ForgetBits(host);
    Sample(now);
    if(Eligible())throw new Exception("A connection break retained the stall timer.");
+   download.CreatedUtc=now.AddHours(-4).ToString("o");
+   download.ModifiedUtc=now.AddMinutes(-12).ToString("o");
+   if(!ManualEligible()||Eligible())throw new Exception("Old native Queued evidence must admit only the manual action after a gap.");
+   live.InstallerBusy=true;
+   if(ManualEligible())throw new Exception("Old native Queued evidence bypassed the installer guard.");
+   live.InstallerBusy=false;
+   foreach(var invalid in new[]{"",now.AddMinutes(1).ToString("o"),now.AddHours(-5).ToString("o"),now.AddSeconds(-599).ToString("o")}){
+    download.ModifiedUtc=invalid;
+    if(ManualEligible())throw new Exception("Manual Queued recovery accepted a missing, invalid or recent modification time.");
+   }
+   download.ModifiedUtc=now.AddMinutes(-10).ToString("o");
+   if(!ManualEligible())throw new Exception("Manual Queued recovery ignored exactly ten minutes on the BITS clock.");
+   live.CollectedUtc=now.AddMinutes(-2).ToString("o");
+   if(ManualEligible())throw new Exception("An old BITS snapshot was used for a manual action.");
    var fixture=JsonSerializer.Serialize(new{
     download.Id,download.State,download.Received,download.Total,download.RemoteName,download.LocalName,download.ModifiedUtc,
-    live.PolicySource,Automatic=false
+    live.PolicySource,Automatic=false,ManualJobAgeMinutes=0
    });
    var system=RemoteService.BitsSystemScript187(fixture);
    if(!system.Contains("BitsControl187")||!system.Contains("IgnoreNew")||!system.Contains("SYSTEM"))

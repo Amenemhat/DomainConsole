@@ -110,12 +110,22 @@ try {
         Reply 'Пропущено · изменился состав передачи или обнаружен дубль.'
         return
     }
+    $modified=$job.ModificationTime.ToUniversalTime()
     if ($job.JobState -ne $request.State -or $job.JobState -notin 'Suspended','Queued' -or
         [decimal]$job.BytesTransferred -ne [decimal]$request.Received -or [decimal]$job.BytesTotal -ne [decimal]$request.Total -or
         [decimal]$job.BytesTransferred -ge [decimal]$job.BytesTotal -or
-        $job.ModificationTime.ToUniversalTime() -ne ([datetime]$request.ModifiedUtc).ToUniversalTime()) {
-        Reply 'Пропущено · состояние или байты изменились. Обновите снимок.'
+        $modified -ne ([datetime]$request.ModifiedUtc).ToUniversalTime()) {
+        Reply 'Пропущено · состояние, байты или время изменения передачи изменились. Обновите снимок.'
         return
+    }
+    if (!$request.Automatic -and $job.JobState -eq 'Queued' -and $request.ManualJobAgeMinutes) {
+        $minutes=[int]$request.ManualJobAgeMinutes
+        if ($minutes -lt 10 -or $minutes -gt 180 -or $job.CreationTime -isnot [DateTime] -or
+            $job.CreationTime -eq [DateTime]::MinValue -or $modified -lt $job.CreationTime.ToUniversalTime() -or
+            [DateTime]::UtcNow-$modified -lt [TimeSpan]::FromMinutes($minutes)) {
+            Reply 'Пропущено · BITS на клиенте не подтвердил нужное время без изменений.'
+            return
+        }
     }
     if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or
         @(Get-CimInstance Win32_Process -Filter "Name='TiWorker.exe' OR Name='TrustedInstaller.exe' OR Name='MRT.exe'").Count) {
