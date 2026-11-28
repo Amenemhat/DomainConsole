@@ -1,0 +1,98 @@
+"""Exercise the shipped agent with a locally signed, harmless update on private WSUS."""
+import base64
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import shutil
+import threading
+import zipfile
+
+
+def json_result(ps, node, script):
+    return json.loads(ps(node, script))
+
+
+def exercise(root, ps, system, evidence, save):
+    here = Path(__file__).parent
+    evidence["package"] = {"commit": os.environ["APP_COMMIT"], "run": os.environ["APP_RUN"],
+                           "artifact": os.environ["APP_ARTIFACT"], "sha256": os.environ["APP_SHA256"]}
+    checks = evidence["checks"]
+    save()
+    print("Publish and approve a signed lab-only package using the private WSUS", flush=True)
+    system("DCWSUS", "publish-managed-fixture", (here / "managed_package_server59.ps1").read_text(encoding="utf-8-sig"), minutes=7)
+    publication = json_result(ps, "DCWSUS", r"Get-Content -LiteralPath C:\DomainConsoleLab\published.json -Raw")
+    checks["publication"] = publication
+    save()
+    cert = root / "wsus-publisher.cer"
+    cert.write_bytes(base64.b64decode(ps("DCWSUS", r"[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\DomainConsoleLab\fixture.cer'))")))
+    agent = root / "DomainConsole.Agent.exe"
+    with zipfile.ZipFile(root / "package.zip") as archive, agent.open("wb") as destination, archive.open("Agent/DomainConsole.Agent.exe") as source:
+        shutil.copyfileobj(source, destination)
+    with agent.open("rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    files = {"/DomainConsole.Agent.exe": agent, "/wsus-publisher.cer": cert}
+
+    class Files(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.client_address[0] != "10.77.57.21" or self.path not in files:
+                self.send_error(404)
+                return
+            source = files[self.path]
+            self.send_response(200)
+            self.send_header("Content-Length", str(source.stat().st_size))
+            self.end_headers()
+            with source.open("rb") as stream:
+                shutil.copyfileobj(stream, self.wfile)
+
+    with ThreadingHTTPServer(("10.77.57.1", 8765), Files) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            print("Download the approved package through the actual client WUA", flush=True)
+            client = (here / "managed_package_client59.ps1").read_text(encoding="utf-8-sig")
+            client = client.replace("@@AGENT_SHA@@", digest).replace("@@PACKAGE_ID@@", publication["Id"])
+            system("CLONE1", "prepare-managed-download", client, minutes=10)
+            checks["wua_before"] = json_result(ps, "CLONE1", r"Get-Content -LiteralPath C:\DomainConsoleLab\wua-before.json -Raw")
+            save()
+            print("Run the shipped executor and verify installation, reboot evidence and the signed package's marker", flush=True)
+            system("CLONE1", "install-managed-fixture", r"""
+$base='C:\DomainConsoleLab'
+$agent=Join-Path $base 'DomainConsole.Agent.exe'
+$id=[guid]::NewGuid().ToString('D')
+$folder=Join-Path (Join-Path $env:ProgramData 'DomainConsoleCSharp') $id
+New-Item -Path $folder -ItemType Directory -Force|Out-Null
+$job=@{Id=$id;OutputChannel='WSUS';UpdateSource54='WSUS';AutoReboot=$false;SearchTimeoutMinutes37=3
+       Steps=@(@{Kind='Updates';Name='Install the fixture from the existing WUA cache'})}
+[IO.File]::WriteAllText((Join-Path $folder 'job.json'),($job|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
+$agentProcess=Start-Process $agent -ArgumentList ('run "'+$folder+'"') -PassThru -NoNewWindow
+if(!$agentProcess.WaitForExit(300000)){throw 'Candidate agent did not finish within five minutes'}
+Copy-Item -LiteralPath (Join-Path $folder 'status.json') -Destination (Join-Path $base 'agent-status.json')
+Copy-Item -LiteralPath (Join-Path $folder 'step-1.updates.json') -Destination (Join-Path $base 'agent-updates.json')
+$updates=(New-Object -ComObject 'Microsoft.Update.Session').CreateUpdateSearcher()
+$updates.ServerSelection=1
+$updates.Online=$false
+$installed=$updates.Search("IsInstalled=1 and UpdateID='@@PACKAGE_ID@@'")
+$entries=$installed.Updates
+$trace=[IO.File]::ReadAllText((Join-Path $folder 'runner.log'))
+@{Count=$entries.Count;ResultCode=[int]$installed.ResultCode;ExitCode=$agentProcess.ExitCode
+  DownloadStage=$trace.Contains('Начат этап: Скачивание · ');InstallStage=$trace.Contains('Начат этап: Установка · ')
+  Marker=(Test-Path 'C:\DomainConsoleLab\fixture-installed.txt');AgentVersion=(Get-Item $agent).VersionInfo.ProductVersion} |
+    ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $base 'wua-after.json') -Encoding utf8
+""".replace("@@PACKAGE_ID@@", publication["Id"]), minutes=7)
+            checks["wua_after"] = json_result(ps, "CLONE1", r"Get-Content -LiteralPath C:\DomainConsoleLab\wua-after.json -Raw")
+            checks["agent_state"] = json_result(ps, "CLONE1", r"Get-Content -LiteralPath C:\DomainConsoleLab\agent-status.json -Raw")
+            checks["agent_updates"] = json_result(ps, "CLONE1", r"Get-Content -LiteralPath C:\DomainConsoleLab\agent-updates.json -Raw")
+            save()
+            before, after, state = checks["wua_before"], checks["wua_after"], checks["agent_state"]
+            if (not before["Downloaded"] or before["Installed"] or after["Count"] != 1 or not after["Marker"]
+                    or after["ExitCode"] or after["ResultCode"] != 2 or after["DownloadStage"] or not after["InstallStage"]
+                    or state["Status"] not in ("Completed", "AwaitingReboot")
+                    or state["InstalledCount38"] != 1
+                    or len(state["UpdateIntents54"]) != 1
+                    or any(i["Id"].lower() != publication["Id"].lower() or i["Revision"] != publication["Revision"]
+                           or i["Phase54"] != "Install" for i in state["UpdateIntents54"])):
+                raise RuntimeError("The shipped agent did not install exactly the already-downloaded revision")
+            print("PASS real WUA cache on private WSUS; one installed revision confirmed by OS and signed package", flush=True)
+        finally:
+            server.shutdown()

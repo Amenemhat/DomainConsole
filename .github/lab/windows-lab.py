@@ -379,6 +379,10 @@ def main():
     evidence["checks"]["WSUS"] = ps("DCWSUS", "[void][Reflection.Assembly]::LoadWithPartialName('Microsoft.UpdateServices.Administration');([Microsoft.UpdateServices.Administration.AdminProxy]::GetUpdateServer('localhost',$false,8530)).Version.ToString()")
     log("WSUS API available: " + evidence["checks"]["WSUS"])
     checkpoint("wsus")
+    if os.environ.get("DC_TEST_MANAGED_PACKAGE")=="1":
+        from managed_package59 import exercise
+        exercise(root, ps, system, evidence, save)
+        return
     if single_identity:
         sys.path.insert(0,str(here.parent / "tests" / "domain-scenario"))
         from single_identity import exercise

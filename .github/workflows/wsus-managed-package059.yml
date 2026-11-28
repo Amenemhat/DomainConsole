@@ -1,0 +1,44 @@
+name: Verify actual WUA install from a local WSUS package by 0.59
+on:
+  push:
+    branches: ['lab/0.59-managed-package']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  managed-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      DC_SINGLE_IDENTITY: '1'
+      DC_SINGLE_NATURAL_ONLY: '1'
+      DC_TEST_MANAGED_PACKAGE: '1'
+      APP_COMMIT: 9411f6022d352513e90618744c204acbbb106442
+      APP_RUN: '46163160584'
+      APP_ARTIFACT: '15271122348'
+      APP_SHA256: 093a6eaf2fd93bf8c1ee5c41b77993904d27d7e7baa319a1c72bfabef92584ed
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the exact candidate ZIP
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/actions/runs/$APP_RUN" | jq -e --arg sha "$APP_COMMIT" '
+            .head_sha==$sha and .status=="completed" and .conclusion=="success"
+            and (.path|split("@")[0])==".github/workflows/build-windows.yml"' > /dev/null
+          lab="$RUNNER_TEMP/dc-wsus-lab"
+          mkdir -p "$lab"
+          timeout 120 gh api "$repo/actions/artifacts/$APP_ARTIFACT/zip" > "$lab/package.zip"
+          echo "$APP_SHA256  $lab/package.zip" | sha256sum -c
+          unzip -tqq "$lab/package.zip"
+      - name: Start the disposable WSUS server and one Windows client
+        run: bash .github/lab/prepare-guests.sh
+      - name: Use Windows Update and the exact shipped agent
+        run: bash .github/lab/wait-for-guests.sh guest-exit 75
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: managed-wsus-package-059-evidence
+          path: ${{ runner.temp }}/dc-wsus-lab/evidence.json
+          if-no-files-found: warn
