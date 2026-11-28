@@ -98,7 +98,7 @@ try{
     $outer=[regex]::Match([IO.File]::ReadAllText((Join-Path $console 'ManualReboot59.cs')),$pattern)
     if(!$outer.Success){throw 'Candidate SYSTEM template not found'}
     $logic=[IO.File]::ReadAllText((Join-Path $console 'Polling42/bits-resume187.ps1'))
-    function Invoke-Automatic([int]$ExpectedRevision){
+    function Invoke-Automatic([int]$ExpectedRevision,[switch]$Concurrent){
         $job=Get-BitsTransfer -AllUsers|Where-Object JobId -eq $chosen
         if($job.JobState -ne 'Queued' -or [long]$job.BytesTransferred -ne $queuedBytes){throw 'Original queued GUID changed before admission'}
         $file=@($job.FileList)[0]
@@ -119,6 +119,23 @@ try{
         $launcher=$outer.Groups[1].Value.Replace('@@DIRECTORY@@',(Quote 'BitsControl187')).Replace('@@BODY@@',(Quote $wrapper))
         $script=Join-Path $root ('invoke-'+[guid]::NewGuid().ToString('N')+'.ps1')
         [IO.File]::WriteAllText($script,$launcher,$bom)
+        if($Concurrent){
+            $callers=@(foreach($number in 1,2){
+                $output=Join-Path $root ('caller-'+$number+'.json')
+                $errorFile=Join-Path $root ('caller-'+$number+'.error')
+                $body='try{& '+(Quote $script)+'|Set-Content -Encoding UTF8 -LiteralPath '+(Quote $output)+
+                    '}catch{$_.Exception.Message|Set-Content -Encoding UTF8 -LiteralPath '+(Quote $errorFile)+';exit 1}'
+                $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($body))
+                $caller=Start-Process $exe -ArgumentList ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand '+$encoded) -PassThru -NoNewWindow
+                @{Process=$caller;Output=$output;Error=$errorFile}
+            })
+            return @(foreach($call in $callers){
+                if(!$call.Process.WaitForExit(55000)){throw 'Concurrent launcher did not finish'}
+                $call.Process.Refresh()
+                if($call.Process.ExitCode -eq 0){Get-Content -LiteralPath $call.Output -Raw -Encoding utf8 | ConvertFrom-Json}
+                else{[pscustomobject]@{Message=Get-Content -LiteralPath $call.Error -Raw -Encoding utf8;AwaitGrowth=$false}}
+            })
+        }
         $json=& $exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script
         if($LASTEXITCODE){throw "Controller returned $LASTEXITCODE"}
         $json|ConvertFrom-Json
@@ -128,9 +145,13 @@ try{
     $evidence.Refused=Invoke-Automatic 2
     Save-Evidence
     if($evidence.Refused.Message -notmatch 'пакета не подтверждено' -or (Test-Path $marker)){throw 'Wrong revision was not refused'}
-    $evidence.First=Invoke-Automatic 1
+    $evidence.Concurrent=@(Invoke-Automatic 1 -Concurrent)
+    $admitted=@($evidence.Concurrent | Where-Object Message -like 'Запрос принят.*')
+    $rejected=@($evidence.Concurrent | Where-Object {$_.Message -match 'другой консолью|повторный запуск не создан|уже была отмечена'})
     Save-Evidence
-    if(!(Test-Path $marker) -or $evidence.First.Message -notlike 'Запрос принят.*'){throw 'Real Queued transfer did not accept one automatic attempt'}
+    if(!(Test-Path $marker) -or $admitted.Count -ne 1 -or $rejected.Count -ne 1){
+        throw 'Expected exactly one automatic attempt from two concurrent native callers'
+    }
     $evidence.Repeat=Invoke-Automatic 1
     Save-Evidence
     if($evidence.Repeat.Message -notmatch 'уже была отмечена'){throw 'Fresh caller did not respect the persisted same-GUID attempt'}
@@ -146,7 +167,7 @@ try{
         SameServicePid=$serviceBefore -eq (Get-CimInstance Win32_Service -Filter "Name='BITS'").ProcessId}
     Save-Evidence
     if($controlState -in 'Queued','Running' -or !$evidence.After.SameServicePid){throw 'Unexpected active controller or restarted service'}
-    Write-Output 'PASS native queued BITS admission, exact revision, persistent marker, and continued partial transfer'
+    Write-Output 'PASS native queued BITS admission, exact revision, concurrent admission, persistent marker, and continued partial transfer'
 }catch{
     $evidence.Failure=$_.Exception.Message
     Save-Evidence
