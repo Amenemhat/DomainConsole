@@ -7,15 +7,21 @@ $web=New-Object Net.WebClient
 $web.Proxy=$null
 $web.DownloadFile('http://10.77.57.1:8765/DomainConsole.Agent.exe',(Join-Path $root 'DomainConsole.Agent.exe'))
 $web.DownloadFile('http://10.77.57.1:8765/wsus-publisher.cer',(Join-Path $root 'fixture.cer'))
+$web.DownloadFile('http://10.77.57.1:8765/wsus-ca.cer',(Join-Path $root 'fixture-ca.cer'))
 if((Get-FileHash -LiteralPath (Join-Path $root 'DomainConsole.Agent.exe') -Algorithm SHA256).Hash -ne '@@AGENT_SHA@@'){throw 'Agent bytes differ from the candidate ZIP'}
-$certificatePath=Join-Path $root 'fixture.cer'
-$certificate=[Security.Cryptography.X509Certificates.X509Certificate2]::new($certificatePath)
-foreach($store in 'Root','TrustedPublisher'){
+$trust=@{Root='fixture-ca.cer';TrustedPublisher='fixture.cer'}
+foreach($store in $trust.Keys){
+    $certificatePath=Join-Path $root $trust[$store]
+    $certificate=[Security.Cryptography.X509Certificates.X509Certificate2]::new($certificatePath)
     & "$env:SystemRoot\System32\certutil.exe" -f -addstore $store $certificatePath | Out-Null
     if($LASTEXITCODE -ne 0 -or !(Test-Path "Cert:\LocalMachine\$store\$($certificate.Thumbprint)")){
         throw "The private WSUS certificate was not added to LocalMachine\$store (exit $LASTEXITCODE)"
     }
 }
+$signer=[Security.Cryptography.X509Certificates.X509Certificate2]::new((Join-Path $root 'fixture.cer'))
+$chain=[Security.Cryptography.X509Certificates.X509Chain]::new($true)
+$chain.ChainPolicy.RevocationMode='NoCheck'
+if(!$chain.Build($signer)){throw ('Fixture signer trust failed: '+($chain.ChainStatus.Status -join ', '))}
 $policy='HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 New-Item -Path $policy -Force|Out-Null
 New-Item -Path (Join-Path $policy 'AU') -Force|Out-Null
@@ -40,8 +46,14 @@ $selected=New-Object -ComObject 'Microsoft.Update.UpdateColl'
 [void]$selected.Add($packet)
 $download=$session.CreateUpdateDownloader()
 $download.Updates=$selected
+& wevtutil.exe sl Microsoft-Windows-CAPI2/Operational /e:true
+$attemptAt=Get-Date
 $receipt=$download.Download()
-if($receipt.ResultCode -ne 2){throw ('WUA download failed · HRESULT 0x{0:X8}' -f ([int]$receipt.GetUpdateResult(0).HResult))}
+if($receipt.ResultCode -ne 2){
+    $events=Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-CAPI2/Operational';StartTime=$attemptAt;Id=11,30} -MaxEvents 24 -ErrorAction SilentlyContinue
+    @($events|ForEach-Object {$_.ToXml()}) | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'wua-trust.json') -Encoding utf8
+    throw ('WUA download failed · HRESULT 0x{0:X8}' -f ([int]$receipt.GetUpdateResult(0).HResult))
+}
 $search.Online=$false
 $cached=$search.Search($criteria).Updates.Item(0)
 @{Id=$cached.Identity.UpdateID;Revision=$cached.Identity.RevisionNumber;Downloaded=[bool]$cached.IsDownloaded

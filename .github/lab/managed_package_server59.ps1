@@ -41,15 +41,22 @@ $configuration=$wsus.GetConfiguration()
 $secret=[guid]::NewGuid().ToString('N')+'!a9'
 $pfx=Join-Path $root 'wsus-fixture-signing.pfx'
 $cer=Join-Path $root 'fixture.cer'
-$certificate=New-SelfSignedCertificate -Subject 'CN=DomainConsole disposable WSUS' -Type CodeSigningCert -CertStoreLocation Cert:\LocalMachine\My -KeyExportPolicy Exportable -NotAfter (Get-Date).AddDays(3)
+$authorityPath=Join-Path $root 'fixture-ca.cer'
+$constraints=[Security.Cryptography.X509Certificates.X509BasicConstraintsExtension]::new($true,$true,0,$true)
+$authority=New-SelfSignedCertificate -Subject 'CN=DomainConsole disposable publishing CA' -Type Custom -Extension $constraints `
+    -KeyUsage CertSign,CRLSign -CertStoreLocation Cert:\LocalMachine\My -NotBefore (Get-Date).AddDays(-1) -NotAfter (Get-Date).AddDays(4)
+Export-Certificate -Cert $authority -FilePath $authorityPath|Out-Null
+Add-LabCertificate $authorityPath $authority.Thumbprint 'Root'
+$certificate=New-SelfSignedCertificate -Subject 'CN=DomainConsole disposable WSUS publisher' -Type CodeSigningCert -Signer $authority `
+    -CertStoreLocation Cert:\LocalMachine\My -KeyExportPolicy Exportable -NotBefore (Get-Date).AddDays(-1) -NotAfter (Get-Date).AddDays(3)
 try{
     Export-PfxCertificate -Cert $certificate -FilePath $pfx -Password (ConvertTo-SecureString $secret -AsPlainText -Force)|Out-Null
-    Export-Certificate -Cert $certificate -FilePath $cer|Out-Null
-    foreach($store in 'Root','TrustedPublisher'){
-        Add-LabCertificate $cer $certificate.Thumbprint $store
-    }
     $configuration.SetSigningCertificate($pfx,$secret)
     $configuration.Save()
+    $configuration.GetSigningCertificate($cer)
+    $configured=[Security.Cryptography.X509Certificates.X509Certificate2]::new($cer)
+    if($configured.Thumbprint -ne $certificate.Thumbprint){throw 'WSUS registered a different signing certificate'}
+    Add-LabCertificate $cer $configured.Thumbprint 'TrustedPublisher'
 }finally{Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue}
 $definition=New-Object Microsoft.UpdateServices.Administration.SoftwareDistributionPackage
 $definition.PopulatePackageFromExe($exe)
@@ -67,5 +74,6 @@ if(!$patch){throw 'Published revision was not found by exact package identity'}
 $group=$wsus.GetComputerTargetGroups()|Where-Object Name -eq 'All Computers'|Select-Object -First 1
 if(!$group){throw 'The default group is absent on the private WSUS'}
 $approval=$patch.Approve([Microsoft.UpdateServices.Administration.UpdateApprovalAction]::Install,$group)
-@{Id=[string]$patch.Id.UpdateId;Revision=$patch.Id.RevisionNumber;Title=$patch.Title;Group=$group.Name;Action=[string]$approval.Action} |
+@{Id=[string]$patch.Id.UpdateId;Revision=$patch.Id.RevisionNumber;Title=$patch.Title;Group=$group.Name;Action=[string]$approval.Action
+  SigningThumbprint=$certificate.Thumbprint;AuthorityThumbprint=$authority.Thumbprint} |
     ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $root 'published.json') -Encoding UTF8

@@ -40,5 +40,7 @@ jobs:
         if: always()
         with:
           name: managed-wsus-package-059-evidence
-          path: ${{ runner.temp }}/dc-wsus-lab/evidence.json
+          path: |
+            ${{ runner.temp }}/dc-wsus-lab/evidence.json
+            ${{ runner.temp }}/dc-wsus-lab/wua-trust.json
           if-no-files-found: warn

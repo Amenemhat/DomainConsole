@@ -25,14 +25,18 @@ def exercise(root, ps, system, evidence, save):
     publication = json_result(ps, "DCWSUS", r"Get-Content -LiteralPath C:\DomainConsoleLab\published.json -Raw")
     checks["publication"] = publication
     save()
-    cert = root / "wsus-publisher.cer"
-    cert.write_bytes(base64.b64decode(ps("DCWSUS", r"[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\DomainConsoleLab\fixture.cer'))")))
+    certs = {"/wsus-publisher.cer": "fixture.cer", "/wsus-ca.cer": "fixture-ca.cer"}
+    files = {}
+    for endpoint, name in certs.items():
+        certificate = root / name
+        certificate.write_bytes(base64.b64decode(ps("DCWSUS", rf"[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\DomainConsoleLab\{name}'))")))
+        files[endpoint] = certificate
     agent = root / "DomainConsole.Agent.exe"
     with zipfile.ZipFile(root / "package.zip") as archive, agent.open("wb") as destination, archive.open("Agent/DomainConsole.Agent.exe") as source:
         shutil.copyfileobj(source, destination)
     with agent.open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
-    files = {"/DomainConsole.Agent.exe": agent, "/wsus-publisher.cer": cert}
+    files["/DomainConsole.Agent.exe"] = agent
 
     class Files(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -52,7 +56,13 @@ def exercise(root, ps, system, evidence, save):
             print("Download the approved package through the actual client WUA", flush=True)
             client = (here / "managed_package_client59.ps1").read_text(encoding="utf-8-sig")
             client = client.replace("@@AGENT_SHA@@", digest).replace("@@PACKAGE_ID@@", publication["Id"])
-            system("CLONE1", "prepare-managed-download", client, minutes=10)
+            try:
+                system("CLONE1", "prepare-managed-download", client, minutes=10)
+            except Exception:
+                diagnostic = ps("CLONE1", r"if(Test-Path 'C:\DomainConsoleLab\wua-trust.json'){Get-Content -LiteralPath 'C:\DomainConsoleLab\wua-trust.json' -Raw}")
+                if diagnostic:
+                    (root / "wua-trust.json").write_text(diagnostic, encoding="utf-8")
+                raise
             checks["wua_before"] = json_result(ps, "CLONE1", r"Get-Content -LiteralPath C:\DomainConsoleLab\wua-before.json -Raw")
             save()
             print("Run the shipped executor and verify installation, reboot evidence and the signed package's marker", flush=True)
