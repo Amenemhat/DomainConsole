@@ -6,18 +6,22 @@ import sys
 import time
 
 DATA = b"DomainConsole BITS lab\n" * 108000
+BLOCKER = "/Content/Lab/blocker.cab"
+RELEASE = Path(sys.argv[1]).with_name("release.txt")
 
 
 class Handler(BaseHTTPRequestHandler):
     def send_payload(self, head_only):
-        if self.path not in {"/Content/Lab/chosen.cab", "/Content/Lab/peer.cab"}:
+        if self.path not in {"/Content/Lab/chosen.cab", "/Content/Lab/peer.cab", BLOCKER}:
             self.send_error(404)
             return
-        start, end = 0, len(DATA) - 1
+        blocking = self.path == BLOCKER
+        size = 64 * 1024 * 1024 if blocking else len(DATA)
+        start, end = 0, size - 1
         requested = self.headers.get("Range")
         if requested:
             match = re.fullmatch(r"bytes=(\d+)-(\d*)", requested)
-            if not match or int(match[1]) >= len(DATA):
+            if not match or int(match[1]) >= size:
                 self.send_error(416)
                 return
             start = int(match[1])
@@ -30,13 +34,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("ETag", '"domainconsole-static-bits"')
         self.send_header("Last-Modified", "Tue, 01 Sep 2026 00:00:00 GMT")
         if requested:
-            self.send_header("Content-Range", f"bytes {start}-{end}/{len(DATA)}")
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.end_headers()
         if not head_only:
             try:
                 for offset in range(start, end + 1, 16 * 1024):
-                    self.wfile.write(DATA[offset:min(end + 1, offset + 16 * 1024)])
-                    time.sleep(0.15)
+                    stop = min(end + 1, offset + 16 * 1024)
+                    if blocking:
+                        self.wfile.write(b"\0" * (stop - offset))
+                        if not RELEASE.exists():
+                            time.sleep(0.4)
+                    else:
+                        self.wfile.write(DATA[offset:stop])
+                        time.sleep(0.15)
             except (BrokenPipeError, ConnectionResetError):
                 pass
 

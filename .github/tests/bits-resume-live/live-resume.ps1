@@ -1,4 +1,4 @@
-﻿param([string]$Package)
+﻿param([string]$Package,[switch]$Queued)
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true' -or (Get-CimInstance Win32_ComputerSystem).PartOfDomain){
     throw 'Only the disposable workgroup Windows runner is supported.'
@@ -28,7 +28,7 @@ try {
     if($server.HasExited -or !(Test-Path -LiteralPath $portFile)){throw 'Private HTTP fixture did not start'}
     $policy='http://127.0.0.1:'+([int](Get-Content -LiteralPath $portFile -Raw))
     $seed=@'
-param([string]$Root,[string]$Policy)
+param([string]$Root,[string]$Policy,[switch]$Queued)
 $ErrorActionPreference='Stop'
 try {
     Import-Module BitsTransfer -ErrorAction Stop
@@ -50,6 +50,21 @@ try {
         throw ('Failed to start a partial native transfer: '+$active.JobState+' · '+$active.ErrorDescription)
     }
     Suspend-BitsTransfer -BitsJob $active -Confirm:$false -ErrorAction Stop
+    if($Queued){
+        Set-BitsTransfer -BitsJob $active -Priority Low
+        $blocker=Start-BitsTransfer -Source ($Policy+'/Content/Lab/blocker.cab') -Destination (Join-Path $Root 'blocker.cab') `
+            -DisplayName 'Isolated BITS scheduler fixture' -Asynchronous -Priority High -ProxyUsage NoProxy
+        $ids+=$blocker.JobId.ToString()
+        $ids|Set-Content -LiteralPath (Join-Path $Root 'jobs.txt') -Encoding ASCII
+        $limit=[DateTime]::UtcNow.AddSeconds(25)
+        do {
+            $blocker=Get-BitsTransfer -JobId $blocker.JobId
+            if($blocker.JobState -eq 'Transferring'){break}
+            Start-Sleep -Milliseconds 500
+        }while([DateTime]::UtcNow -lt $limit)
+        if($blocker.JobState -ne 'Transferring'){throw 'High-priority blocker did not start'}
+        Resume-BitsTransfer -BitsJob $active -Asynchronous -Confirm:$false
+    }
     'seeded'|Set-Content -LiteralPath (Join-Path $Root 'ready.txt')
 }catch{
     $_|Out-String|Set-Content -LiteralPath (Join-Path $Root 'seed-error.txt')
@@ -58,11 +73,13 @@ try {
 '@
     $seedPath=Join-Path $root 'seed.ps1'
     [IO.File]::WriteAllText($seedPath,$seed,$utf8)
-    $action=New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$seedPath+'" -Root "'+$root+'" -Policy "'+$policy+'"')
-    $limit=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
+    $arguments='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$seedPath+'" -Root "'+$root+'" -Policy "'+$policy+'"'
+    if($Queued){$arguments+=' -Queued'}
+    $action=New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
+    $limit=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName $task -Action $action -Settings $limit -User SYSTEM -RunLevel Highest -Force | Out-Null
     Start-ScheduledTask -TaskName $task
-    $deadline=[DateTime]::UtcNow.AddSeconds(50)
+    $deadline=[DateTime]::UtcNow.AddSeconds(85)
     $ready=Join-Path $root 'ready.txt'
     $failure=Join-Path $root 'seed-error.txt'
     while(!(Test-Path -LiteralPath $ready) -and [DateTime]::UtcNow -lt $deadline){
@@ -71,20 +88,40 @@ try {
     }
     if(!(Test-Path -LiteralPath $ready)){throw 'SYSTEM did not create the two fixture jobs'}
     $ids=@(Get-Content -LiteralPath (Join-Path $root 'jobs.txt') | ForEach-Object { [guid]$_ })
-    if($ids.Count -ne 2 -or $ids[0] -eq $ids[1]){throw 'Fixture needs distinct BITS jobs'}
+    if($ids.Count -ne $(if($Queued){3}else{2}) -or $ids[0] -eq $ids[1]){throw 'Fixture needs distinct BITS jobs'}
     $chosen=Get-BitsTransfer -AllUsers | Where-Object JobId -eq $ids[0]
+    if($Queued){
+        $deadline=[DateTime]::UtcNow.AddMinutes(12)
+        do {
+            $chosen=Get-BitsTransfer -AllUsers | Where-Object JobId -eq $ids[0]
+            $age=[DateTime]::UtcNow-$chosen.ModificationTime.ToUniversalTime()
+            if($chosen.JobState -eq 'Queued' -and $age.TotalMinutes -ge 10){break}
+            Start-Sleep -Seconds 15
+        }while([DateTime]::UtcNow -lt $deadline)
+        if($chosen.JobState -ne 'Queued' -or $age.TotalMinutes -lt 10){throw 'Native BITS did not keep the original job in Queued for ten minutes'}
+    }
     $peer=Get-BitsTransfer -AllUsers | Where-Object JobId -eq $ids[1]
-    if($chosen.JobState -ne 'Suspended' -or $peer.JobState -ne 'Suspended'){throw 'Initial jobs are not paused'}
+    $expectedState=if($Queued){'Queued'}else{'Suspended'}
+    if($chosen.JobState -ne $expectedState -or $peer.JobState -ne 'Suspended'){throw 'Initial jobs are not in the expected states'}
     $file=@($chosen.FileList)[0]
     $request=@{
-        Id=$ids[0].ToString();State='Suspended';Received=[long]$chosen.BytesTransferred;Total=[long]$chosen.BytesTotal
+        Id=$ids[0].ToString();State=$expectedState;Received=[long]$chosen.BytesTransferred;Total=[long]$chosen.BytesTotal
         RemoteName=$file.RemoteName;LocalName=$file.LocalName;ModifiedUtc=$chosen.ModificationTime.ToUniversalTime().ToString('o')
         PolicySource=$policy;Automatic=$false
     }
     $serviceBefore=Get-CimInstance Win32_Service -Filter "Name='BITS'"
     if($Package){
         . (Join-Path $PSScriptRoot 'packaged-ui.ps1')
-        $reply=Invoke-PackagedContinuation $Package $policy $ids[0] $request.Received
+        $reply=Invoke-PackagedContinuation $Package $policy $ids[0] $request.Received $expectedState
+        if($Queued){
+            $mutated=Get-BitsTransfer -AllUsers | Where-Object JobId -eq $ids[0]
+            $originalModification=([DateTimeOffset]$request.ModifiedUtc).UtcDateTime
+            if($mutated.JobState -ne 'Queued' -or $mutated.ModificationTime.ToUniversalTime() -le $originalModification){
+                throw 'The manual command did not change the original Queued job before the blocker was released'
+            }
+            $reply.NewModificationTime=$mutated.ModificationTime.ToUniversalTime().ToString('o')
+            [IO.File]::WriteAllText((Join-Path $root 'release.txt'),'release',$utf8)
+        }
     }else{
     $source=Join-Path $env:GITHUB_WORKSPACE 'DomainConsole-CSharp/Console/Polling42/bits-resume187.ps1'
     $literal="'"+($request|ConvertTo-Json -Compress).Replace("'","''")+"'"
@@ -112,7 +149,7 @@ function New-Object {param($ComObject) @{IsBusy=$false}}
     if($control.State -in 'Running','Queued' -or $control.Settings.MultipleInstances -ne 'IgnoreNew'){
         throw 'Expected a single completed reusable SYSTEM task'
     }
-    $deadline=[DateTime]::UtcNow.AddSeconds(35)
+    $deadline=[DateTime]::UtcNow.AddSeconds($(if($Queued){145}else{35}))
     do {
         $after=Get-BitsTransfer -AllUsers | Where-Object JobId -eq $ids[0]
         if($after -and $after.BytesTransferred -gt $request.Received){break}

@@ -1,6 +1,6 @@
 ﻿. (Join-Path $PSScriptRoot 'window-discovery.ps1')
 
-function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Received) {
+function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Received, [string]$ExpectedState) {
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
     $ae=[Windows.Automation.AutomationElement]
     $desc=[Windows.Automation.TreeScope]::Descendants
@@ -69,9 +69,9 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
                 $snapshot=[IO.File]::ReadAllText($collectorResult)|ConvertFrom-Json
                 $downloads=@($snapshot.Activity.Downloads)
                 if($snapshot.Healthy -and $downloads.Count -eq 1 -and $downloads[0].Id -eq $Id -and
-                    $downloads[0].State -eq 'Suspended' -and $downloads[0].Received -eq $Received){$snapshot}
+                    $downloads[0].State -eq $ExpectedState -and $downloads[0].Received -eq $Received){$snapshot}
             }
-        } 'the collector result for the exact suspended BITS job' 95
+        } 'the collector result for the exact BITS job' 95
         $staleAt=([DateTimeOffset]$snapshot.Activity.CollectedUtc).AddSeconds(94)
         $null=Wait-Control {if([DateTimeOffset]::UtcNow -ge $staleAt){$true}} 'the original snapshot to expire' 110
         $attemptAt=[DateTime]::Now
@@ -96,16 +96,18 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
                 foreach($line in [IO.File]::ReadAllLines($file.FullName)){
                     $event=$line|ConvertFrom-Json
                     if($event.Operation36 -eq "bits-resume|$Id" -and $event.Text -eq 'Продолжение скачивания BITS'){
-                        if($event.Details -match 'Передача продолжилась .+ новых байт'){return [string]$event.Details}
-                        if($event.Details -match 'Исход запроса не подтверждён|BITS не подтвердил|Пропущено'){throw $event.Details}
+                        if($event.Details -match 'Передача продолжилась .+ новых байт' -or
+                            ($ExpectedState -eq 'Queued' -and $event.Details -match '^Запрос принят')){return [string]$event.Details}
+                        if($event.Details -match 'Продолжение не запущено|Исход запроса не подтверждён|BITS не подтвердил|Пропущено'){throw $event.Details}
                     }
                 }
             }
-        } 'byte growth confirmed in the client journal' 85
+        } 'the result in the client journal' 85
         $starts=@(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-TaskScheduler/Operational';Id=100;StartTime=$attemptAt} |
             Where-Object {(([xml]$_.ToXml()).Event.EventData.Data | Where-Object Name -eq TaskName).'#text' -eq '\DomainConsoleCSharp-BitsControl187'})
         if($starts.Count -ne 2){throw "Expected one read and one resume on the same SYSTEM task; found $($starts.Count) starts"}
-        return @{Message=$message;AwaitGrowth=$false;Action='Packaged WPF';DialogSelections=$selection.Count;OriginalGuid=$Id;OriginalBytes=$Received;SystemTaskStarts=$starts.Count}
+        return @{Message=$message;Action='Packaged WPF';DialogSelections=$selection.Count;OriginalGuid=$Id;OriginalBytes=$Received
+            SystemTaskStarts=$starts.Count;ExpiredSnapshot=$snapshot.Activity.CollectedUtc;OriginalModification=$snapshot.Activity.Downloads[0].ModifiedUtc}
     }catch{
         $failure=@{PackageSha256=$env:APP_SHA256;Failure=$_.Exception.Message;Guid=$Id;OriginalBytes=$Received}
         $collector=Join-Path $env:ProgramData 'DomainConsoleCSharp\Snapshot41'

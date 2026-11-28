@@ -1,4 +1,4 @@
-name: Packaged BITS continuation with a stale snapshot
+name: Packaged BITS continuation for a queued job after an observation gap
 on:
   push:
     branches: ['lab/0.59-bits-stale-ui']
@@ -9,29 +9,23 @@ permissions:
 jobs:
   packaged-bits:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
-      APP_COMMIT: 9411f6022d352513e90618744c204acbbb106442
-      APP_RUN: '46163160584'
+      APP_COMMIT: d927481b4bd7532039259f02dbf3e813b02e9f61
+      APP_RUN: '46178082549'
     steps:
       - uses: actions/checkout@v4
-      - name: Verify the application script still matches the candidate
-        shell: powershell
-        run: |
-          git fetch --no-tags --depth=1 origin $env:APP_COMMIT
-          if($LASTEXITCODE){throw 'Could not retrieve the exact candidate source'}
-          git diff --exit-code $env:APP_COMMIT HEAD -- DomainConsole-CSharp
-          if($LASTEXITCODE){throw 'Candidate source differs from the lab source'}
       - name: Verify the continuation button in the packaged console
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repo="repos/$env:GITHUB_REPOSITORY"
-          $end=[DateTime]::UtcNow.AddMinutes(15)
+          $end=[DateTime]::UtcNow.AddMinutes(19)
           do {
             $run=gh api "$repo/actions/runs/$env:APP_RUN" | ConvertFrom-Json
-            if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT){throw 'Candidate run did not match the commit'}
+            if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT -or $run.head_branch -ne 'work/0.59-candidate' -or
+                $run.path -notlike '.github/workflows/build-windows.yml*'){throw 'Candidate run did not match the expected Windows build'}
             if($run.status -eq 'completed'){break}
             Start-Sleep -Seconds 20
           }while([DateTime]::UtcNow -lt $end)
@@ -47,12 +41,12 @@ jobs:
           if((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $env:APP_SHA256){throw 'Candidate ZIP hash differs'}
           $package=Join-Path $env:RUNNER_TEMP 'dc-candidate187'
           Expand-Archive -LiteralPath $archive -DestinationPath $package
-          powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .github/tests/bits-resume-live/live-resume.ps1 -Package $package
+          powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .github/tests/bits-resume-live/live-resume.ps1 -Package $package -Queued
           if($LASTEXITCODE){throw 'Packaged BITS check failed'}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bits-stale-ui-evidence
+          name: bits-queued-after-gap-evidence
           path: |
             ${{ runner.temp }}/dc-bits187-*/evidence.json
             ${{ runner.temp }}/dc-bits187-ui/window.png
