@@ -12,8 +12,8 @@ jobs:
     timeout-minutes: 115
     env:
       DC_TEST_MANUAL_UI: '1'
-      APP_COMMIT: ac4a741beac62c0b68abe0b42a4b41811ab72a7f
-      APP_RUN: '46139909086'
+      APP_COMMIT: 9411f6022d352513e90618744c204acbbb106442
+      APP_RUN: '46163160584'
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
