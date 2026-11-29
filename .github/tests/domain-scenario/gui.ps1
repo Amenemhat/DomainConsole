@@ -183,14 +183,23 @@ function Application-Window($title,[bool]$prefix=$false){
   $saved[0].NewId=''
   $saved[0].ConfirmedReportUtc=''
   Save-Json 'identity-repairs58.json' $attempts
-  $history=@(Read-Data 'history.json')
+  $history=@((Read-Data 'history.json')|Where-Object {$_ -and $_.Id})
   $oldJob=$history|Where-Object Id -eq $saved[0].JobId|Select-Object -First 1
+  if(!$oldJob){
+   $oldJob=[pscustomobject]@{Id=$saved[0].JobId;Name='Перерегистрация клиента WSUS';OutputChannel='WSUS';Created=$saved[0].StartedUtc;Targets=@()}
+   $history+=@($oldJob)
+  }
   $oldTarget=$oldJob.Targets|Where-Object Host -eq $chosen|Select-Object -First 1
-  if(!$oldTarget.State){throw 'The original job history was not found'}
+  if(!$oldTarget){
+   $oldTarget=[pscustomobject]@{Name='CLONE1';Host=$chosen;Status='Failed'}
+   $oldJob.Targets=@($oldJob.Targets)+@($oldTarget)
+  }
   $oldTarget.Status='Failed'
-  $oldTarget.State.Status='Failed'
-  $oldTarget.State.Error='После сброса ID управляемый поиск не завершён: 0x80240439'
-  $oldTarget.State.Ended=$saved[0].StartedUtc
+  # The fresh server report may already be confirmed while the console has no saved executor status.
+  $oldTarget|Add-Member -Force -NotePropertyName State -NotePropertyValue @{
+   Status='Failed'; Step=1; Started=$saved[0].StartedUtc; Ended=$saved[0].StartedUtc
+   Error='После сброса ID управляемый поиск не завершён: 0x80240439'
+  }
   Save-Json 'history.json' $history
   $oldSurvey=(Read-Data 'identity-survey.json').Started
   $process=Start-Process (Join-Path $dir 'DomainConsole.exe') -WorkingDirectory $dir -ArgumentList '--software-rendering' -PassThru
