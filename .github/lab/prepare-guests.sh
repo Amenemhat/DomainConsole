@@ -10,21 +10,10 @@ sudo test -c /dev/kvm
 # Stock python3-winrm uses ntlm-auth, which needs an NT hash before it can start a session.
 OPENSSL_CONF="$PWD/.github/lab/ntlm-openssl.cnf" /usr/bin/python3 -c 'import hashlib; assert hashlib.new("md4", "password".encode("utf-16-le")).hexdigest()=="8846f7eaee8fb117ad06bdd830b7586c"'
 
-apt_sources=()
-if [[ "${DC_IDENTITY_CLONE_PAIR:-}" == "1" ]]; then
-  cat > "$lab/ubuntu.sources" <<'EOF'
-Types: deb
-URIs: https://archive.ubuntu.com/ubuntu/
-Suites: noble noble-updates noble-security
-Components: main restricted universe multiverse
-Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-EOF
-  apt_sources=(-o "Dir::Etc::sourcelist=$lab/ubuntu.sources" -o Dir::Etc::sourceparts=- -o Acquire::https::Timeout=15 -o Acquire::Retries=2)
-fi
-sudo apt-get "${apt_sources[@]}" update -qq
+sudo apt-get update -qq
 diagnostic_packages=()
 if [[ "${DC_SINGLE_IDENTITY:-}" == "1" ]]; then diagnostic_packages+=(tcpdump tshark); fi
-sudo env DEBIAN_FRONTEND=noninteractive apt-get "${apt_sources[@]}" install -y --no-install-recommends qemu-system-x86 qemu-utils seabios ovmf libguestfs-tools python3-winrm python3-pil libguestfs-perl ntfs-3g genisoimage "${diagnostic_packages[@]}"
+sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils seabios ovmf libguestfs-tools python3-winrm python3-pil libguestfs-perl ntfs-3g genisoimage "${diagnostic_packages[@]}"
 if [[ "${DC_SINGLE_IDENTITY:-}" == "1" ]]; then
   sudo /usr/bin/python3 .github/tests/domain-scenario/single_wsus_wire.py
 fi
