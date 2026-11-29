@@ -8,6 +8,8 @@ import subprocess
 import time
 import uuid
 
+from requests.exceptions import ConnectionError as RequestConnectionError, Timeout as RequestTimeout
+
 console = Path("_app/DomainConsole-CSharp/Console")
 reg = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate"
 policy = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate"
@@ -428,6 +430,10 @@ $rc=[int]$search.Search('IsInstalled=0 and IsHidden=0').ResultCode
             current=after[node]
             try:
                 target=json.loads(ps("DCWSUS", "$port=8530;$ssl=$false;$identityId58="+quote(current["SusClientId"])+";"+verify))
+            except (RequestConnectionError, RequestTimeout) as exc:
+                evidence["checks"]["last_report_transport_failure"]={"client":node,"error":str(exc)[:500]}
+                save()
+                continue
             except RuntimeError:
                 continue
             # An update report must be newer than the repair of this exact device.
