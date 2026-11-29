@@ -6,6 +6,14 @@ $data=Join-Path $dir 'Data'
 $utf8=New-Object Text.UTF8Encoding($false)
 function Save-Json($name,$object){[IO.File]::WriteAllText((Join-Path $data $name),(ConvertTo-Json -Depth 10 -InputObject $object),$utf8)}
 function Read-Data($name){$p=Join-Path $data $name;if(Test-Path $p){try{return Get-Content -Encoding UTF8 -Raw $p|ConvertFrom-Json}catch{}}}
+function Read-History {
+ $p=Join-Path $data 'history.json'
+ if(Test-Path $p){
+  foreach($job in (Get-Content -Encoding UTF8 -Raw $p|ConvertFrom-Json)){
+   if($job.Id){$job}
+  }
+ }
+}
 function Wait-For($condition,$label,$seconds=180){
  $end=[DateTime]::UtcNow.AddSeconds($seconds)
  while([DateTime]::UtcNow -lt $end){$value=& $condition;if($value){return $value};Start-Sleep -Milliseconds 500}
@@ -81,6 +89,14 @@ function Application-Window($title,[bool]$prefix=$false){
   foreach($button in $parent.FindAll($desc,$c)){if($button.Current.IsEnabled -and $button.Current.Name.StartsWith($text)){return $button}}
  }
  function Click($e){$e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()}
+ function Close-Console($window){
+  $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+  if(![DCLabNativeWindows]::CloseMain($process.Id)){throw 'Could not send WM_CLOSE to the packaged main window'}
+  Wait-For {
+   if($process.HasExited){return $true}
+   try{[void][DCLabNativeWindows]::ConfirmExpectedDialog($process.Id,'Закрытие')}catch{if(!$process.HasExited){throw}}
+  } 'packaged console to save and exit' 90|Out-Null
+ }
  function Run-Repair($window,$prefix,$expected){
   $button=Wait-For { Button $window $prefix } $prefix
   $caption=$button.Current.Name
@@ -168,12 +184,7 @@ function Application-Window($title,[bool]$prefix=$false){
  $evidence=@{FirstConsentButton=$firstCaption;ExtensionButton=$extendedCaption;InitialCachedClients=1;InitialSurvey=$limited;FirstDomainSurvey=$discovered;Version=$process.MainModule.FileVersionInfo.ProductVersion;Attempts=(Read-Data 'identity-repairs58.json');Survey=(Read-Data 'identity-survey.json')}
  if($pair){
   # Simulate reopening a data directory from an older version after real, independently verified WSUS reports arrived.
-  $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
-  if(![DCLabNativeWindows]::CloseMain($process.Id)){throw 'Could not send WM_CLOSE to the packaged main window'}
-  Wait-For {
-   if($process.HasExited){return $true}
-   [void][DCLabNativeWindows]::ConfirmExpectedDialog($process.Id,'Закрытие')
-  } 'packaged console to save and exit before restoring old state' 90|Out-Null
+  Close-Console $window
   $attempts=Read-Data 'identity-repairs58.json'
   $saved=@($attempts.PSObject.Properties.Value|Where-Object Host -eq $chosen)
   if($saved.Count -ne 1 -or !$saved[0].NewId){throw 'The completed registration was not saved'}
@@ -183,10 +194,11 @@ function Application-Window($title,[bool]$prefix=$false){
   $saved[0].NewId=''
   $saved[0].ConfirmedReportUtc=''
   Save-Json 'identity-repairs58.json' $attempts
-  $history=@((Read-Data 'history.json')|Where-Object {$_ -and $_.Id})
-  $oldJob=$history|Where-Object Id -eq $saved[0].JobId|Select-Object -First 1
+  $history=@(Read-History)
+  $oldJobId=[string]$saved[0].JobId
+  $oldJob=$history|Where-Object {$_.Id -eq $oldJobId}|Select-Object -First 1
   if(!$oldJob){
-   $oldJob=[pscustomobject]@{Id=$saved[0].JobId;Name='Перерегистрация клиента WSUS';OutputChannel='WSUS';Created=$saved[0].StartedUtc;Targets=@()}
+   $oldJob=[pscustomobject]@{Id=$oldJobId;Name='Перерегистрация клиента WSUS';OutputChannel='WSUS';Created=$saved[0].StartedUtc;Targets=@()}
    $history+=@($oldJob)
   }
   $oldTarget=$oldJob.Targets|Where-Object Host -eq $chosen|Select-Object -First 1
@@ -201,6 +213,11 @@ function Application-Window($title,[bool]$prefix=$false){
    Error='После сброса ID управляемый поиск не завершён: 0x80240439'
   }
   Save-Json 'history.json' $history
+  $before=@(Read-History)
+  $beforeTarget=($before|Where-Object {$_.Id -eq $oldJobId}|Select-Object -First 1).Targets|Where-Object Host -eq $chosen|Select-Object -First 1
+  if($before.Count -ne $history.Count -or $beforeTarget.State.Status -ne 'Failed' -or $beforeTarget.State.Error -notmatch '0x80240439'){
+   throw "The historical fixture did not survive writing history. Expected $($history.Count) jobs, found $($before.Count); state '$($beforeTarget.State.Status)'; error '$($beforeTarget.State.Error)'"
+  }
   $oldSurvey=(Read-Data 'identity-survey.json').Started
   $process=Start-Process (Join-Path $dir 'DomainConsole.exe') -WorkingDirectory $dir -ArgumentList '--software-rendering' -PassThru
   $main=Wait-For {Application-Window 'DomainConsole' $true} 'reopened packaged console'
@@ -218,10 +235,16 @@ function Application-Window($title,[bool]$prefix=$false){
    $badge=Element $main ([Windows.Automation.AutomationElement]::AutomationIdProperty) 'HeaderIdentity58'
    !$badge -or $badge.Current.IsOffscreen
   } 'stale identity indicator to disappear' 30|Out-Null
-  $after=@(Read-Data 'history.json')
-  $afterTarget=($after|Where-Object Id -eq $oldJob.Id|Select-Object -First 1).Targets|Where-Object Host -eq $chosen|Select-Object -First 1
-  if($after.Count -ne $history.Count -or $afterTarget.State.Status -ne 'Failed' -or $afterTarget.State.Error -notmatch '0x80240439'){
-   throw 'Reconciliation repeated a client action or overwrote the historic WUA error'
+  Close-Console $window
+  $after=@(Read-History)
+  $afterTarget=($after|Where-Object {$_.Id -eq $oldJobId}|Select-Object -First 1).Targets|Where-Object Host -eq $chosen|Select-Object -First 1
+  $beforeIds=($before.Id|Sort-Object) -join ','
+  $afterIds=($after.Id|Sort-Object) -join ','
+  if($afterIds -ne $beforeIds){
+   throw "Reconciliation changed history job IDs. Before '$beforeIds'; after '$afterIds'"
+  }
+  if($afterTarget.State.Status -ne 'Failed' -or $afterTarget.State.Error -ne $beforeTarget.State.Error){
+   throw "Reconciliation changed historical job $oldJobId. State '$($afterTarget.State.Status)'; error '$($afterTarget.State.Error)'"
   }
   $evidence.LateRegistration=@{NewId=$registeredId;BadgeCleared=$true;HistoryPreserved=$true;HistoryCount=$after.Count}
  }
