@@ -12,8 +12,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       DC_IDENTITY_CLONE_PAIR: '1'
-      APP_COMMIT: d927481b4bd7532039259f02dbf3e813b02e9f61
-      APP_RUN: '46178082549'
+      APP_COMMIT: 977a9e4f75e5415d3e7ce62826028f8b1cde4d7e
+      APP_RUN: '46232821190'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -71,7 +71,7 @@ jobs:
           cp -r .github/tests/domain-scenario "$lab/scenario-1"
           git rev-parse HEAD:.github/tests/domain-scenario > "$lab/scenario-1.tree"
           mv "$lab/package.json.tmp" "$lab/package.json"
-      - name: Confirm one reset per clone and a fresh WSUS report per new ID
+      - name: Confirm fresh WSUS reports and recovery of a saved registration warning
         run: |
           bash .github/lab/wait-for-guests.sh attempt-1 85
           jq -e '.passed==true' "$RUNNER_TEMP/dc-wsus-lab/attempt-1.json"

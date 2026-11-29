@@ -162,6 +162,52 @@ function Application-Window($title,[bool]$prefix=$false){
  Click (Wait-For {Button $window 'Повторить проверку результата'} 'read-only verification')
  Wait-For {$attempts=Read-Data 'identity-repairs58.json';$attempts -and @($attempts.PSObject.Properties.Value|Where-Object Phase -eq 'Подтверждено').Count -eq $expected} 'confirmed registrations in the product' 400|Out-Null
  $evidence=@{FirstConsentButton=$firstCaption;ExtensionButton=$extendedCaption;InitialCachedClients=1;InitialSurvey=$limited;FirstDomainSurvey=$discovered;Version=$process.MainModule.FileVersionInfo.ProductVersion;Attempts=(Read-Data 'identity-repairs58.json');Survey=(Read-Data 'identity-survey.json')}
+ if($pair){
+  # Simulate reopening a data directory from an older version after real, independently verified WSUS reports arrived.
+  $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+  [void]$process.CloseMainWindow()
+  if(!$process.WaitForExit(20000)){throw 'Packaged console did not save and exit before restoring old state'}
+  $attempts=Read-Data 'identity-repairs58.json'
+  $saved=@($attempts.PSObject.Properties.Value|Where-Object Host -eq $chosen)
+  if($saved.Count -ne 1 -or !$saved[0].NewId){throw 'The completed registration was not saved'}
+  $registeredId=$saved[0].NewId
+  $saved[0].Phase='Перерегистрация завершилась с ошибкой · 0x80240439'
+  $saved[0].DeadlineUtc=[DateTimeOffset]::UtcNow.AddMinutes(-1).ToString('o')
+  $saved[0].NewId=''
+  $saved[0].ConfirmedReportUtc=''
+  Save-Json 'identity-repairs58.json' $attempts
+  $history=@(Read-Data 'history.json')
+  $oldJob=$history|Where-Object Id -eq $saved[0].JobId|Select-Object -First 1
+  $oldTarget=$oldJob.Targets|Where-Object Host -eq $chosen|Select-Object -First 1
+  if(!$oldTarget.State){throw 'The original job history was not found'}
+  $oldTarget.Status=$oldTarget.State.Status='Failed'
+  $oldTarget.State.Error='После сброса ID управляемый поиск не завершён: 0x80240439'
+  $oldTarget.State.Ended=$saved[0].StartedUtc
+  Save-Json 'history.json' $history
+  $oldSurvey=(Read-Data 'identity-survey.json').Started
+  $process=Start-Process (Join-Path $dir 'DomainConsole.exe') -WorkingDirectory $dir -ArgumentList '--software-rendering' -PassThru
+  $main=Wait-For {Application-Window 'DomainConsole' $true} 'reopened packaged console'
+  $entry=Wait-For {Element $main ([Windows.Automation.AutomationElement]::AutomationIdProperty) 'HeaderIdentity58'} 'saved registration warning'
+  Click $entry
+  $window=Wait-For {Application-Window 'Идентичность WSUS · CLONE1'} 'reopened identity window'
+  Wait-For {
+   $s=Read-Data 'identity-survey.json'
+   $r=Read-Data 'identity-repairs58.json'
+   $result=@($r.PSObject.Properties.Value|Where-Object Host -eq $chosen)
+   if($s.Started -ne $oldSurvey -and !$s.VerifyRegistration -and $s.ScopeMessage -eq 'Проход завершён' -and
+      $result.Count -eq 1 -and $result[0].Phase -eq 'Подтверждено' -and $result[0].NewId -eq $registeredId){$true}
+  } 'ordinary identity survey to clear the expired warning' 240|Out-Null
+  Wait-For {
+   $badge=Element $main ([Windows.Automation.AutomationElement]::AutomationIdProperty) 'HeaderIdentity58'
+   !$badge -or $badge.Current.IsOffscreen
+  } 'stale identity indicator to disappear' 30|Out-Null
+  $after=@(Read-Data 'history.json')
+  $afterTarget=($after|Where-Object Id -eq $oldJob.Id|Select-Object -First 1).Targets|Where-Object Host -eq $chosen|Select-Object -First 1
+  if($after.Count -ne $history.Count -or $afterTarget.State.Status -ne 'Failed' -or $afterTarget.State.Error -notmatch '0x80240439'){
+   throw 'Reconciliation repeated a client action or overwrote the historic WUA error'
+  }
+  $evidence.LateRegistration=@{NewId=$registeredId;BadgeCleared=$true;HistoryPreserved=$true;HistoryCount=$after.Count}
+ }
  [IO.File]::WriteAllText("$lab\gui-evidence.json",($evidence|ConvertTo-Json -Depth 10),$utf8)
  }catch{
  $message=($_|Out-String)
