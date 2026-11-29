@@ -32,6 +32,10 @@ public static class DCLabNativeWindows {
         var yes=dialog==IntPtr.Zero?IntPtr.Zero:GetDlgItem(dialog,6);
         return yes!=IntPtr.Zero && PostMessage(dialog,0x111,new IntPtr(6),yes);
     }
+    public static bool CloseMain(int process) {
+        var main=Locate(process,"DomainConsole",true);
+        return main!=IntPtr.Zero && PostMessage(main,0x10,IntPtr.Zero,IntPtr.Zero);
+    }
     public static IntPtr Locate(int process, string title, bool prefix) {
         var match=IntPtr.Zero;
         foreach(ProcessThread thread in Process.GetProcessById(process).Threads) {
@@ -165,8 +169,11 @@ function Application-Window($title,[bool]$prefix=$false){
  if($pair){
   # Simulate reopening a data directory from an older version after real, independently verified WSUS reports arrived.
   $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
-  [void]$process.CloseMainWindow()
-  if(!$process.WaitForExit(20000)){throw 'Packaged console did not save and exit before restoring old state'}
+  if(![DCLabNativeWindows]::CloseMain($process.Id)){throw 'Could not send WM_CLOSE to the packaged main window'}
+  Wait-For {
+   if($process.HasExited){return $true}
+   [void][DCLabNativeWindows]::ConfirmExpectedDialog($process.Id,'Закрытие')
+  } 'packaged console to save and exit before restoring old state' 90|Out-Null
   $attempts=Read-Data 'identity-repairs58.json'
   $saved=@($attempts.PSObject.Properties.Value|Where-Object Host -eq $chosen)
   if($saved.Count -ne 1 -or !$saved[0].NewId){throw 'The completed registration was not saved'}
@@ -180,7 +187,8 @@ function Application-Window($title,[bool]$prefix=$false){
   $oldJob=$history|Where-Object Id -eq $saved[0].JobId|Select-Object -First 1
   $oldTarget=$oldJob.Targets|Where-Object Host -eq $chosen|Select-Object -First 1
   if(!$oldTarget.State){throw 'The original job history was not found'}
-  $oldTarget.Status=$oldTarget.State.Status='Failed'
+  $oldTarget.Status='Failed'
+  $oldTarget.State.Status='Failed'
   $oldTarget.State.Error='После сброса ID управляемый поиск не завершён: 0x80240439'
   $oldTarget.State.Ended=$saved[0].StartedUtc
   Save-Json 'history.json' $history
