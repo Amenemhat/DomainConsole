@@ -39,6 +39,7 @@ public partial class MainWindow {
   if(staleScan.Kind!="Needed")throw new Exception("Old scan overrode fresh server-only count");
   VerifyRecentOrder057();
   AwaitUi39(VerifySurvey057());
+  AwaitUi39(VerifyLateIdentityReport58());
   var group=Enumerable.Range(0,5).Select(i=>new ClientIdentity58{Machine=Guid.NewGuid().ToString(),SusClientId="11111111-2222-3333-4444-555555555555",Server="http://example.invalid",UseWUServer=1,Name="test-"+i,At=now.ToString("o")}).ToList();
   group.Add(group[0]);if(!IdentityPolicy58.Confirmed(group,group[0],now)||IdentityPolicy58.Participants(group,group[0],now).Count!=5)throw new Exception("WSUS identity group or alias");
   var alias=Store.Clone(group[0]);alias.Server="http://alias.invalid";alias.VerifiedSource=group[0].Server;
@@ -110,6 +111,52 @@ public partial class MainWindow {
    foreach(var row in rows){Computers.Remove(row);identities58.Remove(row.Host);clientConnections.Remove(row.Host);liveConnections.Remove(row.Host);}
    manualIdentityScopes.Remove(key);compromisedIds58.Remove(key);
    Store.Write("client-identities58.json",identities58);Store.Write("identity-survey.json",survey);Store.Write("identity-scope-approvals.json",manualIdentityScopes);Store.Write("compromised-ids58.json",compromisedIds58.ToList());Store.Write("client-connections.json",clientConnections);
+  }
+ }
+ async Task VerifyLateIdentityReport58(){
+  var before=survey;var oldSnapshot=serverSnapshot58;var oldHost=WsusHost.Text;var oldPort=WsusPort.Text;var oldSsl=WsusSsl.IsChecked;
+  var now=DateTimeOffset.UtcNow;
+  string ago=now.AddHours(-15).ToString("o"),late=now.AddHours(-3).ToString("o"),early=now.AddHours(-16).ToString("o");
+  const string wsus="reports.survey.invalid";
+  string shared=Guid.NewGuid().ToString(),prefix="http://"+wsus+":8530|"+shared+"|";
+  var rows=Enumerable.Range(0,3).Select(i=>new ComputerRow(new(){Host=$"returning-{i}.survey.invalid"})).ToArray();
+  var readings=rows.Select(r=>new ClientIdentity58{Host=r.Host,Name=r.Host,Machine=Guid.NewGuid().ToString(),SusClientId=Guid.NewGuid().ToString(),
+   Server="http://"+wsus+":8530",UseWUServer=1,At=now.ToString("o")}).ToArray();
+  var failed=new RemoteJob{Targets=new(){new(){Host=rows[0].Host,Status="Failed",State=new(){Status="Failed",Step=1,Ended=ago,Error="0x80240439"}}}};
+  var attempts=readings.Select((r,i)=>new IdentityRepairAttempt58{Key=prefix+r.Machine,Host=r.Host,OldId=shared,
+   JobId=i==2?"":failed.Id,At=ago,StartedUtc=i==2?"":ago,DeadlineUtc=now.AddHours(-14).ToString("o"),Phase="Старая ошибка"}).ToArray();
+  var reads=new List<string>();bool stillOld=true;
+  Task<ClientIdentity58> Client(TargetRecord t,CancellationToken _)=>Task.FromResult(Store.Clone(readings.Single(r=>r.Host==t.Host)));
+  Task<IdentityServerReply58> Server(WsusSettings _,string id,CancellationToken token){
+   reads.Add(id);var r=readings.Single(r=>r.SusClientId==id);
+   return Task.FromResult(new IdentityServerReply58{Id=id,Name=r.Name,Groups=new(){"All Computers"},ReportedUtc=stillOld&&r==readings[1]?early:late});
+  }
+  try{
+   WsusHost.Text=wsus;WsusPort.Text="8530";WsusSsl.IsChecked=false;
+   History.Add(failed);
+   foreach(var row in rows)Computers.Add(row);
+   foreach(var attempt in attempts)identityRepairs58[attempt.Key]=attempt;
+   await RunIdentitySurvey(rows[0],false,readClient:Client,readServer:Server);
+   if(reads.Count!=3||reads.Distinct().Count()!=3||attempts[0].Phase!="Подтверждено"||attempts[2].Phase!="Подтверждено"||
+      !IdentityConflict58(rows[1].Host)||attempts[1].Phase.Contains("ошибкой")||failed.Targets[0].State?.Error!="0x80240439")
+    throw new Exception("A normal identity survey lost a late registration, duplicated a read, or hid an unconfirmed/outdated report");
+   if(IdentityConflict58(rows[0].Host)||IdentityConflict58(rows[2].Host)||attempts[2].StartedUtc!=ago)
+    throw new Exception("Late registration warnings survived or changed the legacy evidence boundary");
+   stillOld=false;reads.Clear();
+   await RunIdentitySurvey(rows[1],false,readClient:Client,readServer:Server,verifyRegistration:true);
+   if(reads.Count!=1||IdentityConflict58(rows[1].Host)||attempts[1].Phase!="Подтверждено")
+    throw new Exception("Explicit verification did not clear a late report without rereading completed registrations");
+   var old=new WsusServerRecord58{Id=shared,Name=rows[0].Host,Summary=new(){LastReportedUtc=early}};
+   serverSnapshot58=new(){Server=OverviewServer+"|http",Records=new(){old,new(){Id=readings[0].SusClientId,Name=rows[0].Host,Summary=new(){LastReportedUtc=late}}}};
+   if(DuplicateRecords58(rows[0].Host))throw new Exception("A historical WSUS row kept the warning after exact verification");
+   old.Summary!.LastReportedUtc=now.ToString("o");
+   if(!DuplicateRecords58(rows[0].Host))throw new Exception("A renewed report on the retired ID was ignored");
+  }finally{
+   History.Remove(failed);serverSnapshot58=oldSnapshot;survey=before;WsusHost.Text=oldHost;WsusPort.Text=oldPort;WsusSsl.IsChecked=oldSsl;
+   foreach(var row in rows){Computers.Remove(row);identities58.Remove(row.Host);clientConnections.Remove(row.Host);liveConnections.Remove(row.Host);}
+   foreach(var attempt in attempts){identityRepairs58.Remove(attempt.Key);manualIdentityScopes.Remove(readings.Single(r=>r.Host==attempt.Host).Key);}
+   Store.Write("identity-repairs58.json",identityRepairs58);Store.Write("client-identities58.json",identities58);
+   Store.Write("identity-survey.json",survey);Store.Write("identity-scope-approvals.json",manualIdentityScopes);Store.Write("client-connections.json",clientConnections);
   }
  }
  void VerifyRecentOrder057(){

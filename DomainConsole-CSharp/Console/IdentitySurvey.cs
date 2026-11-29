@@ -63,12 +63,16 @@ public partial class MainWindow {
  async Task RunIdentitySurvey(ComputerRow selected,bool domain,bool resume=false,Func<TargetRecord,CancellationToken,Task<ClientIdentity58>>? readClient=null,Func<WsusSettings,string,CancellationToken,Task<IdentityServerReply58>>? readServer=null,bool verifyRegistration=false){
   if(surveyRun!=null)return;
   var checkedSources=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+  IdentityServerReply58? selectedReply=null;
+  ClientIdentity58? selectedIdentity=null;
+  var selectedServer=OverviewServer;
+  var selectedSsl=WsusSsl.IsChecked;
   using var stop=new CancellationTokenSource();surveyRun=stop;
   using var lane=PollingControl43.Manual56("identity");
   try{
    if(!resume||!survey.Owner.Equals(selected.Host,StringComparison.OrdinalIgnoreCase)||survey.Domain!=domain)
     survey=new(){Owner=selected.Host,Started=DateTimeOffset.UtcNow,Domain=domain,Hosts=IdentityCandidates(selected,domain).ToList()};
-   if(verifyRegistration){
+   if(verifyRegistration&&!resume){
     survey.VerifyRegistration=true;survey.Hosts=RepairGroupFor(selected.Host).Select(a=>a.Host).Prepend(selected.Host).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
    }
    Store.Write("identity-survey.json",survey);refreshSurvey?.Invoke();
@@ -89,10 +93,11 @@ public partial class MainWindow {
      if(!CurrentEndpoint(target)||!CurrentIdentity(target))throw new InvalidOperationException("Цель изменилась во время проверки источника WSUS");
      ConnectionSucceeded(host,began,true);
      ObserveIdentity58(host,result,false);
-     if(survey.VerifyRegistration&&result.Error.Length==0)await VerifyIdentityRegistration58(host,true,stop.Token);
      if(!survey.VerifyRegistration&&host.Equals(selected.Host,StringComparison.OrdinalIgnoreCase)&&IdentityPolicy58.Usable(result)){
       try{
+       selectedServer=OverviewServer;selectedSsl=WsusSsl.IsChecked;
        var settings=ReadWsus();var server=readServer==null?await remote.FindIdentityRecords(settings,result.SusClientId,result.Name,stop.Token):await readServer(settings,result.SusClientId,stop.Token);stop.Token.ThrowIfCancellationRequested();
+       selectedReply=server;selectedIdentity=result;
        survey.ServerName=server.Name;survey.ServerNames=server.Names;survey.ServerResult=server.Id.Length>0?"WSUS · "+server.Name+" · отчёт "+Display36.Date(server.ReportedUtc):"Запись по ID не подтверждена";if(server.LookupError.Length>0)survey.ServerResult+=" · "+ConnectionBrief31(server.LookupError);
       }catch(Exception ex) when(!stop.IsCancellationRequested){survey.ServerResult="Серверный ID не проверен · "+ConnectionBrief31(ex.Message);}
      }
@@ -102,8 +107,23 @@ public partial class MainWindow {
     if(i==0&&!domain&&!survey.VerifyRegistration)foreach(var peer in IdentityCandidates(selected,false).ToList())if(!survey.Hosts.Contains(peer,StringComparer.OrdinalIgnoreCase))survey.Hosts.Add(peer);
     Store.Write("identity-survey.json",survey);refreshSurvey?.Invoke();
    }
+   // Compare the new IDs only after the participant reads, so a peer's older cached ID cannot decide the result.
+   var repairHosts=identityRepairs58.Values.Where(a=>a.Phase!="Подтверждено").Select(a=>a.Host).ToHashSet(StringComparer.OrdinalIgnoreCase);
+   foreach(var host in survey.Hosts.Where(repairHosts.Contains)){
+    stop.Token.ThrowIfCancellationRequested();
+    if(!identities58.TryGetValue(host,out var known)||!survey.Results.TryGetValue(host,out var result)||
+       !result.StartsWith(known.Name+" · "+known.SusClientId+" · ",StringComparison.OrdinalIgnoreCase))continue;
+    var reply=ReferenceEquals(known,selectedIdentity)&&selectedServer==OverviewServer&&selectedSsl==WsusSsl.IsChecked?selectedReply:null;
+    survey.ScopeMessage="Сверяем запись и отчёт WSUS · "+host;refreshSurvey?.Invoke();
+    await VerifyIdentityRegistration58(host,true,stop.Token,readServer,reply);
+   }
   }catch(OperationCanceledException) when(stop.IsCancellationRequested){}
-  finally{survey.Updated=DateTimeOffset.UtcNow;survey.ScopeMessage=stop.IsCancellationRequested?"Поиск приостановлен":"Проход завершён";surveyRun=null;Store.Write("identity-survey.json",survey);refreshSurvey?.Invoke();}
+  finally{
+   survey.Updated=DateTimeOffset.UtcNow;survey.ScopeMessage=stop.IsCancellationRequested?"Поиск приостановлен":"Проход завершён";
+   surveyRun=null;Store.Write("identity-survey.json",survey);
+   RefreshOutcomes();if(ComputerGrid.SelectedItem is ComputerRow active)RefreshIdentity58(active.Host);
+   refreshSurvey?.Invoke();
+  }
  }
  internal static async Task<ClientIdentity58> ReadIdentityWithRetry(TargetRecord target,Func<TargetRecord,CancellationToken,Task<ClientIdentity58>> read,CancellationToken token){
   try{return await read(target,token);}

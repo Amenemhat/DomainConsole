@@ -92,5 +92,21 @@ $records=@(foreach($t in $known){
 public partial class MainWindow {
  WsusServerSnapshot58 serverSnapshot58=Store.Read("wsus-server-snapshot58.json",new WsusServerSnapshot58());
  bool SnapshotMatches58=>serverSnapshot58.Server.Equals(OverviewServer+(WsusSsl.IsChecked==true?"|https":"|http"),StringComparison.OrdinalIgnoreCase);
- bool DuplicateRecords58(string host)=>SnapshotMatches58&&serverSnapshot58.Find(ConnectionStore.WsusName(host)).Count>1;
+ bool DuplicateRecords58(string host){
+  if(!SnapshotMatches58)return false;
+  var records=serverSnapshot58.Find(ConnectionStore.WsusName(host));
+  if(records.Count<2)return false;
+  if(!identities58.TryGetValue(host,out var identity)||!SameServer(identity.Source,ReadWsus()))return true;
+  var current=records.FirstOrDefault(r=>r.Id.Equals(identity.SusClientId,StringComparison.OrdinalIgnoreCase)&&
+   r.Name.TrimEnd('.').Equals(identity.Name.TrimEnd('.'),StringComparison.OrdinalIgnoreCase));
+  if(current==null||!DateTimeOffset.TryParse(current.Summary?.LastReportedUtc,out var currentReport))return true;
+  var confirmed=identityRepairs58.Values.Where(a=>a.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&
+   a.Phase=="Подтверждено"&&a.NewId.Equals(current.Id,StringComparison.OrdinalIgnoreCase)&&MatchesRepairScope58(a,identity)).ToList();
+  bool Retired(WsusServerRecord58 record)=>record.Name.TrimEnd('.').Equals(current.Name.TrimEnd('.'),StringComparison.OrdinalIgnoreCase)&&
+   DateTimeOffset.TryParse(record.Summary?.LastReportedUtc,out var last)&&confirmed.Any(a=>
+    a.OldId.Equals(record.Id,StringComparison.OrdinalIgnoreCase)&&
+    DateTimeOffset.TryParse(a.ConfirmedReportUtc.Length>0?a.ConfirmedReportUtc:a.At,out var confirmedReport)&&
+    last<confirmedReport&&last<currentReport);
+  return records.Count(r=>!Retired(r))>1;
+ }
 }

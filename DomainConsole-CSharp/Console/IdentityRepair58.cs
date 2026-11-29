@@ -12,6 +12,7 @@ public sealed class IdentityRepairAttempt58 {
  public bool Manual {get;set;}
  public string LastClientReadUtc {get;set;}="";
  public string LastCheckUtc {get;set;}="";
+ public string ConfirmedReportUtc {get;set;}="";
  public List<string> Groups {get;set;}=new();
  public string GroupNote {get;set;}="";
  public string Phase {get;set;}="Ожидается проверка";
