@@ -10,8 +10,9 @@ public partial class MainWindow {
  bool ObservationExpired51(ComputerRow row)=>ObservationExpired51(History.FirstOrDefault(j=>j.Id==row.JobId)?.Created??row.Target.State?.Started??"",DateTimeOffset.UtcNow);
  void RefreshObservation51(ComputerRow selected){
   var operation=OperationRow38(selected);bool active=IsCurrentExecution(operation.Target.Status);
-  StopObservation51.Visibility=active&&(LostObservation51(selected.Host)||ObservationStopped51(operation))?Visibility.Visible:Visibility.Collapsed;
-  StopObservation51.Content=ObservationStopped51(operation)||ObservationExpired51(operation)?"Проверить результат":"Завершить ожидание";
+  bool stopped=active&&(ObservationStopped51(operation)||ObservationExpired51(operation));
+  StopObservation51.Visibility=active&&(LostObservation51(selected.Host)||stopped)?Visibility.Visible:Visibility.Collapsed;
+  StopObservation51.Content=stopped?"Проверить результат":"Завершить ожидание";
   StopObservation51.ToolTip="Меняется только наблюдение в консоли. Клиентская операция не останавливается; защита от второго установщика сохраняется.";
  }
  async void StopObservation51_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{

@@ -26,6 +26,13 @@ namespace DomainConsole.Shared {
   public int Revision {get;set;}
   public string Url {get;set;}="";
   public string ObservedUtc {get;set;}="";
+  public string State {get;set;}="";
+  public long Bytes {get;set;}
+  public long Total {get;set;}
+  public string LocalName {get;set;}="";
+  public string ModifiedUtc {get;set;}="";
+  public bool SystemOwned {get;set;}
+  public string PolicySource {get;set;}="";
  }
  public class RemoteState {
   public ManagedBitsTransfer ManagedBits187 {get;set;}public bool? ManagedSource54 {get;set;}public string UpdateSource54 {get;set;}="";public string ReportRequestedUtc54 {get;set;}="";public bool Deferred52 {get;set;}public string ServiceRecoveryError47 {get;set;}="";public List<InstalledUpdate45> InstalledUpdates45 {get;set;}=new List<InstalledUpdate45>();public int UpdateTotal38 {get;set;}public int UpdateIndex38 {get;set;}public int InstalledCount38 {get;set;}public int ExecutorPid37 {get;set;}public string ExecutorStarted37 {get;set;}="";public bool HasUpdateSteps {get;set;}public int SchemaVersion {get;set;}public bool UpdateOperationStarted {get;set;}public bool ReportRequested {get;set;}public string AutoRebootDueUtc {get;set;}="";

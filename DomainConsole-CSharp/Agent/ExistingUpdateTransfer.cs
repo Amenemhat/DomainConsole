@@ -13,6 +13,10 @@ namespace DomainConsole.Agent {
   public long Bytes { get; set; }
   public long Total { get; set; }
   public int Files { get; set; }
+  public string State { get; set; }
+  public string LocalName { get; set; }
+  public string ModifiedUtc { get; set; }
+  public bool SystemOwned { get; set; }
  }
 
  internal static partial class Program {
@@ -21,14 +25,20 @@ namespace DomainConsole.Agent {
 Import-Module BitsTransfer -ErrorAction Stop
 $jobs = @(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {
     $_.DisplayName -eq 'WU Client Download' -and
-    $_.JobState -in @('Queued','Connecting','Transferring','TransientError','Transferred')
+    $_.JobState -in @('Queued','Connecting','Transferring','TransientError','Transferred','Suspended','Error')
 } | ForEach-Object {
     $files = @($_.FileList)
     $total = if ([decimal]$_.BytesTotal -le [long]::MaxValue) { [long]$_.BytesTotal } else { 0 }
+    $owned = $false
+    try { $owned = ([Security.Principal.NTAccount]::new([string]$_.OwnerAccount).Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-18') } catch {}
     @{ Id = [string]$_.JobId; Urls = @($files | ForEach-Object { [string]$_.RemoteName })
-       Bytes = [long]$_.BytesTransferred; Total = $total; Files = $files.Count }
+       Bytes = [long]$_.BytesTransferred; Total = $total; Files = $files.Count
+       State = [string]$_.JobState; LocalName = [string]($files | Select-Object -First 1).LocalName
+       ModifiedUtc = $_.ModificationTime.ToUniversalTime().ToString('o'); SystemOwned = $owned }
 })
-ConvertTo-Json -InputObject $jobs -Depth 4 -Compress
+$snapshot = ConvertTo-Json -InputObject $jobs -Depth 4 -Compress
+[IO.File]::WriteAllText($dcBitsSnapshot, $snapshot, [Text.Encoding]::UTF8)
+$snapshot
 ";
 
   sealed class UpdateObservationTimeout : TimeoutException {
@@ -37,10 +47,15 @@ ConvertTo-Json -InputObject $jobs -Depth 4 -Compress
 
   static ExistingUpdateTransfer[] ReadUpdateTransfers(string prefix) {
    if (fixtureCom54 != null)
-    return fixtureTransfers54?.Invoke() ?? Array.Empty<ExistingUpdateTransfer>();
+    return fixtureTransfers54 == null ? Array.Empty<ExistingUpdateTransfer>() : fixtureTransfers54();
    var probe = prefix + "-bits-observation";
-   if (PowerShell(InspectUpdateTransfers, probe, 12000) != 0) return null;
-   try { return Json.Deserialize<ExistingUpdateTransfer[]>(File.ReadAllText(FilePath(probe + ".out"))); }
+   var snapshot = FilePath(probe + ".json");
+   try {
+    File.Delete(snapshot);
+    var code = "$dcBitsSnapshot='" + snapshot.Replace("'", "''") + "';\n" + InspectUpdateTransfers;
+    if (PowerShell(code, probe, 12000) != 0) return null;
+    return Json.Deserialize<ExistingUpdateTransfer[]>(File.ReadAllText(snapshot));
+   }
    catch (Exception ex) { Log("Не удалось прочитать снимок BITS: " + ex.Message); return null; }
   }
 
@@ -92,9 +107,9 @@ ConvertTo-Json -InputObject $jobs -Depth 4 -Compress
   }
 
   static object ObserveExistingUpdate(dynamic session, object candidate, int source, string prefix,
-      Stopwatch wait, bool installerWasBusy, bool inspectDownloads) {
+      Stopwatch wait, bool installerWasBusy, bool inspectDownloads, string wsusSource) {
    try {
-    return ObserveExistingUpdateCore(session, candidate, source, prefix, wait, installerWasBusy, inspectDownloads);
+    return ObserveExistingUpdateCore(session, candidate, source, prefix, wait, installerWasBusy, inspectDownloads, wsusSource);
    } finally {
     if (State.ManagedBits187 != null) {
      State.ManagedBits187 = null;
@@ -104,12 +119,14 @@ ConvertTo-Json -InputObject $jobs -Depth 4 -Compress
   }
 
   static object ObserveExistingUpdateCore(dynamic session, object candidate, int source, string prefix,
-      Stopwatch wait, bool installerWasBusy, bool inspectDownloads) {
+      Stopwatch wait, bool installerWasBusy, bool inspectDownloads, string wsusSource) {
    dynamic update = candidate;
    string title = (string)update.Title;
    Guid id = Guid.Parse((string)update.Identity.UpdateID);
    int revision = (int)update.Identity.RevisionNumber;
-   var limit = TimeSpan.FromMinutes(Math.Max(1, Math.Min(120, Job.SearchTimeoutMinutes37)));
+   var readinessBudget = TimeSpan.FromMinutes(Math.Max(1, Math.Min(120, Job.SearchTimeoutMinutes37)));
+   var limit = wait.Elapsed + readinessBudget;
+   var maximumTransferWait = TimeSpan.FromHours(12);
    var urls = new HashSet<string>(StringComparer.Ordinal);
    if (inspectDownloads && !(bool)update.IsDownloaded) AddDownloadUrls(update, urls, 0);
    ExistingUpdateTransfer previous = null;
@@ -118,23 +135,30 @@ ConvertTo-Json -InputObject $jobs -Depth 4 -Compress
    bool sawBackgroundTransfer = false;
    int emptyTransferReads = 0;
    while (!Cancelled()) {
-    if (wait.Elapsed >= limit) throw new UpdateObservationTimeout("Истекло время ожидания Windows Update. Результат не подтверждён; проверьте обновления повторно.");
     dynamic installer = session.CreateUpdateInstaller();
     string stage = "Ожидание установщика Windows Update";
     bool busy = (bool)installer.IsBusy;
-    if (!busy && refresh) {
-     update = RefreshObservedUpdate(session, source, id, revision, wait, limit);
-     if (Cancelled()) return null;
-     if ((bool)update.IsInstalled || (bool)update.IsDownloaded) return update;
-    }
     if (busy) emptyTransferReads = 0;
-    if (!busy && !inspectDownloads) return update;
     ExistingUpdateTransfer match = null;
+    bool staleTransfer = false;
     if (!busy) {
-     if ((bool)update.IsDownloaded) return update;
-     var transfers = ReadUpdateTransfers(prefix);
+     var transfers = inspectDownloads && !(bool)update.IsDownloaded ? ReadUpdateTransfers(prefix) : Array.Empty<ExistingUpdateTransfer>();
      if (Cancelled()) return null;
      var matches = transfers?.Where(t => HasObservedUrl(t, urls)).Take(2).ToArray();
+     bool downloading = matches?.Length > 0 && matches.Any(t => t.State != "Transferred" && (t.Total <= 0 || t.Bytes < t.Total));
+     staleTransfer = transfers == null && previous != null;
+     if (downloading && matches.Length == 1 && (previous?.Id != matches[0].Id || matches[0].Bytes > previous.Bytes)) {
+      var continued = wait.Elapsed + (readinessBudget < TimeSpan.FromMinutes(25) ? TimeSpan.FromMinutes(25) : readinessBudget);
+      limit = continued < maximumTransferWait ? continued : maximumTransferWait;
+     }
+     if (wait.Elapsed >= limit) throw new UpdateObservationTimeout(downloading || staleTransfer
+      ? "Ожидание передачи BITS завершено. Проверьте последнее состояние и ошибки выбранной загрузки в фоновой активности."
+      : "Истекло время ожидания Windows Update. Результат не подтверждён; проверьте обновления повторно.");
+     if (refresh && transfers != null && !downloading) {
+      update = RefreshObservedUpdate(session, source, id, revision, wait, limit);
+      if (Cancelled()) return null;
+     }
+     if ((bool)update.IsInstalled || (bool)update.IsDownloaded || !inspectDownloads) return update;
      if (transfers != null && transfers.Length == 0) {
       // Allow the just-finished BITS job to commit its payload to WUA before making a new request.
       // The next sample refreshes the exact update first; an unreadable snapshot is never an empty queue.
@@ -147,38 +171,60 @@ ConvertTo-Json -InputObject $jobs -Depth 4 -Compress
       emptyTransferReads = 0;
       sawBackgroundTransfer |= transfers != null;
      }
-     if (matches != null && matches.Length == 1) {
-      stage = "Скачивает Windows Update · " + title;
+     if (staleTransfer) {
+      stage = "Скачивание Windows Update · уточняем прогресс · " + title;
+     } else if (matches != null && matches.Length == 1) {
+      stage = !downloading ? "BITS завершил передачу · проверяем готовность пакета · " + title
+       : matches[0].State == "Transferring" ? "Скачивает Windows Update · " + title
+       : "Скачивание Windows Update · " + TransferStateLabel(matches[0].State) + " · " + title;
       if (matches[0].Files == 1) match = matches[0];
      } else {
-      stage = transfers == null || transfers.Length == 0
-       ? "Ожидание готовности обновления Windows Update"
-       : "Ожидание загрузок Windows Update";
+      stage = transfers == null ? "Не удалось обновить снимок BITS · " + title : transfers.Length == 0
+       ? "Проверяем готовность пакета Windows Update · " + title : "Ожидание других загрузок Windows Update";
      }
     }
+    if (busy && wait.Elapsed >= limit)
+     throw new UpdateObservationTimeout("Истекло время ожидания занятого установщика Windows Update. Результат установки не подтверждён.");
     if (State.Stage != stage) Stage(stage);
     var now = DateTime.UtcNow;
-    State.ManagedBits187 = State.ManagedSource54 == true && match != null && match.Urls?.Length == 1
+    if (!staleTransfer) State.ManagedBits187 = State.ManagedSource54 == true && match != null && match.Urls?.Length == 1
      ? new ManagedBitsTransfer { Id = match.Id, UpdateId = id.ToString("D"), Revision = revision,
-       Url = match.Urls[0], ObservedUtc = now.ToString("o") }
+       Url = match.Urls[0], ObservedUtc = now.ToString("o"), State = match.State, Bytes = match.Bytes, Total = match.Total,
+       LocalName = match.LocalName, ModifiedUtc = match.ModifiedUtc, SystemOwned = match.SystemOwned, PolicySource = wsusSource }
      : null;
     if (match != null && match.Total > 0 && match.Bytes >= 0 && match.Bytes <= match.Total) {
+     State.Progress = (int)Math.Min(100.0, match.Bytes * 100.0 / match.Total);
      string speed = previous?.Id == match.Id && match.Bytes >= previous.Bytes
       ? " · " + ((match.Bytes - previous.Bytes) / Math.Max(1, (now - sample).TotalSeconds) / 1024).ToString("F1") + " КиБ/с"
       : "";
      State.ActivityMessage = string.Format("BITS · файл: {0:F1} / {1:F1} МиБ ({2:F1} %){3} · снимок {4:HH:mm}", match.Bytes / 1048576.0, match.Total / 1048576.0, match.Bytes * 100.0 / match.Total, speed, now.ToLocalTime());
+    } else if (staleTransfer) {
+     State.Progress = previous.Total>0 && previous.Bytes>=0 && previous.Bytes<=previous.Total
+      ? (int?)(previous.Bytes * 100.0 / previous.Total) : null;
+     State.ActivityMessage = string.Format("Последний подтверждённый замер BITS · {0:F1} МиБ · {1:HH:mm}. Чтение снимка повторится.", previous.Bytes / 1048576.0, sample.ToLocalTime());
     } else {
+     State.Progress = null;
      State.ActivityMessage = busy ? "Windows не предоставила сведения о пакете и проценте текущей установки."
       : "Прогресс этого пакета не подтверждён. Проверяется готовность обновления в Windows Update.";
     }
-    previous = match;
-    sample = now;
+    if (!staleTransfer) { previous = match; sample = now; }
     refresh = true;
     Save();
     var next = wait.Elapsed + (fixtureCom54 == null ? TimeSpan.FromMinutes(1) : TimeSpan.Zero);
-    while (wait.Elapsed < next && wait.Elapsed < limit && !Cancelled()) Thread.Sleep(500);
+    while (wait.Elapsed < next && !Cancelled()) Thread.Sleep(500);
    }
    return null;
+  }
+
+  static string TransferStateLabel(string state) {
+   switch (state) {
+    case "Queued": return "BITS в очереди";
+    case "Connecting": return "BITS подключается";
+    case "Suspended": return "BITS приостановлен";
+    case "TransientError": return "BITS ожидает повтора после ошибки";
+    case "Error": return "ошибка BITS";
+    default: return "ожидаем следующий замер BITS";
+   }
   }
  }
 }

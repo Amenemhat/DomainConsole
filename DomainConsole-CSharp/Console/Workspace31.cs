@@ -77,7 +77,7 @@ public partial class MainWindow {
    var active=RelevantActive61(HostJobs39(row.Host));
    if(active.Target==null||!CurrentIdentity(active.Target)||!CurrentEndpoint(active.Target))return false;
    var observed=new ComputerRow(active.Target,active.Job.Id);
-   return !ObservationStopped51(observed)&&!ObservationExpired51(observed)&&TransferObservedAtLoss(link,active.Target.State,active.Target.OutputReceivedUtc58);
+   return TransferStage(active.Target.State)&&!ObservationStopped51(observed)&&!ObservationExpired51(observed)&&TransferObservedAtLoss(link,active.Target.State,active.Target.OutputReceivedUtc58);
   }
   var fast=Computers.Where(r=>!r.Target.AdDisabled&&!ConnectionStore.Disconnected54(r.Host)&&Eligible(r)).OrderBy(r=>clientConnections[r.Host].LastAttempt).Take(2).ToList();
   foreach(var row in fast){

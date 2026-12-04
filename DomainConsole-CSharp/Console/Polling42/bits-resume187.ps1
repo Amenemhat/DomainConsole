@@ -1,9 +1,10 @@
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $request=@@REQUEST@@ | ConvertFrom-Json -ErrorAction Stop
+$attemptNumber=0
 
 function Reply([string]$message,[bool]$awaitGrowth=$false) {
-    @{Message=$message;AwaitGrowth=$awaitGrowth;CollectedUtc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
+    @{Message=$message;AwaitGrowth=$awaitGrowth;Attempt=$attemptNumber;CollectedUtc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
 }
 
 function Owns-BitsJob($job) {
@@ -111,10 +112,12 @@ try {
         return
     }
     $modified=$job.ModificationTime.ToUniversalTime()
-    if ($job.JobState -ne $request.State -or $job.JobState -notin 'Suspended','Queued' -or
-        [decimal]$job.BytesTransferred -ne [decimal]$request.Received -or [decimal]$job.BytesTotal -ne [decimal]$request.Total -or
+    $reconnect=(!$request.Automatic -and $request.State -eq 'Transferring' -and $job.JobState -eq 'Transferring')
+    if ($job.JobState -ne $request.State -or (!$reconnect -and $job.JobState -notin 'Suspended','Queued') -or
+        [decimal]$job.BytesTransferred -lt [decimal]$request.Received -or [decimal]$job.BytesTotal -ne [decimal]$request.Total -or
         [decimal]$job.BytesTransferred -ge [decimal]$job.BytesTotal -or
-        $modified -ne ([datetime]$request.ModifiedUtc).ToUniversalTime()) {
+        (!$reconnect -and ([decimal]$job.BytesTransferred -ne [decimal]$request.Received -or
+        $modified -ne ([datetime]$request.ModifiedUtc).ToUniversalTime()))) {
         Reply 'Пропущено · состояние, байты или время изменения передачи изменились. Обновите снимок.'
         return
     }
@@ -145,19 +148,38 @@ try {
             throw 'Каталог попыток BITS является ссылкой.'
         }
         $marker=Join-Path $controls ($id.ToString('N')+'.attempt')
-        if (Test-Path -LiteralPath $marker) { Reply 'Автоматическая попытка для этого GUID уже была отмечена.'; return }
+        $limitMarker=Join-Path $controls ($id.ToString('N')+'.retry')
+        if (Test-Path -LiteralPath $limitMarker) { Reply 'Две автоматические попытки исчерпаны. Доступны диагностика и ручное восстановление BITS.'; return }
+        if (Test-Path -LiteralPath $marker) {
+            if ((Get-Item -LiteralPath $marker -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                Reply 'Пропущено · отметка предыдущей попытки BITS является ссылкой.'; return
+            }
+            [long]$firstBytes=0
+            if (![long]::TryParse([IO.File]::ReadAllText($marker),[ref]$firstBytes) -or $firstBytes -lt 0 -or
+                [decimal]$job.BytesTransferred -le $firstBytes) {
+                Reply 'Автоматическая попытка уже была. Рост после неё не подтверждён. Доступны диагностика и ручное восстановление BITS.'; return
+            }
+            $marker=$limitMarker
+            $attemptNumber=2
+        } else { $attemptNumber=1 }
         $handle=[IO.File]::Open($marker,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-        $handle.Dispose()
+        try {
+            $bytes=[Text.Encoding]::ASCII.GetBytes(([long]$job.BytesTransferred).ToString([Globalization.CultureInfo]::InvariantCulture))
+            $handle.Write($bytes,0,$bytes.Length)
+            $handle.Flush($true)
+        } finally { $handle.Dispose() }
         $active=@($transfers | ForEach-Object { $_.JobId.ToString('N') })
-        Get-ChildItem -LiteralPath $controls -File -Filter '*.attempt' | Where-Object {
+        Get-ChildItem -LiteralPath $controls -File | Where-Object {
+            $_.Extension -in '.attempt','.retry' -and
             $_.BaseName -match '^[0-9a-f]{32}$' -and $_.BaseName -notin $active -and
             $_.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddDays(-30) -and !($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
         } | Select-Object -First 16 | Remove-Item -ErrorAction SilentlyContinue
     }
 
+    $before=[decimal]$job.BytesTransferred
     $changedAt=[DateTime]::UtcNow
     try {
-        if ($job.JobState -eq 'Queued') { Suspend-BitsTransfer -BitsJob $job -Confirm:$false -ErrorAction Stop | Out-Null }
+        if ($job.JobState -in 'Queued','Transferring') { Suspend-BitsTransfer -BitsJob $job -Confirm:$false -ErrorAction Stop | Out-Null }
         Resume-BitsTransfer -BitsJob $job -Asynchronous -Confirm:$false -ErrorAction Stop | Out-Null
     } catch {
         Reply ('BITS не подтвердил запрос продолжения · '+$_.Exception.Message)
@@ -168,8 +190,8 @@ try {
     catch { Reply ('Запрос принят. Повторное чтение BITS не удалось · '+$_.Exception.Message) $true; return }
     if ($after.Count -eq 0) {
         Reply ('Запрос принят. Задание больше не видно в BITS. '+(Report-LocalWindowsUpdate $changedAt))
-    } elseif ($after.Count -eq 1 -and (Same-Transfer $after[0]) -and [decimal]$after[0].BytesTransferred -gt [decimal]$request.Received) {
-        Reply ('Передача продолжилась · получено '+([decimal]$after[0].BytesTransferred-[decimal]$request.Received)+' новых байт.')
+    } elseif ($after.Count -eq 1 -and (Same-Transfer $after[0]) -and [decimal]$after[0].BytesTransferred -gt $before) {
+        Reply ('Передача продолжилась · получено '+([decimal]$after[0].BytesTransferred-$before)+' новых байт.')
     } elseif ($after.Count -eq 1 -and (Same-Transfer $after[0])) {
         Reply ('Запрос принят. Рост байтов пока не подтверждён · BITS '+$after[0].JobState+'.') $true
     } else { Reply 'Запрос принят. Текущее состояние выбранной передачи не подтверждено.' }

@@ -17,14 +17,19 @@ public partial class MainWindow {
   if(!active&&rebootSnapshots.TryGetValue(row.Host,out var observed37)&&DateTimeOffset.TryParse(observed37.CollectedUtc,out var observedAt40)&&DateTimeOffset.UtcNow-observedAt40<TimeSpan.FromMinutes(5)&&observed37.ControlRead37&&observed37.ExternalJobs37.Any(x=>x.Ended.Length==0)){var external=observed37.ExternalJobs37.LastOrDefault(x=>x.Ended.Length==0);CurrentStage.Text="Наблюдение · "+ControlText37(row.Host)+(external!=null?"\n"+external.Stage+(external.Progress.HasValue?" · "+external.Progress+"%":"")+"\nСнимок: "+Display36.Date(external.Updated,true):"\n"+observed37.Control37?.Operation);}
   bool reboot35=!active&&RebootReason(selected).Length>0;
   if(reboot35)CurrentStage.Text="Нужна перезагрузка"+(row.Target.Status is "Failed" or "CompletedWithErrors"?" · неудачная попытка сохранена в журнале":"");
-  bool failed=row.Target.Status is "Failed" or "CompletedWithErrors" or "InterventionRequired";CurrentStage.Foreground=reboot35?Theme.Tone("Reboot"):failed?Theme.Tone("Error"):active?Theme.Tone("Info"):Theme.Brush("TextPrimary");CurrentStage.ToolTip=state?.Stage.Length>0?state.Stage+"\n"+CurrentStage.Text:CurrentStage.Text;
+  var readiness=state==null?null:ResultPresentation36.IdentityReadiness(state.Error);
+  if(readiness!=null&&!reboot35)CurrentStage.Text=readiness;
+  bool failed=readiness==null&&(row.Target.Status is "Failed" or "CompletedWithErrors" or "InterventionRequired");CurrentStage.Foreground=reboot35?Theme.Tone("Reboot"):readiness!=null?Theme.Tone("Warning"):failed?Theme.Tone("Error"):active?Theme.Tone("Info"):Theme.Brush("TextPrimary");CurrentStage.ToolTip=state?.Stage.Length>0?state.Stage+"\n"+CurrentStage.Text:CurrentStage.Text;
 
   if(RebootReason(selected).Length>0)RecommendationButton.Visibility=Visibility.Collapsed;
   bool progress47=active&&!LostObservation51(row.Host)&&!ObservationStopped51(row)&&(state?.Progress!=null||state?.Stage.StartsWith("Установка",StringComparison.Ordinal)==true||state?.Stage.StartsWith("Скачивание",StringComparison.Ordinal)==true||state?.Stage.Contains("поиск обновлений",StringComparison.OrdinalIgnoreCase)==true);
   CurrentProgress.Visibility=progress47?Visibility.Visible:Visibility.Collapsed;CurrentProgress.IsIndeterminate=progress47&&fresh&&state?.Progress==null;CurrentProgress.Value=state?.Progress??0;CurrentProgress.ToolTip="Ход выполнения задания";WsusProgress.IsIndeterminate=CurrentProgress.IsIndeterminate;WsusStage.Text=CurrentStage.Text;
   RecommendationButton.Visibility=Visibility.Collapsed;RecommendationButton.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty,"ButtonSurface");RecommendationButton.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty,"WarningText");RecommendationButton.ToolTip=state?.Recommendation;
   DiagnosticStage.Text=state==null?"":"Диагностика: "+DiagnosticLabel(state);DiagnosticStage.Visibility=state!=null&&(state.DiagnosticStatus is "Pending" or "Running" or "LegacyRunning")?Visibility.Visible:Visibility.Collapsed;
-  BackgroundGroup.Visibility=Visibility.Collapsed;BackgroundProgress.Visibility=Visibility.Collapsed;DownloadPriorityButton.Visibility=Visibility.Collapsed;ContinueBits187.Visibility=Visibility.Collapsed;
+  BackgroundGroup.Visibility=Visibility.Visible;BackgroundProgress.Visibility=Visibility.Collapsed;DownloadPriorityButton.Visibility=Visibility.Collapsed;
+  bool bitsAvailable=!selected.Target.AdDisabled&&!bitsPending187.Contains(row.Host);
+  ContinueBits187.IsEnabled=bitsAvailable;RestartBits187.IsEnabled=bitsAvailable;BitsDiagnostics187.IsEnabled=!selected.Target.AdDisabled;
+  BackgroundRelation.Text="Состояние загрузок можно проверить в управлении BITS.";
   var downloadReceipt=bitsReceipts187.GetValueOrDefault(row.Host);
   if(downloadReceipt?.Endpoint!=Identity40.EndpointKey(ConnectionStore.Capture(selected.Target)))downloadReceipt=null;
   backgroundUpdates.TryGetValue(row.Host,out var live);
@@ -36,13 +41,11 @@ public partial class MainWindow {
    if(BackgroundDetails.Text!=details)BackgroundDetails.Text=details;
    var download=live.Downloads.FirstOrDefault(d=>d.State=="Transferring");
    if(FreshActivity(live)&&download!=null){BackgroundProgress.Visibility=Visibility.Visible;BackgroundProgress.IsIndeterminate=!download.Total.HasValue||download.Total<=0||download.Received>download.Total;BackgroundProgress.Value=download.Total>0?Math.Clamp((double)download.Received*100/download.Total.Value,0,100):0;}
-   ContinueBits187.Visibility=live.Downloads.Any(d=>d.State is "Suspended" or "Queued")?Visibility.Visible:Visibility.Collapsed;
-   ContinueBits187.IsEnabled=!bitsPending187.Contains(row.Host);
    DownloadPriorityButton.Visibility=FreshActivity(live)&&live.Downloads.Any(d=>d.Accelerated||(d.State is "Queued" or "Connecting" or "Transferring"))?Visibility.Visible:Visibility.Collapsed;
-  }
+  }else if(BackgroundDetails.Text.Length>0)BackgroundDetails.Text="";
   var pieces38=CurrentStage.Text.Split(new[]{'\n'},2);CurrentStage.Text=pieces38[0];OperationDetail38.Text=pieces38.Length>1?pieces38[1]:"";OperationDetail38.Visibility=OperationDetail38.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
   ApplyTerminalTone39(row,active,reboot35,failed);
-  OperationGlyph38.Kind=active?"Working":failed?"Error":reboot35?"Reboot":row.Target.Status=="RebootObserved"?"Warning":row.Target.Status is "Completed" or "VerifiedAfterReboot"?"Success":"Info";OperationGlyph38.Tint=row.Target.Status=="RebootObserved"?Theme.Tone("Warning"):CurrentStage.Foreground;ApplyStatus40(selected,active);
+  OperationGlyph38.Kind=active?"Working":failed?"Error":reboot35?"Reboot":readiness!=null||row.Target.Status=="RebootObserved"?"Warning":row.Target.Status is "Completed" or "VerifiedAfterReboot"?"Success":"Info";OperationGlyph38.Tint=row.Target.Status=="RebootObserved"?Theme.Tone("Warning"):CurrentStage.Foreground;ApplyStatus40(selected,active);
   if(active&&((TransportBudget41.Paused&&!ManualJob56(row.JobId))||(DateTimeOffset.TryParse(state?.Updated,out var observed46)&&DateTimeOffset.UtcNow-observed46>TimeSpan.FromSeconds(90))||clientConnections.GetValueOrDefault(row.Host)?.Lost38==true)){
    string observation=(TransportBudget41.Paused&&!ManualJob56(row.JobId))?"Опрос выключен · сохранённый результат":row.Target.Status=="SubmissionUnknown"?"Передача задания не подтверждена":clientConnections.GetValueOrDefault(row.Host)?.Lost38==true?"Связь потеряна · состояние установки неизвестно":ConnectionFresh(row.Host)?"Клиент доступен; состояние задания уточняется":"Нет свежего статуса задания";
    OperationGlyph38.Kind=clientConnections.GetValueOrDefault(row.Host)?.Lost38==true?"Unreachable":"Stale";OperationGlyph38.Tint=Theme.Tone((TransportBudget41.Paused&&!ManualJob56(row.JobId))?"Stale":"Warning");CurrentStage.Foreground=OperationGlyph38.Tint;

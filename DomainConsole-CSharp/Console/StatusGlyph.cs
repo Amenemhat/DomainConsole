@@ -14,7 +14,7 @@ public sealed class StatusGlyph:FrameworkElement {
  public static string ForTone50(string tone)=>tone switch {"Success"=>"Success","Reboot"=>"Reboot","Error" or "SyncError"=>"Error","Warning"=>"Warning","Stale"=>"Stale","Unknown"=>"Unknown",_=>"Info"};
  public static string ForOperation50(string stage){
   if(stage.StartsWith("Установка",StringComparison.OrdinalIgnoreCase))return "Install";
-  if(stage.StartsWith("Скачивание",StringComparison.OrdinalIgnoreCase))return "Download";
+  if(stage.StartsWith("Скачивание",StringComparison.OrdinalIgnoreCase)||stage.StartsWith("Скачивает",StringComparison.OrdinalIgnoreCase))return "Download";
   if(stage.Contains("ожидани",StringComparison.OrdinalIgnoreCase)||stage.Contains("ожидает",StringComparison.OrdinalIgnoreCase))return "Stale";
   if(stage.Contains("перезагруз",StringComparison.OrdinalIgnoreCase))return "Reboot";
   if(stage.Contains("поиск",StringComparison.OrdinalIgnoreCase)||stage.Contains("диагност",StringComparison.OrdinalIgnoreCase)||stage.Contains("проверк",StringComparison.OrdinalIgnoreCase))return "Search";

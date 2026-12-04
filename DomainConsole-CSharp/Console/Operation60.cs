@@ -3,24 +3,40 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
  sealed record Work60(string Text,bool Busy,int? Percent=null,bool Interrupted=false,bool Fast=false);
- static bool TransferStage(RemoteState? state)=>state!=null&&(state.Stage.StartsWith("Установка",StringComparison.OrdinalIgnoreCase)||state.Stage.StartsWith("Скачивание",StringComparison.OrdinalIgnoreCase));
+ static bool TransferStage(RemoteState? state)=>state!=null&&(state.Stage.StartsWith("Установка",StringComparison.OrdinalIgnoreCase)||state.Stage.StartsWith("Скачивание",StringComparison.OrdinalIgnoreCase)||state.Stage.StartsWith("Скачивает",StringComparison.OrdinalIgnoreCase));
  static bool TransferObservedAtLoss(ClientConnectionState link,RemoteState? stage,string received){
-  if(!TransferStage(stage))return false;
+  if(string.IsNullOrWhiteSpace(stage?.Stage))return false;
   if(!DateTimeOffset.TryParse(received,out var at)&&!DateTimeOffset.TryParse(stage!.Updated,out at))return false;
   var first=link.FailureObservedSince==default?link.LossConfirmedUtc:link.FailureObservedSince;
   // The local receipt belongs to this job even when its installer hasn't changed the percentage for an hour.
   return first!=default&&at<=link.LossConfirmedUtc&&at>=first.AddMinutes(-5);
  }
  static Work60? InterruptedTransfer(ClientConnectionState? link,RemoteState? state,DateTimeOffset now,string received=""){
-  if(link==null||!link.Lost38||link.Error.Length==0||AccessError38(link.Error)||!TransferStage(state))return null;
+  if(link==null||!link.Lost38||link.Error.Length==0||AccessError38(link.Error)||string.IsNullOrWhiteSpace(state?.Stage))return null;
   string last=state!.Stage+(state.Progress is int progress?" · "+progress+"%":"");
   string contact=link.LastSuccess==default?"время последней связи неизвестно":"последняя связь "+Display36.Date(link.LastSuccess.ToString("o"));
   if(link.InLinkGrace(now)&&TransferObservedAtLoss(link,state,received))return new(last+" · связь временно отсутствует · получено "+Display36.Date(received.Length==0?state.Updated:received),true,state.Progress,Interrupted:true);
-  return new("Последний этап: "+last+" · "+Display36.Date(state.Updated)+" · "+contact+" · текущее состояние неизвестно",false,Interrupted:true);
+  return new("Последний этап: "+last+" · "+Display36.Date(received.Length==0?state.Updated:received)+" · "+contact+" · текущее состояние неизвестно",false,Interrupted:true);
  }
- Work60? ObservedTransfer(ComputerRow row,DateTimeOffset now){
-  if(!TransferStage(row.Target.State)||TransportBudget41.Paused||!LostObservation51(row.Host)||ObservationStopped51(row)||ObservationExpired51(row)||!CurrentIdentity(row.Target)||!CurrentEndpoint(row.Target))return null;
-  return InterruptedTransfer(clientConnections.GetValueOrDefault(row.Host),row.Target.State,now,row.Target.OutputReceivedUtc58);
+ Work60? ObservationGap60(RemoteJob job,TargetRecord target,DateTimeOffset now){
+  var row=new ComputerRow(target,job.Id);
+  if(!IsCurrentExecution(target.Status)||!CurrentIdentity(target)||!CurrentEndpoint(target))return null;
+  if(ObservationStopped51(row)||ObservationExpired51(job.Created,now))return LastObservation60(row,"Ожидание результата завершено",false);
+  if(TransportBudget41.Paused&&!ManualJob56(job.Id))return LastObservation60(row,"Опрос приостановлен",false);
+  if(LostObservation51(row.Host))
+   return InterruptedTransfer(clientConnections.GetValueOrDefault(row.Host),target.State,now,target.OutputReceivedUtc58)
+    ??LastObservation60(row,"Связь потеряна",false);
+  if(ActivityConfirmed61(job,target))return null;
+  bool recent=target.Status=="Running"&&DateTimeOffset.TryParse(target.OutputReceivedUtc58,out var at)&&at<=now&&now-at<TimeSpan.FromMinutes(5);
+  return LastObservation60(row,ConnectionFresh(row.Host)?"Связь есть · уточняем состояние задания":"Уточняем состояние задания",recent);
+ }
+ Work60 LastObservation60(ComputerRow row,string headline,bool recent){
+  var stage=row.Target.State;
+  var link=clientConnections.GetValueOrDefault(row.Host);
+  string sample=Display36.Date(row.Target.OutputReceivedUtc58.Length>0?row.Target.OutputReceivedUtc58:stage?.Updated??"");
+  string contact=link?.LastSuccess is DateTimeOffset success&&success!=default?" · последний ответ "+Display36.Date(success.ToString("o")):"";
+  return new(headline+" · последний этап: "+(string.IsNullOrWhiteSpace(stage?.Stage)?"не получен":stage.Stage)+" · "+sample+contact,
+   recent,recent?stage?.Progress:null,Interrupted:true);
  }
  static string PreparationKey60(string host,string channel)=>host+"|"+channel;
  readonly Dictionary<string,(string Channel,string Stage,DateTimeOffset At)> preparing60=new(StringComparer.OrdinalIgnoreCase);
@@ -30,13 +46,13 @@ public partial class MainWindow {
   var live=RelevantActive61((indexed??HostJobs39(selected.Host)).Where(x=>IsWsusJob(x.Job)==wsus));
   if(live.Target!=null){
    var row=new ComputerRow(live.Target,live.Job.Id);var state=live.Target.State;
-   if(ObservationStopped51(row))return new("Наблюдение остановлено · результат задания не подтверждён",false);
-   if(ObservedTransfer(row,now) is { } transfer)return transfer;
-   if(LostObservation51(row.Host))return new("Связь потеряна · ожидаем восстановления, результат не подтверждён",false);
-   if(TransportBudget41.Paused&&!ManualJob56(row.JobId))return new("Опрос приостановлен · результат задания не подтверждён",false);
-   if(!ActivityConfirmed61(live.Job,live.Target)&&ConnectionFresh(row.Host))return new("Связь есть · уточняем состояние задания · последний этап: "+(state?.Stage??"не получен"),false);
-   if(!ActivityConfirmed61(live.Job,live.Target))return new("Выполнение сейчас не подтверждено · последнее состояние: "+Display36.Date(state?.Updated??""),false);
+   if(ObservationGap60(live.Job,live.Target,now) is { } gap)return gap;
    string stage=row.Target.Status=="Queued"?"Ожидает отправки":row.Target.Status=="Sending"?"Передаём задание":row.Target.Status=="SubmissionUnknown"?"Проверяем передачу задания":StatusReceiptFresh(live.Target)?state?.Stage??"Ожидаем результат":"Получаем результат задания · последнее состояние устарело";
+   if(state==null&&live.Job.PlanId37.Length>0){
+    var predecessor=(indexed??HostJobs39(selected.Host)).FirstOrDefault(x=>x.Job.Id!=live.Job.Id&&x.Job.PlanId37==live.Job.PlanId37&&
+     CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.State is {Stage.Length:>0,Ended.Length:>0}).Target;
+    if(predecessor!=null)stage="Ожидаем следующий этап · последний: "+predecessor.State!.Stage;
+   }
    string since=state?.Started??live.Job.Created;
    return new(stage+(DateTimeOffset.TryParse(since,out var at)?" · "+Age(now-at):""),true,StatusReceiptFresh(live.Target)?state?.Progress:null,Fast:row.Target.Status=="Running"&&StatusReceiptFresh(live.Target)&&TransferStage(state));
   }

@@ -223,7 +223,13 @@ try {
    })
    $installers58=@(Get-CimInstance Win32_Process -Filter "Name='TiWorker.exe' OR Name='MRT.exe'" -ErrorAction Stop)
   }catch{throw ('DC_IDENTITY_NOT_STARTED|Не удалось подтвердить готовность Windows Update на клиенте: '+$_.Exception.Message)}
-  if($installerBusy58 -or $downloads58.Count -or $installers58.Count){throw 'DC_IDENTITY_NOT_STARTED|Windows Update занят; перерегистрация отложена'}
+  if($installerBusy58){throw 'DC_IDENTITY_NOT_STARTED|Установщик Windows Update сообщает активную установку или удаление обновления'}
+  if($downloads58.Count){
+   $sample58=$downloads58|Select-Object -First 1
+   $detail58=([string]$sample58.JobState)+' · '+$sample58.BytesTransferred+' из '+$sample58.BytesTotal+' байт'
+   throw ('DC_IDENTITY_NOT_STARTED|Обнаружена загрузка BITS · '+$detail58)
+  }
+  if($installers58.Count){throw ('DC_IDENTITY_NOT_STARTED|Работают процессы обслуживания Windows: '+(($installers58|Select-Object -ExpandProperty Name) -join ', '))}
  }
  function Stop-IdentityService58 {
   Stop-Service wuauserv -ErrorAction Stop

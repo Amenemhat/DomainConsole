@@ -327,7 +327,12 @@
               </Expander.Header>
               <DockPanel MaxHeight="175">
                 <TextBlock x:Name="BackgroundRelation" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,3"/>
-                <WrapPanel DockPanel.Dock="Top"><Button x:Name="DownloadPriorityButton" Content="Скорость выбранной загрузки…" Click="DownloadPriority_Click" HorizontalAlignment="Left" Margin="0,0,0,4" Visibility="Collapsed" ToolTip="Выбрать конкретное задание BITS: повысить приоритет или вернуть исходный"/><Button x:Name="ContinueBits187" Content="Продолжить скачивание…" Click="ContinueBits187_Click" Margin="5,0,0,4" Visibility="Collapsed"/></WrapPanel>
+                <WrapPanel DockPanel.Dock="Top">
+                  <Button x:Name="DownloadPriorityButton" Content="Скорость выбранной загрузки…" Click="DownloadPriority_Click" HorizontalAlignment="Left" Margin="0,0,5,4" Visibility="Collapsed" ToolTip="Выбрать конкретное задание BITS: повысить приоритет или вернуть исходный"/>
+                  <Button x:Name="ContinueBits187" Content="Возобновить загрузку…" Click="ContinueBits187_Click" Margin="0,0,5,4"/>
+                  <Button x:Name="BitsDiagnostics187" Content="Диагностика BITS…" Click="BitsDiagnostics187_Click" Margin="0,0,5,4"/>
+                  <Button x:Name="RestartBits187" Content="Перезапустить службу BITS…" Click="RestartBits187_Click" Margin="0,0,0,4"/>
+                </WrapPanel>
                 <ProgressBar x:Name="BackgroundProgress" DockPanel.Dock="Top" Height="4" Maximum="100" Visibility="Collapsed"/>
                 <TextBox x:Name="BackgroundDetails" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="145" VerticalScrollBarVisibility="Auto" Margin="0,4"/>
               </DockPanel>
@@ -404,7 +409,7 @@
               </ComboBox>
               <Button Content="Сохранить ожидание и палитру" Click="SaveOperationSettings_Click" HorizontalAlignment="Left"/>
               <Separator Margin="0,16"/>
-              <CheckBox x:Name="AutomaticDownloadRecovery" ToolTip="По умолчанию выключено. Работает при включённом «Авто». Возобновляет одно подтверждённое задание BITS без очистки данных."><TextBlock Text="Автоматически продолжать скачивание (одна попытка на задание BITS)" TextWrapping="Wrap"/></CheckBox>
+              <CheckBox x:Name="AutomaticDownloadRecovery" ToolTip="По умолчанию выключено. Работает при включённом «Авто». Возобновляет выбранное задание без очистки данных. Вторая попытка допускается после подтверждённого роста."><TextBlock Text="Автоматически продолжать скачивание (до двух попыток на задание BITS)" TextWrapping="Wrap"/></CheckBox>
               <TextBlock Text="Минут непрерывного наблюдения без движения (10–180)"/>
               <TextBox x:Name="DownloadWaitBox" Text="10" Width="100" HorizontalAlignment="Left"/>
               <Button Content="Сохранить восстановление загрузки" Click="SaveDownloadSettings_Click"/>

@@ -129,7 +129,7 @@ namespace DomainConsole.Agent {
     bool installerWasBusy=false, downloadedHere=false;
     UpdateAttempt54 intent54=null;
     while(!Cancelled()){
-     update=ObserveExistingUpdate(session,(object)update,(int)search.ServerSelection,prefix,observation,installerWasBusy,!downloadedHere);
+     update=ObserveExistingUpdate(session,(object)update,(int)search.ServerSelection,prefix,observation,installerWasBusy,!downloadedHere,source);
      if(Cancelled())break;
      string title=(string)update.Title;
      string id=(string)update.Identity.UpdateID;

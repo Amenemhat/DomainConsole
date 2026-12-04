@@ -56,19 +56,27 @@ namespace DomainConsole.Agent {
      fixtureCom54=name=>name=="Microsoft.Update.Session"?(object)session:name=="Microsoft.Update.UpdateColl"?new Collection54Fixture():name=="Microsoft.Update.SystemInfo"?new Info54Fixture():throw new Exception(name);
      int snapshots=0;
      fixtureTransfers54=()=>{
-      if(++snapshots!=1)return Array.Empty<ExistingUpdateTransfer>();
+      snapshots++;
       if(mode=="background-download"){
-       var fresh=new Collection54Fixture();fresh.Add(new Update54Fixture{Title=update.Title,Identity=update.Identity,IsDownloaded=true});
-       session.Search.Result=new Result54Fixture{Updates=fresh};
+       if(snapshots<=4&&!session.Search.Online)throw new Exception("A cache search interrupted an existing transfer");
+       if(snapshots==2)return null;
+       if(snapshots==3&&!State.ActivityMessage.Contains("Последний подтверждённый замер BITS"))throw new Exception("An unreadable sample erased the last BITS progress");
+       if(snapshots>=4){
+        if(!State.ActivityMessage.Contains("75")||State.Stage.Contains("уточняем прогресс"))throw new Exception("Fresh BITS progress did not return after a missing snapshot");
+        var fresh=new Collection54Fixture();fresh.Add(new Update54Fixture{Title=update.Title,Identity=update.Identity,IsDownloaded=true});
+        session.Search.Result=new Result54Fixture{Updates=fresh};
+        return Array.Empty<ExistingUpdateTransfer>();
+       }
       }
-      return new[]{new ExistingUpdateTransfer{Id="background",Urls=new[]{"http://wsus.invalid/Content/fixture.cab"},Files=1,Bytes=100,Total=200}};
+      else if(snapshots!=1)return Array.Empty<ExistingUpdateTransfer>();
+      return new[]{new ExistingUpdateTransfer{Id="background",Urls=new[]{"http://wsus.invalid/Content/fixture.cab"},Files=1,Bytes=snapshots==3?150:100,Total=200,State="Transferring"}};
      };
      State=new RemoteState{Status="Running"};
      Job=new RemoteJob{UpdateSource54="WindowsUpdate",AutoInstall54=true};
      int code=Updates("flow54-"+mode,true);
      bool expectedInstall=mode is "background-download" or "background-disappeared";
      if(code!=0||session.Downloads!=(mode=="background-disappeared"?1:0)||session.Installs!=(expectedInstall?1:0)||State.InstalledCount38!=1||session.Search.Online||
-        (mode=="background-disappeared"&&snapshots!=3)||(mode=="background-download"&&snapshots!=1))
+        (mode=="background-disappeared"&&snapshots!=3)||(mode=="background-download"&&snapshots!=4))
       throw new Exception("Existing Windows Update operation was not reused: "+mode);
     }
     Console.WriteLine("0.54: real update flow with isolated WUA fixture: scan-only, auto-install, partial download failure, reboot boundary, empty result, Internet source and retained package metadata passed.");

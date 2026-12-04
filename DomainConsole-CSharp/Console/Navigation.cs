@@ -49,7 +49,8 @@ public partial class MainWindow {
   if(!CurrentIdentity(target)||!CurrentEndpoint(target))return false;
   if(deploying.Contains(job.Id+target.Host))return true;
   if(queue.Any(q=>q.Job.Id==job.Id&&q.Target.Host.Equals(target.Host,StringComparison.OrdinalIgnoreCase)))return true;
-  if(ObservationStopped51(new ComputerRow(target,job.Id))||LostObservation51(target.Host))return false;
+  var row=new ComputerRow(target,job.Id);
+  if(ObservationStopped51(row)||LostObservation51(target.Host)||IsCurrentExecution(target.Status)&&ObservationExpired51(job.Created,DateTimeOffset.UtcNow))return false;
   return confirmedJobs.Contains(job.Id+target.Host)&&ConnectionFresh(target.Host)&&StatusReceiptFresh(target);
  }
  bool StatusReceiptFresh(TargetRecord target){
@@ -60,10 +61,12 @@ public partial class MainWindow {
  }
  HashSet<string> ActiveRecent61(){
   var active=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-  foreach(var job in History)foreach(var target in job.Targets)
-   if((ActiveTarget(target)||target.State?.DiagnosticStatus is "Pending" or "Running" or "LegacyRunning")&&ActivityConfirmed61(job,target))active.Add(target.Host);
-  foreach(var link in clientConnections.Where(p=>p.Value.InLinkGrace(DateTimeOffset.UtcNow))){
-   var live=RelevantActive61(HostJobs39(link.Key));if(live.Target!=null&&TransferObservedAtLoss(link.Value,live.Target.State,live.Target.OutputReceivedUtc58)&&CurrentIdentity(live.Target)&&CurrentEndpoint(live.Target)&&!ObservationExpired51(new(live.Target,live.Job.Id))&&!ObservationStopped51(new(live.Target,live.Job.Id)))active.Add(link.Key);
+  var now=DateTimeOffset.UtcNow;
+  foreach(var job in History)foreach(var target in job.Targets){
+   if(active.Contains(target.Host))continue;
+   bool operating=ActiveTarget(target);
+   if((operating||target.State?.DiagnosticStatus is "Pending" or "Running" or "LegacyRunning")&&ActivityConfirmed61(job,target)
+     ||operating&&ObservationGap60(job,target,now)?.Busy==true)active.Add(target.Host);
   }
   foreach(var row in Computers)if(preparing60.Keys.Any(k=>k==PreparationKey60(row.Host,"Commands")||k==PreparationKey60(row.Host,"WSUS")))active.Add(row.Host);
   foreach(var row in Computers)if(!TransportBudget41.Paused&&!LostObservation51(row.Host)&&CurrentReportWait61(row.Host) is { } wait&&!ReportWaitExpired61(wait))active.Add(row.Host);
@@ -86,7 +89,7 @@ public partial class MainWindow {
  void SaveNavigation_Click(object sender,RoutedEventArgs e)=>Guard(()=>{if(!int.TryParse(RecentLimitBox.Text,out var n)||n<5||n>200)throw new Exception("Количество последних компьютеров: 5–200.");if(!int.TryParse(LimitBox.Text,out var parallel)||parallel<0)throw new Exception("Параллельность: целое число от 0.");recentLimit=n;limit=parallel;Store.Write("recent-limit.json",n);Store.Write("parallel-limit.json",parallel);RefreshRecent();Notify("Параметры навигации и выполнения сохранены.");});
  void RefreshActivity(){var index=refreshJobs39??IndexJobs39(History);string focused=(ComputerGrid.SelectedItem as ComputerRow)?.Host??"";bool wsus=MainTabs.SelectedItem==WsusTab;
  foreach(var row in Computers){var pairs=index.GetValueOrDefault(row.Host)??new();var current=RelevantActive61(pairs);if(current.Target==null)current=pairs.FirstOrDefault(x=>(x.Target.State?.DiagnosticStatus is "Pending" or "Running" or "LegacyRunning")&&ActivityConfirmed61(x.Job,x.Target));var active=current.Target;var latest=pairs.FirstOrDefault(x=>IsWsusJob(x.Job)==wsus&&x.Target.Status!="LaunchRejected").Target;string stamp=latest?.State?.Ended??latest?.State?.Updated??"";bool confirmed=current.Job!=null&&ActivityConfirmed61(current.Job,current.Target);row.SetActivity(active!=null&&confirmed,active?.State?.Progress,active!=null?(confirmed?"● "+ComputerRow.StatusText(active.Status):"Состояние требует проверки"):DateTimeOffset.TryParse(stamp,out var at)?at.ToLocalTime().ToString("dd.MM HH:mm")+" · "+ComputerRow.StatusText(latest!.Status):"Не проверен",row.Host.Equals(focused,StringComparison.OrdinalIgnoreCase));var work60=WorkState60(row,wsus,pairs);
-  if(!wsus&&LostObservation51(row.Host)&&TransferStage(current.Target?.State)&&WorkState60(row,true,pairs) is {Interrupted:true} transfer60)work60=transfer60;
+  if(!wsus&&current.Target!=null&&IsWsusJob(current.Job)&&ObservationGap60(current.Job,current.Target,DateTimeOffset.UtcNow) is { } gap60)work60=gap60;
   if(work60!=null)row.SetActivity(work60.Busy,work60.Percent,work60.Text,row.Host.Equals(focused,StringComparison.OrdinalIgnoreCase),work60.Interrupted,work60.Fast);
  }
  RefreshRecent();if(ComputerGrid.SelectedItem is ComputerRow selected){WsusStopButton.IsEnabled=CanStopReportWait(selected.Host)||OperationRow38(selected).Target.Status is "Queued" or "Sending" or "Submitted" or "Running";StopButton.IsEnabled=ExecutionRow(selected,false).Target.Status is "Queued" or "Sending" or "Submitted" or "Running";}else WsusStopButton.IsEnabled=StopButton.IsEnabled=false;
