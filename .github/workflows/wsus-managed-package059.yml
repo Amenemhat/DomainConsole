@@ -49,6 +49,7 @@ jobs:
           timeout 120 gh api "$repo/actions/artifacts/$APP_ARTIFACT/zip" > "$lab/package.zip"
           echo "$APP_SHA256  $lab/package.zip" | sha256sum -c
           unzip -tqq "$lab/package.zip"
+          printf 'APP_ARTIFACT=%s\nAPP_SHA256=%s\n' "$APP_ARTIFACT" "$APP_SHA256" >> "$GITHUB_ENV"
       - name: Start the disposable WSUS server and one Windows client
         run: bash .github/lab/prepare-guests.sh
       - name: Use Windows Update and the exact shipped agent
