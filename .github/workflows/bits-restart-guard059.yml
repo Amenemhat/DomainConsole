@@ -1,0 +1,30 @@
+name: Verify guarded BITS service restart for 0.59
+on:
+  push:
+    branches: ['lab/0.59-bits-restart-guard']
+permissions:
+  contents: read
+jobs:
+  service-restart:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    env:
+      APP_COMMIT: c98a1de9c3fcf3043ada20631fbcc7678b81bdc6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: c98a1de9c3fcf3043ada20631fbcc7678b81bdc6
+          path: candidate-src
+      - name: Exercise candidate guards on the isolated BITS queue
+        shell: powershell
+        run: |
+          if ((git -C candidate-src rev-parse HEAD) -ne $env:APP_COMMIT) { throw 'Unexpected candidate source' }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .github/tests/bits-resume-live/live-resume.ps1 -RestartGuard
+          if($LASTEXITCODE){throw 'Guarded BITS restart failed'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bits-restart-guard-059-evidence
+          path: ${{ runner.temp }}/dc-bits187-restart/evidence.json
+          if-no-files-found: warn

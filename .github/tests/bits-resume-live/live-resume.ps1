@@ -1,17 +1,17 @@
-﻿param([string]$Package,[switch]$Queued)
+﻿param([string]$Package,[switch]$Queued,[switch]$RestartGuard)
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true' -or (Get-CimInstance Win32_ComputerSystem).PartOfDomain){
     throw 'Only the disposable workgroup Windows runner is supported.'
 }
 Import-Module BitsTransfer -ErrorAction Stop
-$root=Join-Path $env:RUNNER_TEMP $(if($Package){'dc-bits187-ui'}else{'dc-bits187-live'})
+$root=Join-Path $env:RUNNER_TEMP $(if($Package){'dc-bits187-ui'}elseif($RestartGuard){'dc-bits187-restart'}else{'dc-bits187-live'})
 New-Item -Path $root -ItemType Directory -Force | Out-Null
 $utf8=[Text.UTF8Encoding]::new($false)
 $task='DomainConsoleLab-BitsResume-'+[guid]::NewGuid().ToString('N')
 $server=$null
 $ids=@()
 try {
-    if($Package){
+    if($Package -or $RestartGuard){
         $quietUntil=[DateTime]::UtcNow.AddMinutes(6)
         do {
             $busy=@(Get-Process TiWorker,TrustedInstaller,MRT -ErrorAction SilentlyContinue)
@@ -110,6 +110,11 @@ try {
         PolicySource=$policy;Automatic=$false
     }
     $serviceBefore=Get-CimInstance Win32_Service -Filter "Name='BITS'"
+    if($RestartGuard){
+        . (Join-Path $PSScriptRoot 'restart-guard.ps1')
+        Test-BitsServiceRestart $policy $ids[0] $ids[1] $request.Received $root
+        return
+    }
     if($Package){
         . (Join-Path $PSScriptRoot 'packaged-ui.ps1')
         $reply=Invoke-PackagedContinuation $Package $policy $ids[0] $request.Received $expectedState
