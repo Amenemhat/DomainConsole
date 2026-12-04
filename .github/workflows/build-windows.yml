@@ -9,6 +9,7 @@ on:
       - '.github/workflows/build-windows.yml'
       - '.github/scripts/**'
       - '.github/tests/identity-repair58.ps1'
+      - '.github/tests/compact-runtime.ps1'
 permissions:
   contents: read
 jobs:
@@ -34,14 +35,17 @@ jobs:
         run: dotnet run --project DomainConsole-CSharp/BackupTests/BackupTests.csproj -c Release
       - name: Build native C# remote executor
         run: dotnet build DomainConsole-CSharp/Agent/DomainConsole.Agent.csproj -c Release
-      - name: Publish portable Windows app
-        run: dotnet publish DomainConsole-CSharp/Console/DomainConsole.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o Publish
+      - name: Publish compact Windows app
+        run: dotnet publish DomainConsole-CSharp/Console/DomainConsole.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o Publish
       - name: Include remote executor
         shell: pwsh
         run: |
           New-Item Publish/Agent -ItemType Directory -Force | Out-Null
           Copy-Item DomainConsole-CSharp/Agent/bin/Release/net462/DomainConsole.Agent.exe Publish/Agent/
           Copy-Item DomainConsole-CSharp/README.txt Publish/README-source.txt
+      - name: Verify the Microsoft download dialog when .NET Desktop Runtime is missing
+        shell: pwsh
+        run: ./.github/tests/compact-runtime.ps1
       - name: Verify repeated WPF render failure and software startup
         shell: pwsh
         run: ./.github/tests/render-failure.ps1

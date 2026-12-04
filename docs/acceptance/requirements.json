@@ -4626,6 +4626,28 @@
           "requirement": "Отличать ошибки открытия файла блокировки от подтверждённого удержания. В журнал ручной команды включить этап сбоя подготовки."
         }
       ]
+    },
+    {
+      "issue": 191,
+      "title": "Компактный пакет DomainConsole для Windows x64",
+      "url": "https://github.com/Amenemhat/DomainConsole/issues/191",
+      "state_at_audit": "open",
+      "validation": "pending",
+      "decision": "Владелец выбрал один компактный пакет для выпуска 0.59.0.",
+      "conditions": [
+        {
+          "id": "191.1",
+          "requirement": "CI и самостоятельная сборка используют компактную публикацию Windows x64 с консолью и удалённым агентом, без встроенного .NET и рабочих данных. Сверить состав, размер и SHA-256 ZIP."
+        },
+        {
+          "id": "191.2",
+          "requirement": "На Windows с .NET Desktop Runtime 10 x64 консоль открывает основное окно и загружает сохранённое состояние. Удалённый агент остаётся на .NET Framework 4.6.2."
+        },
+        {
+          "id": "191.3",
+          "requirement": "На Windows без .NET или с одним базовым Runtime окно запуска предлагает загрузку Microsoft. В документации указана ссылка на .NET Desktop Runtime 10 x64."
+        }
+      ]
     }
   ],
   "mandatory_scenarios": [

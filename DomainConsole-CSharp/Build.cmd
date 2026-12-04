@@ -9,12 +9,14 @@ if errorlevel 1 (
 )
 dotnet build Agent\DomainConsole.Agent.csproj -c Release
 if errorlevel 1 goto failed
-dotnet publish Console\DomainConsole.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o Publish
+dotnet publish Console\DomainConsole.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o Publish
 if errorlevel 1 goto failed
 if not exist Publish\Agent mkdir Publish\Agent
 copy /y Agent\bin\Release\net462\DomainConsole.Agent.exe Publish\Agent\
 if errorlevel 1 goto failed
 echo Built: Publish\DomainConsole.exe
+echo Runtime: .NET Desktop Runtime 10 x64
+echo https://dotnet.microsoft.com/download/dotnet/10.0
 pause
 exit /b 0
 :failed
