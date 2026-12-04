@@ -49,7 +49,8 @@ jobs:
           $agent=Join-Path $dir 'DomainConsole.Agent.exe'
           $test=Join-Path $dir 'BundleObservation.exe'
           $compiler="$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-          & $compiler /nologo /target:exe /codepage:65001 "/r:$agent" "/out:$test" '.github/tests/packaged-wua/BundleObservation.cs'
+          $source=(Resolve-Path -LiteralPath '.github\tests\packaged-wua\BundleObservation.cs').Path
+          & $compiler /nologo /target:exe /codepage:65001 "/r:$agent" "/out:$test" $source
           if($LASTEXITCODE){throw 'Could not compile the observation fixture'}
           & $test "$env:RUNNER_TEMP/bundle-evidence" 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/bundle-evidence/observations.txt"
           if($LASTEXITCODE){throw 'Bundled update observation failed'}
