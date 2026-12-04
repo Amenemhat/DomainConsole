@@ -29,25 +29,7 @@ jobs:
              $source.conclusion -ne 'success' -or ($source.path -split '@')[0] -ne '.github/workflows/build-windows.yml'){throw 'Exact Windows build is not successful'}
           $items=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:APP_RUN/artifacts" | ConvertFrom-Json
           $packageRecord=@($items.artifacts | Where-Object {$_.name -eq 'DomainConsole-Windows-x64' -and !$_.expired})
-          if($LASTEXITCODE -or $packageRecord.Count -ne 1 -or $packageRecord[0].digest -notmatch '^sha256:[0-9a-f]{64} --depth=1 origin $env:APP_COMMIT
-          if($LASTEXITCODE){throw 'Could not retrieve exact candidate sources'}
-          git restore --source=$env:APP_COMMIT --worktree -- DomainConsole-CSharp
-          if($LASTEXITCODE){throw 'Could not read the exact candidate scripts'}
-          git diff --exit-code $env:APP_COMMIT -- DomainConsole-CSharp
-          if($LASTEXITCODE){throw 'Candidate sources differ'}
-          $archive=Join-Path $env:RUNNER_TEMP 'dc-candidate187.zip'
-          curl.exe --fail --location --silent --show-error --max-time 90 --header "Authorization: Bearer $env:GH_TOKEN" --output $archive "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:APP_ARTIFACT/zip"
-          if($LASTEXITCODE -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $env:APP_SHA256){throw 'Invalid candidate ZIP'}
-          $package=Join-Path $env:RUNNER_TEMP 'dc-candidate187'
-          Expand-Archive -LiteralPath $archive -DestinationPath $package
-          ./.github/tests/bits-auto-native/scenario.ps1 -Package $package
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: native-auto-187-evidence
-          path: ${{ runner.temp }}/dc-native-auto187/evidence.json
-          if-no-files-found: warn
-){throw 'No exact portable package from the candidate build'}
+          if($LASTEXITCODE -or $packageRecord.Count -ne 1 -or $packageRecord[0].digest -notmatch '^sha256:[0-9a-f]{64}$'){throw 'No exact portable package from the candidate build'}
           $env:APP_ARTIFACT=$packageRecord[0].id
           $env:APP_SHA256=$packageRecord[0].digest.Substring(7)
           git fetch --no-tags --depth=1 origin $env:APP_COMMIT
