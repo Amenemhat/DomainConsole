@@ -14,7 +14,7 @@ jobs:
       DC_TEST_USER_RECOVERY: '1'
       APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
       DC_PROBE_COMMIT58: d927481b4bd7532039259f02dbf3e813b02e9f61
-      APP_RUN: '47315388124'
+      APP_RUN: '47332338273'
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
