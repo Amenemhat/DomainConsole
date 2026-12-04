@@ -45,7 +45,8 @@ function Get-ItemProperty {
         $afterRefusal=Get-CimInstance Win32_Service -Filter "Name='BITS'"
         if($before.ProcessId -eq 0 -or $before.ProcessId -ne $afterRefusal.ProcessId){throw 'BITS was disturbed by a rejected request'}
         $result.Phase='restarting only BITS under the actual preflight'
-        $command=$policyFixture+"`n"+$preflight+"`n"+'Add-Type -AssemblyName System.ServiceProcess; $names=@("BITS"); $withDependents=$false;'+"`n"+$restart
+        $restartCommand='Add-Type -AssemblyName System.ServiceProcess; $names=@("BITS"); $withDependents=$false;'+"`n"+$restart
+        $command=$policyFixture+"`n"+$preflight+"`n"+$restartCommand
         $result.RestartOutput=(& ([ScriptBlock]::Create($command)) | Out-String)
         $job=Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object JobId -eq $Selected
         $result.After=[long]$job.BytesTransferred
@@ -62,6 +63,17 @@ function Get-ItemProperty {
            $result.Diagnostics -notmatch 'FreeSpace' -or $result.Diagnostics -notmatch 'События BITS и Windows Update' -or
            $result.Diagnostics -match ([regex]::Escape([string]$Peer))){
             throw 'The selected BITS diagnostic did not report both samples, disk, events, and the expected source range'
+        }
+        $result.Phase='starting BITS that was already stopped'
+        $jobs=@(Get-BitsTransfer -AllUsers -ErrorAction Stop)
+        if($jobs.Count -ne 1 -or $jobs[0].JobId -ne $Selected){throw 'The disposable queue changed during diagnostics'}
+        Stop-Service BITS -ErrorAction Stop
+        (Get-Service BITS).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(15))
+        $result.StoppedServiceOutput=(& ([ScriptBlock]::Create($restartCommand)) | Out-String)
+        $job=Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object JobId -eq $Selected
+        if($result.StoppedServiceOutput -notmatch 'Служба уже остановлена: BITS' -or
+           (Get-Service BITS).Status -ne 'Running' -or !$job -or $job.BytesTransferred -ne $Bytes){
+            throw 'The already stopped BITS service did not start while preserving its original job'
         }
         $result.Phase='passed'
     } catch {
