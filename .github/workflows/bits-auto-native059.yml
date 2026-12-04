@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 40
     env:
       APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
-      APP_RUN: '47315388124'
+      APP_RUN: '47332338273'
     steps:
       - uses: actions/checkout@v4
       - name: Run the candidate controller against a real queued SYSTEM job
