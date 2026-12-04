@@ -110,7 +110,9 @@ function Application-Window($title,[bool]$prefix=$false){
  $chosen='clone1.dc057.test'
  $observed=Get-Content "$lab\observations.json" -Raw|ConvertFrom-Json
  if($computers.Count -ne @($observed.PSObject.Properties).Count){throw 'The directory snapshot does not contain the exact fixture clients'}
- $pair=@($observed.PSObject.Properties).Count -eq 2
+ $expected=$computers.Count
+ $hasReturningClient=$expected -gt 3
+ $held=if($hasReturningClient){"CLONE$expected"}
  $previous=@{}
  foreach($x in $observed.PSObject.Properties.Value){
   $hostName=$x.Name.ToLowerInvariant()
@@ -139,7 +141,7 @@ function Application-Window($title,[bool]$prefix=$false){
  if($limited.Domain -or @($limited.Results.PSObject.Properties).Count -ne 1){throw 'The limited pass must start with the one historical client only'}
  Browse-Domain $window
  $discovered=Read-Data 'identity-survey.json'
- $onlineHosts=@($observed.PSObject.Properties | Where-Object Name -ne 'CLONE5' | ForEach-Object {$_.Value.Name.ToLowerInvariant()})
+ $onlineHosts=@($observed.PSObject.Properties | Where-Object Name -ne $held | ForEach-Object {$_.Value.Name.ToLowerInvariant()})
  # Repeat discovery once after a read timeout on an online guest, before any consent.
  $timedOut=@($onlineHosts | Where-Object {$discovered.Results.$_ -like 'Не удалось проверить · Превышено время операции*'})
  if($timedOut.Count -gt 0){
@@ -149,15 +151,14 @@ function Application-Window($title,[bool]$prefix=$false){
  if(@($discovered.Results.PSObject.Properties).Count -ne $computers.Count){throw 'The confirmed domain pass did not cover every AD computer'}
  Set-Content "$lab\read-only.done" 'checked'
  Wait-For {Test-Path "$lab\allow-consent.done"} 'read-only resource measurements' 120|Out-Null
- $expected=if($pair){2}else{5}
- $initial=if($pair){2}else{4}
+ $initial=$onlineHosts.Count
  $firstCaption=Run-Repair $window 'Сбросить SusClientId' "$initial ПК$"
  Set-Content "$lab\first-consent.done" $initial
- if(!$pair){
-  Wait-For {Test-Path "$lab\fifth-online.done"} 'new network observation' 1100|Out-Null
+ if($hasReturningClient){
+  Wait-For {Test-Path "$lab\returning-client-online.done"} 'new network observation' 1100|Out-Null
   Browse-Domain $window
   $extendedCaption=Run-Repair $window 'Подтвердить расширение группы' '1 ПК'
-  Set-Content "$lab\expanded.done" '5'
+  Set-Content "$lab\expanded.done" $expected
  }
  Wait-For {Test-Path "$lab\server-reports.done"} 'fresh external WSUS records' 2200|Out-Null
  Click (Wait-For {Button $window 'Повторить проверку результата'} 'read-only verification')
