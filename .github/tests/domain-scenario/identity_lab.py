@@ -54,8 +54,8 @@ def verify_windows_firmware(nodes, ps, root, evidence, save):
         return node,observed
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         readings=dict(pool.map(verify,[n for n in nodes if n.startswith("CLONE")]))
-    if len(set(v.lower() for v in readings.values()))!=5:
-        raise RuntimeError("Expected five different firmware-backed Windows CIM identifiers")
+    if len(set(v.lower() for v in readings.values())) != len(readings):
+        raise RuntimeError("Every lab client must have a different firmware-backed Windows CIM identifier")
     evidence["checks"]["firmware_uuids"]=readings
     save()
 
@@ -393,9 +393,9 @@ $rc=[int]$search.Search('IsInstalled=0 and IsHidden=0').ResultCode
             compare_wua_restart(active)
         raise TimeoutError("Packaged console did not change registrations on "+", ".join(active)+" · "+gui.diagnostics()[:3300])
 
-    if pair:
+    if len(clients) in (2, 3):
         first_consent(clients)
-        evidence["checks"]["pair_replacements"]=changed(clients)
+        evidence["checks"]["initial_replacements"] = changed(clients)
         save()
     else:
         held = clients[-1]
@@ -409,15 +409,18 @@ $rc=[int]$search.Search('IsInstalled=0 and IsHidden=0').ResultCode
             except OSError:
                 evidence["checks"]["offline"] = held
             first_consent(clients[:-1])
-            evidence["checks"]["four-replacements"] = changed(clients[:-1])
+            evidence["checks"]["initial_replacements"] = changed(clients[:-1])
             save()
         finally:
             subprocess.run(["ip", "link", "set", tap, "up"], check=True)
         if probe_client(held)["SusClientId"].lower() != shared.lower():
             raise RuntimeError("Offline target was unexpectedly reset")
-        gui.mark("fifth-online.done")
+        gui.mark("returning-client-online.done")
         gui.wait("expanded.done", 600)
-        evidence["checks"]["consent-five"] = gui.remote("Get-Content C:\\DomainConsoleLab\\expanded.done")
+        expanded_count = gui.remote("Get-Content C:\\DomainConsoleLab\\expanded.done").strip()
+        if expanded_count != str(len(clients)):
+            raise RuntimeError("Incorrect number of clients after the separate consent")
+        evidence["checks"]["expanded_consent"] = expanded_count
         save()
         changed([held])
     after = {node: probe_client(node) for node in clients}
