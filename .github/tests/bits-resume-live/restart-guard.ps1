@@ -10,13 +10,14 @@ function Test-BitsServiceRestart {
         $match.Groups[1].Value
     }
     $preflight=Read-RawScript 'UpdateControls.cs' 'RestartBitsPreflight187'
+    $diagnostic=Read-RawScript 'UpdateControls.cs' 'DownloadDiagnosticScript'
     $restart=Read-RawScript 'UpdateConflict.cs' 'RestartBody'
     $policyFixture=@'
 function Get-ItemProperty {
-    param([string]$LiteralPath)
+    [CmdletBinding()]param([string]$LiteralPath)
     if($LiteralPath -eq 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate') { return @{WUServer='@@POLICY@@'} }
     if($LiteralPath -eq 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU') { return @{UseWUServer=1} }
-    throw "Unexpected registry read: $LiteralPath"
+    Microsoft.PowerShell.Management\Get-ItemProperty @PSBoundParameters
 }
 '@
     $policyFixture=$policyFixture.Replace('@@POLICY@@',$Policy)
@@ -52,6 +53,15 @@ function Get-ItemProperty {
         $result.Service=(Get-Service BITS).Status.ToString()
         if(!$job -or $result.After -ne $Bytes -or $result.State -ne 'Suspended' -or $result.Service -ne 'Running'){
             throw 'Restart did not preserve the original suspended job and its partial bytes'
+        }
+        $result.Phase='reading the selected download and its WSUS source'
+        $check='$dcBitsDiagnostics187=$true; $dcSelectedBits187="'+$Selected+'";'
+        $result.Diagnostics=& ([ScriptBlock]::Create($policyFixture+"`n"+$check+"`n"+$diagnostic)) | Out-String -Width 280
+        if($result.Diagnostics -notmatch ('Повторный снимок '+$Selected+' · Suspended · прирост 0 байт') -or
+           $result.Diagnostics -notmatch 'HTTP 206 · Content-Range bytes 0-65535/' -or
+           $result.Diagnostics -notmatch 'FreeSpace' -or $result.Diagnostics -notmatch 'События BITS и Windows Update' -or
+           $result.Diagnostics -match ([regex]::Escape([string]$Peer))){
+            throw 'The selected BITS diagnostic did not report both samples, disk, events, and the expected source range'
         }
         $result.Phase='passed'
     } catch {
