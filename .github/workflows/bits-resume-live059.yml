@@ -9,10 +9,10 @@ permissions:
 jobs:
   packaged-bits:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     env:
-      APP_COMMIT: c98a1de9c3fcf3043ada20631fbcc7678b81bdc6
-      APP_RUN: '47296547254'
+      APP_COMMIT: c49bdbabf11f456d90e10afcf78d7c0290bdb458
+      APP_RUN: '47307590905'
     steps:
       - uses: actions/checkout@v4
       - name: Verify the continuation button in the packaged console
@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repo="repos/$env:GITHUB_REPOSITORY"
-          $end=[DateTime]::UtcNow.AddMinutes(19)
+          $end=[DateTime]::UtcNow.AddMinutes(30)
           do {
             $run=gh api "$repo/actions/runs/$env:APP_RUN" | ConvertFrom-Json
             if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT -or $run.head_branch -ne 'work/0.59-candidate' -or
