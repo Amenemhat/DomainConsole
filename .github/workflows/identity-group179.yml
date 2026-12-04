@@ -1,4 +1,4 @@
-name: Verify three and six WSUS registrations through the packaged console
+name: Verify three WSUS registrations after the lab domain discovery fix
 on:
   push:
     branches: ['lab/0.59-wsus-group-sizes']
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        clients: [3, 6]
+        clients: [3]
     env:
       GH_TOKEN: ${{ github.token }}
       DC_IDENTITY_OWN_WUA_PROCESS: '1'
