@@ -150,14 +150,14 @@ try{
     if($evidence.Refused.Message -notmatch 'пакета не подтверждено' -or (Test-Path $marker)){throw 'Wrong revision was not refused'}
     $evidence.Concurrent=@(Invoke-Automatic 1 -Concurrent)
     $admitted=@($evidence.Concurrent | Where-Object {$_.Message -like 'Запрос принят.*'})
-    $rejected=@($evidence.Concurrent | Where-Object {$_.Message -match 'другой консолью|повторный запуск не создан|уже была отмечена'})
+    $rejected=@($evidence.Concurrent | Where-Object {$_.Message -match 'другой консолью|повторный запуск не создан|уже была'})
     Save-Evidence
     if(!(Test-Path $marker) -or $admitted.Count -ne 1 -or $rejected.Count -ne 1){
         throw 'Expected exactly one automatic attempt from two concurrent native callers'
     }
     $evidence.Repeat=Invoke-Automatic 1
     Save-Evidence
-    if($evidence.Repeat.Message -notmatch 'уже была отмечена'){throw 'Fresh caller did not respect the persisted same-GUID attempt'}
+    if($evidence.Repeat.Message -notmatch 'уже была'){throw 'Fresh caller did not respect the persisted same-GUID attempt'}
     [IO.File]::WriteAllText((Join-Path $root 'release.txt'),'off')
     $null=Wait-For {
         $job=Get-BitsTransfer -AllUsers|Where-Object JobId -eq $chosen

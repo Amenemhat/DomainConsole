@@ -8,11 +8,10 @@ permissions:
 jobs:
   native-auto:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     env:
-      APP_COMMIT: d927481b4bd7532039259f02dbf3e813b02e9f61
-      APP_ARTIFACT: '15277520170'
-      APP_SHA256: c688544a5b8fe11255492cecd7dc3399d19c5bfaf691f1aa609f745fba041553
+      APP_COMMIT: c98a1de9c3fcf3043ada20631fbcc7678b81bdc6
+      APP_RUN: '47296547254'
     steps:
       - uses: actions/checkout@v4
       - name: Run the candidate controller against a real queued SYSTEM job
@@ -20,6 +19,37 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $deadline=[DateTime]::UtcNow.AddMinutes(25)
+          do {
+            $source=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:APP_RUN" | ConvertFrom-Json
+            if($LASTEXITCODE){throw 'Could not verify the candidate build'}
+            if($source.status -ne 'completed'){Start-Sleep -Seconds 15}
+          } while($source.status -ne 'completed' -and [DateTime]::UtcNow -lt $deadline)
+          if($source.head_sha -ne $env:APP_COMMIT -or $source.status -ne 'completed' -or
+             $source.conclusion -ne 'success' -or ($source.path -split '@')[0] -ne '.github/workflows/build-windows.yml'){throw 'Exact Windows build is not successful'}
+          $items=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:APP_RUN/artifacts" | ConvertFrom-Json
+          $packageRecord=@($items.artifacts | Where-Object {$_.name -eq 'DomainConsole-Windows-x64' -and !$_.expired})
+          if($LASTEXITCODE -or $packageRecord.Count -ne 1 -or $packageRecord[0].digest -notmatch '^sha256:[0-9a-f]{64} --depth=1 origin $env:APP_COMMIT
+          if($LASTEXITCODE){throw 'Could not retrieve exact candidate sources'}
+          git restore --source=$env:APP_COMMIT --worktree -- DomainConsole-CSharp
+          if($LASTEXITCODE){throw 'Could not read the exact candidate scripts'}
+          git diff --exit-code $env:APP_COMMIT -- DomainConsole-CSharp
+          if($LASTEXITCODE){throw 'Candidate sources differ'}
+          $archive=Join-Path $env:RUNNER_TEMP 'dc-candidate187.zip'
+          curl.exe --fail --location --silent --show-error --max-time 90 --header "Authorization: Bearer $env:GH_TOKEN" --output $archive "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:APP_ARTIFACT/zip"
+          if($LASTEXITCODE -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $env:APP_SHA256){throw 'Invalid candidate ZIP'}
+          $package=Join-Path $env:RUNNER_TEMP 'dc-candidate187'
+          Expand-Archive -LiteralPath $archive -DestinationPath $package
+          ./.github/tests/bits-auto-native/scenario.ps1 -Package $package
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-auto-187-evidence
+          path: ${{ runner.temp }}/dc-native-auto187/evidence.json
+          if-no-files-found: warn
+){throw 'No exact portable package from the candidate build'}
+          $env:APP_ARTIFACT=$packageRecord[0].id
+          $env:APP_SHA256=$packageRecord[0].digest.Substring(7)
           git fetch --no-tags --depth=1 origin $env:APP_COMMIT
           if($LASTEXITCODE){throw 'Could not retrieve exact candidate sources'}
           git restore --source=$env:APP_COMMIT --worktree -- DomainConsole-CSharp
