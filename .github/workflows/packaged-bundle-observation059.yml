@@ -1,0 +1,61 @@
+name: Observe a bundled update with the agent from the main 0.59 package
+on:
+  push:
+    branches: ['lab/0.59-packaged-regression']
+    paths: ['.github/workflows/packaged-bundle-observation059.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observation:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
+      APP_RUN: '47332338273'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and hash the exact release package
+        shell: pwsh
+        run: |
+          $api="repos/$env:GITHUB_REPOSITORY/actions"
+          $deadline=[DateTime]::UtcNow.AddMinutes(40)
+          do {
+            $run=gh api "$api/runs/$env:APP_RUN" | ConvertFrom-Json
+            if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT -or $run.head_branch -ne 'main' -or
+              $run.path -notlike '.github/workflows/build-windows.yml*'){throw 'Windows build provenance mismatch'}
+            if($run.status -eq 'completed'){break}
+            Start-Sleep -Seconds 20
+          }while([DateTime]::UtcNow -lt $deadline)
+          if($run.conclusion -ne 'success'){throw 'The exact Windows build did not succeed'}
+          $meta=@((gh api "$api/runs/$env:APP_RUN/artifacts" | ConvertFrom-Json).artifacts |
+            Where-Object { $_.name -eq 'DomainConsole-Windows-x64' -and !$_.expired })
+          if($LASTEXITCODE -or $meta.Count -ne 1 -or $meta[0].digest -notmatch '^sha256:[a-f0-9]{64}$'){
+            throw 'The exact package is missing'}
+          $zip=Join-Path $env:RUNNER_TEMP 'bundle-observation.zip'
+          & curl.exe --fail --silent --show-error --location --max-time 120 `
+            --header "Authorization: Bearer $env:GH_TOKEN" `
+            "$env:GITHUB_API_URL/$api/artifacts/$($meta[0].id)/zip" --output $zip
+          if($LASTEXITCODE -or "sha256:$((Get-FileHash $zip).Hash.ToLowerInvariant())" -ne $meta[0].digest){throw 'ZIP hash mismatch'}
+          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP/bundle-app"
+          $evidence=New-Item -Path "$env:RUNNER_TEMP/bundle-evidence" -ItemType Directory
+          @{commit=$env:APP_COMMIT;run=$env:APP_RUN;artifact=$meta[0].id;digest=$meta[0].digest} |
+            ConvertTo-Json | Set-Content "$evidence/package.json"
+      - name: Verify the packaged observer with multiple URLs, duplicates and cancellation
+        shell: pwsh
+        run: |
+          $dir="$env:RUNNER_TEMP/bundle-app/Agent"
+          $agent=Join-Path $dir 'DomainConsole.Agent.exe'
+          $test=Join-Path $dir 'BundleObservation.exe'
+          $compiler="$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+          & $compiler /nologo /target:exe /codepage:65001 "/r:$agent" "/out:$test" '.github/tests/packaged-wua/BundleObservation.cs'
+          if($LASTEXITCODE){throw 'Could not compile the observation fixture'}
+          & $test "$env:RUNNER_TEMP/bundle-evidence" 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/bundle-evidence/observations.txt"
+          if($LASTEXITCODE){throw 'Bundled update observation failed'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: packaged-bundle-observation-059
+          path: ${{ runner.temp }}/bundle-evidence/
+          if-no-files-found: ignore
