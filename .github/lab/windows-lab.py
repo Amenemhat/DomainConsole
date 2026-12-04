@@ -321,9 +321,16 @@ do {
 }while([DateTime]::UtcNow -lt $end)
 throw 'The isolated domain SRV record was not advertised'
 """)
-    start_role_task(node,"join-domain","Get-NetAdapter|Where-Object Status -eq Up|Set-DnsClientServerAddress -ServerAddresses 10.77.57.11;"
-                    +"$cred=[pscredential]::new('DCLAB\\Administrator',(ConvertTo-SecureString '"+password+"' -AsPlainText -Force));"
-                    +f"Add-Computer -DomainName dc057.test -OUPath 'OU={ou},DC=dc057,DC=test' -Credential $cred -Force")
+    credentials = "$cred=[pscredential]::new('DCLAB\\Administrator',(ConvertTo-SecureString '"+password+"' -AsPlainText -Force));"
+    domain_join = f"Add-Computer -DomainName dc057.test -Server dcad.dc057.test -OUPath 'OU={ou},DC=dc057,DC=test' -Credential $cred -Force -ErrorAction Stop"
+    join_with_discovery_retry = "for($attempt=1;$attempt -le 3;$attempt++){try{" + domain_join + ";break}catch{" + r"""
+if($attempt -ge 3 -or ($_.Exception.NativeErrorCode -ne 1355 -and $_.Exception.Message -notmatch 'specified domain either does not exist or could not be contacted')){throw}
+Clear-DnsClientCache
+Start-Sleep -Seconds 15
+}}
+"""
+    start_role_task(node,"join-domain", "Get-NetAdapter|Where-Object Status -eq Up|Set-DnsClientServerAddress -ServerAddresses 10.77.57.11;"
+                    + credentials + join_with_discovery_retry)
     time.sleep(15)
     wait_role(node,"join-domain",False,14)
 
