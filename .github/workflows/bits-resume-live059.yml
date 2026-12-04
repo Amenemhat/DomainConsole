@@ -11,8 +11,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     env:
-      APP_COMMIT: d927481b4bd7532039259f02dbf3e813b02e9f61
-      APP_RUN: '46178082549'
+      APP_COMMIT: c98a1de9c3fcf3043ada20631fbcc7678b81bdc6
+      APP_RUN: '47296547254'
     steps:
       - uses: actions/checkout@v4
       - name: Verify the continuation button in the packaged console

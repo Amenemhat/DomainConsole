@@ -89,6 +89,7 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
         $attemptAt=[DateTime]::Now
         if(!$select.Current.IsSelected){throw 'WSUS is not the selected view'}
         $continue=Find-Control $main $ae::AutomationIdProperty 'ContinueBits187'
+        if(!$continue){$continue=Find-Control $main $ae::NameProperty 'Возобновить загрузку…'}
         if($continue -and !$continue.Current.IsOffscreen -and $continue.Current.IsEnabled){
             $continue.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         }else{
@@ -104,12 +105,12 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
                 $errorText=Find-Control $errorBox $ae::AutomationIdProperty '65535'
                 if($errorText){throw $errorText.Current.Name}
             }
-            Application-Window ("Продолжить скачивание · "+$computer)
+            Application-Window ("Управление BITS · "+$computer)
         } 'the selection dialog' 45
         $combo=$dialog.FindFirst($desc,[Windows.Automation.PropertyCondition]::new($ae::ControlTypeProperty,[Windows.Automation.ControlType]::ComboBox))
         $selection=$combo.GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
         if($selection.Count -ne 1){throw 'Expected one selected download for the single GUID in the collector result'}
-        $confirm=Find-Control $dialog $ae::NameProperty 'Продолжить'
+        $confirm=Find-Control $dialog $ae::NameProperty 'Возобновить передачу'
         $confirm.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         $message=Wait-Control {
             foreach($file in Get-ChildItem (Join-Path $data 'Events') -Recurse -Filter '*.jsonl' -File -ErrorAction SilentlyContinue){
