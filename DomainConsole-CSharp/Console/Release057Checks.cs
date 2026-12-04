@@ -40,6 +40,7 @@ public partial class MainWindow {
   VerifyRecentOrder057();
   AwaitUi39(VerifySurvey057());
   AwaitUi39(VerifyLateIdentityReport58());
+  VerifyStopQueuedIdentityRepair58();
   var group=Enumerable.Range(0,5).Select(i=>new ClientIdentity58{Machine=Guid.NewGuid().ToString(),SusClientId="11111111-2222-3333-4444-555555555555",Server="http://example.invalid",UseWUServer=1,Name="test-"+i,At=now.ToString("o")}).ToList();
   group.Add(group[0]);if(!IdentityPolicy58.Confirmed(group,group[0],now)||IdentityPolicy58.Participants(group,group[0],now).Count!=5)throw new Exception("WSUS identity group or alias");
   var alias=Store.Clone(group[0]);alias.Server="http://alias.invalid";alias.VerifiedSource=group[0].Server;
@@ -67,6 +68,41 @@ public partial class MainWindow {
   if(IdentityPolicy58.Participants(group,group[0],now,manual:true).Count!=4||IdentityPolicy58.SameApprovedDevice(approved,ambiguous,now))
    throw new Exception("Adapter MAC alone was treated as consent for a different AD object");
   if(IdentityPolicy58.Confirmed(group,group[0],now.AddMinutes(10)))throw new Exception("Stale WSUS identity");
+ }
+ void VerifyStopQueuedIdentityRepair58(){
+  var oldQueue=queue.ToArray();
+  var id=Guid.NewGuid().ToString("D");
+  var key="http://cancel.survey.invalid:8530|"+id;
+  RemoteJob Job(string host,string status)=>new(){OutputChannel="WSUS",Targets=new(){new(){Host=host,Status=status}}};
+  var first=Job("queued.cancel.survey.invalid","Queued");
+  var sending=Job("sending.cancel.survey.invalid","Sending");
+  var received=Job("received.cancel.survey.invalid","Submitted");
+  var other=Job("other.cancel.survey.invalid","Queued");
+  var jobs=new[]{first,sending,received,other};
+  var attempts=jobs.Take(3).Select(job=>new IdentityRepairAttempt58{
+   Key=key+"|"+Guid.NewGuid().ToString("D"),OldId=id,Host=job.Targets[0].Host,JobId=job.Id,
+   At=DateTimeOffset.UtcNow.ToString("o"),Manual=true
+  }).ToArray();
+  try{
+   foreach(var job in jobs)History.Insert(0,job);
+   foreach(var attempt in attempts)identityRepairs58.Add(attempt.Key,attempt);
+   manualIdentityScopes[key]=attempts.Select(a=>a.Host).ToList();
+   foreach(var job in new[]{first,other})queue.Enqueue((job,job.Targets[0]));
+   confirmedJobs.Add(first.Id+first.Targets[0].Host);
+   if(QueuedIdentityRepairs58(IdentityRepairGroupKey58(first.Targets[0].Host)).Count!=1)
+    throw new Exception("Queued group was unavailable after preparation finished");
+   StopIdentityRepair58(first.Targets[0].Host);
+   var saved=Store.Read("history.json",new List<RemoteJob>()).Single(job=>job.Id==first.Id).Targets[0];
+   if(!IdentityRepairNotStarted(saved)||saved.Status!="Cancelled"||queue.Any(q=>q.Job==first)||confirmedJobs.Contains(first.Id+saved.Host)||
+      !queue.Any(q=>q.Job==other)||manualIdentityScopes[key].Count!=0||sending.Targets[0].Status!="Sending"||received.Targets[0].Status!="Submitted")
+    throw new Exception("Group cancellation did not persist, removed another job, or interrupted client work");
+  }finally{
+   queue.Clear();foreach(var item in oldQueue)queue.Enqueue(item);
+   foreach(var job in jobs)History.Remove(job);
+   foreach(var attempt in attempts)identityRepairs58.Remove(attempt.Key);
+   manualIdentityScopes.Remove(key);confirmedJobs.Remove(first.Id+first.Targets[0].Host);
+   Save();Store.Write("identity-repairs58.json",identityRepairs58);Store.Write("identity-scope-approvals.json",manualIdentityScopes);
+  }
  }
  async Task VerifySurvey057(){
   var before=survey;bool enabled=AutoServiceEnabled;var oldWindow=refreshSurvey;var jobCount=History.Count;

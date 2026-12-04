@@ -84,7 +84,8 @@ public partial class MainWindow {
    RefreshClock();
    bool owner=survey.Owner.Equals(row.Host,StringComparison.OrdinalIgnoreCase);
    var anchor=RepairAnchor58(row.Host);
-   bool repairing=anchor!=null&&identityRepairBusy58.Contains(anchor.Key);
+   var groupKey=anchor?.Key??IdentityRepairGroupKey58(row.Host);
+   bool repairing=identityRepairBusy58.Contains(groupKey)||QueuedIdentityRepairs58(groupKey).Count>0;
    bool busy=surveyRun!=null||repairing;peers.IsEnabled=all.IsEnabled=!busy;stop.IsEnabled=busy;resume.IsEnabled=!busy&&owner&&survey.Results.Count<survey.Hosts.Count;
    var current=anchor;
    var members=current==null?new List<ClientIdentity58>():IdentityPolicy58.Participants(identities58.Values,current,DateTimeOffset.UtcNow,manual:true);

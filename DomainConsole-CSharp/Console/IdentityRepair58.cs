@@ -34,16 +34,51 @@ public partial class MainWindow {
   manualIdentityScopes[identity.Key]=new();Store.Write("identity-scope-approvals.json",manualIdentityScopes);
  }
  readonly Dictionary<string,CancellationTokenSource> identityRepairStops=new(StringComparer.OrdinalIgnoreCase);
+ const string IdentityCancelledBeforeSend="Отменено до передачи на клиент";
+ string IdentityRepairGroupKey58(string host){
+  if(RepairAnchor58(host) is { } anchor)return anchor.Key;
+  var attempt=RepairGroupFor(host).FirstOrDefault();
+  var separator=attempt?.Key.LastIndexOf('|')??-1;
+  return separator>0?attempt!.Key[..separator]:"";
+ }
+ List<(RemoteJob Job,TargetRecord Target)> QueuedIdentityRepairs58(string key){
+  if(key.Length==0)return new();
+  var ids=identityRepairs58.Values.Where(a=>a.JobId.Length>0&&a.Key.StartsWith(key+"|",StringComparison.OrdinalIgnoreCase))
+   .Select(a=>a.JobId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+  if(ids.Count==0)return new();
+  return History.Where(job=>ids.Contains(job.Id)).SelectMany(job=>job.Targets
+   .Where(target=>target.Status=="Queued"&&target.State==null).Select(target=>(job,target))).ToList();
+ }
  void StopIdentityRepair58(string host){
-  var anchor=RepairAnchor58(host);
-  if(anchor==null||!identityRepairStops.TryGetValue(anchor.Key,out var stop))return;
-  stop.Cancel();
-  manualIdentityScopes[anchor.Key]=new();
+  var key=IdentityRepairGroupKey58(host);
+  if(key.Length==0)return;
+  identityRepairStops.TryGetValue(key,out var stop);
+  var unsent=QueuedIdentityRepairs58(key);
+  if(stop==null&&unsent.Count==0)return;
+  stop?.Cancel();
+  manualIdentityScopes[key]=new();
   Store.Write("identity-scope-approvals.json",manualIdentityScopes);
-  Event31(host,"identity-stop58",anchor.Key,"Остановлена передача новым участникам","Info","Уже принятые клиентами задания завершают восстановление служб.");
+  var time=DateTimeOffset.UtcNow.ToString("o");
+  foreach(var (job,target) in unsent){
+   target.Status="Cancelled";
+   target.State=new(){Id=job.Id,Status="Cancelled",Stage=IdentityCancelledBeforeSend,Ended=time,Updated=time};
+   target.Output=IdentityCancelledBeforeSend+". Настройки клиента не менялись этим заданием.";
+   confirmedJobs.Remove(job.Id+target.Host);
+  }
+  if(unsent.Count>0){
+   var cancelled=unsent.ToHashSet();
+   var keep=queue.Where(item=>!cancelled.Contains(item)).ToList();
+   queue.Clear();foreach(var item in keep)queue.Enqueue(item);
+   Save();
+   foreach(var job in unsent.Select(item=>item.Job).Distinct())Sync(job);
+  }
+  Event31(host,"identity-stop58",key,"Остановлена передача новым участникам","Info",
+   "Отменено до передачи: "+unsent.Count+". Начатые передачи и принятые клиентами задания проверяются отдельно.");
+  refreshSurvey?.Invoke();
  }
  const string IdentityNotStarted="DC_IDENTITY_NOT_STARTED|";
  static bool IdentityRepairNotStarted(TargetRecord target)=>target.Status is "LaunchRejected" or "AccessDenied"||
+  target.Status=="Cancelled"&&target.State?.Stage==IdentityCancelledBeforeSend||
   target.State is {Status:"Failed"} state&&state.Ended.Length>0&&
    (state.Step==0||state.Error.StartsWith(IdentityNotStarted,StringComparison.Ordinal));
  readonly HashSet<string> identityRepairBusy58=new(StringComparer.OrdinalIgnoreCase);
