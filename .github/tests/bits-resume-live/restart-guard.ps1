@@ -1,7 +1,10 @@
-﻿function Test-BitsServiceRestart([string]$Policy,[guid]$Selected,[guid]$Peer,[long]$Bytes,[string]$Root) {
-    $src=Join-Path $env:GITHUB_WORKSPACE 'candidate-src/DomainConsole-CSharp/Console'
+﻿param([string]$Source,[string]$Policy,[guid]$Selected,[guid]$Peer,[long]$Bytes,[string]$Root,[string]$Commit)
+$ErrorActionPreference='Stop'
+if([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne 'S-1-5-18'){throw 'This isolated fixture must run as SYSTEM'}
+Import-Module BitsTransfer -ErrorAction Stop
+function Test-BitsServiceRestart {
     function Read-RawScript($File,$Name) {
-        $text=[IO.File]::ReadAllText((Join-Path $src $File))
+        $text=[IO.File]::ReadAllText((Join-Path $Source $File))
         $match=[regex]::Match($text,'(?s)\b'+$Name+'="""\r?\n(.*?)\r?\n""";')
         if(!$match.Success){throw "missing candidate script $Name"}
         $match.Groups[1].Value
@@ -18,7 +21,7 @@ function Get-ItemProperty {
 '@
     $policyFixture=$policyFixture.Replace('@@POLICY@@',$Policy)
     $guard=[ScriptBlock]::Create($policyFixture+"`n"+$preflight)
-    $result=@{Commit=$env:APP_COMMIT;Guid=$Selected;Before=$Bytes;Phase='checking restart guards'}
+    $result=@{Commit=$Commit;Guid=$Selected;Before=$Bytes;Phase='checking restart guards'}
     try {
         $before=Get-CimInstance Win32_Service -Filter "Name='BITS'"
         try { & $guard; throw 'Guard allowed another BITS job' }
@@ -51,7 +54,12 @@ function Get-ItemProperty {
             throw 'Restart did not preserve the original suspended job and its partial bytes'
         }
         $result.Phase='passed'
+    } catch {
+        $result.Failure=$_.Exception.Message
+        throw
     } finally {
         $result | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $Root 'evidence.json') -Encoding UTF8
+        Get-BitsTransfer -ErrorAction SilentlyContinue | Where-Object { $_.JobId -in $Selected,$Peer } | Remove-BitsTransfer -Confirm:$false -ErrorAction SilentlyContinue
     }
 }
+Test-BitsServiceRestart

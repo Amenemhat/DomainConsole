@@ -111,8 +111,22 @@ try {
     }
     $serviceBefore=Get-CimInstance Win32_Service -Filter "Name='BITS'"
     if($RestartGuard){
-        . (Join-Path $PSScriptRoot 'restart-guard.ps1')
-        Test-BitsServiceRestart $policy $ids[0] $ids[1] $request.Received $root
+        $script=Join-Path $PSScriptRoot 'restart-guard.ps1'
+        $source=Join-Path $env:GITHUB_WORKSPACE 'candidate-src/DomainConsole-CSharp/Console'
+        $scriptArguments='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Source "{1}" -Policy "{2}" -Selected {3} -Peer {4} -Bytes {5} -Root "{6}" -Commit {7}' -f `
+            $script,$source,$policy,$ids[0],$ids[1],$request.Received,$root,$env:APP_COMMIT
+        $restartAction=New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $scriptArguments
+        $null=Set-ScheduledTask -TaskName $task -Action $restartAction
+        Start-ScheduledTask -TaskName $task
+        $evidencePath=Join-Path $root 'evidence.json'
+        $deadline=[DateTime]::UtcNow.AddSeconds(90)
+        while((!(Test-Path -LiteralPath $evidencePath) -or (Get-ScheduledTask -TaskName $task).State -in 'Running','Queued') -and [DateTime]::UtcNow -lt $deadline){
+            Start-Sleep -Seconds 1
+        }
+        if(!(Test-Path -LiteralPath $evidencePath)){throw 'SYSTEM restart fixture did not report a result'}
+        $result=Get-Content -LiteralPath $evidencePath -Raw | ConvertFrom-Json
+        if($result.Phase -ne 'passed'){throw $result.Failure}
+        Write-Output 'PASS guarded SYSTEM restart preserved the original BITS GUID and bytes.'
         return
     }
     if($Package){
