@@ -12,7 +12,7 @@ jobs:
     env:
       DC_BOOTSTRAP_ONLY: '1'
       DC_TEST_BITS_WINRM: '1'
-      APP_COMMIT: c49bdbabf11f456d90e10afcf78d7c0290bdb458
+      APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
