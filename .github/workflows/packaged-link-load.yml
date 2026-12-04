@@ -2,8 +2,8 @@ name: Measure real elapsed WinRM retry intervals in the release ZIP
 on:
   workflow_dispatch:
   push:
-    branches: ['lab/0.57-wsus']
-    paths: ['docs/testing/candidate-0.57.sha','.github/tests/packaged-link-load/**','.github/workflows/packaged-link-load.yml']
+    branches: ['lab/0.59-packaged-regression']
+    paths: ['.github/workflows/packaged-link-load.yml']
 permissions:
   contents: read
   actions: read
@@ -24,14 +24,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference='Stop'
-          $commit=(Get-Content docs/testing/candidate-0.57.sha -Raw).Trim()
+          $commit='f1acf004c750520bf31c02ba621ed9a4039aac41'
+          $buildId='47332338273'
           $api="repos/$env:GITHUB_REPOSITORY/actions"
           $deadline=(Get-Date).AddMinutes(48)
           do {
-            $runs=(gh api "$api/workflows/build-windows.yml/runs?branch=main&head_sha=$commit"|ConvertFrom-Json).workflow_runs
-            $run=$runs|Where-Object { $_.head_sha -eq $commit -and $_.head_branch -eq 'main' }|Select-Object -First 1
+            $run=gh api "$api/runs/$buildId"|ConvertFrom-Json
+            if($LASTEXITCODE -or $run.head_sha -ne $commit -or $run.head_branch -ne 'main' -or
+              $run.path -notlike '.github/workflows/build-windows.yml*'){throw 'Windows build provenance mismatch'}
             if($run.conclusion -eq 'success'){break}
-            if($run.conclusion){throw "Windows build ended with $($run.conclusion)"}
+            if($run.status -eq 'completed'){throw "Windows build ended with $($run.conclusion)"}
             Start-Sleep -Seconds 30
           } while ((Get-Date) -lt $deadline)
           if(!$run -or $run.conclusion -ne 'success'){throw 'No successful main run for this revision'}
@@ -65,3 +67,9 @@ jobs:
             if($p.ExitCode -ne 0){throw 'Connectivity timing assertions failed'}
           } finally {if(!$p.HasExited){$p.Kill()};Start-Service WinRM}
           Write-Output "Artifact $($meta.id) $($meta.digest), source $commit"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: packaged-link-load-059-evidence
+          path: ${{ runner.temp }}/link-load.json
+          if-no-files-found: ignore
