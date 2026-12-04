@@ -14,7 +14,7 @@ def exercise(root, ps, password, evidence, save):
     checks = evidence["checks"]
     guests = ("DCWSUS", "CLONE1")
     for node in guests:
-        ps(node, "Start-Service BITS;wevtutil.exe sl Microsoft-Windows-TaskScheduler/Operational /e:true;"
+        ps(node, "wevtutil.exe sl Microsoft-Windows-TaskScheduler/Operational /e:true;"
            "if($LASTEXITCODE){throw 'Task execution auditing could not be enabled'}")
     checks["winrm_fault_fixture"] = {"node": guests[0], "phase": "configure"}
     save()
@@ -61,6 +61,11 @@ Invoke-Command -ComputerName 'dcwsus.dc057.test' -ConfigurationName Microsoft.Po
     console = PackagedConsole(root, ps, password)
     try:
         console.start({}, script="manual-ui.ps1")
+        console.wait("targets-confirmation.ready", 300)
+        for node in guests:
+            ps(node, "Start-Service BITS;"
+               "(Get-Service BITS).WaitForStatus('Running',[TimeSpan]::FromSeconds(15))")
+        console.mark("bits-running.done")
         console.wait("receipt-repeated.done", 480)
         ps(guests[0], "Remove-NetFirewallRule -Name DCLabReceiptPaused")
         console.wait("gui-evidence.json", 300)
@@ -86,7 +91,7 @@ $started=@(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-TaskSchedu
 $closed='C:\DomainConsoleLab\receipt-disconnected.txt'
 @{
   Job=$id; Status=$state.Status; Executions=$started.Count
-  BitsStopped=$trace -match 'Остановлена: bits'
+  BitsStopped=$trace -match '(?im)^Остановлена: bits\s*$'
   BitsStarted=$trace -match 'bits: работает после восстановления' 
   BITS=(Get-Service BITS).Status.ToString(); Tasks=$tasks.Count
   ActiveTasks=@($tasks|Where-Object State -eq 'Running').Count

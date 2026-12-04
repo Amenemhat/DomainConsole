@@ -98,6 +98,8 @@ try {
             if($batch){
                 $scope=Wait-For {ByName $dialog 'Все отмеченные: 2'} 'exactly two marked targets' 15
                 $scope.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                Set-Content (Join-Path $lab 'targets-confirmation.ready') 'ready'
+                Wait-For {if(Test-Path (Join-Path $lab 'bits-running.done')){$true}} 'running BITS on the two disposable targets' 95 | Out-Null
             }else{
                 $scope=Wait-For {ByName $dialog 'Только текущий: DCWSUS'} 'only the uncertain client' 15
                 if(!$scope.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected){
