@@ -26,7 +26,10 @@ if os.getenv("GITHUB_ACTIONS") != "true" or not root.name == "dc-wsus-lab":
     raise SystemExit("Expected the disposable Actions lab")
 password = "Dc!7" + secrets.token_hex(20)
 print("::add-mask::" + password, flush=True)
-nodes = {"DCWSUS": 10, "DCAD": 11, **{f"CLONE{i}": 20 + i for i in range(1, 6)}}
+group_size = int(os.environ.get("DC_IDENTITY_GROUP_SIZE", "5"))
+if group_size not in (3, 5, 6):
+    raise SystemExit("Expected an isolated group of three, five or six clients")
+nodes = {"DCWSUS": 10, "DCAD": 11, **{f"CLONE{i}": 20 + i for i in range(1, group_size + 1)}}
 bootstrap_only=os.environ.get("DC_BOOTSTRAP_ONLY")=="1"
 single_identity=os.environ.get("DC_SINGLE_IDENTITY")=="1"
 single_natural=single_identity and os.environ.get("DC_SINGLE_NATURAL_ONLY")=="1"
