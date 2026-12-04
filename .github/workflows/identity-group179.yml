@@ -1,7 +1,8 @@
-name: Verify five WSUS registrations through the packaged console
+name: Verify three and six WSUS registrations through the packaged console
 on:
   push:
-    branches: ['lab/0.59-five-registration-check']
+    branches: ['lab/0.59-wsus-group-sizes']
+    paths: ['.github/workflows/identity-group179.yml']
 permissions:
   contents: read
   actions: read
@@ -9,9 +10,14 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        clients: [3, 6]
     env:
       GH_TOKEN: ${{ github.token }}
       DC_IDENTITY_OWN_WUA_PROCESS: '1'
+      DC_IDENTITY_GROUP_SIZE: ${{ matrix.clients }}
       APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
       APP_RUN: '47332338273'
     steps:
@@ -41,7 +47,7 @@ jobs:
             sleep 15
           done
           jq -e --arg sha "$APP_COMMIT" --arg repo "$GITHUB_REPOSITORY" '
-            .head_sha==$sha and .head_repository.full_name==$repo and .status=="completed" and .conclusion=="success"
+            .head_sha==$sha and .head_branch=="main" and .head_repository.full_name==$repo and .status=="completed" and .conclusion=="success"
             and (.path|split("@")[0])==".github/workflows/build-windows.yml"' <<<"$build" >/dev/null ||
             { echo "Source Windows run $APP_RUN did not match the successful candidate." >&2; exit 1; }
           artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$APP_RUN/artifacts" |
@@ -71,14 +77,14 @@ jobs:
           cp -r .github/tests/domain-scenario "$lab/scenario-1"
           git rev-parse HEAD:.github/tests/domain-scenario > "$lab/scenario-1.tree"
           mv "$lab/package.json.tmp" "$lab/package.json"
-      - name: Confirm four reachable clients and then the returning client
+      - name: Confirm all registrations under the exact group consent
         run: |
           bash .github/lab/wait-for-guests.sh attempt-1 85
           jq -e '.passed==true' "$RUNNER_TEMP/dc-wsus-lab/attempt-1.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: isolated-identity-059
+          name: isolated-identity-059-${{ matrix.clients }}-clients
           path: |
             ${{ runner.temp }}/dc-wsus-lab/attempt-1.json
             ${{ runner.temp }}/dc-wsus-lab/evidence.json
