@@ -119,7 +119,8 @@ def prepare(node):
 
 
 def boot(node, gpt, specialize=False):
-    memory = 3584 if specialize or node == "DCWSUS" else 2048 if node=="DCAD" else 1536
+    member_memory = 1280 if group_size == 6 else 1536
+    memory = 3584 if specialize or node == "DCWSUS" else 2048 if node=="DCAD" else member_memory
     tap = "dclab" + str(nodes[node])
     firmware_id=hardware_ids["CLONE1"] if clone_pair and node.startswith("CLONE") else hardware_ids[node]
     args = [qemu, "-accel", "kvm", "-cpu", "host", "-smp", "2", "-m", str(memory),
@@ -311,6 +312,7 @@ def setup_domain():
 
 def join(node):
     ou="LabA" if nodes[node]%2 else "LabB"
+    wait(node, minutes=6)
     if clone_pair or os.environ.get("DC_IDENTITY_OWN_WUA_PROCESS")=="1":
         ps(node,r"""
 $end=[DateTime]::UtcNow.AddMinutes(2)
