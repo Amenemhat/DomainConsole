@@ -256,10 +256,11 @@ def start_role_task(node, label, body):
        f"Register-ScheduledTask -TaskName 'DCLab-{label}' -Action $a -User SYSTEM -RunLevel Highest -Force|Out-Null;Start-ScheduledTask 'DCLab-{label}'")
 
 
-def wait_role(node,label,domain,minutes):
+def wait_role(node,label,domain,minutes,require_domain=True):
     limit=time.monotonic()+minutes*60
+    domain_ready = "(Get-CimInstance Win32_ComputerSystem).Domain -eq 'dc057.test' -and " if require_domain else ""
     query=("$p='C:\\DomainConsoleLab\\"+label+"';if(Test-Path ($p+'.error')){'FAIL '+(Get-Content ($p+'.error') -Raw)}"+
-           "elseif((Test-Path ($p+'.done')) -and (Get-CimInstance Win32_ComputerSystem).Domain -eq 'dc057.test' -and "+
+           "elseif((Test-Path ($p+'.done')) -and "+domain_ready+
            "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime -gt (Get-Item ($p+'.done')).LastWriteTime){'READY'}")
     last=""
     while time.monotonic()<limit:
@@ -375,7 +376,19 @@ def main():
         checkpoint("domain")
     else:
         evidence["workgroup_control"]=True
-    system("DCWSUS", "install-wsus", (here / "wsus.ps1").read_text(), minutes=35)
+    wsus_setup = (here / "wsus.ps1").read_text()
+    system("DCWSUS", "install-wsus", wsus_setup, minutes=35)
+    feature = json.loads(ps("DCWSUS", r"Get-Content 'C:\DomainConsoleLab\wsus-feature.json' -Raw -Encoding UTF8"))
+    evidence["checks"]["wsus_feature"] = feature
+    save()
+    if feature["NeedsRestart"]:
+        log("Restarting the disposable WSUS server before applying postinstall")
+        start_role_task("DCWSUS", "wsus-feature-reboot", r"if($env:COMPUTERNAME -ne 'DCWSUS' -or "
+                        r"!(Test-Path 'C:\DomainConsoleLab\node.json')){throw 'Isolated WSUS guest required'}")
+        wait_role("DCWSUS", "wsus-feature-reboot", False, 12, require_domain=not single_natural)
+        feature["BootAfterRoleInstall"] = ps("DCWSUS", "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')")
+        save()
+        system("DCWSUS", "finish-wsus", "$dcWsusRolePostInstall=$true\n" + wsus_setup, minutes=20)
     evidence["checks"]["WSUS"] = ps("DCWSUS", "[void][Reflection.Assembly]::LoadWithPartialName('Microsoft.UpdateServices.Administration');([Microsoft.UpdateServices.Administration.AdminProxy]::GetUpdateServer('localhost',$false,8530)).Version.ToString()")
     log("WSUS API available: " + evidence["checks"]["WSUS"])
     checkpoint("wsus")

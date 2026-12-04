@@ -1,9 +1,17 @@
 $ErrorActionPreference='Stop'
-$result=Install-WindowsFeature UpdateServices,Web-Http-Logging -IncludeManagementTools
-if (!$result.Success){throw "WSUS feature installation failed: $($result.ExitCode)"}
+$tool=Join-Path $env:ProgramFiles 'Update Services\Tools\WsusUtil.exe'
+if (!$dcWsusRolePostInstall) {
+ $result=Install-WindowsFeature UpdateServices,Web-Http-Logging -IncludeManagementTools
+ if (!$result.Success){throw "WSUS feature installation failed: $($result.ExitCode)"}
+ $needsRestart=$result.RestartNeeded -eq 'Yes' -or !(Test-Path -LiteralPath $tool -PathType Leaf)
+ @{ExitCode=[string]$result.ExitCode;RestartNeeded=[string]$result.RestartNeeded;NeedsRestart=$needsRestart} |
+  ConvertTo-Json -Compress | Set-Content -LiteralPath 'C:\DomainConsoleLab\wsus-feature.json' -Encoding UTF8
+ if ($needsRestart){return}
+}
+if (!(Test-Path -LiteralPath $tool -PathType Leaf)){throw 'WsusUtil is still missing after restarting the disposable WSUS server'}
 $store=Join-Path $env:SystemDrive 'WsusLabContent'
 New-Item -ItemType Directory -Path $store -Force | Out-Null
-& "$env:ProgramFiles\Update Services\Tools\WsusUtil.exe" postinstall "CONTENT_DIR=$store"
+& $tool postinstall "CONTENT_DIR=$store"
 if ($LASTEXITCODE){throw "WSUS postinstall failed with $LASTEXITCODE"}
 Import-Module WebAdministration
 $pool='IIS:\AppPools\WsusPool'
