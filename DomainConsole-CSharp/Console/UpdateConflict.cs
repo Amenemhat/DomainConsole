@@ -39,7 +39,25 @@ function Save-Dependents($svc){foreach($dep in $svc.DependentServices){if($dep.S
 function Error-Detail($record){$ex=$record.Exception;$text=$ex.Message;while($ex.InnerException){$ex=$ex.InnerException;$text+='; '+$ex.Message};if($ex -is [ComponentModel.Win32Exception]){$text+='; Win32='+$ex.NativeErrorCode};$text}
 if($withDependents){foreach($name in $names){Save-Dependents (Get-Service $name)}}
 $stopError='';$restoreErrors=@()
-try{foreach($name in $names){$svc=Get-Service $name;try{if(!$withDependents -and @($svc.DependentServices|Where-Object {$_.Status -eq 'Running'}).Count){throw 'Есть работающие зависимые службы; включите их штатную остановку'};$svc.Stop();$svc.WaitForStatus([ServiceProcess.ServiceControllerStatus]::Stopped,[TimeSpan]::FromSeconds(20));Write-Output ('Остановлена: '+$name)}catch{$stopError='Не удалось остановить '+$name+': '+(Error-Detail $_);break}}}
+try{
+ foreach($name in $names){
+  try{
+   $svc=Get-Service $name
+   if($svc.Status -eq 'Stopped'){Write-Output ('Служба уже остановлена: '+$name);continue}
+   $message='Остановка уже началась: '
+   if($svc.Status -ne 'StopPending'){
+    if(!$withDependents -and @($svc.DependentServices|Where-Object {$_.Status -eq 'Running'}).Count){throw 'Есть работающие зависимые службы; включите их штатную остановку'}
+    try{$svc.Stop();$message='Остановлена: '}
+    catch{
+     $svc=Get-Service $name
+     if($svc.Status -notin 'Stopped','StopPending'){throw}
+    }
+   }
+   $svc.WaitForStatus([ServiceProcess.ServiceControllerStatus]::Stopped,[TimeSpan]::FromSeconds(20))
+   Write-Output ($message+$name)
+  }catch{$stopError='Не удалось остановить '+$name+': '+(Error-Detail $_);break}
+ }
+}
 finally{foreach($name in @($names)+@($restore)){try{Start-Service $name -ErrorAction Stop;$svc=Get-Service $name;$svc.WaitForStatus([ServiceProcess.ServiceControllerStatus]::Running,[TimeSpan]::FromSeconds(20));Write-Output ($name+': работает после восстановления')}catch{$restoreErrors+=($name+': '+(Error-Detail $_))}}}
 if($stopError -or $restoreErrors.Count){throw (($stopError+$(if($restoreErrors.Count){'; Не восстановлены: '+($restoreErrors -join '; ')})).Trim('; '))}
 Get-Service $names|Select-Object Name,Status|Format-Table
