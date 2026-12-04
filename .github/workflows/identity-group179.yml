@@ -1,4 +1,4 @@
-name: Verify three WSUS registrations after the lab domain discovery fix
+name: Verify six WSUS registrations with dedicated lab resource checks
 on:
   push:
     branches: ['lab/0.59-wsus-group-sizes']
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        clients: [3]
+        clients: [6]
     env:
       GH_TOKEN: ${{ github.token }}
       DC_IDENTITY_OWN_WUA_PROCESS: '1'
@@ -27,6 +27,11 @@ jobs:
           ref: ${{ env.APP_COMMIT }}
           path: _app
           persist-credentials: false
+      - name: Record lab runner capacity before starting eight guests
+        run: |
+          free -mh
+          swapon --show
+          df -h "$RUNNER_TEMP"
       - name: Prepare private network and Windows VMs
         run: bash .github/lab/prepare-guests.sh
       - name: Personalize independent Windows disks
@@ -81,6 +86,11 @@ jobs:
         run: |
           bash .github/lab/wait-for-guests.sh attempt-1 85
           jq -e '.passed==true' "$RUNNER_TEMP/dc-wsus-lab/attempt-1.json"
+      - name: Check host memory events if the private lab stops
+        if: failure()
+        run: |
+          free -mh
+          sudo dmesg --color=never | grep -Ei 'killed process|oom-kill|out of memory' | tail -15 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
