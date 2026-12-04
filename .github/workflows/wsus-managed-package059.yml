@@ -8,7 +8,7 @@ permissions:
 jobs:
   managed-package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 125
     strategy:
       fail-fast: false
       matrix:
@@ -18,10 +18,8 @@ jobs:
       DC_SINGLE_NATURAL_ONLY: '1'
       DC_TEST_MANAGED_PACKAGE: '1'
       DC_TEST_MANAGED_REBOOT: ${{ matrix.reboot }}
-      APP_COMMIT: d927481b4bd7532039259f02dbf3e813b02e9f61
-      APP_RUN: '46178082549'
-      APP_ARTIFACT: '15277520170'
-      APP_SHA256: c688544a5b8fe11255492cecd7dc3399d19c5bfaf691f1aa609f745fba041553
+      APP_COMMIT: c98a1de9c3fcf3043ada20631fbcc7678b81bdc6
+      APP_RUN: '47296547254'
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -29,9 +27,23 @@ jobs:
         run: |
           set -euo pipefail
           repo="repos/$GITHUB_REPOSITORY"
-          gh api "$repo/actions/runs/$APP_RUN" | jq -e --arg sha "$APP_COMMIT" '
+          deadline=$((SECONDS + 25 * 60))
+          while (( SECONDS < deadline )); do
+            if build=$(timeout 20 gh api "$repo/actions/runs/$APP_RUN") &&
+               jq -e '.status=="completed"' <<<"$build" >/dev/null; then
+              break
+            fi
+            sleep 15
+          done
+          jq -e --arg sha "$APP_COMMIT" '
             .head_sha==$sha and .status=="completed" and .conclusion=="success"
-            and (.path|split("@")[0])==".github/workflows/build-windows.yml"' > /dev/null
+            and (.path|split("@")[0])==".github/workflows/build-windows.yml"' <<<"$build" > /dev/null
+          artifact=$(gh api "$repo/actions/runs/$APP_RUN/artifacts" |
+            jq -ec '[.artifacts[] | select(.name=="DomainConsole-Windows-x64" and .expired==false)] |
+              if length==1 then .[0] else error("Expected one current Windows package") end')
+          APP_ARTIFACT=$(jq -er '.id' <<<"$artifact")
+          APP_SHA256=$(jq -er '.digest | sub("^sha256:"; "")' <<<"$artifact")
+          [[ "$APP_SHA256" =~ ^[a-f0-9]{64}$ ]]
           lab="$RUNNER_TEMP/dc-wsus-lab"
           mkdir -p "$lab"
           timeout 120 gh api "$repo/actions/artifacts/$APP_ARTIFACT/zip" > "$lab/package.zip"
