@@ -19,7 +19,7 @@ jobs:
       DC_TEST_MANAGED_PACKAGE: '1'
       DC_TEST_MANAGED_REBOOT: ${{ matrix.reboot }}
       APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
-      APP_RUN: '47315388124'
+      APP_RUN: '47332338273'
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
