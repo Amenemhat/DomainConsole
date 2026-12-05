@@ -4,7 +4,14 @@ foreach($p in @($root,(Join-Path $root 'repair48.lock'),(Join-Path $root 'repair
 New-Item -ItemType Directory -Path $root -Force|Out-Null
 $gate=$null
 try{
- try{$gate=[IO.File]::Open((Join-Path $root 'repair48.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}catch{@{Status='Busy';Reason='Другая консоль восстанавливает сборщик; повтор не создан'}|ConvertTo-Json -Compress;return}
+ try{$gate=[IO.File]::Open((Join-Path $root 'repair48.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}
+ catch{
+  $failure=$_.Exception.GetBaseException()
+  if(($failure.HResult -band 0xffff) -notin @(32,33)){
+   throw ('Подготовка восстановления: не удалось открыть repair48.lock: '+$failure.Message)
+  }
+  @{Status='Busy';Reason='Другая консоль восстанавливает сборщик; повтор не создан'}|ConvertTo-Json -Compress;return
+ }
  $record=Join-Path $root 'repair48.json';$previous=$null
  if(Test-Path -LiteralPath $record){if((Get-Item -LiteralPath $record).Length -gt 1048576){throw 'Слишком большой журнал восстановления'};try{$previous=Get-Content -LiteralPath $record -Raw -Encoding UTF8|ConvertFrom-Json}catch{}}
  # A competing console reuses the verified outcome, not another reinstall.

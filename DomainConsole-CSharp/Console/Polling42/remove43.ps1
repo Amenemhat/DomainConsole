@@ -3,6 +3,14 @@ $mode='@@MODE@@'
 $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
 $path=Join-Path $root 'Snapshot41';$disabled=Join-Path $root 'collector-disabled43.json'
 function PlainPath([string]$p){if(Test-Path -LiteralPath $p){if((Get-Item -LiteralPath $p -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw ('Ссылка вместо каталога/файла: '+$p)}}}
+function Open-CollectorLock([string]$path,[string]$busy){
+ try{return [IO.File]::Open($path,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}
+ catch{
+  $failure=$_.Exception.GetBaseException()
+  if(($failure.HResult -band 0xffff) -in @(32,33)){throw $busy}
+  throw ('Не удалось открыть '+[IO.Path]::GetFileName($path)+': '+$failure.Message)
+ }
+}
 PlainPath $root;PlainPath $path
 New-Item -ItemType Directory -Path $root -Force|Out-Null
 $acl=New-Object Security.AccessControl.DirectorySecurity;$acl.SetAccessRuleProtection($true,$false)
@@ -13,11 +21,11 @@ PlainPath $disabled
 
 $repairGate=$null;$lock=$null;$gate=$null;$removed=@();$skipped=@()
 try{
- if(!@@INTERNAL_REPAIR@@){PlainPath (Join-Path $root 'repair48.lock');try{$repairGate=[IO.File]::Open((Join-Path $root 'repair48.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}catch{throw 'Восстановление сборщика выполняется другой консолью; повторите после получения результата'}}
+ if(!@@INTERNAL_REPAIR@@){$repairPath=Join-Path $root 'repair48.lock';PlainPath $repairPath;$repairGate=Open-CollectorLock $repairPath 'Восстановление сборщика выполняется другой консолью; повторите после получения результата'}
  if($mode -ne 'Enable'){[IO.File]::WriteAllText($disabled,'{"Disabled":true,"Protocol":1}',(New-Object Text.UTF8Encoding($false)))}
  if(!(Test-Path -LiteralPath $path)){New-Item -ItemType Directory -Path $path -Force|Out-Null}
  PlainPath (Join-Path $path 'admission.lock')
- try{$lock=[IO.File]::Open((Join-Path $path 'admission.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}catch{throw 'Допуск сборщика занят; повторите очистку после завершения текущего подключения. Запрет новых запусков сохранён'}
+ $lock=Open-CollectorLock (Join-Path $path 'admission.lock') 'Допуск сборщика занят; повторите очистку после завершения текущего подключения. Запрет новых запусков сохранён'
  if($mode -eq 'Enable'){if(Test-Path -LiteralPath $disabled){Remove-Item -LiteralPath $disabled -Force -ErrorAction Stop};if(Test-Path -LiteralPath $disabled){throw 'Запрет установки не снят'};@{Status='Enabled';Reason='Запрет установки снят; сборщик будет проверен и установлен при следующем разрешённом опросе'}|ConvertTo-Json -Compress;return}
  $name='DomainConsoleCSharp-Snapshot41';$task=Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
  $exe=Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe';$script=Join-Path $path 'collect.ps1'
@@ -46,7 +54,7 @@ try{
  $left=@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction Stop|Where-Object {$_.CommandLine -and ($_.CommandLine.IndexOf($path+'\',[StringComparison]::OrdinalIgnoreCase) -ge 0)})
  if($left.Count){throw 'Остались процессы с путём сборщика; файлы не удалены, требуется сверка принадлежности'}
  PlainPath (Join-Path $path 'execution.lock')
- try{$gate=[IO.File]::Open((Join-Path $path 'execution.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}catch{throw 'Завершение сборщика не подтверждено; файлы сохранены'}
+ $gate=Open-CollectorLock (Join-Path $path 'execution.lock') 'Завершение сборщика не подтверждено; файлы сохранены'
  if($task){$again=Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction Stop;if($again.State -in @('Running','Queued') -or $again.Actions[0].Arguments -ne $dcArguments43){throw 'Задача изменилась во время очистки'};Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false -ErrorAction Stop;$removed+=$name}
  $files=@('collect.ps1','Reboot.ps1','Activity.ps1','result.json','result.tmp','state.json','state.tmp','run.json','run.tmp','history.json','cancel.flag','error.txt','Reboot.json','Activity.json','Reboot.error','Activity.error','Reboot.cancel','Activity.cancel','blocked.flag','package43.json','package43.tmp')
  foreach($file in $files){$p=Join-Path $path $file;PlainPath $p;if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force -ErrorAction Stop;$removed+=$file}}
