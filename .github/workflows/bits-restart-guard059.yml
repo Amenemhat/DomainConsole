@@ -9,12 +9,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 18
     env:
-      APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
+      APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: f1acf004c750520bf31c02ba621ed9a4039aac41
+          ref: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
           path: candidate-src
       - name: Exercise candidate guards on the isolated BITS queue
         shell: powershell
