@@ -11,8 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
-          fetch-depth: 2
+          ref: d3723d40e6973794c181d93ee983bf82fab97c09
+          fetch-depth: 3
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
