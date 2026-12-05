@@ -100,6 +100,8 @@ def prepare(node,extra_files=()):
                 f"upload {here / 'guest-init.ps1'} /DomainConsoleLab/guest-init.ps1",
                 f"upload {config} /DomainConsoleLab/node.json",
                 f"upload {root / 'SetupComplete.cmd'} /Windows/Setup/Scripts/SetupComplete.cmd"]
+    if node == "DCAD":
+        commands.append(f"upload {root / 'desktop-runtime-x64.exe'} /DomainConsoleLab/desktop-runtime-x64.exe")
     call("guestfish", "--rw", "-a", disk, "-i", input="\n".join([*commands,*extra_files]) + "\n", text=True)
     pointer=root/"setup-location.reg"
     pointer.write_text('Windows Registry Editor Version 5.00\n\n[HKEY_LOCAL_MACHINE\\SYSTEM\\Setup]\n"UnattendFile"="C:\\\\DomainConsoleLab\\\\unattend.xml"\n')
@@ -240,6 +242,22 @@ def join(node):
     wait(node)
 
 
+def install_console_runtime():
+    # The compact package runs only on the console guest. Managed clients use the shipped legacy agent.
+    system("DCAD", "install-desktop-runtime", r"""
+$runtime = 'C:\DomainConsoleLab\desktop-runtime-x64.exe'
+$p = Start-Process -FilePath $runtime -ArgumentList '/install','/quiet','/norestart' -Wait -PassThru
+if ($p.ExitCode -notin 0,3010) { throw "Desktop Runtime installation failed ($($p.ExitCode))" }
+$desktop = & "$env:ProgramFiles\dotnet\dotnet.exe" --list-runtimes
+if ($LASTEXITCODE -or !($desktop -match '^Microsoft\.WindowsDesktop\.App 10\.')) {
+    throw 'The console guest did not find the installed .NET Desktop Runtime 10 x64'
+}
+$desktop | Set-Content C:\DomainConsoleLab\desktop-runtimes.txt
+""", minutes=8)
+    evidence["checks"]["desktop_runtime"] = ps("DCAD", r"Get-Content C:\DomainConsoleLab\desktop-runtimes.txt")
+    save()
+
+
 def main():
     (root / "SetupComplete.cmd").write_bytes(b"@echo off\r\npowershell -NoProfile -ExecutionPolicy Bypass -File C:\\DomainConsoleLab\\guest-init.ps1\r\n")
     part = call("guestfish", "--ro", "-a", base, "run", ":", "part-get-parttype", "/dev/sda", capture_output=True, text=True).stdout.strip()
@@ -275,6 +293,7 @@ def main():
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
             list(pool.map(wait,batch))
     checkpoint("winrm")
+    install_console_runtime()
     setup_domain()
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(join, [n for n in nodes if n != "DCAD"]))
