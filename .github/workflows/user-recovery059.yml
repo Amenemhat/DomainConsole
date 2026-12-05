@@ -12,9 +12,9 @@ jobs:
     timeout-minutes: 135
     env:
       DC_TEST_USER_RECOVERY: '1'
-      APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
+      APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
       DC_PROBE_COMMIT58: d927481b4bd7532039259f02dbf3e813b02e9f61
-      APP_RUN: '47332338273'
+      APP_RUN: '47348164107'
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +58,9 @@ jobs:
           unzip -tqq "$lab/package.zip"
           jq -n --arg commit "$APP_COMMIT" --arg run "$APP_RUN" --arg artifact "$APP_ARTIFACT" --arg sha256 "$APP_DIGEST" '{commit:$commit,run:$run,artifact:$artifact,sha256:$sha256}' > "$lab/package.json.tmp"
           mv "$lab/package.json.tmp" "$lab/package.json"
-      - name: Prepare the private network and launch Windows guests
+      - name: Fetch and verify the Microsoft .NET Desktop Runtime for the private console guest
+        run: bash .github/lab/fetch-desktop-runtime.sh
+      - name: Prepare private network and launch Windows guests
         run: |
           set -euo pipefail
           lab="$RUNNER_TEMP/dc-wsus-lab"
