@@ -1,4 +1,4 @@
-name: Verify six WSUS registrations with dedicated lab resource checks
+name: Verify three and six WSUS registrations using the compact package
 on:
   push:
     branches: ['lab/0.59-wsus-group-sizes']
@@ -13,13 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        clients: [6]
+        clients: [3, 6]
     env:
       GH_TOKEN: ${{ github.token }}
       DC_IDENTITY_OWN_WUA_PROCESS: '1'
       DC_IDENTITY_GROUP_SIZE: ${{ matrix.clients }}
-      APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
-      APP_RUN: '47332338273'
+      APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
+      APP_RUN: '47348164107'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -32,6 +32,8 @@ jobs:
           free -mh
           swapon --show
           df -h "$RUNNER_TEMP"
+      - name: Fetch and verify the Microsoft .NET Desktop Runtime for the private console guest
+        run: bash .github/lab/fetch-desktop-runtime.sh
       - name: Prepare private network and Windows VMs
         run: bash .github/lab/prepare-guests.sh
       - name: Personalize independent Windows disks
@@ -52,7 +54,7 @@ jobs:
             sleep 15
           done
           jq -e --arg sha "$APP_COMMIT" --arg repo "$GITHUB_REPOSITORY" '
-            .head_sha==$sha and .head_branch=="main" and .head_repository.full_name==$repo and .status=="completed" and .conclusion=="success"
+            .head_sha==$sha and .head_branch=="work/0.59-compact" and .head_repository.full_name==$repo and .status=="completed" and .conclusion=="success"
             and (.path|split("@")[0])==".github/workflows/build-windows.yml"' <<<"$build" >/dev/null ||
             { echo "Source Windows run $APP_RUN did not match the successful candidate." >&2; exit 1; }
           artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$APP_RUN/artifacts" |
