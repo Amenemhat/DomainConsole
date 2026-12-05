@@ -15,7 +15,22 @@ sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommen
 # Reclaim space from unused SDKs on this disposable runner before writing seven overlays.
 sudo rm -rf /usr/local/lib/android/sdk /usr/share/dotnet /opt/ghc
 df -h "$lab"
-curl --fail --location --retry 3 --max-time 1200 'https://go.microsoft.com/fwlink/p/?clcid=0x409&country=us&culture=en-us&linkid=2195166' -o "$lab/windows.vhd"
+# The evaluation VHD is roughly 10 GiB. Keep downloaded bytes when the CDN closes the stream.
+image_url='https://go.microsoft.com/fwlink/p/?clcid=0x409&country=us&culture=en-us&linkid=2195166'
+image_path="$lab/windows.vhd"
+image_ready=false
+for attempt in 1 2 3; do
+  if curl --fail --location --silent --show-error --continue-at - --max-time 1200 "$image_url" -o "$image_path"; then
+    image_ready=true
+    break
+  else
+    curl_status=$?
+  fi
+  if [[ "$curl_status" == 33 ]]; then rm -f -- "$image_path"; fi
+  echo "Evaluation image download attempt $attempt ended with curl $curl_status" >&2
+  sleep 10
+done
+"$image_ready"
 if python3 .github/lab/driver-files.py "$lab/drivers/NetKVM/2k22/amd64"; then
   genisoimage -quiet -R -J -o "$lab/drivers.iso" "$lab/drivers"
 else
