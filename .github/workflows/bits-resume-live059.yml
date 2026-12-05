@@ -9,10 +9,10 @@ permissions:
 jobs:
   packaged-bits:
     runs-on: windows-latest
-    timeout-minutes: 55
+    timeout-minutes: 75
     env:
       APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
-      APP_RUN: '47348164107'
+      APP_RUN: '47550447571'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -24,10 +24,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $repo="repos/$env:GITHUB_REPOSITORY"
-          $end=[DateTime]::UtcNow.AddMinutes(30)
+          $end=[DateTime]::UtcNow.AddMinutes(50)
           do {
             $run=gh api "$repo/actions/runs/$env:APP_RUN" | ConvertFrom-Json
-            if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT -or $run.head_branch -ne 'work/0.59-compact' -or
+            if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT -or $run.head_branch -ne 'main' -or
                 $run.path -notlike '.github/workflows/build-windows.yml*'){throw 'Candidate run did not match the expected Windows build'}
             if($run.status -eq 'completed'){break}
             Start-Sleep -Seconds 20
