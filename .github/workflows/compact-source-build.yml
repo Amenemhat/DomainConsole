@@ -1,0 +1,60 @@
+name: Verify the compact source build command for 0.59
+on:
+  push:
+    branches: ['lab/0.59-compact-source']
+permissions:
+  contents: read
+jobs:
+  source-build:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
+          fetch-depth: 2
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run both real Build.cmd commands against the same normal output directory
+        shell: pwsh
+        run: |
+          $old = git show 'f1acf004c750520bf31c02ba621ed9a4039aac41:DomainConsole-CSharp/Build.cmd'
+          if ($LASTEXITCODE -ne 0 -or !$old) { throw 'Previous Build.cmd missing' }
+          [IO.File]::WriteAllLines((Join-Path $PWD 'DomainConsole-CSharp/Build-previous.cmd'), [string[]]$old)
+          & cmd.exe /d /c 'DomainConsole-CSharp\Build-previous.cmd <nul'
+          if ($LASTEXITCODE -ne 0) { throw 'Autonomous source build failed' }
+          $publish = Join-Path $PWD 'DomainConsole-CSharp/Publish'
+          $exe = Join-Path $publish 'DomainConsole.exe'
+          $oldSize = (Get-Item -LiteralPath $exe).Length
+          $data = Join-Path $publish 'Data'
+          New-Item $data -ItemType Directory -Force | Out-Null
+          Set-Content -LiteralPath (Join-Path $data 'proof.txt') -Value 'Preserved local state'
+          & cmd.exe /d /c 'DomainConsole-CSharp\Build.cmd <nul'
+          if ($LASTEXITCODE -ne 0) { throw 'Compact source build failed' }
+          $compactSize = (Get-Item -LiteralPath $exe).Length
+          $agent = Join-Path $publish 'Agent/DomainConsole.Agent.exe'
+          $config = Get-ChildItem -LiteralPath $publish -File -Recurse | ForEach-Object {
+            [IO.Path]::GetRelativePath($publish, $_.FullName).Replace('\', '/')
+          }
+          $unexpected = @($config | Where-Object { $_ -notin @('DomainConsole.exe','DomainConsole.pdb','Agent/DomainConsole.Agent.exe','Data/proof.txt') })
+          if ($compactSize -ge $oldSize -or $unexpected.Count -or !(Test-Path $agent) -or
+              (Get-Content (Join-Path $data 'proof.txt')) -ne 'Preserved local state') {
+            throw ('Unexpected compact output: ' + ($config -join ', '))
+          }
+          New-Item Publish -ItemType Directory -Force | Out-Null
+          Copy-Item -LiteralPath $exe -Destination Publish/
+          & ./.github/tests/compact-runtime.ps1
+          [ordered]@{
+            Commit = (git rev-parse HEAD)
+            AutonomousConsoleBytes = $oldSize
+            CompactConsoleBytes = $compactSize
+            ConsoleSHA256 = (Get-FileHash $exe).Hash
+            AgentSHA256 = (Get-FileHash $agent).Hash
+            Files = @($config)
+          } | ConvertTo-Json | Tee-Object -FilePath source-build-evidence.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compact-source-build-evidence
+          path: source-build-evidence.json
+          if-no-files-found: error
