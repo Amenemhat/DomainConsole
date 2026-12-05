@@ -10,8 +10,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 70
     env:
-      APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
-      APP_RUN: '47550447571'
+      APP_COMMIT: d3723d40e6973794c181d93ee983bf82fab97c09
+      APP_RUN: '47553207524'
     steps:
       - uses: actions/checkout@v4
       - name: Run the candidate controller against a real queued SYSTEM job
