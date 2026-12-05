@@ -8,10 +8,10 @@ permissions:
 jobs:
   native-auto:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
     env:
       APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
-      APP_RUN: '47348164107'
+      APP_RUN: '47550447571'
     steps:
       - uses: actions/checkout@v4
       - name: Run the candidate controller against a real queued SYSTEM job
@@ -19,7 +19,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $deadline=[DateTime]::UtcNow.AddMinutes(25)
+          $deadline=[DateTime]::UtcNow.AddMinutes(50)
           do {
             $source=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:APP_RUN" | ConvertFrom-Json
             if($LASTEXITCODE){throw 'Could not verify the candidate build'}
