@@ -16,12 +16,14 @@ def json_result(ps, node, script):
 
 def exercise(root, ps, system, evidence, save, interrupt=False):
     here = Path(__file__).parent
+    bundle = os.environ.get("DC_WUA_BUNDLE_REBOOT") == "1"
+    environment = "$env:DC_WUA_BUNDLE_REBOOT='1';\n" if bundle else ""
     evidence["package"] = {"commit": os.environ["APP_COMMIT"], "run": os.environ["APP_RUN"],
                            "artifact": os.environ["APP_ARTIFACT"], "sha256": os.environ["APP_SHA256"]}
     checks = evidence["checks"]
     save()
     print("Publish and approve a signed lab-only package using the private WSUS", flush=True)
-    system("DCWSUS", "publish-managed-fixture", (here / "managed_package_server59.ps1").read_text(encoding="utf-8-sig"), minutes=7)
+    system("DCWSUS", "publish-managed-fixture", environment + (here / "managed_package_server59.ps1").read_text(encoding="utf-8-sig"), minutes=7)
     publication = json_result(ps, "DCWSUS", r"Get-Content -LiteralPath C:\DomainConsoleLab\published.json -Raw")
     checks["publication"] = publication
     save()
@@ -57,7 +59,7 @@ def exercise(root, ps, system, evidence, save, interrupt=False):
             client = (here / "managed_package_client59.ps1").read_text(encoding="utf-8-sig")
             client = client.replace("@@AGENT_SHA@@", digest).replace("@@PACKAGE_ID@@", publication["Id"])
             try:
-                system("CLONE1", "prepare-managed-download", client, minutes=10)
+                system("CLONE1", "prepare-managed-download", environment + client, minutes=10)
             except Exception:
                 diagnostic = ps("CLONE1", r"if(Test-Path 'C:\DomainConsoleLab\wua-trust.json'){Get-Content -LiteralPath 'C:\DomainConsoleLab\wua-trust.json' -Raw}")
                 if diagnostic:
@@ -91,7 +93,8 @@ $entries=$installed.Updates
 $trace=[IO.File]::ReadAllText((Join-Path $folder 'runner.log'))
 @{Count=$entries.Count;ResultCode=[int]$installed.ResultCode;ExitCode=$agentProcess.ExitCode
   DownloadStage=$trace.Contains('Начат этап: Скачивание · ');InstallStage=$trace.Contains('Начат этап: Установка · ')
-  Marker=(Test-Path 'C:\DomainConsoleLab\fixture-installed.txt');AgentVersion=(Get-Item $agent).VersionInfo.ProductVersion} |
+  Marker=(Test-Path 'C:\DomainConsoleLab\fixture-installed.txt');AgentVersion=(Get-Item $agent).VersionInfo.ProductVersion
+  ComponentMarker=(Test-Path 'C:\DomainConsoleLab\component-installed.txt')} |
     ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $base 'wua-after.json') -Encoding utf8
 """.replace("@@PACKAGE_ID@@", publication["Id"]), minutes=7)
             checks["wua_after"] = json_result(ps, "CLONE1", r"Get-Content -LiteralPath C:\DomainConsoleLab\wua-after.json -Raw")
@@ -99,7 +102,7 @@ $trace=[IO.File]::ReadAllText((Join-Path $folder 'runner.log'))
             checks["agent_updates"] = json_result(ps, "CLONE1", r"Get-Content -LiteralPath C:\DomainConsoleLab\agent-updates.json -Raw")
             save()
             before, after, state = checks["wua_before"], checks["wua_after"], checks["agent_state"]
-            if (not before["Downloaded"] or before["Installed"] or after["Count"] != 1 or not after["Marker"]
+            if (not before["Downloaded"] or before["Installed"] or (not bundle and after["Count"] != 1) or not after["Marker"]
                     or after["ExitCode"] or after["ResultCode"] != 2 or after["DownloadStage"] or not after["InstallStage"]
                     or state["Status"] not in ("Completed", "AwaitingReboot")
                     or state["InstalledCount38"] != 1
@@ -107,6 +110,10 @@ $trace=[IO.File]::ReadAllText((Join-Path $folder 'runner.log'))
                     or any(i["Id"].lower() != publication["Id"].lower() or i["Revision"] != publication["Revision"]
                            or i["Phase54"] != "Install" for i in state["UpdateIntents54"])):
                 raise RuntimeError("The shipped agent did not install exactly the already-downloaded revision")
+            if bundle and (len(publication["Components"]) != 1 or
+                           publication["Components"][0].lower() not in {value.lower() for value in before["Bundled"]} or
+                           not after["ComponentMarker"] or not state["RebootRequired"]):
+                raise RuntimeError("WUA did not confirm both signed bundle components and the expected reboot requirement")
             print("PASS real WUA cache on private WSUS; one installed revision confirmed by OS and signed package", flush=True)
         finally:
             server.shutdown()

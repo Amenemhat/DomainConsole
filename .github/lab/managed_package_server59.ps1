@@ -37,7 +37,7 @@ public static class LabUpdate {
             return 3;
         }
         File.WriteAllText(@"C:\DomainConsoleLab\fixture-installed.txt","Isolated WSUS fixture installed");
-        return 0;
+        return File.Exists(@"C:\DomainConsoleLab\require-fixture-reboot.txt") ? 3010 : 0;
     }
 }
 '@
@@ -70,6 +70,40 @@ $definition.Title='DomainConsole isolated WUA fixture'
 $definition.Description='The installer writes one test evidence file on the private CLONE1 guest.'
 $definition.IsInstallable="<bar:WindowsVersion Comparison='GreaterThanOrEqualTo' MajorVersion='10' MinorVersion='0' />"
 $definition.IsInstalled="<bar:FileExists Path='C:\DomainConsoleLab\fixture-installed.txt' />"
+$childIds=@()
+if($env:DC_WUA_BUNDLE_REBOOT -eq '1'){
+    $componentExe=Join-Path $src 'LabComponent.exe'
+    Add-Type -OutputAssembly $componentExe -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+using System.IO;
+public static class LabComponent {
+    static int Main(){
+        if (!Environment.MachineName.Equals("CLONE1", StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(@"C:\DomainConsoleLab\allow-fixture-install.txt")) return 2;
+        File.WriteAllText(@"C:\DomainConsoleLab\component-installed.txt", "Signed WSUS bundle component installed");
+        return 0;
+    }
+}
+'@
+    $component=New-Object Microsoft.UpdateServices.Administration.SoftwareDistributionPackage
+    $component.PopulatePackageFromExe($componentExe)
+    $component.Title='DomainConsole isolated WUA component'
+    $component.Description='Second payload of the private WSUS test bundle.'
+    $component.IsInstallable=$definition.IsInstallable
+    $component.IsInstalled="<bar:FileExists Path='C:\DomainConsoleLab\component-installed.txt' />"
+    $componentSdp=Join-Path $root 'component.sdp'
+    $component.Save($componentSdp)
+    $wsus.GetPublisher($componentSdp).PublishPackage($src,$null)
+    $definition.BundledPackages.Add($component.PackageId)
+    $childIds+=([string]$component.PackageId)
+    $code=New-Object Microsoft.UpdateServices.Administration.ReturnCode
+    $code.ReturnCodeValue=3010
+    $code.InstallationResult=[Microsoft.UpdateServices.Administration.InstallationResult]::Succeeded
+    $code.IsRebootRequired=$true
+    $existing=@($definition.InstallableItems[0].ReturnCodes | Where-Object ReturnCodeValue -eq 3010)
+    foreach($previous in $existing){[void]$definition.InstallableItems[0].ReturnCodes.Remove($previous)}
+    $definition.InstallableItems[0].ReturnCodes.Add($code)
+}
 $sdp=Join-Path $root 'fixture.sdp'
 $definition.Save($sdp)
 $publisher=$wsus.GetPublisher($sdp)
@@ -81,5 +115,5 @@ $group=$wsus.GetComputerTargetGroups()|Where-Object Name -eq 'All Computers'|Sel
 if(!$group){throw 'The default group is absent on the private WSUS'}
 $approval=$patch.Approve([Microsoft.UpdateServices.Administration.UpdateApprovalAction]::Install,$group)
 @{Id=[string]$patch.Id.UpdateId;Revision=$patch.Id.RevisionNumber;Title=$patch.Title;Group=$group.Name;Action=[string]$approval.Action
-  SigningThumbprint=$certificate.Thumbprint;AuthorityThumbprint=$authority.Thumbprint} |
+  SigningThumbprint=$certificate.Thumbprint;AuthorityThumbprint=$authority.Thumbprint;Components=@($childIds)} |
     ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $root 'published.json') -Encoding UTF8

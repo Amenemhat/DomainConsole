@@ -1,7 +1,7 @@
-name: Verify 0.59 WUA installation and recovery after a real client reboot
+name: Verify a signed WSUS bundle finishing with a reboot requirement
 on:
   push:
-    branches: ['lab/0.59-managed-package']
+    branches: ['lab/0.59-wua-bundle-reboot']
 permissions:
   contents: read
   actions: read
@@ -12,12 +12,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        reboot: ['0', '1']
+        reboot: ['0']
     env:
       DC_SINGLE_IDENTITY: '1'
       DC_SINGLE_NATURAL_ONLY: '1'
       DC_TEST_MANAGED_PACKAGE: '1'
       DC_TEST_MANAGED_REBOOT: ${{ matrix.reboot }}
+      DC_WUA_BUNDLE_REBOOT: '1'
       APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
       APP_RUN: '47550447571'
       GH_TOKEN: ${{ github.token }}
@@ -57,7 +58,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: managed-wsus-package-059-reboot-${{ matrix.reboot }}-evidence
+          name: managed-wsus-bundle-reboot-evidence
           path: |
             ${{ runner.temp }}/dc-wsus-lab/evidence.json
             ${{ runner.temp }}/dc-wsus-lab/wua-trust.json

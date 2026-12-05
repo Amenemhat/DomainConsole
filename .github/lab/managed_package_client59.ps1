@@ -34,6 +34,9 @@ if((Get-ItemProperty -LiteralPath $policy -Name AcceptTrustedPublisherCerts).Acc
 New-ItemProperty -LiteralPath (Join-Path $policy 'AU') -Name UseWUServer -Value 1 -PropertyType DWord -Force|Out-Null
 New-ItemProperty -LiteralPath (Join-Path $policy 'AU') -Name NoAutoUpdate -Value 1 -PropertyType DWord -Force|Out-Null
 Set-Content -LiteralPath (Join-Path $root 'allow-fixture-install.txt') -Value 'Private lab only'
+if($env:DC_WUA_BUNDLE_REBOOT -eq '1'){
+    Set-Content -LiteralPath (Join-Path $root 'require-fixture-reboot.txt') -Value 'Private lab only'
+}
 if((Get-Service wuauserv).Status -eq 'Running'){Restart-Service wuauserv}else{Start-Service wuauserv}
 $session=New-Object -ComObject 'Microsoft.Update.Session'
 $session.ClientApplicationID='DomainConsole signed package fixture'
@@ -59,6 +62,7 @@ if($receipt.ResultCode -ne 2){
 }
 $search.Online=$false
 $cached=$search.Search($criteria).Updates.Item(0)
+$bundled=@(for($i=0;$i -lt $cached.BundledUpdates.Count;$i++){[string]$cached.BundledUpdates.Item($i).Identity.UpdateID})
 @{Id=$cached.Identity.UpdateID;Revision=$cached.Identity.RevisionNumber;Downloaded=[bool]$cached.IsDownloaded
-  Installed=[bool]$cached.IsInstalled;Bytes=[string]$cached.MaxDownloadSize} |
+  Installed=[bool]$cached.IsInstalled;Bytes=[string]$cached.MaxDownloadSize;Bundled=$bundled} |
    ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $root 'wua-before.json') -Encoding UTF8
