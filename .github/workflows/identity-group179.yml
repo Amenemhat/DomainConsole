@@ -13,7 +13,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       DC_IDENTITY_CLONE_PAIR: '1'
       APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
-      APP_RUN: '47348164107'
+      APP_RUN: '47550447571'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
