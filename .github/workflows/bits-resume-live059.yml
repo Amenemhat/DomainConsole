@@ -11,10 +11,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 55
     env:
-      APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
-      APP_RUN: '47332338273'
+      APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
+      APP_RUN: '47348164107'
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - name: Verify the continuation button in the packaged console
         shell: powershell
         env:
@@ -24,7 +27,7 @@ jobs:
           $end=[DateTime]::UtcNow.AddMinutes(30)
           do {
             $run=gh api "$repo/actions/runs/$env:APP_RUN" | ConvertFrom-Json
-            if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT -or $run.head_branch -ne 'main' -or
+            if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT -or $run.head_branch -ne 'work/0.59-compact' -or
                 $run.path -notlike '.github/workflows/build-windows.yml*'){throw 'Candidate run did not match the expected Windows build'}
             if($run.status -eq 'completed'){break}
             Start-Sleep -Seconds 20
