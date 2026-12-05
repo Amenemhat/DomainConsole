@@ -24,13 +24,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference='Stop'
-          $commit='f1acf004c750520bf31c02ba621ed9a4039aac41'
-          $buildId='47332338273'
+          $commit='4dd4289bd0b46d6e2550105614dbcd855be55fc6'
+          $buildId='47348164107'
           $api="repos/$env:GITHUB_REPOSITORY/actions"
           $deadline=(Get-Date).AddMinutes(48)
           do {
             $run=gh api "$api/runs/$buildId"|ConvertFrom-Json
-            if($LASTEXITCODE -or $run.head_sha -ne $commit -or $run.head_branch -ne 'main' -or
+            if($LASTEXITCODE -or $run.head_sha -ne $commit -or $run.head_branch -ne 'work/0.59-compact' -or
               $run.path -notlike '.github/workflows/build-windows.yml*'){throw 'Windows build provenance mismatch'}
             if($run.conclusion -eq 'success'){break}
             if($run.status -eq 'completed'){throw "Windows build ended with $($run.conclusion)"}
