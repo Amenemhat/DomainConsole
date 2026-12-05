@@ -31,6 +31,7 @@ bootstrap_only=os.environ.get("DC_BOOTSTRAP_ONLY")=="1"
 manual_pair=os.environ.get("DC_TEST_MANUAL_PAIR")=="1"
 manual_ui=os.getenv("DC_TEST_MANUAL_UI")=="1"
 user_recovery=os.getenv("DC_TEST_USER_RECOVERY")=="1"
+console_node = "CLONE1" if user_recovery else "DCAD"
 if manual_ui or user_recovery:
     nodes={"DCWSUS":10,"DCAD":11,"CLONE1":21}
 elif manual_pair:
@@ -101,7 +102,7 @@ def prepare(node,extra_files=()):
                 f"upload {here / 'guest-init.ps1'} /DomainConsoleLab/guest-init.ps1",
                 f"upload {config} /DomainConsoleLab/node.json",
                 f"upload {root / 'SetupComplete.cmd'} /Windows/Setup/Scripts/SetupComplete.cmd"]
-    if node == "DCAD":
+    if node == console_node:
         commands.append(f"upload {root / 'desktop-runtime-x64.exe'} /DomainConsoleLab/desktop-runtime-x64.exe")
     call("guestfish", "--rw", "-a", disk, "-i", input="\n".join([*commands,*extra_files]) + "\n", text=True)
     pointer=root/"setup-location.reg"
@@ -245,7 +246,7 @@ def join(node):
 
 def install_console_runtime():
     # The compact package runs only on the console guest. Managed clients use the shipped legacy agent.
-    system("DCAD", "install-desktop-runtime", r"""
+    system(console_node, "install-desktop-runtime", r"""
 $runtime = 'C:\DomainConsoleLab\desktop-runtime-x64.exe'
 $p = Start-Process -FilePath $runtime -ArgumentList '/install','/quiet','/norestart' -Wait -PassThru
 if ($p.ExitCode -notin 0,3010) { throw "Desktop Runtime installation failed ($($p.ExitCode))" }
@@ -255,7 +256,8 @@ if ($LASTEXITCODE -or !($desktop -match '^Microsoft\.WindowsDesktop\.App 10\.'))
 }
 $desktop | Set-Content C:\DomainConsoleLab\desktop-runtimes.txt
 """, minutes=8)
-    evidence["checks"]["desktop_runtime"] = ps("DCAD", r"Get-Content C:\DomainConsoleLab\desktop-runtimes.txt")
+    evidence["checks"]["console_runtime_guest"] = console_node
+    evidence["checks"]["desktop_runtime"] = ps(console_node, r"Get-Content C:\DomainConsoleLab\desktop-runtimes.txt")
     save()
 
 
