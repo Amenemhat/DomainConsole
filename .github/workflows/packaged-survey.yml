@@ -25,12 +25,12 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $commit='4dd4289bd0b46d6e2550105614dbcd855be55fc6'
-          $buildId='47348164107'
+          $buildId='47550447571'
           $api="repos/$env:GITHUB_REPOSITORY/actions"
           $deadline=(Get-Date).AddMinutes(48)
           do {
             $run=gh api "$api/runs/$buildId"|ConvertFrom-Json
-            if($LASTEXITCODE -or $run.head_sha -ne $commit -or $run.head_branch -ne 'work/0.59-compact' -or
+            if($LASTEXITCODE -or $run.head_sha -ne $commit -or $run.head_branch -ne 'main' -or
               $run.path -notlike '.github/workflows/build-windows.yml*'){throw 'Windows build provenance mismatch'}
             if($run.conclusion -eq 'success'){break}
             if($run.status -eq 'completed'){throw "Windows build ended with $($run.conclusion)"}
@@ -52,7 +52,7 @@ jobs:
           '{"Host":"wsus.survey.invalid","Port":8530,"Ssl":false}'|Set-Content "$data/wsus-settings.json"
           $env:DOMAINCONSOLE_PAUSE_SMOKE43='1'
           $env:DOTNET_STARTUP_HOOKS=(Resolve-Path SurveyDriver/Survey.dll).Path
-          foreach($phase in 0,1){
+          foreach($phase in 0,1,2,3,4){
             $env:DC_SURVEY_RESTART=[string]$phase
             $env:DC_SURVEY_EVIDENCE="$env:RUNNER_TEMP/survey-phase-$phase.json"
             $p=Start-Process "$dir/DomainConsole.exe" -WorkingDirectory $dir -ArgumentList '--software-rendering' -PassThru

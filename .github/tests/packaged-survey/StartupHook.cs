@@ -62,7 +62,14 @@ internal class StartupHook
         string Combined(Window w)=>string.Join("\n",Visual<TextBlock>(w).Select(t=>t.Text));
         string Dat(string key)=>Path.Combine(AppContext.BaseDirectory,"Data",key);
         int originalJobs=history.Count;
-        if(Environment.GetEnvironmentVariable("DC_SURVEY_RESTART")=="1")
+        string? phase=Environment.GetEnvironmentVariable("DC_SURVEY_RESTART");
+        if(phase is "2" or "3" or "4")
+        {
+            await RepairInterruptionCases.Exercise<TTarget,TIdentity,TSettings,TReply>(win,rows,run,int.Parse(phase),Check);
+            File.WriteAllText(path,JsonSerializer.Serialize(facts));
+            return;
+        }
+        if(phase=="1")
         {
             var restored=Field("survey")!;
             Check((string)Get(restored,"Owner")! == name && ((IDictionary)Get(restored,"Results")!).Count==6,"all six findings restored from Data on a separate application process");

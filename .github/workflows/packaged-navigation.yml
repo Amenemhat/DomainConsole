@@ -25,12 +25,12 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $commit='4dd4289bd0b46d6e2550105614dbcd855be55fc6'
-          $buildId='47348164107'
+          $buildId='47550447571'
           $api="repos/$env:GITHUB_REPOSITORY/actions"
           $deadline=(Get-Date).AddMinutes(48)
           do {
             $run=gh api "$api/runs/$buildId"|ConvertFrom-Json
-            if($LASTEXITCODE -or $run.head_sha -ne $commit -or $run.head_branch -ne 'work/0.59-compact' -or
+            if($LASTEXITCODE -or $run.head_sha -ne $commit -or $run.head_branch -ne 'main' -or
               $run.path -notlike '.github/workflows/build-windows.yml*'){throw 'Windows build provenance mismatch'}
             if($run.conclusion -eq 'success'){break}
             if($run.status -eq 'completed'){throw "Windows build ended with $($run.conclusion)"}

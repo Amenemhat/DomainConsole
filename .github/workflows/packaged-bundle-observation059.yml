@@ -13,7 +13,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
-      APP_RUN: '47348164107'
+      APP_RUN: '47550447571'
     steps:
       - uses: actions/checkout@v4
       - name: Fetch and hash the exact release package
@@ -23,7 +23,7 @@ jobs:
           $deadline=[DateTime]::UtcNow.AddMinutes(40)
           do {
             $run=gh api "$api/runs/$env:APP_RUN" | ConvertFrom-Json
-            if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT -or $run.head_branch -ne 'work/0.59-compact' -or
+            if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT -or $run.head_branch -ne 'main' -or
               $run.path -notlike '.github/workflows/build-windows.yml*'){throw 'Windows build provenance mismatch'}
             if($run.status -eq 'completed'){break}
             Start-Sleep -Seconds 20
