@@ -7,6 +7,21 @@ import time
 BOOT = "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')"
 
 
+def wait_for_reboot(ps, node, boot_before):
+    before = datetime.fromisoformat(boot_before.replace("Z", "+00:00"))
+    limit = time.monotonic() + 6 * 60
+    last_error = ""
+    while time.monotonic() < limit:
+        try:
+            stamp = ps(node, BOOT)
+            if datetime.fromisoformat(stamp.replace("Z", "+00:00")) > before:
+                return stamp
+        except Exception as error:
+            last_error = str(error)[:250]
+        time.sleep(9)
+    raise TimeoutError("No new boot confirmed: " + last_error)
+
+
 def run(ps, system, checks, save, package_id):
     node = "CLONE1"
     boot_before = ps(node, BOOT)
@@ -63,21 +78,8 @@ if($env:COMPUTERNAME -ne 'CLONE1' -or !(Test-Path 'C:\DomainConsoleLab\node.json
 shutdown.exe /r /f /t 3 /c 'DomainConsole isolated WUA interruption'
 if($LASTEXITCODE){throw 'Windows rejected the test reboot'}
 """)
-    before = datetime.fromisoformat(boot_before.replace("Z", "+00:00"))
-    limit = time.monotonic() + 6 * 60
-    last_error = ""
-    while time.monotonic() < limit:
-        try:
-            stamp = ps(node, BOOT)
-            if datetime.fromisoformat(stamp.replace("Z", "+00:00")) > before:
-                checks["boot_after"] = stamp
-                save()
-                break
-        except Exception as error:
-            last_error = str(error)[:250]
-        time.sleep(9)
-    else:
-        raise TimeoutError("No new boot confirmed: " + last_error)
+    checks["boot_after"] = wait_for_reboot(ps, node, boot_before)
+    save()
 
     print("Confirm unknown outcome and refuse automatic replay through normal agent admission", flush=True)
     system(node, "verify-interrupted-install", r"""

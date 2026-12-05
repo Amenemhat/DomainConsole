@@ -115,6 +115,57 @@ $trace=[IO.File]::ReadAllText((Join-Path $folder 'runner.log'))
                 detected = {value.lower() for value in before["Bundled"]}
                 if len(declared) != 2 or detected != declared or not after["ComponentMarker"] or not state["RebootRequired"]:
                     raise RuntimeError("WUA did not confirm both signed bundle components and the expected reboot requirement")
+                confirm_bundle_after_reboot(ps, system, publication, checks, save)
             print("PASS real WUA cache on private WSUS; one installed revision confirmed by OS and signed package", flush=True)
         finally:
             server.shutdown()
+
+
+def confirm_bundle_after_reboot(ps, system, publication, checks, save):
+    from managed_reboot59 import BOOT, wait_for_reboot
+
+    node = "CLONE1"
+    marker_times = r"""
+$base='C:\DomainConsoleLab'
+$markers=@(foreach($name in 'fixture-installed.txt','component-installed.txt'){
+    (Get-Item -LiteralPath (Join-Path $base $name) -ErrorAction Stop).LastWriteTimeUtc.ToString('o')
+})
+"""
+    boot_before = ps(node, BOOT)
+    checks["bundle_boot_before"] = boot_before
+    checks["bundle_markers_before"] = json_result(ps, node, marker_times + "ConvertTo-Json -InputObject $markers -Compress")
+    save()
+    ps(node, r"""
+if($env:COMPUTERNAME -ne 'CLONE1' -or !(Test-Path 'C:\DomainConsoleLab\node.json') -or
+    (Get-CimInstance Win32_ComputerSystem).PartOfDomain){throw 'Isolated guest required'}
+shutdown.exe /r /t 3 /c 'Complete the isolated WSUS bundle installation'
+if($LASTEXITCODE){throw 'Windows rejected the test reboot'}
+""")
+    checks["bundle_boot_after"] = wait_for_reboot(ps, node, boot_before)
+    save()
+    script = marker_times + r"""
+$search=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
+$search.ServerSelection=1
+$reboot=New-Object -ComObject Microsoft.Update.SystemInfo
+for($attempt=0;$attempt -lt 4;$attempt++){
+    $search.Online=($attempt -ge 2)
+    $result=$search.Search("IsInstalled=1 and UpdateID='@@PACKAGE_ID@@'")
+    if($result.Updates.Count -eq 1 -and !$reboot.RebootRequired){break}
+    if($attempt -lt 3){Start-Sleep -Seconds 8}
+}
+$seen=@(for($i=0;$i -lt $result.Updates.Count;$i++){
+    $item=$result.Updates.Item($i)
+    @{Id=$item.Identity.UpdateID;Revision=$item.Identity.RevisionNumber}
+})
+@{ResultCode=[int]$result.ResultCode;Updates=$seen;Markers=$markers;RebootRequired=[bool]$reboot.RebootRequired} |
+    ConvertTo-Json -Depth 5 -Compress | Set-Content -LiteralPath (Join-Path $base 'bundle-after-reboot.json') -Encoding utf8
+"""
+    system(node, "observe-bundle-after-reboot", script.replace("@@PACKAGE_ID@@", publication["Id"]), minutes=5)
+    result = json_result(ps, node, r"Get-Content -Raw -LiteralPath C:\DomainConsoleLab\bundle-after-reboot.json")
+    checks["bundle_after_reboot"] = result
+    save()
+    if (result["ResultCode"] != 2 or result["RebootRequired"] or
+        result["Markers"] != checks["bundle_markers_before"] or len(result["Updates"]) != 1 or
+        result["Updates"][0]["Id"].lower() != publication["Id"].lower() or
+        result["Updates"][0]["Revision"] != publication["Revision"]):
+        raise RuntimeError("Windows did not confirm the same signed bundle after its requested reboot")
