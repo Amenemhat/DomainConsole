@@ -12,8 +12,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       DC_IDENTITY_CLONE_PAIR: '1'
-      APP_COMMIT: f1acf004c750520bf31c02ba621ed9a4039aac41
-      APP_RUN: '47332338273'
+      APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
+      APP_RUN: '47348164107'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -21,6 +21,8 @@ jobs:
           ref: ${{ env.APP_COMMIT }}
           path: _app
           persist-credentials: false
+      - name: Fetch and verify the Microsoft .NET Desktop Runtime for the private console guest
+        run: bash .github/lab/fetch-desktop-runtime.sh
       - name: Prepare private network and Windows VMs
         run: bash .github/lab/prepare-guests.sh
       - name: Personalize independent Windows disks
