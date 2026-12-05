@@ -24,8 +24,18 @@ try {
  Write-Warning ('Could not configure the lab IIS trace: '+$_.Exception.Message)
 }
 [void][Reflection.Assembly]::LoadWithPartialName('Microsoft.UpdateServices.Administration')
-$server=[Microsoft.UpdateServices.Administration.AdminProxy]::GetUpdateServer('localhost',$false,8530)
-$config=$server.GetConfiguration()
+# Postinstall can return while the IIS worker is still opening the first API connection.
+for($attempt=1;$attempt -le 6;$attempt++){
+ try{
+  $server=[Microsoft.UpdateServices.Administration.AdminProxy]::GetUpdateServer('localhost',$false,8530)
+  $config=$server.GetConfiguration()
+  break
+ }catch{
+  if($attempt -eq 6){throw}
+  Write-Warning ('Waiting for local WSUS API after postinstall: '+$_.Exception.Message)
+  Start-Sleep -Seconds 10
+ }
+}
 $config.TargetingMode=[Microsoft.UpdateServices.Administration.TargetingMode]::Client
 $config.Save()
 Write-Output "WSUS ready, version $($server.Version)"

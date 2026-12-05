@@ -146,26 +146,34 @@ if($LASTEXITCODE){throw 'Windows rejected the test reboot'}
     script = marker_times + r"""
 $search=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
 $search.ServerSelection=1
+$search.Online=$true
 $reboot=New-Object -ComObject Microsoft.Update.SystemInfo
-for($attempt=0;$attempt -lt 4;$attempt++){
-    $search.Online=($attempt -ge 2)
-    $result=$search.Search("IsInstalled=1 and UpdateID='@@PACKAGE_ID@@'")
-    if($result.Updates.Count -eq 1 -and !$reboot.RebootRequired){break}
-    if($attempt -lt 3){Start-Sleep -Seconds 8}
-}
-$seen=@(for($i=0;$i -lt $result.Updates.Count;$i++){
-    $item=$result.Updates.Item($i)
-    @{Id=$item.Identity.UpdateID;Revision=$item.Identity.RevisionNumber}
+$required=$search.Search("IsInstalled=0 and IsHidden=0 and UpdateID='@@PACKAGE_ID@@'")
+$search.Online=$false
+$installed=$search.Search("IsInstalled=1 and UpdateID='@@PACKAGE_ID@@'")
+$count=[Math]::Min(60,$search.GetTotalHistoryCount())
+$seen=@(if($count -gt 0){
+    foreach($item in $search.QueryHistory(0,$count)){
+        if($item.UpdateIdentity.UpdateID -eq '@@PACKAGE_ID@@'){
+            @{Id=$item.UpdateIdentity.UpdateID;Revision=$item.UpdateIdentity.RevisionNumber
+              Operation=[int]$item.Operation;ResultCode=[int]$item.ResultCode;HResult=[int]$item.HResult}
+        }
+    }
 })
-@{ResultCode=[int]$result.ResultCode;Updates=$seen;Markers=$markers;RebootRequired=[bool]$reboot.RebootRequired} |
+@{ResultCode=[int]$required.ResultCode;StillRequired=$required.Updates.Count;InstalledSearchCount=$installed.Updates.Count
+  History=$seen;Markers=$markers;RebootRequired=[bool]$reboot.RebootRequired} |
     ConvertTo-Json -Depth 5 -Compress | Set-Content -LiteralPath (Join-Path $base 'bundle-after-reboot.json') -Encoding utf8
 """
     system(node, "observe-bundle-after-reboot", script.replace("@@PACKAGE_ID@@", publication["Id"]), minutes=5)
     result = json_result(ps, node, r"Get-Content -Raw -LiteralPath C:\DomainConsoleLab\bundle-after-reboot.json")
     checks["bundle_after_reboot"] = result
     save()
-    if (result["ResultCode"] != 2 or result["RebootRequired"] or
-        result["Markers"] != checks["bundle_markers_before"] or len(result["Updates"]) != 1 or
-        result["Updates"][0]["Id"].lower() != publication["Id"].lower() or
-        result["Updates"][0]["Revision"] != publication["Revision"]):
+    history = result["History"]
+    # A WSUS bundle can disappear from the applicable set once its children
+    # are installed. History identifies the completed parent revision.
+    if (result["ResultCode"] != 2 or result["RebootRequired"] or result["StillRequired"] or
+        result["Markers"] != checks["bundle_markers_before"] or len(history) != 1 or
+        history[0]["Id"].lower() != publication["Id"].lower() or
+        history[0]["Revision"] != publication["Revision"] or history[0]["Operation"] != 1 or
+        history[0]["ResultCode"] != 2 or history[0]["HResult"] != 0):
         raise RuntimeError("Windows did not confirm the same signed bundle after its requested reboot")
