@@ -12,8 +12,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       DC_IDENTITY_OWN_WUA_PROCESS: '1'
-      APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
-      APP_RUN: '47550447571'
+      APP_COMMIT: d3723d40e6973794c181d93ee983bf82fab97c09
+      APP_RUN: '47553207524'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
