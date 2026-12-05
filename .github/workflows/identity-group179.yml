@@ -18,8 +18,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       DC_IDENTITY_OWN_WUA_PROCESS: '1'
       DC_IDENTITY_GROUP_SIZE: ${{ matrix.clients }}
-      APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
-      APP_RUN: '47550447571'
+      APP_COMMIT: d3723d40e6973794c181d93ee983bf82fab97c09
+      APP_RUN: '47553207524'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -54,7 +54,7 @@ jobs:
             sleep 15
           done
           jq -e --arg sha "$APP_COMMIT" --arg repo "$GITHUB_REPOSITORY" '
-            .head_sha==$sha and .head_branch=="main" and .head_repository.full_name==$repo and .status=="completed" and .conclusion=="success"
+            .head_sha==$sha and .head_branch=="work/0.59-collector-lock-error" and .head_repository.full_name==$repo and .status=="completed" and .conclusion=="success"
             and (.path|split("@")[0])==".github/workflows/build-windows.yml"' <<<"$build" >/dev/null ||
             { echo "Source Windows run $APP_RUN did not match the successful candidate." >&2; exit 1; }
           artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$APP_RUN/artifacts" |
