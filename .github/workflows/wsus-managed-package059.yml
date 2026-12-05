@@ -19,7 +19,7 @@ jobs:
       DC_TEST_MANAGED_PACKAGE: '1'
       DC_TEST_MANAGED_REBOOT: ${{ matrix.reboot }}
       APP_COMMIT: 4dd4289bd0b46d6e2550105614dbcd855be55fc6
-      APP_RUN: '47348164107'
+      APP_RUN: '47550447571'
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           repo="repos/$GITHUB_REPOSITORY"
-          deadline=$((SECONDS + 25 * 60))
+          deadline=$((SECONDS + 55 * 60))
           while (( SECONDS < deadline )); do
             if build=$(timeout 20 gh api "$repo/actions/runs/$APP_RUN") &&
                jq -e '.status=="completed"' <<<"$build" >/dev/null; then
