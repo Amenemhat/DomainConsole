@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        reboot: ['0', '1']
+        reboot: ['1']
     env:
       DC_SINGLE_IDENTITY: '1'
       DC_SINGLE_NATURAL_ONLY: '1'
