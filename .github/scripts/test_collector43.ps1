@@ -59,11 +59,43 @@ try{
  $r=Run 'probe42-Get.ps1'
  if($r.Status -ne 'Busy' -or (Get-ScheduledTaskInfo $task).LastRunTime -ne $beforeRepair){throw 'Background GET could start a collector while recovery owns the gate'}
  if((Run 'probe42-Inspect.ps1').Status -ne 'Inspected'){throw 'Read-only inspection requires the recovery gate'}
+ if((Run 'collector48-repair.ps1').Status -ne 'Busy'){throw 'An actual held repair lock was not reported as busy'}
 }finally{$gate.Dispose()}
 
 # Two independent remote shells must share one recovery, not reinstall twice.
 $repairCode=[IO.File]::ReadAllText((Join-Path $Fixture 'collector48-repair.ps1'))
 $tokens=$null;$errors=$null;$null=[Management.Automation.Language.Parser]::ParseInput($repairCode,[ref]$tokens,[ref]$errors);if($errors){throw ($errors|Out-String)}
+$removeCode=[IO.File]::ReadAllText((Join-Path $Fixture 'collector43-remove.ps1'))
+Invoke-Command -Session $Session -ArgumentList $repairCode,$removeCode -ScriptBlock {
+ param($repairCode,$removeCode)
+ $original=$env:ProgramData
+ $fixture=Join-Path $env:TEMP ('collector-lock-failure-'+[guid]::NewGuid())
+ $root=Join-Path $fixture 'DomainConsoleCSharp'
+ try{
+  $env:ProgramData=$fixture
+  # A directory in place of the file causes a genuine open failure on Windows.
+  # It shares no path, task or data with the existing test collector.
+  $damagedPath=Join-Path $root 'repair48.lock'
+  New-Item -Path $damagedPath -ItemType Directory -Force | Out-Null
+  $reason=''
+  try{& ([ScriptBlock]::Create($repairCode)) | Out-Null}catch{$reason=$_.Exception.Message}
+  if(!$reason.StartsWith('Подготовка восстановления: не удалось открыть repair48.lock:') -or
+     (Test-Path (Join-Path $root 'repair48.json')) -or (Test-Path (Join-Path $root 'Snapshot41'))){
+   throw ('Open failure was treated as a competing repair or changed collector state: '+$reason)
+  }
+  Remove-Item -LiteralPath $damagedPath
+  New-Item -Path (Join-Path $root 'Snapshot41\admission.lock') -ItemType Directory -Force | Out-Null
+  $reply=& ([ScriptBlock]::Create($removeCode)) | ConvertFrom-Json
+  if($reply.Status -ne 'Partial' -or !$reply.Reason.StartsWith('Не удалось открыть admission.lock:') -or
+     !$reply.Disabled -or @($reply.Removed).Count){
+   throw ('Open failure was treated as a busy cleanup or changed its safety state: '+$reply.Reason)
+  }
+  'Collector48: real WinRM distinguishes a held lock from an open failure and preserves the preparation error.'
+ }finally{
+  $env:ProgramData=$original
+  Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction SilentlyContinue
+ }
+}
 $hung=Run 'probe42-autonomous.ps1'
 if($hung.Status -ne 'Busy'){throw 'Could not start hung supervisor before manual recovery'}
 Start-Sleep -Seconds 2
