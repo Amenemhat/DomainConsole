@@ -110,10 +110,11 @@ $trace=[IO.File]::ReadAllText((Join-Path $folder 'runner.log'))
                     or any(i["Id"].lower() != publication["Id"].lower() or i["Revision"] != publication["Revision"]
                            or i["Phase54"] != "Install" for i in state["UpdateIntents54"])):
                 raise RuntimeError("The shipped agent did not install exactly the already-downloaded revision")
-            if bundle and (len(publication["Components"]) != 1 or
-                           publication["Components"][0].lower() not in {value.lower() for value in before["Bundled"]} or
-                           not after["ComponentMarker"] or not state["RebootRequired"]):
-                raise RuntimeError("WUA did not confirm both signed bundle components and the expected reboot requirement")
+            if bundle:
+                declared = {value.lower() for value in publication["Components"]}
+                detected = {value.lower() for value in before["Bundled"]}
+                if len(declared) != 2 or detected != declared or not after["ComponentMarker"] or not state["RebootRequired"]:
+                    raise RuntimeError("WUA did not confirm both signed bundle components and the expected reboot requirement")
             print("PASS real WUA cache on private WSUS; one installed revision confirmed by OS and signed package", flush=True)
         finally:
             server.shutdown()

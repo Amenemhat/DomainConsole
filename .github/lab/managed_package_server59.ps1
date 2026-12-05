@@ -71,8 +71,11 @@ $definition.Description='The installer writes one test evidence file on the priv
 $definition.IsInstallable="<bar:WindowsVersion Comparison='GreaterThanOrEqualTo' MajorVersion='10' MinorVersion='0' />"
 $definition.IsInstalled="<bar:FileExists Path='C:\DomainConsoleLab\fixture-installed.txt' />"
 $childIds=@()
+$publishSource=$src
 if($env:DC_WUA_BUNDLE_REBOOT -eq '1'){
-    $componentExe=Join-Path $src 'LabComponent.exe'
+    $componentSource=Join-Path $root 'component-payload'
+    New-Item -ItemType Directory -Path $componentSource | Out-Null
+    $componentExe=Join-Path $componentSource 'LabComponent.exe'
     Add-Type -OutputAssembly $componentExe -OutputType ConsoleApplication -TypeDefinition @'
 using System;
 using System.IO;
@@ -91,11 +94,6 @@ public static class LabComponent {
     $component.Description='Second payload of the private WSUS test bundle.'
     $component.IsInstallable=$definition.IsInstallable
     $component.IsInstalled="<bar:FileExists Path='C:\DomainConsoleLab\component-installed.txt' />"
-    $componentSdp=Join-Path $root 'component.sdp'
-    $component.Save($componentSdp)
-    $wsus.GetPublisher($componentSdp).PublishPackage($src,$null)
-    $definition.BundledPackages.Add($component.PackageId)
-    $childIds+=([string]$component.PackageId)
     $code=New-Object Microsoft.UpdateServices.Administration.ReturnCode
     $code.ReturnCodeValue=3010
     $code.InstallationResult=[Microsoft.UpdateServices.Administration.InstallationResult]::Succeeded
@@ -103,11 +101,29 @@ public static class LabComponent {
     $existing=@($definition.InstallableItems[0].ReturnCodes | Where-Object ReturnCodeValue -eq 3010)
     foreach($previous in $existing){[void]$definition.InstallableItems[0].ReturnCodes.Remove($previous)}
     $definition.InstallableItems[0].ReturnCodes.Add($code)
+
+    $mainSdp=Join-Path $root 'main-component.sdp'
+    $definition.Save($mainSdp)
+    $wsus.GetPublisher($mainSdp).PublishPackage($src,$null)
+    $componentSdp=Join-Path $root 'second-component.sdp'
+    $component.Save($componentSdp)
+    $wsus.GetPublisher($componentSdp).PublishPackage($componentSource,$null)
+    $childIds=@([string]$definition.PackageId,[string]$component.PackageId)
+
+    # WSUS bundle metadata refers to the signed component updates. The parent
+    # has neither its own applicability rules nor an installation handler.
+    $definition=New-Object Microsoft.UpdateServices.Administration.SoftwareDistributionPackage
+    $definition.Title='DomainConsole isolated WUA bundle'
+    $definition.Description='Private test bundle containing two signed installation packages.'
+    $definition.PackageType=[Microsoft.UpdateServices.Administration.PackageType]::Update
+    foreach($childId in $childIds){$definition.BundledPackages.Add([guid]$childId)}
+    $publishSource=Join-Path $root 'bundle-metadata'
+    New-Item -ItemType Directory -Path $publishSource | Out-Null
 }
 $sdp=Join-Path $root 'fixture.sdp'
 $definition.Save($sdp)
 $publisher=$wsus.GetPublisher($sdp)
-$publisher.PublishPackage($src,$null)
+$publisher.PublishPackage($publishSource,$null)
 $revision=New-Object Microsoft.UpdateServices.Administration.UpdateRevisionId -ArgumentList ([guid]$definition.PackageId)
 $patch=$wsus.GetUpdate($revision)
 if(!$patch){throw 'Published revision was not found by exact package identity'}
