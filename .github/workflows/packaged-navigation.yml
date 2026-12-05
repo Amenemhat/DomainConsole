@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['lab/0.59-packaged-regression']
-    paths: ['.github/workflows/packaged-navigation.yml']
+    paths: ['.github/workflows/packaged-navigation.yml', '.github/tests/packaged-navigation/**']
 permissions:
   contents: read
   actions: read

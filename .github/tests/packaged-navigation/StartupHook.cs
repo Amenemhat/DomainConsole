@@ -113,6 +113,7 @@ internal class StartupHook
         Check(history.Count==jobs && !File.Exists(Path.Combine(AppContext.BaseDirectory,"poll-network43.txt")),"local changes create zero jobs and zero remote transports");
         QueueAndProof.Run(win,history,rows[160],rows[161],Check);
         DisabledViews.Verify(win,new[]{rows[6],rows[8]},Check);
+        BackgroundActions.Verify(win,Check);
         File.WriteAllText(result,JsonSerializer.Serialize(facts));
     }
 }
