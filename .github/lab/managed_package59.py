@@ -81,10 +81,24 @@ New-Item -Path $folder -ItemType Directory -Force|Out-Null
 $job=@{Id=$id;OutputChannel='WSUS';UpdateSource54='WSUS';AutoReboot=$false;SearchTimeoutMinutes37=3
        Steps=@(@{Kind='Updates';Name='Install the fixture from the existing WUA cache'})}
 [IO.File]::WriteAllText((Join-Path $folder 'job.json'),($job|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
-$agentProcess=Start-Process $agent -ArgumentList ('run "'+$folder+'"') -PassThru -NoNewWindow
+$installer=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateInstaller()
+$limit=[DateTime]::UtcNow.AddSeconds(35)
+while($installer.IsBusy -and [DateTime]::UtcNow -lt $limit){Start-Sleep -Seconds 1}
+if($installer.IsBusy){throw 'Windows Update installer did not become idle after preparing the cache'}
+$stdout=Join-Path $base 'agent-install.stdout.txt'
+$stderr=Join-Path $base 'agent-install.stderr.txt'
+$agentProcess=Start-Process $agent -ArgumentList ('run "'+$folder+'"') -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
 if(!$agentProcess.WaitForExit(300000)){throw 'Candidate agent did not finish within five minutes'}
-Copy-Item -LiteralPath (Join-Path $folder 'status.json') -Destination (Join-Path $base 'agent-status.json')
-Copy-Item -LiteralPath (Join-Path $folder 'step-1.updates.json') -Destination (Join-Path $base 'agent-updates.json')
+$status=Join-Path $folder 'status.json'
+$details=Join-Path $folder 'step-1.updates.json'
+if(!(Test-Path -LiteralPath $status) -or !(Test-Path -LiteralPath $details)){
+    $diagnostic=@(foreach($file in $stderr,$status,(Join-Path $folder 'runner.log')){
+        if(Test-Path -LiteralPath $file){(Get-Content -LiteralPath $file -Encoding UTF8 -Tail 8) -join ' '}
+    }) -join ' | '
+    throw "Candidate agent exited $($agentProcess.ExitCode) without installation evidence. $diagnostic"
+}
+Copy-Item -LiteralPath $status -Destination (Join-Path $base 'agent-status.json')
+Copy-Item -LiteralPath $details -Destination (Join-Path $base 'agent-updates.json')
 $updates=(New-Object -ComObject 'Microsoft.Update.Session').CreateUpdateSearcher()
 $updates.ServerSelection=1
 $updates.Online=$false
