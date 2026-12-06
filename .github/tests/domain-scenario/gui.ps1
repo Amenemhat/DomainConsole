@@ -179,8 +179,24 @@ function Application-Window($title,[bool]$prefix=$false){
   Set-Content "$lab\expanded.done" '5'
  }
  Wait-For {Test-Path "$lab\server-reports.done"} 'fresh external WSUS records' 2200|Out-Null
- Click (Wait-For {Button $window 'Повторить проверку результата'} 'read-only verification')
- Wait-For {$attempts=Read-Data 'identity-repairs58.json';$attempts -and @($attempts.PSObject.Properties.Value|Where-Object Phase -eq 'Подтверждено').Count -eq $expected} 'confirmed registrations in the product' 400|Out-Null
+ $confirmedCount={
+  $attempts=Read-Data 'identity-repairs58.json'
+  @($attempts.PSObject.Properties.Value|Where-Object Phase -eq 'Подтверждено').Count
+ }
+ foreach($verification in 1..2){
+  if((& $confirmedCount) -eq $expected){break}
+  $oldSurvey=(Read-Data 'identity-survey.json').Started
+  Click (Wait-For {Button $window 'Повторить проверку результата'} 'read-only verification')
+  Wait-For {
+   $s=Read-Data 'identity-survey.json'
+   $s.Started -ne $oldSurvey -and $s.VerifyRegistration -and $s.ScopeMessage -eq 'Проход завершён'
+  } 'completed read-only registration verification' 180|Out-Null
+ }
+ if((& $confirmedCount) -ne $expected){
+  $attempts=(Read-Data 'identity-repairs58.json'|ConvertTo-Json -Depth 6 -Compress)
+  $survey=(Read-Data 'identity-survey.json'|ConvertTo-Json -Depth 6 -Compress)
+  throw "The product did not confirm $expected registrations. Attempts: $attempts. Survey: $survey"
+ }
  $evidence=@{FirstConsentButton=$firstCaption;ExtensionButton=$extendedCaption;InitialCachedClients=1;InitialSurvey=$limited;FirstDomainSurvey=$discovered;Version=$process.MainModule.FileVersionInfo.ProductVersion;Attempts=(Read-Data 'identity-repairs58.json');Survey=(Read-Data 'identity-survey.json')}
  if($pair){
   # Simulate reopening a data directory from an older version after real, independently verified WSUS reports arrived.
