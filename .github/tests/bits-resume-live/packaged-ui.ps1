@@ -109,6 +109,16 @@ function Invoke-PackagedContinuation {
                 $null=Wait-Control {
                     if([DCLabNativeWindows]::ConfirmRestart($process.Id,'Перезапуск службы BITS')){$true}
                 } 'the restart dialog and its native OK button' 30
+                $targets=Wait-Control {Application-Window 'Подтверждение действия и целей'} 'confirmation of the current target' 25
+                $scope=Wait-Control {
+                    $all=$targets.FindAll($desc,[Windows.Automation.PropertyCondition]::new(
+                        $ae::ControlTypeProperty,[Windows.Automation.ControlType]::RadioButton))
+                    $all|Where-Object {$_.Current.Name -ieq ('Только текущий: '+$computer)}|Select-Object -First 1
+                } 'the single disposable target' 12
+                $selection=$scope.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern)
+                if(!$selection.Current.IsSelected){$selection.Select()}
+                $apply=Wait-Control {Find-Control $targets $ae::NameProperty 'Выполнить'} 'the Execute button' 12
+                $apply.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
                 if($work){
                     if(!$click.AsyncWaitHandle.WaitOne(15000)){throw 'The confirmed action did not return'}
                     [void]$work.EndInvoke($click)
