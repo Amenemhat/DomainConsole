@@ -28,12 +28,13 @@ try {
     if($server.HasExited -or !(Test-Path -LiteralPath $portFile)){throw 'Private HTTP fixture did not start'}
     $policy='http://127.0.0.1:'+([int](Get-Content -LiteralPath $portFile -Raw))
     $seed=@'
-param([string]$Root,[string]$Policy,[switch]$Queued)
+param([string]$Root,[string]$Policy,[switch]$Queued,[switch]$Single)
 $ErrorActionPreference='Stop'
 try {
     Import-Module BitsTransfer -ErrorAction Stop
     $ids=@()
-    foreach($key in 'chosen','peer'){
+    $keys=if($Single){'chosen'}else{'chosen','peer'}
+    foreach($key in $keys){
         $label=if($key -eq 'chosen'){'WU Client Download'}else{'Isolated BITS peer'}
         $paused=($key -eq 'peer')
         $job=Start-BitsTransfer -Source ($Policy+'/Content/Lab/'+$key+'.cab') -Destination (Join-Path $Root ($key+'.cab')) -DisplayName $label -Asynchronous -Suspended:$paused -Priority Foreground -ProxyUsage NoProxy
@@ -75,6 +76,7 @@ try {
     [IO.File]::WriteAllText($seedPath,$seed,$utf8)
     $arguments='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$seedPath+'" -Root "'+$root+'" -Policy "'+$policy+'"'
     if($Queued){$arguments+=' -Queued'}
+    if($PackagedRestart){$arguments+=' -Single'}
     $action=New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument $arguments
     $limit=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName $task -Action $action -Settings $limit -User SYSTEM -RunLevel Highest -Force | Out-Null
@@ -88,7 +90,10 @@ try {
     }
     if(!(Test-Path -LiteralPath $ready)){throw 'SYSTEM did not create the two fixture jobs'}
     $ids=@(Get-Content -LiteralPath (Join-Path $root 'jobs.txt') | ForEach-Object { [guid]$_ })
-    if($ids.Count -ne $(if($Queued){3}else{2}) -or $ids[0] -eq $ids[1]){throw 'Fixture needs distinct BITS jobs'}
+    $expectedJobs=if($PackagedRestart){1}elseif($Queued){3}else{2}
+    if($ids.Count -ne $expectedJobs -or @($ids|Select-Object -Unique).Count -ne $expectedJobs){
+        throw 'Unexpected BITS fixture job count'
+    }
     $chosen=Get-BitsTransfer -AllUsers | Where-Object JobId -eq $ids[0]
     if($Queued){
         $deadline=[DateTime]::UtcNow.AddMinutes(12)
@@ -100,9 +105,9 @@ try {
         }while([DateTime]::UtcNow -lt $deadline)
         if($chosen.JobState -ne 'Queued' -or $age.TotalMinutes -lt 10){throw 'Native BITS did not keep the original job in Queued for ten minutes'}
     }
-    $peer=Get-BitsTransfer -AllUsers | Where-Object JobId -eq $ids[1]
+    if(!$PackagedRestart){$peer=Get-BitsTransfer -AllUsers | Where-Object JobId -eq $ids[1]}
     $expectedState=if($Queued){'Queued'}else{'Suspended'}
-    if($chosen.JobState -ne $expectedState -or $peer.JobState -ne 'Suspended'){throw 'Initial jobs are not in the expected states'}
+    if($chosen.JobState -ne $expectedState -or (!$PackagedRestart -and $peer.JobState -ne 'Suspended')){throw 'Initial jobs are not in the expected states'}
     $file=@($chosen.FileList)[0]
     $request=@{
         Id=$ids[0].ToString();State=$expectedState;Received=[long]$chosen.BytesTransferred;Total=[long]$chosen.BytesTotal
@@ -112,7 +117,6 @@ try {
     $serviceBefore=Get-CimInstance Win32_Service -Filter "Name='BITS'"
     if($PackagedRestart){
         if(!$Package -or $Queued -or $RestartGuard){throw 'Use the exact package and one suspended fixture job'}
-        Remove-BitsTransfer -BitsJob $peer -Confirm:$false -ErrorAction Stop
         . (Join-Path $PSScriptRoot 'packaged-ui.ps1')
         $restarted=Invoke-PackagedContinuation $Package $policy $ids[0] $request.Received $expectedState -Restart
         $after=Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object JobId -eq $ids[0]
