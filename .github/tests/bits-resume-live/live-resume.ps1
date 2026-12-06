@@ -1,4 +1,4 @@
-﻿param([string]$Package,[switch]$Queued,[switch]$RestartGuard)
+﻿param([string]$Package,[switch]$Queued,[switch]$RestartGuard,[switch]$PackagedRestart)
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true' -or (Get-CimInstance Win32_ComputerSystem).PartOfDomain){
     throw 'Only the disposable workgroup Windows runner is supported.'
@@ -110,6 +110,20 @@ try {
         PolicySource=$policy;Automatic=$false
     }
     $serviceBefore=Get-CimInstance Win32_Service -Filter "Name='BITS'"
+    if($PackagedRestart){
+        if(!$Package -or $Queued -or $RestartGuard){throw 'Use the exact package and one suspended fixture job'}
+        Remove-BitsTransfer -BitsJob $peer -Confirm:$false -ErrorAction Stop
+        . (Join-Path $PSScriptRoot 'packaged-ui.ps1')
+        $restarted=Invoke-PackagedContinuation $Package $policy $ids[0] $request.Received $expectedState -Restart
+        $after=Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object JobId -eq $ids[0]
+        if(!$after -or $after.JobState -ne $expectedState -or $after.BytesTransferred -ne $request.Received -or
+           (Get-Service BITS).Status -ne 'Running'){throw 'The packaged restart did not preserve the original BITS job and bytes'}
+        $proof=@{Commit=$env:APP_COMMIT;PackageSha256=$env:APP_SHA256;Before=$request
+            After=@{Id=$after.JobId;State=[string]$after.JobState;Bytes=[long]$after.BytesTransferred};Command=$restarted}
+        [IO.File]::WriteAllText((Join-Path $root 'evidence.json'),($proof|ConvertTo-Json -Depth 6),$utf8)
+        Write-Output 'PASS Windows service restart through the exact compact package preserved the BITS GUID and bytes.'
+        return
+    }
     if($RestartGuard){
         $script=Join-Path $PSScriptRoot 'restart-guard.ps1'
         $source=Join-Path $env:GITHUB_WORKSPACE 'candidate-src/DomainConsole-CSharp/Console'
@@ -157,8 +171,10 @@ function New-Object {param($ComObject) @{IsBusy=$false}}
         'Move-Item -LiteralPath (Join-Path $PSScriptRoot "result.tmp") -Destination (Join-Path $PSScriptRoot "result.json") -Force}'+
         'catch{[IO.File]::WriteAllText((Join-Path $PSScriptRoot "error.txt"),$_.Exception.Message);exit 1}'
     $outer=Join-Path $env:GITHUB_WORKSPACE 'DomainConsole-CSharp/Console/ManualReboot59.cs'
-    $template=[regex]::Match([IO.File]::ReadAllText($outer),'(?s)ManualRebootTemplate59="""?
-(.*?)?
+    $template=[regex]::Match([IO.File]::ReadAllText($outer),'(?s)ManualRebootTemplate59="""
+?
+(.*?)
+?
 """;')
     if(!$template.Success){throw 'Bounded SYSTEM template missing from the candidate'}
     $launcher=$template.Groups[1].Value.Replace('@@DIRECTORY@@',"'BitsControl187'").Replace('@@BODY@@',("'"+$worker.Replace("'","''")+"'"))

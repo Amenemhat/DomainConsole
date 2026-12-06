@@ -1,6 +1,7 @@
 ﻿. (Join-Path $PSScriptRoot 'window-discovery.ps1')
 
-function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Received, [string]$ExpectedState) {
+function Invoke-PackagedContinuation {
+    param($Package, $Policy, [guid]$Id, [long]$Received, [string]$ExpectedState, [switch]$Restart)
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
     $ae=[Windows.Automation.AutomationElement]
     $desc=[Windows.Automation.TreeScope]::Descendants
@@ -72,8 +73,10 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
                     $downloads[0].State -eq $ExpectedState -and $downloads[0].Received -eq $Received){$snapshot}
             }
         } 'the collector result for the exact BITS job' 95
-        $staleAt=([DateTimeOffset]$snapshot.Activity.CollectedUtc).AddSeconds(94)
-        $null=Wait-Control {if([DateTimeOffset]::UtcNow -ge $staleAt){$true}} 'the original snapshot to expire' 110
+        if(!$Restart){
+            $staleAt=([DateTimeOffset]$snapshot.Activity.CollectedUtc).AddSeconds(94)
+            $null=Wait-Control {if([DateTimeOffset]::UtcNow -ge $staleAt){$true}} 'the original snapshot to expire' 110
+        }
         # The hosted guest can begin its own maintenance during the ten minute hold.
         # Wait for it to finish immediately before the click, without terminating it.
         $idleUntil=[DateTime]::UtcNow.AddMinutes(5)
@@ -88,6 +91,38 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
         if($stableChecks -lt 3){throw 'The hosted Windows runner did not finish its own maintenance before the click'}
         $attemptAt=[DateTime]::Now
         if(!$select.Current.IsSelected){throw 'WSUS is not the selected view'}
+        if($Restart){
+            $button=Wait-Control {
+                $restartButton=Find-Control $main $ae::AutomationIdProperty 'RestartBits187'
+                if($restartButton -and $restartButton.Current.IsEnabled){$restartButton}
+            } 'the BITS service restart command' 30
+            $work=[PowerShell]::Create()
+            [void]$work.AddScript('param($button) $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()').AddArgument($button)
+            $click=$work.BeginInvoke()
+            try {
+                $dialog=Wait-Control {Application-Window 'Перезапуск службы BITS'} 'the restart confirmation' 30
+                $ok=Wait-Control {Find-Control $dialog $ae::AutomationIdProperty '1'} 'the OK confirmation button' 12
+                $ok.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+                if(!$click.AsyncWaitHandle.WaitOne(15000)){throw 'The confirmed action did not return'}
+                [void]$work.EndInvoke($click)
+            }finally{$work.Dispose()}
+            $history=Join-Path $data 'history.json'
+            return Wait-Control {
+                if(!(Test-Path -LiteralPath $history)){return}
+                try{$jobs=Get-Content -LiteralPath $history -Raw -Encoding UTF8|ConvertFrom-Json}
+                catch{return}
+                $matches=@($jobs|Where-Object {$_.Steps.Name -contains 'Перезапуск службы BITS'})
+                if($matches.Count -gt 1){throw 'One consent created multiple restart jobs'}
+                if($matches.Count -eq 1){
+                    $target=$matches[0].Targets[0]
+                    if($target.Status -in 'Failed','InterventionRequired','Cancelled'){throw $target.Output}
+                    if($target.Status -eq 'Completed' -and $target.Output -match 'Остановлена: BITS' -and
+                       $target.Output -match 'BITS: работает после восстановления'){
+                        @{Id=$matches[0].Id;Result=$target.Status;Output=$target.Output}
+                    }
+                }
+            } 'one confirmed BITS service restart' 95
+        }
         $continue=Find-Control $main $ae::AutomationIdProperty 'ContinueBits187'
         if(!$continue){$continue=Find-Control $main $ae::NameProperty 'Возобновить загрузку…'}
         if($continue -and !$continue.Current.IsOffscreen -and $continue.Current.IsEnabled){
@@ -149,7 +184,7 @@ function Invoke-PackagedContinuation($Package, $Policy, [guid]$Id, [long]$Receiv
         if($process -and !$process.HasExited){$failure.WindowInventory=[DCLabNativeWindows]::Inventory($process.Id)}
         if($main){
             $controls=@{}
-            foreach($name in 'WsusNavigation33','CurrentStage','BackgroundGroup','BackgroundSummary','BackgroundDetails','ContinueBits187'){
+            foreach($name in 'WsusNavigation33','CurrentStage','BackgroundGroup','BackgroundSummary','BackgroundDetails','ContinueBits187','RestartBits187'){
                 $element=Find-Control $main $ae::AutomationIdProperty $name
                 if($element){$controls[$name]=@{Title=$element.Current.Name;Enabled=$element.Current.IsEnabled;Offscreen=$element.Current.IsOffscreen}}
             }

@@ -4,6 +4,7 @@ on:
     branches: ['lab/0.59-bits-restart-guard']
 permissions:
   contents: read
+  actions: read
 jobs:
   service-restart:
     runs-on: windows-latest
@@ -12,19 +13,33 @@ jobs:
       APP_COMMIT: d3723d40e6973794c181d93ee983bf82fab97c09
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: d3723d40e6973794c181d93ee983bf82fab97c09
-          path: candidate-src
-      - name: Exercise candidate guards on the isolated BITS queue
+      - name: Verify the tested compact ZIP and restart BITS from WPF
         shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ((git -C candidate-src rev-parse HEAD) -ne $env:APP_COMMIT) { throw 'Unexpected candidate source' }
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .github/tests/bits-resume-live/live-resume.ps1 -RestartGuard
-          if($LASTEXITCODE){throw 'Guarded BITS restart failed'}
+          $repo="repos/$env:GITHUB_REPOSITORY"
+          $run=gh api "$repo/actions/runs/47553207524" | ConvertFrom-Json
+          if($LASTEXITCODE -or $run.head_sha -ne $env:APP_COMMIT -or $run.conclusion -ne 'success' -or
+             $run.path -notlike '.github/workflows/build-windows.yml*'){throw 'Unexpected Windows build'}
+          $listing=gh api "$repo/actions/runs/47553207524/artifacts" | ConvertFrom-Json
+          $artifact=@($listing.artifacts|Where-Object {$_.name -eq 'DomainConsole-Windows-x64' -and !$_.expired})
+          if($LASTEXITCODE -or $artifact.Count -ne 1 -or $artifact[0].digest -notmatch '^sha256:[a-f0-9]{64}$'){
+            throw 'The verified compact ZIP is missing'
+          }
+          $env:APP_SHA256=$artifact[0].digest.Substring(7)
+          $archive=Join-Path $env:RUNNER_TEMP 'dc-bits-restart-candidate.zip'
+          curl.exe --fail --location --silent --show-error --max-time 90 --header "Authorization: Bearer $env:GH_TOKEN" --output $archive "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($artifact[0].id)/zip"
+          if($LASTEXITCODE -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $env:APP_SHA256){
+            throw 'Compact ZIP download or SHA-256 verification failed'
+          }
+          $package=Join-Path $env:RUNNER_TEMP 'dc-bits-restart-candidate'
+          Expand-Archive -LiteralPath $archive -DestinationPath $package
+          powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .github/tests/bits-resume-live/live-resume.ps1 -Package $package -PackagedRestart
+          if($LASTEXITCODE){throw 'Packaged BITS restart failed'}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bits-restart-guard-059-evidence
-          path: ${{ runner.temp }}/dc-bits187-restart/evidence.json
+          path: ${{ runner.temp }}/dc-bits187-ui/evidence.json
           if-no-files-found: warn
