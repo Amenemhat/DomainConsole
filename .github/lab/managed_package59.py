@@ -165,6 +165,11 @@ $reboot=New-Object -ComObject Microsoft.Update.SystemInfo
 $required=$search.Search("IsInstalled=0 and IsHidden=0 and UpdateID='@@PACKAGE_ID@@'")
 $search.Online=$false
 $installed=$search.Search("IsInstalled=1 and UpdateID='@@PACKAGE_ID@@'")
+$componentStates=@(foreach($componentId in @@COMPONENT_IDS@@){
+    $componentRequired=$search.Search("IsInstalled=0 and IsHidden=0 and UpdateID='$componentId'")
+    $componentInstalled=$search.Search("IsInstalled=1 and UpdateID='$componentId'")
+    @{Id=$componentId;Required=$componentRequired.Updates.Count;Installed=$componentInstalled.Updates.Count}
+})
 $count=[Math]::Min(60,$search.GetTotalHistoryCount())
 $seen=@(if($count -gt 0){
     foreach($item in $search.QueryHistory(0,$count)){
@@ -175,17 +180,21 @@ $seen=@(if($count -gt 0){
     }
 })
 @{ResultCode=[int]$required.ResultCode;StillRequired=$required.Updates.Count;InstalledSearchCount=$installed.Updates.Count
-  History=$seen;Markers=$markers;RebootRequired=[bool]$reboot.RebootRequired} |
+  History=$seen;Components=$componentStates;Markers=$markers;RebootRequired=[bool]$reboot.RebootRequired} |
     ConvertTo-Json -Depth 5 -Compress | Set-Content -LiteralPath (Join-Path $base 'bundle-after-reboot.json') -Encoding utf8
 """
-    system(node, "observe-bundle-after-reboot", script.replace("@@PACKAGE_ID@@", publication["Id"]), minutes=5)
+    component_ids = "@(" + ",".join("'" + value + "'" for value in publication["Components"]) + ")"
+    script = script.replace("@@PACKAGE_ID@@", publication["Id"]).replace("@@COMPONENT_IDS@@", component_ids)
+    system(node, "observe-bundle-after-reboot", script, minutes=5)
     result = json_result(ps, node, r"Get-Content -Raw -LiteralPath C:\DomainConsoleLab\bundle-after-reboot.json")
     checks["bundle_after_reboot"] = result
     save()
     history = result["History"]
-    # A WSUS bundle can disappear from the applicable set once its children
-    # are installed. History identifies the completed parent revision.
-    if (result["ResultCode"] != 2 or result["RebootRequired"] or result["StillRequired"] or
+    # Bundles cannot declare their own applicability rules. The two child
+    # markers prove the payloads, and WUA history identifies the completed
+    # parent revision. Parent IsInstalled search results are kept as diagnostic
+    # evidence but are not an authoring contract for a bundle.
+    if (result["ResultCode"] != 2 or result["RebootRequired"] or
         result["Markers"] != checks["bundle_markers_before"] or len(history) != 1 or
         history[0]["Id"].lower() != publication["Id"].lower() or
         history[0]["Revision"] != publication["Revision"] or history[0]["Operation"] != 1 or

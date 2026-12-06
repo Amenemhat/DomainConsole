@@ -110,13 +110,12 @@ public static class LabComponent {
     $wsus.GetPublisher($componentSdp).PublishPackage($componentSource,$null)
     $childIds=@([string]$definition.PackageId,[string]$component.PackageId)
 
-    # The bundle delegates installation to the signed children. Its installed state
-    # requires evidence from both child installers.
+    # WSUS bundle metadata refers to the signed component updates. The parent
+    # has neither its own applicability rules nor an installation handler.
     $definition=New-Object Microsoft.UpdateServices.Administration.SoftwareDistributionPackage
     $definition.Title='DomainConsole isolated WUA bundle'
     $definition.Description='Private test bundle containing two signed installation packages.'
     $definition.PackageType=[Microsoft.UpdateServices.Administration.PackageType]::Update
-    $definition.IsInstalled="<lar:And><bar:FileExists Path='C:\DomainConsoleLab\fixture-installed.txt' /><bar:FileExists Path='C:\DomainConsoleLab\component-installed.txt' /></lar:And>"
     foreach($childId in $childIds){$definition.BundledPackages.Add([guid]$childId)}
     $publishSource=Join-Path $root 'bundle-metadata'
     New-Item -ItemType Directory -Path $publishSource | Out-Null
