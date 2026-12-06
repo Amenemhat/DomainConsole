@@ -92,10 +92,27 @@ function Invoke-PackagedContinuation {
         $attemptAt=[DateTime]::Now
         if(!$select.Current.IsSelected){throw 'WSUS is not the selected view'}
         if($Restart){
-            $button=Wait-Control {
-                $restartButton=Find-Control $main $ae::AutomationIdProperty 'RestartBits187'
-                if($restartButton -and $restartButton.Current.IsEnabled){$restartButton}
-            } 'the BITS service restart command' 30
+            $button=Find-Control $main $ae::AutomationIdProperty 'RestartBits187'
+            if(!$button){
+                # The custom tab template can hide selected content from root UI Automation traversal.
+                Add-Type -AssemblyName System.Windows.Forms
+                $wsusView.SetFocus()
+                $focusNames=@()
+                for($index=0;$index -lt 65;$index++){
+                    [Windows.Forms.SendKeys]::SendWait('{TAB}')
+                    Start-Sleep -Milliseconds 100
+                    $focus=$ae::FocusedElement
+                    if($focus.Current.ProcessId -ne $process.Id){continue}
+                    $focusNames+=$focus.Current.Name
+                    if($focus.Current.AutomationId -eq 'RestartBits187' -or
+                       $focus.Current.Name -eq 'Перезапустить службу BITS…'){
+                        $button=$focus
+                        break
+                    }
+                }
+                if(!$button){throw "The BITS restart button was not reachable. Focused controls: $($focusNames -join ', ')"}
+            }
+            if(!$button.Current.IsEnabled){throw 'The BITS restart button was disabled'}
             $work=[PowerShell]::Create()
             [void]$work.AddScript('param($button) $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()').AddArgument($button)
             $click=$work.BeginInvoke()
