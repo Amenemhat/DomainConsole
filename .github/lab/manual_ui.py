@@ -133,8 +133,20 @@ ConvertTo-Json -InputObject $entries -Depth 6 -Compress
                 checks.setdefault("guest_state_at_failure", {})[node] = json.loads(ps(node, r"""
 $audit='C:\DomainConsoleLab\receipt-disconnected.txt'
 $jobs=@(Get-ScheduledTask -TaskName 'DomainConsoleCSharp-*' -ErrorAction SilentlyContinue)
-@{Tasks=@($jobs|Select-Object TaskName,State); FaultFired=(Test-Path $audit); BITS=(Get-Service BITS).Status.ToString()} |
- ConvertTo-Json -Depth 5 -Compress
+$root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
+$attempts=@(foreach($folder in (Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)){
+ if($folder.Name -notmatch '^[a-fA-F0-9-]{36}$'){continue}
+ $files=@(Get-ChildItem -LiteralPath $folder.FullName -File)
+ $details=@(foreach($file in $files){
+   if($file.Name -in 'admission38.json','status.json','runner.log','fatal.log','submitted.flag'){
+     @{Name=$file.Name; Tail=((Get-Content -LiteralPath $file.FullName -Encoding UTF8 -Tail 12) -join "`n")}
+   }
+ })
+ @{Id=$folder.Name; Files=@($files.Name); Details=$details}
+})
+@{Tasks=@($jobs|Select-Object TaskName,State); FaultFired=(Test-Path $audit)
+  BITS=(Get-Service BITS).Status.ToString(); Attempts=$attempts} |
+ ConvertTo-Json -Depth 7 -Compress
 """))
             except Exception as error:
                 checks.setdefault("guest_diagnostic_errors", {})[node] = str(error)
