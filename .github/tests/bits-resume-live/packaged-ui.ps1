@@ -106,9 +106,9 @@ function Invoke-PackagedContinuation {
                             [DCLabNativeWindows]::ClickRestartLabel([IntPtr]$main.Current.NativeWindowHandle,[int]$bounds.X,[int]$bounds.Y,[int]$bounds.Width,[int]$bounds.Height)){$true}
                     } 'the uniquely matched rendered BITS restart button' 12
                 }
-                $dialog=Wait-Control {Application-Window 'Перезапуск службы BITS'} 'the restart confirmation' 30
-                $ok=Wait-Control {Find-Control $dialog $ae::AutomationIdProperty '1'} 'the OK confirmation button' 12
-                $ok.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+                $null=Wait-Control {
+                    if([DCLabNativeWindows]::ConfirmRestart($process.Id,'Перезапуск службы BITS')){$true}
+                } 'the restart dialog and its native OK button' 30
                 if($work){
                     if(!$click.AsyncWaitHandle.WaitOne(15000)){throw 'The confirmed action did not return'}
                     [void]$work.EndInvoke($click)

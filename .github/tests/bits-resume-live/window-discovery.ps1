@@ -11,6 +11,13 @@ public static class DCLabNativeWindows {
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder title, int size);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr target, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr command, IntPtr control);
+    public static bool ConfirmRestart(int process, string title) {
+        var dialog = Locate(process, title, false);
+        var ok = dialog == IntPtr.Zero ? IntPtr.Zero : GetDlgItem(dialog, 1);
+        return ok != IntPtr.Zero && PostMessage(dialog, 0x111, new IntPtr(1), ok);
+    }
     [StructLayout(LayoutKind.Sequential)] struct Point { public int X, Y; }
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
