@@ -93,49 +93,40 @@ function Invoke-PackagedContinuation {
         if(!$select.Current.IsSelected){throw 'WSUS is not the selected view'}
         if($Restart){
             $button=Find-Control $main $ae::AutomationIdProperty 'RestartBits187'
-            if(!$button){
-                # The custom tab template can hide selected content from root UI Automation traversal.
-                Add-Type -AssemblyName System.Windows.Forms
-                $wsusView.SetFocus()
-                $focusNames=@()
-                for($index=0;$index -lt 65;$index++){
-                    [Windows.Forms.SendKeys]::SendWait('{TAB}')
-                    Start-Sleep -Milliseconds 100
-                    $focus=$ae::FocusedElement
-                    if($focus.Current.ProcessId -ne $process.Id){continue}
-                    $focusNames+=$focus.Current.Name
-                    if($focus.Current.AutomationId -eq 'RestartBits187' -or
-                       $focus.Current.Name -eq 'Перезапустить службу BITS…'){
-                        $button=$focus
-                        break
-                    }
-                }
-                if(!$button){throw "The BITS restart button was not reachable. Focused controls: $($focusNames -join ', ')"}
-            }
-            if(!$button.Current.IsEnabled){throw 'The BITS restart button was disabled'}
-            $work=[PowerShell]::Create()
-            [void]$work.AddScript('param($button) $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()').AddArgument($button)
-            $click=$work.BeginInvoke()
+            $work=$null
             try {
+                if($button -and $button.Current.IsEnabled -and !$button.Current.IsOffscreen){
+                    $work=[PowerShell]::Create()
+                    [void]$work.AddScript('param($button) $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()').AddArgument($button)
+                    $click=$work.BeginInvoke()
+                }else{
+                    $null=Wait-Control {
+                        $bounds=$main.Current.BoundingRectangle
+                        if($bounds.Width -ge 900 -and $bounds.Width -le 1600 -and $bounds.Height -ge 690 -and $bounds.Height -le 1000 -and
+                            [DCLabNativeWindows]::ClickRestartLabel([IntPtr]$main.Current.NativeWindowHandle,[int]$bounds.X,[int]$bounds.Y,[int]$bounds.Width,[int]$bounds.Height)){$true}
+                    } 'the uniquely matched rendered BITS restart button' 12
+                }
                 $dialog=Wait-Control {Application-Window 'Перезапуск службы BITS'} 'the restart confirmation' 30
                 $ok=Wait-Control {Find-Control $dialog $ae::AutomationIdProperty '1'} 'the OK confirmation button' 12
                 $ok.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-                if(!$click.AsyncWaitHandle.WaitOne(15000)){throw 'The confirmed action did not return'}
-                [void]$work.EndInvoke($click)
-            }finally{$work.Dispose()}
+                if($work){
+                    if(!$click.AsyncWaitHandle.WaitOne(15000)){throw 'The confirmed action did not return'}
+                    [void]$work.EndInvoke($click)
+                }
+            }finally{if($work){$work.Dispose()}}
             $history=Join-Path $data 'history.json'
             return Wait-Control {
                 if(!(Test-Path -LiteralPath $history)){return}
                 try{$jobs=Get-Content -LiteralPath $history -Raw -Encoding UTF8|ConvertFrom-Json}
                 catch{return}
-                $matches=@($jobs|Where-Object {$_.Steps.Name -contains 'Перезапуск службы BITS'})
-                if($matches.Count -gt 1){throw 'One consent created multiple restart jobs'}
-                if($matches.Count -eq 1){
-                    $target=$matches[0].Targets[0]
+                $restartJobs=@($jobs|Where-Object {$_.Steps.Name -contains 'Перезапуск службы BITS'})
+                if($restartJobs.Count -gt 1){throw 'One consent created multiple restart jobs'}
+                if($restartJobs.Count -eq 1){
+                    $target=$restartJobs[0].Targets[0]
                     if($target.Status -in 'Failed','InterventionRequired','Cancelled'){throw $target.Output}
                     if($target.Status -eq 'Completed' -and $target.Output -match 'Остановлена: BITS' -and
                        $target.Output -match 'BITS: работает после восстановления'){
-                        @{Id=$matches[0].Id;Result=$target.Status;Output=$target.Output}
+                        @{Id=$restartJobs[0].Id;Result=$target.Status;Output=$target.Output}
                     }
                 }
             } 'one confirmed BITS service restart' 95

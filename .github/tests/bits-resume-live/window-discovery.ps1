@@ -1,4 +1,4 @@
-Add-Type -TypeDefinition @'
+﻿Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -38,7 +38,24 @@ public static class DCLabNativeWindows {
         ".#.....#...#...#..#...#......#...#...#...#..#...#....#...##...........#.........#.....#..#..#...#......#..##......#...#.#...#.......#..##............#......",
         ".#.....#...####....###...######...###...#...#..#......#..#............####.......###..#...#..####......#..#.......####...####.......#..#.......####..#......",
     };
+    static readonly string[] RestartLabel = new[] {
+        ".#######..................................................................................................................##..............#####...#.#######.#####.............",
+        ".#.....#.................................................................................................................#................##..##..#....#...##...#.............",
+        ".#.....#...####..#.###....###..####...###...######.#...##..###.#####.#...##.#####.#..........####..####.#....###..##..##.#####..#...##....##..##..#....#...##.................",
+        ".#.....#..##..#..##..##..#..##....##.#...#..#...##.#...#..#......#...#..###...#...#.........##..#..#..#.##..##..#.##.#...#...#..#...#.....##..#...#....#....##................",
+        ".#.....#..#...##.#....#.##...#....##.....#..#...##.##..#.##......#...#..###...#...#.........#......#..#..#..#....#####...#...##.##..#.....#####...#....#.....###..............",
+        ".#.....#..######.#....#.######..###...####..#...##..#.##.#.......#...#.#.##...#...#####.....#......#..#..#..#....####....#....#..#.##.....##..##..#....#.......##.............",
+        ".#.....#..#......#....#.#.........##.#...#..#...##..#.#..##......#...#.#.##...#...#...#.....#......#..#...###...######...#...##..#.#......##...#..#....#........#.............",
+        ".#.....#..##.....##..##..#.........#.#...#..#...##...##...#......#...##..##...#...#...#.....##..#.##..#...##...##.##.##..##..#....##......##..##..#....#...#...##.##..#..#....",
+        ".#.....#...####..#####...#####.####..#####..#...##...#.....###...#...##..##...#...####.......###.##...#...##..##..##..##..###.....#.......#####...#....#....####..##..#..#....",
+    };
     public static bool ClickResumeLabel(IntPtr window, int left, int top, int width, int height) {
+        return ClickLabel(window, left, top, width, height, ResumeLabel);
+    }
+    public static bool ClickRestartLabel(IntPtr window, int left, int top, int width, int height) {
+        return ClickLabel(window, left, top, width, height, RestartLabel);
+    }
+    static bool ClickLabel(IntPtr window, int left, int top, int width, int height, string[] label) {
         using (var bitmap = new Bitmap(width, height)) {
             using (var graphics = Graphics.FromImage(bitmap)) {
                 var dc = graphics.GetHdc();
@@ -55,15 +72,15 @@ public static class DCLabNativeWindows {
                 }
             }
             var hits = new List<Point>();
-            int labelWidth = ResumeLabel[0].Length;
-            for (int y = startY; y + ResumeLabel.Length <= bottom; y++) {
+            int labelWidth = label[0].Length;
+            for (int y = startY; y + label.Length <= bottom; y++) {
                 for (int x = startX; x + labelWidth <= right; x++) {
                     if (!dark[x+1, y] || !dark[x+2, y] || !dark[x+3, y] || !dark[x+4, y]) continue;
                     int missing = 0, extra = 0;
-                    for (int row = 0; row < ResumeLabel.Length && missing <= 42 && extra <= 60; row++) {
+                    for (int row = 0; row < label.Length && missing <= 42 && extra <= 60; row++) {
                         for (int col = 0; col < labelWidth; col++) {
                             bool seen = dark[x+col, y+row];
-                            if (ResumeLabel[row][col] == '#') { if (!seen) missing++; }
+                            if (label[row][col] == '#') { if (!seen) missing++; }
                             else if (seen) extra++;
                         }
                     }

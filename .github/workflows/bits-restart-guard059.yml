@@ -41,5 +41,7 @@ jobs:
         if: always()
         with:
           name: bits-restart-guard-059-evidence
-          path: ${{ runner.temp }}/dc-bits187-ui/evidence.json
+          path: |
+            ${{ runner.temp }}/dc-bits187-ui/evidence.json
+            ${{ runner.temp }}/dc-bits187-ui/window.png
           if-no-files-found: warn
