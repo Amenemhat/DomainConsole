@@ -71,8 +71,9 @@ public sealed partial class RemoteService {
  static readonly SemaphoreSlim pollSlots34=new(4);
  static readonly SemaphoreSlim manualPollSlots56=new(3);
  public async Task<PollResult> Poll(TargetRecord target,string id,bool includeOutput=true){using var read43=PollingControl43.Read();var slots56=PollingControl43.IsManual56?manualPollSlots56:pollSlots34;await slots56.WaitAsync(PollingControl43.Token);try{using var pollTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));if(!Guid.TryParse(id,out _))throw new ArgumentException("Некорректный ID задания.");string prefix="$dcJobId34="+PowerShellBridge.Literal(id)+";$includeOutput34="+(includeOutput?"$true":"$false")+";$p=Join-Path (Join-Path $env:ProgramData 'DomainConsoleCSharp') $dcJobId34;";try{var json=await PowerShellBridge.Execute(Invoke(target,prefix+PollScript34),pollTimeout.Token);return ParseData34<PollResult>(json,"результат задания");}catch(Exception ex) when(ex.Message.Contains("DC_DATA_ERROR",StringComparison.OrdinalIgnoreCase)||ex.Message.Contains("недопустимый примитив",StringComparison.OrdinalIgnoreCase)){throw new RemoteDataException("Чтение результата: "+ex.Message,ex);}}finally{slots56.Release();}}
- public async Task<CancellationReply> Cancel(TargetRecord target,string id,string mode="after"){using var manual56=PollingControl43.Manual56("control");using var stopTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
-  if(!Guid.TryParse(id,out _))throw new ArgumentException("Некорректное задание.");if(mode is not ("after" or "now" or "force" or "executor" or "download"))throw new ArgumentException("Некорректный режим остановки.");
+ public async Task<CancellationReply> Cancel(TargetRecord target,string id,string mode="after"){
+  if(!Guid.TryParse(id,out var jobId))throw new ArgumentException("Некорректное задание.");if(mode is not ("after" or "now" or "force" or "executor" or "download"))throw new ArgumentException("Некорректный режим остановки.");
+  using var manual56=PollingControl43.Manual56("stop195-"+jobId.ToString("N"));using var stopTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
   target=ConnectionStore.Capture(target);string json;try{json=await PowerShellBridge.Execute(Invoke(target,GuardJobControl56(id,CancellationScript(id,mode))),stopTimeout.Token);}catch(Exception ex){throw new InvalidOperationException("Остановка не подтверждена. Адрес управления: "+(ConnectionStore.Address(target).Length>0?ConnectionStore.Address(target):target.Host)+". "+ex.Message,ex);}return JsonSerializer.Deserialize<CancellationReply>(json,Store.Options)??throw new Exception("Ответ отмены не получен");
  }
  public static string CancellationScript(string id,string mode)=>"$id="+PowerShellBridge.Literal(id)+";$mode="+PowerShellBridge.Literal(mode)+";"+CancelScript;
@@ -85,8 +86,15 @@ $owned=@(Get-CimInstance Win32_Process -Filter "Name='DomainConsole.Agent.exe'" 
 $statePath=Join-Path $p 'status.json'
 $state=$null
 if(Test-Path $statePath){$state=Get-Content $statePath -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json}
+ if($state -and $state.Id -and [string]$state.Id -ne $id){throw 'ID состояния не совпал; остановка не выполнялась.'}
 if($state -and $state.Ended -and $state.DiagnosticStatus -notin @('Pending','Running','LegacyRunning')){Dc-Reply 'Задание уже завершено' ([string]$state.Status);return}
 if(!$owned.Count -and (!$task -or $task.State -ne 'Running')){
+  if(!$state -and !$task -and !(Test-Path -LiteralPath (Join-Path $p 'job.json'))){
+   Dc-Reply 'Задание ещё не найдено на клиенте; отмена пока не подтверждена.' 'NotSubmitted';return
+  }
+  if(Test-Path -LiteralPath (Join-Path $p 'job.json')){
+   New-Item -Path (Join-Path $p 'cancel.flag') -ItemType File -Force -ErrorAction Stop|Out-Null
+  }
  if($task){Disable-ScheduledTask -InputObject $task -ErrorAction Stop|Out-Null}
  $check=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
  $again=@(Get-CimInstance Win32_Process -Filter "Name='DomainConsole.Agent.exe'" -ErrorAction Stop|Where-Object {$_.CommandLine -and $_.CommandLine.IndexOf($p,[StringComparison]::OrdinalIgnoreCase) -ge 0})
@@ -100,8 +108,8 @@ if(!$owned.Count -and (!$task -or $task.State -ne 'Running')){
 }
 if(!$state){
  if(!(Test-Path $p)){throw 'Исполнение ещё проверяется; каталог отсутствует. Задание не помечено отменённым.'}
- New-Item (Join-Path $p 'cancel.flag') -ItemType File -Force|Out-Null
- New-Item (Join-Path $p 'stop-now.flag') -ItemType File -Force|Out-Null
+  New-Item (Join-Path $p 'cancel.flag') -ItemType File -Force -ErrorAction Stop|Out-Null
+  if($mode -ne 'after'){New-Item (Join-Path $p 'stop-now.flag') -ItemType File -Force -ErrorAction Stop|Out-Null}
  Dc-Reply 'Файл состояния отсутствует, но исполнитель или задача ещё работает. Запрос отмены записан; завершение пока не подтверждено.';return
 }
 if($mode -eq 'download'){
@@ -158,8 +166,8 @@ if($mode -in @('executor','download')){
 if($mode -ne 'after' -and !$state.SupportsImmediateStop){throw 'Исполнитель поддерживает только остановку после шага. Выберите этот режим.'}
 if($mode -eq 'force' -and $state.StopStatus -ne 'ForceRequired'){throw 'Принудительное завершение доступно после неуспешного запроса Ctrl+C'}
 $flag=if($mode -eq 'after'){'cancel.flag'}elseif($mode -eq 'now'){'stop-now.flag'}else{'force-stop.flag'}
-New-Item (Join-Path $p $flag) -ItemType File -Force|Out-Null
-if($mode -eq 'force'){New-Item (Join-Path $p 'stop-now.flag') -ItemType File -Force|Out-Null}
+ New-Item (Join-Path $p $flag) -ItemType File -Force -ErrorAction Stop|Out-Null
+ if($mode -eq 'force'){New-Item (Join-Path $p 'stop-now.flag') -ItemType File -Force -ErrorAction Stop|Out-Null}
 Dc-Reply 'Запрос остановки передан; итог появится после завершения исполнителя.'
 """;
 

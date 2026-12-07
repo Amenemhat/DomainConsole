@@ -30,5 +30,8 @@ public partial class MainWindow {
  void RefreshHistoryRows(){if(historyView==null||rebuildingHistory)return;rebuildingHistory=true;try{var key=(HistoryGrid.SelectedItem as HistoryEntry)?.Key;var wanted=History.SelectMany(j=>j.Targets.Select(t=>new HistoryEntry(j,t))).ToList();if(wanted.Count!=HistoryRows.Count||!wanted.Select(e=>e.Key).SequenceEqual(HistoryRows.Select(e=>e.Key))){HistoryRows.Clear();foreach(var row in wanted)HistoryRows.Add(row);}else foreach(var row in HistoryRows)row.Refresh();historyView.Refresh();if(key!=null)HistoryGrid.SelectedItem=HistoryRows.FirstOrDefault(e=>e.Key==key);}finally{rebuildingHistory=false;}}
  void HistoryFilter_Changed(object s,RoutedEventArgs e){if(historyView==null)return;historyView.Refresh();}
  void FocusHistoryTarget(RemoteJob job,bool results){var target=SelectedHistoryTarget();OpenJob(job,results);if(target!=null){ComputerGrid.SelectedItem=Computers.FirstOrDefault(c=>c.Host.Equals(target.Host,StringComparison.OrdinalIgnoreCase));ShowCurrent();RevealCurrent();}}
- async void StopHistory_Click(object s,RoutedEventArgs e)=>await Guard(async()=>{var job=SelectedHistoryJob()??throw new Exception("Выберите строку истории.");FocusHistoryTarget(job,true);Cancel_Click(s,e);await Task.CompletedTask;});
+ async void StopHistory_Click(object s,RoutedEventArgs e)=>await Guard(async()=>{
+  if(HistoryGrid.SelectedItem is not HistoryEntry selected)throw new Exception("Выберите строку истории.");
+  await StopTarget195(selected.Job,selected.Target);
+ });
 }

@@ -39,13 +39,12 @@ namespace DomainConsole.Agent {
     var process=command==null?ordinary:command.Process;var native=Encoding.GetEncoding((int)GetOEMCP());if(command==null)process.Start();if(group!=null)group.Attach(process);if(serviceRecovery47!=null)serviceRecovery47.Remember(process);if(State!=null){lock(Gate){if(group!=null)State.DiagnosticProcessId=process.Id;else{State.ProcessId=process.Id;State.ProcessName=Path.GetFileName(exe);}Save();}}
     var stdout=Task.Run(()=>OutputReader.Read((command==null?process.StandardOutput.BaseStream:command.Output),rawOut,native,line=>{File.AppendAllText(FilePath(name+".stdout.raw"),line+Environment.NewLine,Encoding.UTF8);output.WriteLine(line);if(State!=null&&group==null&&!string.IsNullOrWhiteSpace(line)){lock(Gate){State.LastOutputUtc=DateTime.UtcNow.ToString("o");if(ProgressText.Key(line)!=null){var value=ProgressText.Value(line);var number=value.HasValue?value.Value.ToString():"";if(State.ProgressValue!=number)State.LastProgressUtc=State.LastOutputUtc;State.ProgressValue=number;State.Progress=value;if(ProgressText.IsChkdsk(line))State.ActivityMessage=value.HasValue?line.Trim():"CHKDSK: прогресс пересчитывается; ожидайте итог проверки.";}Save();}}}));
     var stderr=Task.Run(()=>OutputReader.Read((command==null?process.StandardError.BaseStream:command.Error),rawErr,native,line=>File.AppendAllText(FilePath(name+".err"),line+Environment.NewLine,Encoding.UTF8)));
-    bool timeout=false,deadlineExpired47=false,interrupted=false;var clock=Stopwatch.StartNew();long signalAt=0;
-    while(!process.WaitForExit(250)){
-     if(command!=null&&File.Exists(FilePath("force-stop.flag"))){command.Force();State.StopStatus="Forced";State.StopMessage="Принудительное завершение подтверждено администратором";Save();}
-     else if(command!=null&&File.Exists(FilePath("stop-now.flag"))){if(!interrupted){interrupted=true;signalAt=clock.ElapsedMilliseconds;bool sent=command.Interrupt();State.StopStatus=sent?"InterruptSent":"ForceRequired";State.StopMessage=sent?"Отправлен Ctrl+C; ожидается завершение команды":"Команда не принимает Ctrl+C; доступно отдельное принудительное завершение";Save();}else if(clock.ElapsedMilliseconds-signalAt>5000&&State.StopStatus!="ForceRequired"){State.StopStatus="ForceRequired";State.StopMessage="Команда продолжает работу после Ctrl+C; доступно принудительное завершение";Save();}}
+     bool timeout=false,deadlineExpired47=false;var clock=Stopwatch.StartNew();
+     if(command!=null)WaitForCommand195(command,stdout,stderr);
+     else while(!process.WaitForExit(250)){
      if(group!=null&&(clock.ElapsedMilliseconds>=diagnosticTimeout||File.Exists(FilePath("diagnostic-cancel.flag"))||(File.Exists(FilePath("stop-now.flag"))&&CurrentKind!="ReportRecovery"))){timeout=true;deadlineExpired47=clock.ElapsedMilliseconds>=diagnosticTimeout;group.Stop();if(!process.WaitForExit(10000))throw new Exception("Диагностический процесс не завершился после остановки.");break;}
     }
-    if(group!=null&&!Task.WaitAll(new[]{stdout,stderr},10000)){group.Stop();throw new Exception("Диагностические потоки не закрылись после остановки.");}if(group==null)Task.WaitAll(stdout,stderr);
+     if(group!=null&&!Task.WaitAll(new[]{stdout,stderr},10000)){group.Stop();throw new Exception("Диагностические потоки не закрылись после остановки.");}if(command==null&&group==null)Task.WaitAll(stdout,stderr);
     if(timeout&&!File.Exists(FilePath(name+".failure.txt")))File.WriteAllText(FilePath(name+".failure.txt"),(deadlineExpired47?"Превышен предел выполнения служебного процесса ("+(diagnosticTimeout/1000)+" с).":"Запрошено прерывание служебного процесса.")+" Остановка процесса подтверждена. Код исполнителя: 124; это не код ошибки Windows Update. Результат незавершённой операции не подтверждён.");
     if(State!=null){lock(Gate){if(group!=null)State.DiagnosticProcessId=0;else{State.ProcessId=0;State.ProcessName="";}Save();}}return timeout?124:process.ExitCode;
    }
@@ -284,6 +283,7 @@ namespace DomainConsole.Agent {
           var nativeFile=FilePath(prefix+".native.json");int nativeCode;if(File.Exists(nativeFile)&&int.TryParse(File.ReadAllText(nativeFile),out nativeCode))stepResult.NativeExitCode=nativeCode;
           if(stepResult.ExitCode==3010){State.RebootRequired=true;stepResult.ExitCode=0;}
          }catch(UpdateObservationTimeout ex){stepResult.ExitCode=1;stepResult.Error=ex.Message;State.Status="InterventionRequired";Log(ex.Message);}
+         catch(CommandStopUnconfirmed195 ex){stepResult.ExitCode=1;stepResult.Error=State.Error=ex.Message;State.Status="InterventionRequired";Log(ex.Message);}
          catch(Exception ex){stepResult.ExitCode=1;stepResult.Error=ex.Message+" [HRESULT 0x"+ex.HResult.ToString("X8")+"]";State.Error=stepResult.Error;Log(ex.ToString());}
          if(stepResult.ExitCode!=0&&File.Exists(FilePath(prefix+".failure.txt")))stepResult.Error=File.ReadAllText(FilePath(prefix+".failure.txt"));
          if(stepResult.ExitCode!=0&&!Cancelled()){if(string.IsNullOrWhiteSpace(stepResult.Error))stepResult.Error=!string.IsNullOrWhiteSpace(State.Error)&&(step.Kind=="Updates"||step.Kind=="UpdateScan")?State.Error:"Код завершения: "+ExecutionDiagnosis.Code(stepResult.ExitCode)+". "+ExecutionDiagnosis.Explain(stepResult.ExitCode);State.Error=stepResult.Error;ApplyRecommendation(stepResult.Error);Log(stepResult.Error);}
@@ -292,7 +292,7 @@ namespace DomainConsole.Agent {
          if((step.Kind=="Updates"||step.Kind=="UpdateScan")&&stepResult.ExitCode!=0){diagnostics.Add(prefix);State.DiagnosticStatus="Pending";Save();}
          if(stepResult.ExitCode!=0&&(!Job.ContinueOnError||ServiceRecovery47.Protected(step.Kind)||State.Status=="InterventionRequired"))break;
         }
-        if(Cancelled())State.Status="Cancelled";
+        if(Cancelled()&&State.Status!="InterventionRequired")State.Status="Cancelled";
         if(State.Status=="Running")State.Status=State.Results.Any(r=>r.ExitCode!=0)?"CompletedWithErrors":State.RebootRequired?"AwaitingReboot":"Completed";
        }catch(Exception ex){State.Status="Failed";State.Error=ex.Message;Log(ex.ToString());}
        finally{
