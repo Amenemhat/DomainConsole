@@ -9,7 +9,9 @@ public partial class MainWindow
 {
     void VerifySettingsForm()
     {
-        var sidebar = ((Grid)Content).ColumnDefinitions[0];
+        var root = (Grid)Content;
+        var sidebar = root.ColumnDefinitions[0];
+        var oldRootSize = new Size(root.ActualWidth, root.ActualHeight);
         var oldSidebar = sidebar.Width;
         var oldWidth = Width;
         var oldHeight = Height;
@@ -29,6 +31,8 @@ public partial class MainWindow
             if (MainTabs.SelectedItem != SettingsTab)
                 throw new Exception("Settings gear did not open settings.");
 
+            OverviewAutomatic.IsChecked = oldOverview.Automatic;
+            OverviewHours.Text = oldOverview.Hours.ToString();
             foreach (int theme in new[] { 0, 1, 2 })
             {
                 Theme.Apply(theme, false);
@@ -40,7 +44,12 @@ public partial class MainWindow
                     UpdateLayout();
                     Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
                     UpdateLayout();
-                    Capture32($"settings197-{theme}-{(narrow ? "narrow" : "wide")}");
+                    // The Actions desktop can clamp the outer window to the monitor's width.
+                    // Measure the real workspace directly so both viewport sizes are exercised.
+                    var viewport = new Size(Width, Height);
+                    root.Measure(viewport);
+                    root.Arrange(new Rect(viewport));
+                    CaptureContent38($"settings197-{theme}-{(narrow ? "narrow" : "wide")}", viewport.Width, viewport.Height);
                     var first = SettingsGroups.Children[0].TranslatePoint(new Point(), SettingsGroups);
                     var second = SettingsGroups.Children[1].TranslatePoint(new Point(), SettingsGroups);
                     bool oneColumn = second.Y > first.Y + 1;
@@ -95,6 +104,8 @@ public partial class MainWindow
             Width = oldWidth;
             Height = oldHeight;
             MainTabs.SelectedItem = oldTab;
+            root.Measure(oldRootSize);
+            root.Arrange(new Rect(oldRootSize));
             UpdateLayout();
         }
     }
