@@ -456,7 +456,7 @@
                 </DockPanel>
               </Border>
               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <WrapPanel x:Name="SettingsGroups" Margin="10,0,10,8" MaxWidth="1250" SizeChanged="SettingsGroups_SizeChanged">
+                <local:SettingsCardPanel x:Name="SettingsGroups" Margin="10,0,10,8" MaxWidth="1250">
                   <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
                       <TextBlock Text="Обзор WSUS" Style="{StaticResource SettingsHeading}"/>
@@ -591,7 +591,7 @@
                       <Button Content="Открыть папку архивов" Click="OpenBackups57_Click" Style="{StaticResource SettingsButton}"/>
                     </StackPanel>
                   </Border>
-                </WrapPanel>
+                </local:SettingsCardPanel>
               </ScrollViewer>
             </DockPanel>
           </Border>

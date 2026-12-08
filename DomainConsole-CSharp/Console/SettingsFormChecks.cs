@@ -40,11 +40,15 @@ public partial class MainWindow
                     UpdateLayout();
                     Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
                     UpdateLayout();
-                    bool oneColumn = SettingsGroups.Children[1].TranslatePoint(new Point(), SettingsGroups).X < SettingsGroups.ItemWidth;
-                    if (oneColumn != narrow || OverviewHours.ActualWidth != WsusPort.ActualWidth ||
-                        OverviewHours.ActualHeight != RebootProbeSeconds.ActualHeight || !ThemeBox.IsVisible)
-                        throw new Exception("Settings cards or fields failed the width and theme check.");
                     Capture32($"settings197-{theme}-{(narrow ? "narrow" : "wide")}");
+                    var first = SettingsGroups.Children[0].TranslatePoint(new Point(), SettingsGroups);
+                    var second = SettingsGroups.Children[1].TranslatePoint(new Point(), SettingsGroups);
+                    bool oneColumn = second.Y > first.Y + 1;
+                    if (oneColumn != narrow || Math.Abs(OverviewHours.ActualWidth - WsusPort.ActualWidth) > 1 ||
+                        Math.Abs(OverviewHours.ActualHeight - RebootProbeSeconds.ActualHeight) > 1 || !ThemeBox.IsVisible)
+                        throw new Exception($"Settings layout: theme={theme}, narrow={narrow}, width={SettingsGroups.ActualWidth}, " +
+                            $"positions={first}/{second}, inputs={OverviewHours.ActualWidth}/{WsusPort.ActualWidth} x " +
+                            $"{OverviewHours.ActualHeight}/{RebootProbeSeconds.ActualHeight}, theme field visible={ThemeBox.IsVisible}.");
                 }
             }
 

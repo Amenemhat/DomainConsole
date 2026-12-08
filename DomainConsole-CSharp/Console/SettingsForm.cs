@@ -6,18 +6,52 @@ using System.Windows.Controls.Primitives;
 
 namespace DomainConsole;
 
+public sealed class SettingsCardPanel : Panel
+{
+    static int Columns(double width) => width >= 660 ? 2 : 1;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        double width = double.IsPositiveInfinity(available.Width) ? MaxWidth : available.Width;
+        int columns = Columns(width);
+        double height = 0;
+        for (int first = 0; first < InternalChildren.Count; first += columns)
+        {
+            double rowHeight = 0;
+            for (int i = first; i < Math.Min(first + columns, InternalChildren.Count); i++)
+            {
+                var card = InternalChildren[i];
+                card.Measure(new Size(width / columns, double.PositiveInfinity));
+                rowHeight = Math.Max(rowHeight, card.DesiredSize.Height);
+            }
+            height += rowHeight;
+        }
+        return new Size(width, height);
+    }
+
+    protected override Size ArrangeOverride(Size available)
+    {
+        int columns = Columns(available.Width);
+        double columnWidth = available.Width / columns;
+        double top = 0;
+        for (int first = 0; first < InternalChildren.Count; first += columns)
+        {
+            int end = Math.Min(first + columns, InternalChildren.Count);
+            double rowHeight = 0;
+            for (int i = first; i < end; i++)
+                rowHeight = Math.Max(rowHeight, InternalChildren[i].DesiredSize.Height);
+
+            for (int i = first; i < end; i++)
+                InternalChildren[i].Arrange(new Rect((i - first) * columnWidth, top, columnWidth, rowHeight));
+            top += rowHeight;
+        }
+        return available;
+    }
+}
+
 public partial class MainWindow
 {
     WsusSettings activeWsus = Store.Read("wsus-settings.json", new WsusSettings());
-
-    void SettingsGroups_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (!e.WidthChanged || e.NewSize.Width < 1)
-            return;
-
-        int columns = e.NewSize.Width >= 660 ? 2 : 1;
-        ((WrapPanel)sender).ItemWidth = Math.Floor(e.NewSize.Width / columns);
-    }
 
     void SetupSettingsForm()
     {
