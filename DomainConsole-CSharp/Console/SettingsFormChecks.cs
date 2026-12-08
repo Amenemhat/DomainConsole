@@ -1,7 +1,9 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
+using System.Windows.Documents;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace DomainConsole;
 
@@ -9,12 +11,6 @@ public partial class MainWindow
 {
     void VerifySettingsForm()
     {
-        var root = (Grid)Content;
-        var sidebar = root.ColumnDefinitions[0];
-        var oldRootSize = new Size(root.ActualWidth, root.ActualHeight);
-        var oldSidebar = sidebar.Width;
-        var oldWidth = Width;
-        var oldHeight = Height;
         var oldTheme = Theme.Current;
         var oldTab = MainTabs.SelectedItem;
         var oldOverview = overviewSettings;
@@ -28,40 +24,56 @@ public partial class MainWindow
         try
         {
             WsusSettings_Click(this, new RoutedEventArgs());
-            if (MainTabs.SelectedItem != SettingsTab)
+            UpdateLayout();
+            if (MainTabs.SelectedItem != SettingsTab || !ThemeBox.IsVisible)
                 throw new Exception("Settings gear did not open settings.");
 
             OverviewAutomatic.IsChecked = oldOverview.Automatic;
             OverviewHours.Text = oldOverview.Hours.ToString();
-            foreach (int theme in new[] { 0, 1, 2 })
+            SetSettingsFeedback("", "TextMuted");
+            var form = (FrameworkElement)SettingsTab.Content;
+            SettingsTab.Content = null;
+            // Keep the real WPF form independent of the Actions desktop resolution.
+            form.SetValue(TextElement.FontSizeProperty, FontSize);
+            form.SetValue(TextElement.FontFamilyProperty, FontFamily);
+            form.SetResourceReference(TextElement.ForegroundProperty, "TextPrimary");
+            try
             {
-                Theme.Apply(theme, false);
-                foreach (bool narrow in new[] { false, true })
+                foreach (int theme in new[] { 0, 1, 2 })
                 {
-                    Width = narrow ? 1000 : 1480;
-                    Height = narrow ? 640 : 940;
-                    sidebar.Width = new GridLength(narrow ? 410 : 250);
-                    UpdateLayout();
-                    Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
-                    UpdateLayout();
-                    // The Actions desktop can clamp the outer window to the monitor's width.
-                    // Measure the real workspace directly so both viewport sizes are exercised.
-                    var viewport = new Size(Width, Height);
-                    root.Measure(viewport);
-                    root.Arrange(new Rect(viewport));
-                    var first = SettingsGroups.Children[0].TranslatePoint(new Point(), SettingsGroups);
-                    var second = SettingsGroups.Children[1].TranslatePoint(new Point(), SettingsGroups);
-                    bool oneColumn = second.Y > first.Y + 1;
-                    string? layoutError = null;
-                    if (oneColumn != narrow || Math.Abs(OverviewHours.ActualWidth - WsusPort.ActualWidth) > 1 ||
-                        Math.Abs(OverviewHours.ActualHeight - RebootProbeSeconds.ActualHeight) > 1 || !ThemeBox.IsVisible)
-                        layoutError = $"Settings layout: theme={theme}, narrow={narrow}, width={SettingsGroups.ActualWidth}, " +
-                            $"positions={first}/{second}, inputs={OverviewHours.ActualWidth}/{WsusPort.ActualWidth} x " +
-                            $"{OverviewHours.ActualHeight}/{RebootProbeSeconds.ActualHeight}, theme field visible={ThemeBox.IsVisible}.";
-                    CaptureContent38($"settings197-{theme}-{(narrow ? "narrow" : "wide")}", viewport.Width, viewport.Height);
-                    if (layoutError != null)
-                        throw new Exception(layoutError);
+                    Theme.Apply(theme, false);
+                    foreach (bool narrow in new[] { false, true })
+                    {
+                        var viewport = narrow ? new Size(480, 580) : new Size(938, 840);
+                        form.Measure(viewport);
+                        form.Arrange(new Rect(viewport));
+                        form.UpdateLayout();
+
+                        var first = SettingsGroups.Children[0].TranslatePoint(new Point(), SettingsGroups);
+                        var second = SettingsGroups.Children[1].TranslatePoint(new Point(), SettingsGroups);
+                        bool oneColumn = second.Y > first.Y + 1;
+                        if (oneColumn != narrow || Math.Abs(OverviewHours.ActualWidth - WsusPort.ActualWidth) > 1 ||
+                            Math.Abs(OverviewHours.ActualHeight - RebootProbeSeconds.ActualHeight) > 1)
+                            throw new Exception($"Settings layout: theme={theme}, narrow={narrow}, width={SettingsGroups.ActualWidth}, " +
+                                $"positions={first}/{second}, inputs={OverviewHours.ActualWidth}/{WsusPort.ActualWidth} x " +
+                                $"{OverviewHours.ActualHeight}/{RebootProbeSeconds.ActualHeight}.");
+
+                        var bitmap = new RenderTargetBitmap((int)viewport.Width, (int)viewport.Height, 96, 96, PixelFormats.Pbgra32);
+                        bitmap.Render(form);
+                        var encoder = new PngBitmapEncoder();
+                        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                        using var image = File.Create(Path.Combine(Path.GetTempPath(), $"ui-settings197-{theme}-{(narrow ? "narrow" : "wide")}.png"));
+                        encoder.Save(image);
+                    }
                 }
+            }
+            finally
+            {
+                form.ClearValue(TextElement.FontSizeProperty);
+                form.ClearValue(TextElement.FontFamilyProperty);
+                form.ClearValue(TextElement.ForegroundProperty);
+                SettingsTab.Content = form;
+                UpdateLayout();
             }
 
             OverviewAutomatic.IsChecked = oldOverview.Automatic;
@@ -103,12 +115,7 @@ public partial class MainWindow
             WsusHost.Text = oldHost;
             SetSettingsFeedback("", "TextMuted");
             Theme.Apply(oldTheme, false);
-            sidebar.Width = oldSidebar;
-            Width = oldWidth;
-            Height = oldHeight;
             MainTabs.SelectedItem = oldTab;
-            root.Measure(oldRootSize);
-            root.Arrange(new Rect(oldRootSize));
             UpdateLayout();
         }
     }
