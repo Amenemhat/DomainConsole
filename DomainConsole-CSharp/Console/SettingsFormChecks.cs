@@ -49,15 +49,18 @@ public partial class MainWindow
                     var viewport = new Size(Width, Height);
                     root.Measure(viewport);
                     root.Arrange(new Rect(viewport));
-                    CaptureContent38($"settings197-{theme}-{(narrow ? "narrow" : "wide")}", viewport.Width, viewport.Height);
                     var first = SettingsGroups.Children[0].TranslatePoint(new Point(), SettingsGroups);
                     var second = SettingsGroups.Children[1].TranslatePoint(new Point(), SettingsGroups);
                     bool oneColumn = second.Y > first.Y + 1;
+                    string? layoutError = null;
                     if (oneColumn != narrow || Math.Abs(OverviewHours.ActualWidth - WsusPort.ActualWidth) > 1 ||
                         Math.Abs(OverviewHours.ActualHeight - RebootProbeSeconds.ActualHeight) > 1 || !ThemeBox.IsVisible)
-                        throw new Exception($"Settings layout: theme={theme}, narrow={narrow}, width={SettingsGroups.ActualWidth}, " +
+                        layoutError = $"Settings layout: theme={theme}, narrow={narrow}, width={SettingsGroups.ActualWidth}, " +
                             $"positions={first}/{second}, inputs={OverviewHours.ActualWidth}/{WsusPort.ActualWidth} x " +
-                            $"{OverviewHours.ActualHeight}/{RebootProbeSeconds.ActualHeight}, theme field visible={ThemeBox.IsVisible}.");
+                            $"{OverviewHours.ActualHeight}/{RebootProbeSeconds.ActualHeight}, theme field visible={ThemeBox.IsVisible}.";
+                    CaptureContent38($"settings197-{theme}-{(narrow ? "narrow" : "wide")}", viewport.Width, viewport.Height);
+                    if (layoutError != null)
+                        throw new Exception(layoutError);
                 }
             }
 
