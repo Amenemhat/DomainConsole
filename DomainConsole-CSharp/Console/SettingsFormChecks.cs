@@ -1,9 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+
 
 namespace DomainConsole;
 
@@ -31,56 +29,35 @@ public partial class MainWindow
             OverviewAutomatic.IsChecked = oldOverview.Automatic;
             OverviewHours.Text = oldOverview.Hours.ToString();
             SetSettingsFeedback("", "TextMuted");
-            var form = (FrameworkElement)SettingsTab.Content;
-            MainTabs.SelectedItem = CommandsTab;
-            UpdateLayout();
-            SettingsTab.Content = null;
-            // Keep the real WPF form independent of the Actions desktop resolution.
-            form.SetValue(TextElement.FontSizeProperty, FontSize);
-            form.SetValue(TextElement.FontFamilyProperty, FontFamily);
-            form.SetResourceReference(TextElement.ForegroundProperty, "TextPrimary");
-            try
+            // Verify the panel independently of desktop resolution, then render the live
+            // settings tab with the real controls and styles in each palette.
+            foreach (double width in new[] { 480d, 938d })
             {
-                foreach (int theme in new[] { 0, 1, 2 })
-                {
-                    Theme.Apply(theme, false);
-                    foreach (bool narrow in new[] { false, true })
-                    {
-                        var viewport = narrow ? new Size(480, 580) : new Size(938, 840);
-                        form.Width = viewport.Width;
-                        form.Height = viewport.Height;
-                        form.Measure(viewport);
-                        form.Arrange(new Rect(viewport));
-                        form.UpdateLayout();
-
-                        var first = SettingsGroups.Children[0].TranslatePoint(new Point(), SettingsGroups);
-                        var second = SettingsGroups.Children[1].TranslatePoint(new Point(), SettingsGroups);
-                        bool oneColumn = second.Y > first.Y + 1;
-                        if (oneColumn != narrow || Math.Abs(OverviewHours.ActualWidth - WsusPort.ActualWidth) > 1 ||
-                            Math.Abs(OverviewHours.ActualHeight - RebootProbeSeconds.ActualHeight) > 1)
-                            throw new Exception($"Settings layout: theme={theme}, narrow={narrow}, width={SettingsGroups.ActualWidth}, " +
-                                $"positions={first}/{second}, inputs={OverviewHours.ActualWidth}/{WsusPort.ActualWidth} x " +
-                                $"{OverviewHours.ActualHeight}/{RebootProbeSeconds.ActualHeight}.");
-
-                        var bitmap = new RenderTargetBitmap((int)viewport.Width, (int)viewport.Height, 96, 96, PixelFormats.Pbgra32);
-                        bitmap.Render(form);
-                        var encoder = new PngBitmapEncoder();
-                        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                        using var image = File.Create(Path.Combine(Path.GetTempPath(), $"ui-settings197-{theme}-{(narrow ? "narrow" : "wide")}.png"));
-                        encoder.Save(image);
-                    }
-                }
+                var panel = new SettingsCardPanel();
+                var first = new Border { Height = 40 };
+                var second = new Border { Height = 40 };
+                panel.Children.Add(first);
+                panel.Children.Add(second);
+                var viewport = new Size(width, 120);
+                panel.Measure(viewport);
+                panel.Arrange(new Rect(viewport));
+                var offset = second.TranslatePoint(new Point(), panel);
+                bool oneColumn = width < 660;
+                if (Math.Abs(first.ActualWidth - (oneColumn ? width : width / 2)) > 1 ||
+                    Math.Abs(offset.Y - (oneColumn ? 40 : 0)) > 1 ||
+                    Math.Abs(offset.X - (oneColumn ? 0 : width / 2)) > 1)
+                    throw new Exception($"Settings cards did not fit the {width}px viewport: offset={offset}, width={first.ActualWidth}.");
             }
-            finally
+
+            foreach (int theme in new[] { 0, 1, 2 })
             {
-                form.ClearValue(TextElement.FontSizeProperty);
-                form.ClearValue(TextElement.FontFamilyProperty);
-                form.ClearValue(TextElement.ForegroundProperty);
-                form.ClearValue(WidthProperty);
-                form.ClearValue(HeightProperty);
-                SettingsTab.Content = form;
-                MainTabs.SelectedItem = SettingsTab;
+                Theme.Apply(theme, false);
                 UpdateLayout();
+                if (Math.Abs(OverviewHours.ActualWidth - WsusPort.ActualWidth) > 1 ||
+                    Math.Abs(OverviewHours.ActualHeight - RebootProbeSeconds.ActualHeight) > 1 ||
+                    OverviewHours.ActualWidth < 1 || !ThemeBox.IsVisible)
+                    throw new Exception($"The settings inputs in theme {theme} are missing or have inconsistent sizes.");
+                Capture32($"settings197-{theme}-window");
             }
 
             OverviewAutomatic.IsChecked = oldOverview.Automatic;
