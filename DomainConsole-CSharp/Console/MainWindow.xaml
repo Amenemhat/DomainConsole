@@ -361,84 +361,241 @@
           </DockPanel>
         </Grid></TabItem>
         <TabItem x:Name="SettingsTab" Header="Настройки" Style="{StaticResource HiddenSettingsTab}">
-          <Border BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="5" Background="{DynamicResource PanelSurface}"><DockPanel><TextBlock Text="Настройки" FontSize="17" FontWeight="Bold" Margin="14,10" DockPanel.Dock="Top"/><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="24" MaxWidth="650" HorizontalAlignment="Left">
-              <TextBlock Text="Резервные копии данных" FontSize="18" FontWeight="SemiBold"/>
-              <TextBlock Text="ZIP с сохранёнными настройками, историей, событиями клиентов и статусами. Автоматически — при запуске и штатном закрытии; хранятся последние 30 автоматических копий. Ручные архивы не удаляются автоматически. При повреждении JSON восстановление предлагается до открытия консоли." TextWrapping="Wrap" Margin="0,4,0,8"/>
-              <Button Content="Создать резервную копию ZIP" Click="CreateBackup57_Click" HorizontalAlignment="Left"/>
-              <Button Content="Открыть папку архивов" Click="OpenBackups57_Click" HorizontalAlignment="Left"/>
-              <Button Content="Возобновить автоматику после восстановления…" Click="ResumeAfterRecovery57_Click" HorizontalAlignment="Left"/>
-              <Separator Margin="0,12"/>
-              <CheckBox x:Name="AutoScrollSetting" Checked="AutoScroll_Changed" Unchecked="AutoScroll_Changed" ToolTip="Следовать за последними записями в журналах команд и WSUS. Настройка сохраняется." Margin="0,0,0,16"><TextBlock Text="Автопрокрутка журналов" TextWrapping="Wrap"/></CheckBox>
-              <Button Content="Учётные данные подключения…" Click="ConnectionCredentials_Click" HorizontalAlignment="Left" ToolTip="Текущий вход Windows или одна защищённо сохранённая запись для разных клиентов"/>
-              <TextBlock Text="Клиентский сборщик" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,4"/><Button Content="Управление сборщиками…" Click="CollectorCleanup43_Click" HorizontalAlignment="Left"/><TextBlock Text="Диагностика, удаление данных и разрешение повторной установки на текущем, отмеченных или всех компьютерах." TextWrapping="Wrap" Margin="0,0,0,12"/><TextBlock Text="Обзор статусов" FontSize="18" FontWeight="SemiBold"/>
-              <CheckBox x:Name="OverviewAutomatic"><TextBlock Text="Обновлять статусы всех ПК по расписанию" TextWrapping="Wrap"/></CheckBox>
-              <TextBlock Text="Интервал в часах (1–168). Чтение WSUS и состояния клиентов: перезагрузка и аптайм. Настройки клиентов не меняются." TextWrapping="Wrap"/>
-              <TextBox x:Name="OverviewHours" Text="24" Width="100" HorizontalAlignment="Left"/>
-              <TextBlock Text="После перезагрузки: период опроса, сек (30–600)"/>
-              <TextBox x:Name="RebootProbeSeconds"/>
-              <TextBlock Text="Пауза готовности служб, сек (0–1800)"/>
-              <TextBox x:Name="RebootSettleSeconds"/>
-              <CheckBox x:Name="PostRebootScan" ToolTip="Продолжение определяется общим переключателем автообслуживания в шапке."><TextBlock Text="По умолчанию проверять обновления после назначенной перезагрузки" TextWrapping="Wrap"/></CheckBox>
-              <Button Content="Сохранить параметры после перезагрузки" Click="SavePostReboot_Click"/>
-              <Button Content="Сохранить обзор статусов" Click="SaveOverview_Click" HorizontalAlignment="Left"/>
-              <Separator Margin="0,16"/>
-              <TextBlock Text="Связь и история событий" FontSize="18" FontWeight="SemiBold"/>
-              <CheckBox x:Name="LinkAutomatic31"><TextBlock Text="Постепенно перепроверять связь клиентов" TextWrapping="Wrap"/></CheckBox>
-              <TextBlock Text="Интервал на клиент, минут (1–1440)"/>
-              <TextBox x:Name="LinkInterval31" Width="100" HorizontalAlignment="Left"/>
-              <TextBlock Text="Хранить обычные события клиента, дней (1–365)"/>
-              <TextBox x:Name="EventDays31" Width="100" HorizontalAlignment="Left"/>
-              <Button Content="Лимиты истории…" Click="HistoryLimits58_Click" HorizontalAlignment="Left"/><Button Content="Сохранить связь и историю" Click="SaveStatus31_Click" HorizontalAlignment="Left"/>
-              <TextBlock Text="Навигация и выполнение" FontSize="18" FontWeight="SemiBold"/>
-              <TextBlock Text="Обычных последних компьютеров: 5–200. Активные операции и явно закреплённые компьютеры показываются сверх лимита. Закрепление и удаление из списка — правой кнопкой по строке." TextWrapping="Wrap"/>
-              <TextBox x:Name="RecentLimitBox" Text="20" Width="100" HorizontalAlignment="Left"/>
-              <TextBlock Text="Параллельность: 0 — без ограничения"/>
-              <TextBox x:Name="LimitBox" Text="0" Width="100" HorizontalAlignment="Left"/>
-              <Button Content="Сохранить параметры навигации" Click="SaveNavigation_Click" HorizontalAlignment="Left" ToolTip="Сохранить количество последних компьютеров и параллельность запусков."/>
-              <Separator Margin="0,16"/>
-              <TextBlock Text="Ожидание и оформление" FontWeight="SemiBold"/>
-              <TextBlock Text="Общий срок поиска WSUS, минут (1–120); затем запрос отмены"/>
-              <TextBox x:Name="SearchMinutes37" Text="20" Width="100" HorizontalAlignment="Left"/>
-              <TextBlock Text="Предупреждать после минут без изменения прогресса (1–120)"/>
-              <TextBox x:Name="StallMinutesBox" Text="10" Width="100" HorizontalAlignment="Left"/>
-              <ComboBox x:Name="ThemeBox" Width="240" HorizontalAlignment="Left" SelectedIndex="0">
-                <ComboBoxItem Content="Серый"/>
-                <ComboBoxItem Content="Графит"/>
-                <ComboBoxItem Content="Лиловый"/>
-              </ComboBox>
-              <Button Content="Сохранить ожидание и палитру" Click="SaveOperationSettings_Click" HorizontalAlignment="Left"/>
-              <Separator Margin="0,16"/>
-              <CheckBox x:Name="AutomaticDownloadRecovery" ToolTip="По умолчанию выключено. Работает при включённом «Авто». Возобновляет выбранное задание без очистки данных. Вторая попытка допускается после подтверждённого роста."><TextBlock Text="Автоматически продолжать скачивание (до двух попыток на задание BITS)" TextWrapping="Wrap"/></CheckBox>
-              <TextBlock Text="Минут непрерывного наблюдения без движения (10–180)"/>
-              <TextBox x:Name="DownloadWaitBox" Text="10" Width="100" HorizontalAlignment="Left"/>
-              <Button Content="Сохранить восстановление загрузки" Click="SaveDownloadSettings_Click"/>
-              <TextBlock Text="Возраст отчёта для автоматической диагностики, часов (1–720)"/>
-              <TextBox x:Name="ReportAgeBox" Text="24" Width="100" HorizontalAlignment="Left"/>
-              <CheckBox x:Name="AutomaticReportRepair" ToolTip="После завершения обновлений: старый отчёт и накопившаяся старая очередь. Одна очистка EventCache на задержку отчёта, затем поиск и запрос отчёта без установки.">
-                <TextBlock Text="Автоматически восстанавливать отчётность по подтверждённой рекомендации" TextWrapping="Wrap" Width="430"/>
-              </CheckBox>
-              <Button Content="Сохранить параметры отчётности" Click="SaveReportAge_Click" HorizontalAlignment="Left"/>
-              <TextBlock Text="Сервер WSUS" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,16"/>
-              <TextBlock Text="Доменное имя сервера для административного подключения WinRM"/>
-              <TextBox x:Name="WsusHost" Width="420" HorizontalAlignment="Left"/>
-              <TextBlock Text="Порт WSUS API на сервере"/>
-              <TextBox x:Name="WsusPort" Text="8530" Width="100" HorizontalAlignment="Left"/>
-              <CheckBox x:Name="WsusSsl"><TextBlock Text="WSUS API использует HTTPS" TextWrapping="Wrap"/></CheckBox>
-              <TextBlock Text="Источник обновлений клиента читается из его политик WUServer / UseWUServer. Эти настройки приложения не меняют политики клиента." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,16"/>
-              <Button Content="Сохранить настройки" Style="{StaticResource Primary}" Click="SaveWsus_Click" HorizontalAlignment="Left" ToolTip="Сохранить адрес и параметры административного подключения к серверу WSUS."/>
-              <Separator Margin="0,16"/>
-              <TextBlock Text="Очистка на клиентах: дней после сохранения журналов"/>
-              <TextBox x:Name="CopiedDays" Text="7" Width="90" HorizontalAlignment="Left"/>
-              <TextBlock Text="Дней хранения неполученных результатов"/>
-              <TextBox x:Name="UncopiedDays" Text="30" Width="90" HorizontalAlignment="Left"/>
-              <Button Content="Сохранить сроки очистки" Click="SaveRetention_Click" ToolTip="Сроки применяются при следующей передаче задания. Активные задания и действия после перезагрузки сохраняются."/>
-              <TextBlock Text="Диагностика: минут до начала задания"/>
-              <TextBox x:Name="DiagnosticMinutes" Text="15" Width="100" HorizontalAlignment="Left" ToolTip="Журналы от начала задания минус указанное число минут до текущего снимка. Без задания — последний час. Диапазон 0–1440."/>
-              <Button Content="Сохранить интервал диагностики" Click="SaveDiagnosticSettings_Click" HorizontalAlignment="Left" ToolTip="Сохранить интервал поиска предшествующих ошибок в диагностических журналах."/>
-            </StackPanel>
-          </ScrollViewer>
-        </DockPanel></Border></TabItem>
+          <TabItem.Resources>
+            <Style x:Key="SettingsCard" TargetType="Border">
+              <Setter Property="Background" Value="{DynamicResource AppSurface}"/>
+              <Setter Property="BorderBrush" Value="{DynamicResource Outline}"/>
+              <Setter Property="BorderThickness" Value="1"/>
+              <Setter Property="CornerRadius" Value="8"/>
+              <Setter Property="Padding" Value="13,10"/>
+              <Setter Property="Margin" Value="6"/>
+            </Style>
+            <Style x:Key="SettingsHeading" TargetType="TextBlock">
+              <Setter Property="FontSize" Value="15"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+              <Setter Property="Margin" Value="0,0,0,6"/>
+            </Style>
+            <Style x:Key="SettingsRow" TargetType="DockPanel">
+              <Setter Property="Margin" Value="0,2"/>
+            </Style>
+            <Style x:Key="SettingsLabel" TargetType="Label" BasedOn="{StaticResource {x:Type Label}}">
+              <Setter Property="VerticalAlignment" Value="Center"/>
+              <Setter Property="Padding" Value="0"/>
+              <Setter Property="Margin" Value="0,0,8,0"/>
+            </Style>
+            <Style x:Key="SettingsCheck" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+              <Setter Property="Margin" Value="0,5"/>
+              <Setter Property="VerticalContentAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="SettingsInput" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+              <Setter Property="Height" Value="32"/>
+              <Setter Property="Margin" Value="0"/>
+              <Setter Property="Padding" Value="7,4"/>
+              <Setter Property="VerticalContentAlignment" Value="Center"/>
+              <Style.Triggers>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                  <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                </Trigger>
+              </Style.Triggers>
+            </Style>
+            <Style x:Key="SettingsNumber" TargetType="TextBox" BasedOn="{StaticResource SettingsInput}">
+              <Setter Property="Width" Value="82"/>
+              <Setter Property="HorizontalContentAlignment" Value="Right"/>
+            </Style>
+            <Style x:Key="SettingsButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+              <Setter Property="Background" Value="{DynamicResource SectionSurface}"/>
+              <Setter Property="MinHeight" Value="32"/>
+              <Setter Property="Padding" Value="11,4"/>
+              <Setter Property="Margin" Value="0,3"/>
+              <Setter Property="HorizontalAlignment" Value="Left"/>
+              <Setter Property="FontWeight" Value="SemiBold"/>
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="Button">
+                    <Grid>
+                      <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6"/>
+                      <Border x:Name="Shade" Background="{TemplateBinding Foreground}" Opacity="0" CornerRadius="6" IsHitTestVisible="False"/>
+                      <ContentPresenter x:Name="Caption" Margin="{TemplateBinding Padding}"
+                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Shade" Property="Opacity" Value="0.09"/>
+                      </Trigger>
+                      <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Setter TargetName="Face" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <Setter TargetName="Face" Property="BorderThickness" Value="2"/>
+                      </Trigger>
+                      <Trigger Property="IsPressed" Value="True">
+                        <Setter TargetName="Shade" Property="Opacity" Value="0.22"/>
+                        <Setter TargetName="Caption" Property="RenderTransform">
+                          <Setter.Value><TranslateTransform Y="1"/></Setter.Value>
+                        </Setter>
+                      </Trigger>
+                      <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.48"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </TabItem.Resources>
+          <Border BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="5" Background="{DynamicResource PanelSurface}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Text="Настройки" FontSize="17" FontWeight="SemiBold" Margin="16,10,16,6"/>
+              <Border DockPanel.Dock="Bottom" Background="{DynamicResource HeaderSurface}"
+                      BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Padding="16,6">
+                <DockPanel LastChildFill="True">
+                  <Button DockPanel.Dock="Right" Content="Сохранить настройки" Style="{StaticResource SettingsButton}"
+                          Background="{DynamicResource Accent}" Foreground="White" Click="SaveSettings_Click"/>
+                  <TextBlock x:Name="SettingsFeedback" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
+                             AutomationProperties.LiveSetting="Polite"/>
+                </DockPanel>
+              </Border>
+              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <WrapPanel x:Name="SettingsGroups" Margin="10,0,10,8" MaxWidth="1250" SizeChanged="SettingsGroups_SizeChanged">
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <TextBlock Text="Обзор WSUS" Style="{StaticResource SettingsHeading}"/>
+                      <CheckBox x:Name="OverviewAutomatic" Style="{StaticResource SettingsCheck}" ToolTip="Обзор читает отчёты и одобрения с сервера WSUS."><TextBlock Text="Обновлять статусы по расписанию" TextWrapping="Wrap"/></CheckBox>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="OverviewHours" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="24"/>
+                        <Label Target="{Binding ElementName=OverviewHours}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Интервал обзора, ч (1–168)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="ReportAgeBox" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="24"/>
+                        <Label Target="{Binding ElementName=ReportAgeBox}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Порог устаревания отчёта, ч (1–720)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <TextBlock Text="Сервер WSUS" Style="{StaticResource SettingsHeading}"/>
+                      <Label Target="{Binding ElementName=WsusHost}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Доменное имя для WinRM" TextWrapping="Wrap"/></Label>
+                      <TextBox x:Name="WsusHost" Style="{StaticResource SettingsInput}" Margin="0,2,0,4" ToolTip="Имя сервера без протокола и порта"/>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="WsusPort" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="8530"/>
+                        <Label Target="{Binding ElementName=WsusPort}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Порт WSUS API" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <CheckBox x:Name="WsusSsl" Style="{StaticResource SettingsCheck}"><TextBlock Text="Использовать HTTPS для WSUS API" TextWrapping="Wrap"/></CheckBox>
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <TextBlock Text="После перезагрузки" Style="{StaticResource SettingsHeading}"/>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="RebootProbeSeconds" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}"/>
+                        <Label Target="{Binding ElementName=RebootProbeSeconds}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Интервал опроса, с (30–600)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="RebootSettleSeconds" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}"/>
+                        <Label Target="{Binding ElementName=RebootSettleSeconds}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Ожидание готовности служб, с (0–1800)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <CheckBox x:Name="PostRebootScan" Style="{StaticResource SettingsCheck}" ToolTip="Выполнение зависит от переключателя «Авто» в шапке."><TextBlock Text="Проверять обновления после назначенной перезагрузки" TextWrapping="Wrap"/></CheckBox>
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <TextBlock Text="Связь и история" Style="{StaticResource SettingsHeading}"/>
+                      <CheckBox x:Name="LinkAutomatic31" Style="{StaticResource SettingsCheck}"><TextBlock Text="Перепроверять связь клиентов" TextWrapping="Wrap"/></CheckBox>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="LinkInterval31" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}"/>
+                        <Label Target="{Binding ElementName=LinkInterval31}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Интервал на клиент, мин (1–1440)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="EventDays31" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}"/>
+                        <Label Target="{Binding ElementName=EventDays31}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Хранить события, дн. (1–365)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <Button Content="Лимиты истории…" Click="HistoryLimits58_Click" Style="{StaticResource SettingsButton}"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <TextBlock Text="Выполнение и диагностика" Style="{StaticResource SettingsHeading}"/>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="LimitBox" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="0"/>
+                        <Label Target="{Binding ElementName=LimitBox}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Параллельность (0 — без ограничения)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="SearchMinutes37" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="20" ToolTip="После истечения срока консоль запрашивает отмену поиска."/>
+                        <Label Target="{Binding ElementName=SearchMinutes37}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Срок поиска WSUS, мин (1–120)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="StallMinutesBox" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="10"/>
+                        <Label Target="{Binding ElementName=StallMinutesBox}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Предупреждать при простое, мин (1–120)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="DiagnosticMinutes" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="15" ToolTip="Без задания берутся журналы за последний час."/>
+                        <Label Target="{Binding ElementName=DiagnosticMinutes}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Журналы до начала задания, мин (0–1440)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <TextBlock Text="Восстановление" Style="{StaticResource SettingsHeading}"/>
+                      <CheckBox x:Name="AutomaticDownloadRecovery" Style="{StaticResource SettingsCheck}" ToolTip="Требуется включённое «Авто». До двух попыток на задание, вторая — после подтверждённого роста."><TextBlock Text="Продолжать скачивание при простое BITS" TextWrapping="Wrap"/></CheckBox>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="DownloadWaitBox" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="10"/>
+                        <Label Target="{Binding ElementName=DownloadWaitBox}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Время без движения, мин (10–180)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <CheckBox x:Name="AutomaticReportRepair" Style="{StaticResource SettingsCheck}" ToolTip="После завершения обновлений, при старом отчёте и подтверждённой старой очереди."><TextBlock Text="Восстанавливать отчётность по подтверждённой рекомендации" TextWrapping="Wrap"/></CheckBox>
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <TextBlock Text="Оформление и навигация" Style="{StaticResource SettingsHeading}"/>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <ComboBox x:Name="ThemeBox" DockPanel.Dock="Right" Width="110" Height="32" SelectedIndex="0"
+                                  Background="{DynamicResource EditorSurface}">
+                          <ComboBoxItem Content="Серый"/>
+                          <ComboBoxItem Content="Графит"/>
+                          <ComboBoxItem Content="Лиловый"/>
+                        </ComboBox>
+                        <Label Target="{Binding ElementName=ThemeBox}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Тема" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="RecentLimitBox" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="20" ToolTip="Активные и закреплённые компьютеры показываются сверх лимита."/>
+                        <Label Target="{Binding ElementName=RecentLimitBox}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Последние компьютеры (5–200)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <CheckBox x:Name="AutoScrollSetting" Style="{StaticResource SettingsCheck}"><TextBlock Text="Автопрокрутка журналов" TextWrapping="Wrap"/></CheckBox>
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <TextBlock Text="Хранение на клиентах" Style="{StaticResource SettingsHeading}"/>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="CopiedDays" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="7"/>
+                        <Label Target="{Binding ElementName=CopiedDays}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Полученные журналы, дн. (1–365)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                      <DockPanel Style="{StaticResource SettingsRow}">
+                        <TextBox x:Name="UncopiedDays" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="30" ToolTip="Сроки применяются при следующей передаче задания. Активные задания сохраняются."/>
+                        <Label Target="{Binding ElementName=UncopiedDays}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Неполученные результаты, дн. (1–365)" TextWrapping="Wrap"/></Label>
+                      </DockPanel>
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <TextBlock Text="Клиентский сборщик и доступ" Style="{StaticResource SettingsHeading}"/>
+                      <Button Content="Управление сборщиками…" Click="CollectorCleanup43_Click" Style="{StaticResource SettingsButton}" ToolTip="Диагностика, удаление данных и разрешение повторной установки."/>
+                      <Button Content="Учётные данные подключения…" Click="ConnectionCredentials_Click" Style="{StaticResource SettingsButton}"/>
+                      <Button Content="Возобновить автоматику…" Click="ResumeAfterRecovery57_Click" Style="{StaticResource SettingsButton}" ToolTip="Возобновить фоновую работу после восстановления данных."/>
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                      <TextBlock Text="Резервные копии" Style="{StaticResource SettingsHeading}"/>
+                      <Button Content="Создать резервную копию ZIP" Click="CreateBackup57_Click" Style="{StaticResource SettingsButton}" ToolTip="Автоматические копии создаются при запуске и штатном закрытии. Хранятся последние 30 автоматических копий."/>
+                      <Button Content="Открыть папку архивов" Click="OpenBackups57_Click" Style="{StaticResource SettingsButton}"/>
+                    </StackPanel>
+                  </Border>
+                </WrapPanel>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
+        </TabItem>
       </TabControl>
     </Grid></Grid>
 

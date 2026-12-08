@@ -7,7 +7,7 @@ public partial class MainWindow {
   const string host="saved-status55.fixture.invalid";
   var now=DateTimeOffset.UtcNow;var stamp=now.AddHours(-12).ToString("o");
   var row=new ComputerRow(new(){Host=host,Name="Saved status 0.53"});
-  var proof=new ReadyProof43{Key=Identity40.EndpointKey(ConnectionStore.Capture(row.Target))+"|"+OverviewServer+"|ssl="+(WsusSsl.IsChecked==true)+"|",At=stamp,Report=stamp,Scan=stamp,Reboot=stamp};
+  var proof=new ReadyProof43{Key=Identity40.EndpointKey(ConnectionStore.Capture(row.Target))+"|"+OverviewServer+"|ssl="+(activeWsus.Ssl)+"|",At=stamp,Report=stamp,Scan=stamp,Reboot=stamp};
   int queued=queue.Count;
   try{
    // The 0.53 schema is intentionally unchanged. Reload from JSON, without a live report or client call.

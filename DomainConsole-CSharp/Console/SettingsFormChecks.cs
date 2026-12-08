@@ -1,0 +1,97 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+
+namespace DomainConsole;
+
+public partial class MainWindow
+{
+    void VerifySettingsForm()
+    {
+        var sidebar = ((Grid)Content).ColumnDefinitions[0];
+        var oldSidebar = sidebar.Width;
+        var oldWidth = Width;
+        var oldHeight = Height;
+        var oldTheme = Theme.Current;
+        var oldTab = MainTabs.SelectedItem;
+        var oldOverview = overviewSettings;
+        var oldNext = nextOverview;
+        var oldPaused = overviewPaused;
+        string overviewPath = Path.Combine(Store.Root, "overview-settings.json");
+        var oldOverviewFile = File.Exists(overviewPath) ? File.ReadAllBytes(overviewPath) : null;
+        string oldHours = OverviewHours.Text, oldDays = UncopiedDays.Text, oldHost = WsusHost.Text;
+        bool? oldAuto = OverviewAutomatic.IsChecked;
+
+        try
+        {
+            WsusSettings_Click(this, new RoutedEventArgs());
+            if (MainTabs.SelectedItem != SettingsTab)
+                throw new Exception("Settings gear did not open settings.");
+
+            foreach (int theme in new[] { 0, 1, 2 })
+            {
+                Theme.Apply(theme, false);
+                foreach (bool narrow in new[] { false, true })
+                {
+                    Width = narrow ? 1000 : 1480;
+                    Height = narrow ? 640 : 940;
+                    sidebar.Width = new GridLength(narrow ? 410 : 250);
+                    UpdateLayout();
+                    Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+                    UpdateLayout();
+                    bool oneColumn = SettingsGroups.Children[1].TranslatePoint(new Point(), SettingsGroups).X < SettingsGroups.ItemWidth;
+                    if (oneColumn != narrow || OverviewHours.ActualWidth != WsusPort.ActualWidth ||
+                        OverviewHours.ActualHeight != RebootProbeSeconds.ActualHeight || !ThemeBox.IsVisible)
+                        throw new Exception("Settings cards or fields failed the width and theme check.");
+                    Capture32($"settings197-{theme}-{(narrow ? "narrow" : "wide")}");
+                }
+            }
+
+            OverviewAutomatic.IsChecked = oldOverview.Automatic;
+            OverviewHours.Text = oldOverview.Hours == 4 ? "3" : "4";
+            WsusHost.Text = "unsaved-settings.fixture.invalid";
+            UncopiedDays.Text = "0";
+            SaveSettings_Click(this, new RoutedEventArgs());
+            if (ReadWsus().Host == WsusHost.Text || overviewSettings.Hours != oldOverview.Hours ||
+                (File.Exists(overviewPath) != (oldOverviewFile != null)) ||
+                (oldOverviewFile != null && !File.ReadAllBytes(overviewPath).AsSpan().SequenceEqual(oldOverviewFile)) ||
+                !SettingsFeedback.Text.Contains("Срок хранения неполученных результатов"))
+                throw new Exception("An invalid field allowed a partial settings save.");
+
+            WsusHost.Text = oldHost;
+            UncopiedDays.Text = oldDays;
+            SaveSettings_Click(this, new RoutedEventArgs());
+            if (overviewSettings.Hours != int.Parse(OverviewHours.Text) ||
+                Store.Read("overview-settings.json", new OverviewSettings()).Hours != overviewSettings.Hours ||
+                SettingsFeedback.Text != "Настройки сохранены.")
+                throw new Exception("One settings save did not persist the verified value.");
+
+            WsusSettings_Click(this, new RoutedEventArgs());
+            WsusSettings_Click(this, new RoutedEventArgs());
+            if (MainTabs.SelectedItem != SettingsTab || OverviewHours.Text != overviewSettings.Hours.ToString())
+                throw new Exception("Saved settings were lost on reopening the panel.");
+        }
+        finally
+        {
+            overviewSettings = oldOverview;
+            nextOverview = oldNext;
+            overviewPaused = oldPaused;
+            if (oldOverviewFile == null)
+                File.Delete(overviewPath);
+            else
+                DataBackup57.DurableReplace(overviewPath, oldOverviewFile);
+            OverviewHours.Text = oldHours;
+            OverviewAutomatic.IsChecked = oldAuto;
+            UncopiedDays.Text = oldDays;
+            WsusHost.Text = oldHost;
+            SetSettingsFeedback("", "TextMuted");
+            Theme.Apply(oldTheme, false);
+            sidebar.Width = oldSidebar;
+            Width = oldWidth;
+            Height = oldHeight;
+            MainTabs.SelectedItem = oldTab;
+            UpdateLayout();
+        }
+    }
+}

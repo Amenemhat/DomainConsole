@@ -22,7 +22,7 @@ public partial class MainWindow {
   bool hadConflict=compromisedIds58.Contains(fixture.Key);var timeoutKey="fixture-timeout58";
   try{
    identities58[row.Host]=fixture;
-   serverSnapshot58=new(){Server=OverviewServer+(WsusSsl.IsChecked==true?"|https":"|http"),Complete=true,Records=new(){new(){Id=fixture.SusClientId,Name="other-fixture.invalid"}}};
+   serverSnapshot58=new(){Server=OverviewServer+(activeWsus.Ssl?"|https":"|http"),Complete=true,Records=new(){new(){Id=fixture.SusClientId,Name="other-fixture.invalid"}}};
    if(!IdentityMismatch58(row.Host)||!IdentityConflict58(row.Host))throw new Exception("Server ID/name mismatch hidden");
    ObserveIdentity58(row.Host,new(){At=DateTimeOffset.UtcNow.ToString("o"),Error="Fixture: registry read unavailable"});
    if(identities58[row.Host].SusClientId!=fixture.SusClientId||identities58[row.Host].Fresh(DateTimeOffset.UtcNow))throw new Exception("Failed identity probe lost saved ID or became fresh");

@@ -150,7 +150,7 @@ public partial class MainWindow {
   }
  }
  async Task VerifyLateIdentityReport58(){
-  var before=survey;var oldSnapshot=serverSnapshot58;var oldHost=WsusHost.Text;var oldPort=WsusPort.Text;var oldSsl=WsusSsl.IsChecked;
+  var before=survey;var oldSnapshot=serverSnapshot58;var previousWsus=activeWsus;
   var now=DateTimeOffset.UtcNow;
   string ago=now.AddHours(-15).ToString("o"),late=now.AddHours(-3).ToString("o"),early=now.AddHours(-16).ToString("o");
   const string wsus="reports.survey.invalid";
@@ -168,7 +168,7 @@ public partial class MainWindow {
    return Task.FromResult(new IdentityServerReply58{Id=id,Name=r.Name,Groups=new(){"All Computers"},ReportedUtc=stillOld&&r==readings[1]?early:late});
   }
   try{
-   WsusHost.Text=wsus;WsusPort.Text="8530";WsusSsl.IsChecked=false;
+   activeWsus=new(){Host=wsus};
    History.Add(failed);
    foreach(var row in rows)Computers.Add(row);
    foreach(var attempt in attempts)identityRepairs58[attempt.Key]=attempt;
@@ -188,7 +188,7 @@ public partial class MainWindow {
    old.Summary!.LastReportedUtc=now.ToString("o");
    if(!DuplicateRecords58(rows[0].Host))throw new Exception("A renewed report on the retired ID was ignored");
   }finally{
-   History.Remove(failed);serverSnapshot58=oldSnapshot;survey=before;WsusHost.Text=oldHost;WsusPort.Text=oldPort;WsusSsl.IsChecked=oldSsl;
+   History.Remove(failed);serverSnapshot58=oldSnapshot;survey=before;activeWsus=previousWsus;
    foreach(var row in rows){Computers.Remove(row);identities58.Remove(row.Host);clientConnections.Remove(row.Host);liveConnections.Remove(row.Host);}
    foreach(var attempt in attempts){identityRepairs58.Remove(attempt.Key);manualIdentityScopes.Remove(readings.Single(r=>r.Host==attempt.Host).Key);}
    Store.Write("identity-repairs58.json",identityRepairs58);Store.Write("client-identities58.json",identities58);

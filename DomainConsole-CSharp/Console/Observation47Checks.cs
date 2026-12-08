@@ -63,9 +63,9 @@ public partial class MainWindow {
     await pending;
     if(state.RebootEvidence!=null||rebootSnapshots.ContainsKey(host)||wsusChecked.Contains(job.Id+host+"reboot"))throw new Exception("Obsolete reboot observation changed flags or prevented a fresh retry");
    }
-   string wsusHost47=WsusHost.Text,wsusPort47=WsusPort.Text;bool? wsusSsl47=WsusSsl.IsChecked;
+   var previousWsus = activeWsus;
    try{
-    WsusHost.Text="report-observation47.fixture.invalid";WsusPort.Text="8530";WsusSsl.IsChecked=false;
+    activeWsus=new(){Host="report-observation47.fixture.invalid"};
     foreach(bool fail in new[]{false,true})foreach(bool cancel in new[]{false,true}){
      PollingControl43.Resume();ConnectionStore.Profiles[host]=new(){AuthMode="Current",Address="192.0.2.61",Identity="fixture"};
      var row=new ComputerRow(ConnectionStore.Capture(new(){Host=host}));serverReports[host]="retained report";
@@ -77,18 +77,18 @@ public partial class MainWindow {
      await pending;
      if(serverReports[host]!="retained report"||reportCache.ContainsKey(host)||overviewErrors.ContainsKey(host))throw new Exception("Obsolete WSUS response changed saved report or error");
     }
-   }finally{WsusHost.Text=wsusHost47;WsusPort.Text=wsusPort47;WsusSsl.IsChecked=wsusSsl47;serverReports.Remove(host);reportCache.Remove(host);overviewErrors.Remove(host);reportReading.Remove(host);}
+   }finally{activeWsus=previousWsus;serverReports.Remove(host);reportCache.Remove(host);overviewErrors.Remove(host);reportReading.Remove(host);}
   }finally{if(saved==null)ConnectionStore.Profiles.Remove(host);else ConnectionStore.Profiles[host]=saved;clientConnections.Remove(host);liveConnections.Remove(host);rebootSnapshots.Remove(host);readFailures34.Remove(host+"|результат задания");if(paused)PollingControl43.Pause();else PollingControl43.Resume();}
  }
  async Task VerifyObsoleteReportDetails47(){
   const string host="report-details47.fixture.invalid";
   ConnectionStore.Profiles.TryGetValue(host,out var saved);bool paused=TransportBudget41.Paused;
-  string originalHost=WsusHost.Text,originalPort=WsusPort.Text;bool? originalSsl=WsusSsl.IsChecked;
+  var previousWsus = activeWsus;
   bool enabled=AutomaticReportRecoveryEnabled;var savedRecoveries=reportRecoveries.ToList();reportRecoveries.Clear();
   try{
-   WsusHost.Text="report-source47.fixture.invalid";WsusPort.Text="8530";Store.Write("automatic-report-recovery-enabled.json",true);
+   activeWsus=new(){Host="report-source47.fixture.invalid"};Store.Write("automatic-report-recovery-enabled.json",true);
    foreach(string phase in new[]{"queue","events","history","recovery"})foreach(bool fail in new[]{false,true})foreach(string change in new[]{"client","ssl","generation","report","offline"}){
-    PollingControl43.Resume();WsusSsl.IsChecked=false;ConnectionStore.Profiles[host]=new(){AuthMode="Current",Address="192.0.2.71",Identity="fixture"};
+    PollingControl43.Resume();activeWsus.Ssl=false;ConnectionStore.Profiles[host]=new(){AuthMode="Current",Address="192.0.2.71",Identity="fixture"};
     var target=ConnectionStore.Capture(new(){Host=host});var row=new ComputerRow(target);Computers.Add(row);
     var report=new WsusReport{LastReportedUtc=DateTimeOffset.UtcNow.AddDays(-3).ToString("o"),FailedCount=1,FailedUpdates=new(){new(){Id="fixture-update",Title="Fixture update"}}};
     reportCache[host]=new(){Report=report,Server=OverviewServer};serverReports[host]="retained report";automaticReportChecks.Remove(host);
@@ -105,7 +105,7 @@ public partial class MainWindow {
      }else pending=ExplainServerFailures(row,report,async (_,_,_)=>{if(phase=="events")await Delay();return new();},async (_,_)=>{if(phase=="history")await Delay();else nextCalls++;return "{\"History\":[]}";});
      if(!entered)throw new Exception("Report details fixture never entered "+phase);
      if(change=="client")ConnectionStore.Profiles[host].Address="192.0.2.72";
-     else if(change=="ssl")WsusSsl.IsChecked=true;
+     else if(change=="ssl")activeWsus.Ssl=true;
      else if(change=="generation"){PollingControl43.Pause();PollingControl43.Resume();}
      else if(change=="offline")clientConnections[host]=new(){Lost38=true,Error="fixture lost connection"};
      else {reportCache[host]=new(){Report=new(),Server=OverviewServer};if(phase=="recovery")reportRecoveries[host].Done=true;}
@@ -114,13 +114,13 @@ public partial class MainWindow {
      if(phase=="queue"&&(reportRecoveries.ContainsKey(host)||automaticReportChecks.ContainsKey(host)))throw new Exception("Obsolete queue probe scheduled recovery or delayed fresh retry");
      // A fresh request under the new generation must still work (positive control).
      if(phase=="queue"){
-      clientConnections.Remove(host);PollingControl43.Resume();WsusSsl.IsChecked=false;ConnectionStore.Profiles[host].Address="192.0.2.71";reportCache[host]=new(){Report=report,Server=OverviewServer};
+      clientConnections.Remove(host);PollingControl43.Resume();activeWsus.Ssl=false;ConnectionStore.Profiles[host].Address="192.0.2.71";reportCache[host]=new(){Report=report,Server=OverviewServer};
       await CheckOldReport(row,report,_=>Task.FromResult(client));
       if(!reportRecoveries.ContainsKey(host)||!deliveryReports.ContainsKey(trigger.Id+host))throw new Exception("Fresh queue diagnosis discarded after obsolete response");
      }
     }finally{clientConnections.Remove(host);History.Remove(trigger);Computers.Remove(row);reportRecoveries.Remove(host);reportCache.Remove(host);serverReports.Remove(host);automaticReportChecks.Remove(host);failureReading.Remove(host);deliveryReports.Remove(trigger.Id+host);deliveryReports.Remove(host);}
    }
-  }finally{WsusHost.Text=originalHost;WsusPort.Text=originalPort;WsusSsl.IsChecked=originalSsl;Store.Write("automatic-report-recovery-enabled.json",enabled);reportRecoveries.Clear();foreach(var item in savedRecoveries)reportRecoveries[item.Key]=item.Value;SaveReportRecoveries();if(saved==null)ConnectionStore.Profiles.Remove(host);else ConnectionStore.Profiles[host]=saved;if(paused)PollingControl43.Pause();else PollingControl43.Resume();}
+  }finally{activeWsus=previousWsus;Store.Write("automatic-report-recovery-enabled.json",enabled);reportRecoveries.Clear();foreach(var item in savedRecoveries)reportRecoveries[item.Key]=item.Value;SaveReportRecoveries();if(saved==null)ConnectionStore.Profiles.Remove(host);else ConnectionStore.Profiles[host]=saved;if(paused)PollingControl43.Pause();else PollingControl43.Resume();}
  }
 
 }

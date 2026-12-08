@@ -100,7 +100,6 @@ Get-CimInstance Win32_Process -Filter "Name='MRT.exe' OR Name='MsMpEng.exe' OR N
 Get-WinEvent -FilterHashtable @{LogName='System';Id=7031,7034;StartTime=(Get-Date).AddHours(-2)} -MaxEvents 10 -ErrorAction SilentlyContinue|Format-List TimeCreated,Message
 $p=Join-Path $env:windir 'debug\mrt.log';if(Test-Path $p){Get-Content $p -Tail 30}
 """;
- void SaveOperationSettings_Click(object sender,RoutedEventArgs e)=>Guard(()=>{if(!int.TryParse(StallMinutesBox.Text,out var minutes)||minutes<1||minutes>120)throw new Exception("Порог ожидания: 1–120 минут.");if(!int.TryParse(SearchMinutes37.Text,out var search)||search<1||search>120)throw new Exception("Срок поиска: 1–120 минут.");Store.Write("search-minutes37.json",search);Store.Write("stall-minutes.json",minutes);Theme.Apply(ThemeBox.SelectedIndex);RefreshActivity();Notify("Настройки ожидания и палитры сохранены.");});
  static bool Maintenance(List<CommandStep> steps,bool microsoft)=>NeedsUpdateCheck(steps,microsoft);
  async void Recommendation_Click(object sender,RoutedEventArgs e){var r=ActiveRow();string action=r.Target.State?.RecommendationAction??"";if(action=="Memory")MemoryDiagnostics_Click(sender,e);else if(action=="Download")CacheCleanup_Click(sender,e);else if(action=="Defender")Defender_Click(sender,e);else if(action=="Queue")RecoverReport_Click(sender,e);else WaitingDiagnostics_Click(sender,e);}
 }

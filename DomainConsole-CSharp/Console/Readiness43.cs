@@ -27,7 +27,7 @@ public partial class MainWindow {
 
  void PollActivity43(string key,string label){if(closing)return;bool manual56=PollingControl43.IsManual56;var generation48=PollingControl43.Token;Dispatcher.BeginInvoke(()=>{if(closing||generation48.IsCancellationRequested)return;foreach(var row in Computers)if(TransportBudget41.Key(ConnectionStore.Capture(row.Target))==key)row.SetService43(TransportBudget41.Paused&&!manual56?"":label);});}
  ClientAssessment41 PreserveReady43(ComputerRow row,ClientAssessment41 assessment,bool active,RemoteState? state,CachedWsusReport? cache,RebootView40 reboot,string scan){
-  string key=Identity40.EndpointKey(ConnectionStore.Capture(row.Target))+"|"+OverviewServer+"|ssl="+(WsusSsl.IsChecked==true)+"|"+row.Target.DirectoryId;
+  string key=Identity40.EndpointKey(ConnectionStore.Capture(row.Target))+"|"+OverviewServer+"|ssl="+(activeWsus.Ssl)+"|"+row.Target.DirectoryId;
   string job=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentIdentity(x.Target)).Job?.Id??"";
   string boot=rebootSnapshots.GetValueOrDefault(row.Host)?.BootUtc??"";
   if(assessment.Kind=="Success"){
@@ -36,7 +36,7 @@ public partial class MainWindow {
    return assessment;
   }
   if(!readyProofs43.TryGetValue(row.Host,out var saved))return assessment;
-  bool contradiction=reboot.Expired&&reboot.PreviouslyRequired||InstallerChanged53(row,saved.Reboot)||active||row.Target.AdDisabled||!SavedEvidence55.Matches(saved.Key,ConnectionStore.Capture(row.Target),"|"+OverviewServer+"|ssl="+(WsusSsl.IsChecked==true)+"|"+row.Target.DirectoryId)||saved.Job!=job||(boot.Length>0&&saved.Boot!=boot)||assessment.Kind is "Error" or "SyncError" or "Reboot" or "Needed" or "Discrepancy" or "ReportPending" or "NoWsus" or "Working"||reboot.Required==true||cache?.Found==false||cache?.Report.NeededCount>0||cache?.Report.FailedCount>0||cache?.Report.ApprovedUnknownCount>0||cache?.Report.LastSyncResult is "Failed" or "FailedWithErrors";
+  bool contradiction=reboot.Expired&&reboot.PreviouslyRequired||InstallerChanged53(row,saved.Reboot)||active||row.Target.AdDisabled||!SavedEvidence55.Matches(saved.Key,ConnectionStore.Capture(row.Target),"|"+OverviewServer+"|ssl="+(activeWsus.Ssl)+"|"+row.Target.DirectoryId)||saved.Job!=job||(boot.Length>0&&saved.Boot!=boot)||assessment.Kind is "Error" or "SyncError" or "Reboot" or "Needed" or "Discrepancy" or "ReportPending" or "NoWsus" or "Working"||reboot.Required==true||cache?.Found==false||cache?.Report.NeededCount>0||cache?.Report.FailedCount>0||cache?.Report.ApprovedUnknownCount>0||cache?.Report.LastSyncResult is "Failed" or "FailedWithErrors";
   // Keep the historical proof through transient reads and active work.
   // The contradiction still takes precedence; it never paints a current failure green.
   if(contradiction)return assessment;
