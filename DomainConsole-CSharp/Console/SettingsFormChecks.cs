@@ -32,6 +32,8 @@ public partial class MainWindow
             OverviewHours.Text = oldOverview.Hours.ToString();
             SetSettingsFeedback("", "TextMuted");
             var form = (FrameworkElement)SettingsTab.Content;
+            MainTabs.SelectedItem = CommandsTab;
+            UpdateLayout();
             SettingsTab.Content = null;
             // Keep the real WPF form independent of the Actions desktop resolution.
             form.SetValue(TextElement.FontSizeProperty, FontSize);
@@ -45,6 +47,8 @@ public partial class MainWindow
                     foreach (bool narrow in new[] { false, true })
                     {
                         var viewport = narrow ? new Size(480, 580) : new Size(938, 840);
+                        form.Width = viewport.Width;
+                        form.Height = viewport.Height;
                         form.Measure(viewport);
                         form.Arrange(new Rect(viewport));
                         form.UpdateLayout();
@@ -72,7 +76,10 @@ public partial class MainWindow
                 form.ClearValue(TextElement.FontSizeProperty);
                 form.ClearValue(TextElement.FontFamilyProperty);
                 form.ClearValue(TextElement.ForegroundProperty);
+                form.ClearValue(WidthProperty);
+                form.ClearValue(HeightProperty);
                 SettingsTab.Content = form;
+                MainTabs.SelectedItem = SettingsTab;
                 UpdateLayout();
             }
 
