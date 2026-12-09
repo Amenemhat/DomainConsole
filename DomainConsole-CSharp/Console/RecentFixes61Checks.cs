@@ -67,7 +67,10 @@ public partial class MainWindow {
   if(!LogViewer.CompactSections61(separate,false).SequenceEqual(separate))throw new Exception("Independent sources were combined");
   var cache=new CachedWsusReport{Found=true,Report=new(){LastSyncResult="Succeeded",NeededCount=0},LookupError53="Клиент не найден при последнем чтении",LookupUtc53=DateTimeOffset.UtcNow.ToString("o")};
   string report=CachedReportText(cache);
-  if(report.IndexOf("Клиент не найден",StringComparison.Ordinal)>report.IndexOf("К установке:",StringComparison.Ordinal)||!report.Contains("## Последнее чтение WSUS"))throw new Exception("Cached zero hides latest lookup warning");
+  int warningPosition=report.IndexOf(cache.LookupError53,StringComparison.Ordinal);
+  int cachedCountPosition=report.IndexOf("К установке по отчёту без подтверждённой даты: ≥ 0",StringComparison.Ordinal);
+  if(warningPosition<0||cachedCountPosition<=warningPosition||!report.Contains("## Последнее чтение WSUS"))
+   throw new Exception("Cached zero hides latest lookup warning");
   var selected=ComputerGrid.SelectedItem;var tab=MainTabs.SelectedItem;var recent=recentHosts.ToList();var pinned=workHosts.ToList();int oldLimit=recentLimit;var overview=overviewRun61;bool running=overviewRunning;int theme=Theme.Current;
   var rows=Enumerable.Range(0,8).Select(i=>new ComputerRow(new(){Host="recent61-"+i+".invalid",Name="RECENT61-"+i})).ToList();
   var stale=new RemoteJob{Targets=new(){new(){Host=rows[7].Host,Status="Running",State=new(){Status="Running",Updated=DateTimeOffset.UtcNow.AddDays(-2).ToString("o")}}}};
