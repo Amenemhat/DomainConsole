@@ -31,6 +31,9 @@ public partial class MainWindow {
    ApplyOverviewReply53(row,new(){Found=true,Report=report},OverviewServer,false);
    if(WorkState60(row,true)!=null||AssessClientCore41(row).Kind is not ("Success" or "WsusHealthy"))
     throw new Exception("A healthy report during the empty search left the active wait or warning");
+   report.TaskEndedUtc=search.Ended;
+   if(report.Freshness(search.Started).Contains("ещё не подтверждён"))
+    throw new Exception("The confirmed report contradicts the readiness status in technical details");
    if(!RegisterReportWait54(host,job.Id,requested.ToString("o"))||reportWaiting.ContainsKey(host))
     throw new Exception("A matching report already in the cache would require another WSUS read");
 
