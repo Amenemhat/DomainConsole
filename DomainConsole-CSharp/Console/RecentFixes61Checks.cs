@@ -3,7 +3,50 @@ using System.Windows;
 using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
+ void VerifyReportWaitReceipt170(){
+  const string host="report-wait-fixture.invalid";
+  var requested=DateTimeOffset.UtcNow.AddMinutes(-2);
+  var search=new StepResult{Kind="UpdateScan",UpdatesFound50=0,Started=requested.AddSeconds(-30).ToString("o"),Ended=requested.AddSeconds(1).ToString("o")};
+  var state=new RemoteState{Status="Completed",ManagedSource54=true,ReportRequested=true,Results=new(){search}};
+  var target=new TargetRecord{Host=host,Status="Completed",State=state};
+  var job=new RemoteJob{OutputChannel="WSUS",Targets=new(){target}};
+  var row=new ComputerRow(target,job.Id);
+  var report=new WsusReport{LastReportedUtc=requested.AddSeconds(-5).ToString("o"),NeededCount=0,RequiredComplete=true,LastSyncResult="Succeeded"};
+  History.Insert(0,job);
+  try{
+   if(RegisterReportWait54(host,job.Id,requested.ToString("o")))throw new Exception("A wait without a report was confirmed");
+   RecordReportReceipt54(host,report,"other.invalid:8530");
+   var older=Store.Clone(report);older.LastReportedUtc=requested.AddMinutes(-1).ToString("o");
+   RecordReportReceipt54(host,older,OverviewServer);
+   if(!reportWaiting.ContainsKey(host))throw new Exception("An early report from another server or before the search confirmed the wait");
+
+   search.UpdatesFound50=1;
+   RecordReportReceipt54(host,report,OverviewServer);
+   if(!reportWaiting.ContainsKey(host))throw new Exception("A pre-request report confirmed a search with installation candidates");
+   search.UpdatesFound50=0;
+   var incomplete=Store.Clone(report);incomplete.RequiredComplete=false;
+   RecordReportReceipt54(host,incomplete,OverviewServer);
+   if(!reportWaiting.ContainsKey(host))throw new Exception("An incomplete early report confirmed the wait");
+
+   ApplyOverviewReply53(row,new(){Found=true,Report=report},OverviewServer,false);
+   if(WorkState60(row,true)!=null||AssessClientCore41(row).Kind is not ("Success" or "WsusHealthy"))
+    throw new Exception("A healthy report during the empty search left the active wait or warning");
+   if(!RegisterReportWait54(host,job.Id,requested.ToString("o"))||reportWaiting.ContainsKey(host))
+    throw new Exception("A matching report already in the cache would require another WSUS read");
+
+   var restored=NewReportWait54(job.Id,requested.ToString("o"),OverviewServer);
+   restored.Until=requested.AddSeconds(30);
+   reportWaiting[host]=Store.Clone(restored);
+   if(!ReconcileSavedReportWaits54()||reportWaiting.ContainsKey(host))
+    throw new Exception("A saved warning survived reconciliation with the saved report");
+  }finally{
+   History.Remove(job);reportWaiting.Remove(host);reportCache.Remove(host);liveReports.Remove(host);
+   serverReports.Remove(host);reportSeverity.Remove(host);overviewErrors.Remove(host);
+   Store.Write("report-waits.json",reportWaiting);
+  }
+ }
  void VerifyRecentFixes61(){
+  VerifyReportWaitReceipt170();
   var branchRow61=new ComputerRow(new(){Host="branch61.invalid"});var branch61=new OuBranchState("fixture","fixture",new(){branchRow61});int branchChanges61=0;branch61.PropertyChanged+=(s,e)=>branchChanges61++;
   branch61.Refresh(new());branch61.Refresh(new());if(branchChanges61!=0)throw new Exception("Unchanged branch broadcasts repaint notifications");
   branchRow61.Selected=true;branch61.Refresh(new(){branchRow61.Host});if(branch61.Selected!=true||!branch61.Busy||branchChanges61==0)throw new Exception("Branch selection/activity change not announced");

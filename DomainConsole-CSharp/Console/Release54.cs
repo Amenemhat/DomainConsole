@@ -63,14 +63,54 @@ public partial class MainWindow {
   }
   if(changed)Store.Write("report-waits.json",reportWaiting);
  }
+ TargetRecord? ReportWaitTarget54(string host,ReportWait30 wait)=>History.FirstOrDefault(j=>j.Id==wait.Id)?.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
  ReportWait30? CurrentReportWait61(string host){
   if(!reportWaiting.TryGetValue(host,out var wait)||wait.Stopped||(wait.Server54.Length>0&&!wait.Server54.Equals(OverviewServer,StringComparison.OrdinalIgnoreCase)))return null;
-  var job=History.FirstOrDefault(j=>j.Id==wait.Id);var target=job?.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
+  var target=ReportWaitTarget54(host,wait);
   return target!=null&&(!CurrentIdentity(target)||!CurrentEndpoint(target))?null:wait;
  }
  bool CanStopReportWait(string host)=>CurrentReportWait61(host) is { } wait&&!ReportWaitExpired61(wait);
  static bool ReportWaitExpired61(ReportWait30 wait)=>wait.Delayed54||DateTimeOffset.UtcNow>=wait.Until;
  static ReportWait30 NewReportWait54(string id,string stamp,string server=""){var now=DateTimeOffset.UtcNow;var requested=DateTimeOffset.TryParse(stamp,out var at)&&at.Year>2000&&at<=now.AddMinutes(1)?at:now;return new(){Id=id,Server54=server,Requested54=requested,Until=requested.AddMinutes(10),Next=now.AddSeconds(30)};}
+ bool RegisterReportWait54(string host,string id,string requestedUtc){
+  var wait=NewReportWait54(id,requestedUtc,OverviewServer);
+  reportWaiting[host]=wait;
+  Event31(host,"report-request54",id,"Запрошен отчёт WSUS","Info","Срок подтверждения отчёта: "+Display36.Date(wait.Until.ToString("o"))+".",scope:id);
+  bool confirmed=ConfirmCachedReport54(host);
+  Store.Write("report-waits.json",reportWaiting);
+  return confirmed;
+ }
+ bool ReconcileSavedReportWaits54(){
+  bool changed=false;
+  foreach(var host in reportWaiting.Keys.ToArray())changed|=ConfirmCachedReport54(host);
+  if(changed)Store.Write("report-waits.json",reportWaiting);
+  return changed;
+ }
+ bool ConfirmCachedReport54(string host){
+  return reportCache.TryGetValue(host,out var cached)&&cached.Found&&!cached.LookupMissing53&&cached.LookupError53.Length==0&&CacheMatches(cached)&&
+   DateTimeOffset.TryParse(cached.Report.LastReportedUtc,out var incoming)&&incoming.Year>2000&&incoming<=DateTimeOffset.UtcNow.AddMinutes(1)&&
+   DateTimeOffset.TryParse(cached.ReceivedUtc,out var observed)&&CompleteReportWait54(host,cached.Report,cached.Server,incoming,observed);
+ }
+ bool CompleteReportWait54(string host,WsusReport report,string server,DateTimeOffset incoming,DateTimeOffset observed){
+  var pending=CurrentReportWait61(host);
+  if(pending==null||!server.Equals(OverviewServer,StringComparison.OrdinalIgnoreCase))return false;
+  var requested=pending.Requested54==default?pending.Until.AddMinutes(-15):pending.Requested54;
+  if(incoming<requested&&!ConfirmsEmptySearch54(ReportWaitTarget54(host,pending)?.State,report,incoming))return false;
+  if(observed>=pending.Until)
+   Event31(host,"report-late61",pending.Id+"|"+report.LastReportedUtc,"Получен отчёт WSUS после срока ожидания","Info","Время отчёта: "+Display36.Date(report.LastReportedUtc)+". Итог сверки — в текущем статусе; прежнее ожидание завершено.",scope:pending.Id);
+  reportWaiting.Remove(host);
+  return true;
+ }
+ static bool ConfirmsEmptySearch54(RemoteState? state,WsusReport report,DateTimeOffset incoming){
+  // WSUS can receive a report during the search, before the agent asks for
+  // another one. A completed search with no candidates can agree with that
+  // report; an earlier report cannot confirm an installation.
+  if(state is not {Status:"Completed",ManagedSource54:true,UpdatesRemaining:0,InstalledCount38:0}||
+     report is not {NeededCount:0,FailedCount:0,ApprovedUnknownCount:0,RequiredComplete:true,RequiredError:"",LastSyncResult:"Succeeded"})return false;
+  var search=state.Results.LastOrDefault(step=>step.Kind is "UpdateScan" or "Updates");
+  return search is {ExitCode:0,UpdatesFound50:0}&&DateTimeOffset.TryParse(search.Started,out var started)&&
+   started.Year>2000&&incoming>=started;
+ }
  string SelectedUpdateSource54()=>UpdateSource54.SelectedIndex switch{1=>"WSUS",2=>"WindowsUpdate",_=>"Policy"};
  void CollectorDetails54_Click(object sender,RoutedEventArgs e){CollectorNotice43.Visibility=Visibility.Visible;((System.Windows.Controls.Expander)CollectorNotice43.Child).IsExpanded=true;CollectorPopup54.IsOpen=!CollectorPopup54.IsOpen;}
  void RecordReportReceipt54(string host,WsusReport report,string server){
@@ -78,10 +118,7 @@ public partial class MainWindow {
   bool valid=DateTimeOffset.TryParse(report.LastReportedUtc,out var incoming)&&incoming.Year>2000&&incoming<=DateTimeOffset.UtcNow.AddMinutes(1);
   bool newer=valid&&(previous==null||previous.Server!=server||!DateTimeOffset.TryParse(previous.Report.LastReportedUtc,out var old)||incoming>old);
   if(newer)Event31(host,"report-received54",server+"|"+report.LastReportedUtc,"Получен новый отчёт WSUS","Info","Обнаружен консолью сейчас; время отчёта на сервере: "+Display36.Date(report.LastReportedUtc)+". К установке по отчёту: "+report.NeededCount+"; ошибок: "+report.FailedCount+". Сопоставление с результатом клиента — в текущем статусе.",scope:server);
-  if(valid&&reportWaiting.TryGetValue(host,out var pending)&&!pending.Stopped){
-   var requested=pending.Requested54==default?pending.Until.AddMinutes(-15):pending.Requested54;
-   if((pending.Server54.Length==0||pending.Server54==server)&&incoming>=requested){if(ReportWaitExpired61(pending))Event31(host,"report-late61",pending.Id+"|"+report.LastReportedUtc,"Получен отчёт WSUS после срока ожидания","Info","Время отчёта: "+Display36.Date(report.LastReportedUtc)+". Итог сверки — в текущем статусе; прежнее ожидание завершено.",scope:pending.Id);reportWaiting.Remove(host);Store.Write("report-waits.json",reportWaiting);}
-  }
+  if(valid&&CompleteReportWait54(host,report,server,incoming,DateTimeOffset.UtcNow))Store.Write("report-waits.json",reportWaiting);
  }
  async Task ReadDelayedQueue54(string host){
   var row=Computers.FirstOrDefault(r=>r.Host.Equals(host,StringComparison.OrdinalIgnoreCase));if(row==null)return;
