@@ -92,10 +92,12 @@ public partial class MainWindow {
    DateTimeOffset.TryParse(cached.ReceivedUtc,out var observed)&&CompleteReportWait54(host,cached.Report,cached.Server,incoming,observed);
  }
  bool CompleteReportWait54(string host,WsusReport report,string server,DateTimeOffset incoming,DateTimeOffset observed){
-  var pending=CurrentReportWait61(host);
-  if(pending==null||!server.Equals(OverviewServer,StringComparison.OrdinalIgnoreCase))return false;
+  if(!reportWaiting.TryGetValue(host,out var pending)||pending.Stopped||
+     (pending.Server54.Length>0&&!pending.Server54.Equals(server,StringComparison.OrdinalIgnoreCase)))return false;
+  var target=ReportWaitTarget54(host,pending);
+  if(target!=null&&(!CurrentIdentity(target)||!CurrentEndpoint(target)))return false;
   var requested=pending.Requested54==default?pending.Until.AddMinutes(-15):pending.Requested54;
-  if(incoming<requested&&!ConfirmsEmptySearch54(ReportWaitTarget54(host,pending)?.State,report,incoming))return false;
+  if(incoming<requested&&!ConfirmsEmptySearch54(target?.State,report,incoming))return false;
   if(observed>=pending.Until)
    Event31(host,"report-late61",pending.Id+"|"+report.LastReportedUtc,"Получен отчёт WSUS после срока ожидания","Info","Время отчёта: "+Display36.Date(report.LastReportedUtc)+". Итог сверки — в текущем статусе; прежнее ожидание завершено.",scope:pending.Id);
   reportWaiting.Remove(host);
