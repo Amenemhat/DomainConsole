@@ -24,7 +24,12 @@ public sealed class WsusReport {
  public string SyncExplanation=>LastSyncResult is "Failed" or "FailedWithErrors"?"Последний поиск клиента с WSUS завершился неудачей. Это сохранённый результат, не проверка текущей доступности. Код причины в LastSyncResult отсутствует. Выполните новый поиск; при повторении соберите клиентский журнал вокруг времени сбоя.":"";
  public string Format(string server,string started){
   string Date(string value)=>ReportPresentation35.Date(value);
-  var lines=new List<string>{"## Требуется клиенту",NeededCount.HasValue?"К установке: "+(RequiredComplete?"":"≥ ")+NeededCount+(RequiredComplete?" — одобрены и применимы":" — одобрены; подсчёт применимости неполный"):"К установке: — · количество пока не определено",
+  string countLabel=ReportPresentation35.Tone(LastReportedUtc,DateTimeOffset.UtcNow,ReportPresentation35.FreshHours) switch{
+   "Success"=>"К установке: ",
+   "Stale"=>"К установке по прежнему отчёту: ",
+   _=>"К установке по отчёту без подтверждённой даты: "
+  };
+  var lines=new List<string>{"## Требуется клиенту",NeededCount.HasValue?countLabel+(RequiredComplete?"":"≥ ")+NeededCount+(RequiredComplete?" — одобрены и применимы":" — одобрены; подсчёт применимости неполный"):countLabel+"— · количество пока не определено",
    "Последний отчёт клиента: "+Date(LastReportedUtc)+" · "+ReportPresentation35.Age(LastReportedUtc),
    "Последнее соединение с WSUS: "+Date(LastSyncUtc)+" · "+SyncLabel(LastSyncResult)};
   if(FailedCount>0)lines.Add("Ошибок по отчёту WSUS: "+FailedCount);

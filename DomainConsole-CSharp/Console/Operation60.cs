@@ -61,7 +61,7 @@ public partial class MainWindow {
    if(ReportWaitExpired61(wait))return new("Свежий отчёт WSUS не получен за 10 минут",false);
    if(TransportBudget41.Paused)return new("Ожидание отчёта WSUS · опрос приостановлен",false);
    int sec=Math.Max(0,(int)Math.Ceiling((wait.Until-now).TotalSeconds));
-   return new((reportReading.Contains(selected.Host)?"Получаем отчёт WSUS":"Ожидаем новый отчёт WSUS")+" · до срока ожидания "+sec/60+" мин "+sec%60+" с",true);
+   return new((reportReading.ContainsKey(selected.Host)?"Получаем отчёт WSUS":"Ожидаем новый отчёт WSUS")+" · до срока ожидания "+sec/60+" мин "+sec%60+" с",true);
   }
   maintenancePlans.TryGetValue(selected.Host,out var plan);
   if(plan!=null&&!plan.Done){

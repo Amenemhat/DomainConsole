@@ -1,0 +1,138 @@
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using DomainConsole.Shared;
+
+namespace DomainConsole;
+
+public partial class MainWindow {
+ sealed record ReportRead201(bool Success,string Text);
+ readonly Dictionary<string,TaskCompletionSource<ReportRead201>> reportReading=new(StringComparer.OrdinalIgnoreCase);
+ readonly Dictionary<string,(string Text,string Tone)> manualReportFeedback201=new(StringComparer.OrdinalIgnoreCase);
+ bool manualReportReading201;
+
+ internal static string ReportCaption(CachedWsusReport? cache){
+  if(cache?.Found!=true)return "Отчёт WSUS · нет отчёта клиента";
+  var date=cache.Report.LastReportedUtc;
+  var now=DateTimeOffset.UtcNow;
+  if(!ReportPresentation35.HasReportTime(date,now))return "Отчёт WSUS · время последнего отчёта неизвестно";
+  string title=ReportPresentation35.Tone(date,now,ReportPresentation35.FreshHours)=="Stale"
+   ?"Устаревший отчёт WSUS":"Последний отчёт клиента в WSUS";
+  return title+" · "+ReportPresentation35.Date(date);
+ }
+ void PaintReport(string host){
+  var cache=reportCache.TryGetValue(host,out var saved)&&CacheMatches(saved)?saved:null;
+  WsusServerOutput.ReportTone=cache?.LookupError53.Length>0?"Warning":cache?.Report.Severity("")??"Unknown";
+  if(WsusServerOutput.ReportTone=="Success"&&!liveReports.Contains(host))WsusServerOutput.ReportTone="Stale";
+  WsusServerOutput.Caption=ReportCaption(cache);
+  bool hasFeedback=manualReportFeedback201.TryGetValue(host,out var feedback);
+  WsusReportTitle.Visibility=hasFeedback?Visibility.Visible:Visibility.Collapsed;
+  if(hasFeedback){
+   WsusReportTitle.Text=feedback.Text;
+   WsusReportTitle.TextWrapping=TextWrapping.Wrap;
+   WsusReportTitle.Foreground=Theme.Tone(feedback.Tone);
+  }
+ }
+
+ async void Wsus_Click(object sender,RoutedEventArgs args)=>await Guard(async()=>{
+  if(manualReportReading201){Notify("Ручное чтение отчётов WSUS уже выполняется.");return;}
+  var dialog=new TargetConfirmation(this,ComputerGrid.SelectedItem as ComputerRow,Selected(),"Чтение отчётов с сервера WSUS.",serverRead:true);
+  if(dialog.ShowDialog()!=true)return;
+  PromoteRecent(dialog.Result!.Select(row=>row.Host),true);
+  await ReadWsusReports201(dialog.Result!);
+ });
+
+ async Task ReadWsusReports201(IReadOnlyList<ComputerRow> rows,Func<WsusSettings,string,Task<string>>? read=null){
+  if(manualReportReading201){Notify("Ручное чтение отчётов WSUS уже выполняется.");return;}
+  if(rows.Count==0)return;
+  manualReportReading201=true;
+  manualReportFeedback201.Clear();
+  foreach(var row in rows)manualReportFeedback201[row.Host]=("Отчёт WSUS · ожидает чтения","Info");
+  if(ComputerGrid.SelectedItem is ComputerRow selected)PaintReport(selected.Host);
+  Notify(rows.Count==1?rows[0].Name+" · чтение отчёта WSUS":"Чтение отчётов WSUS · компьютеров: "+rows.Count);
+  int succeeded=0;
+  string last="";
+  try{
+   foreach(var row in rows){
+    manualReportFeedback201[row.Host]=(reportReading.ContainsKey(row.Host)?"Отчёт WSUS · чтение уже выполняется":"Читаем отчёт с сервера WSUS…","Info");
+    if(IsCurrent(row))PaintReport(row.Host);
+    var result=await FetchWsusReport(row,read,operatorRead201:true);
+    if(result.Success)succeeded++;
+    last=result.Text;
+    manualReportFeedback201[row.Host]=(last,result.Success?"Info":"Warning");
+    if(IsCurrent(row))PaintReport(row.Host);
+   }
+   Notify(rows.Count==1?rows[0].Name+" · "+last:"Отчёты WSUS · прочитано: "+succeeded+" из "+rows.Count+" · не прочитано: "+(rows.Count-succeeded));
+  }finally{manualReportReading201=false;}
+ }
+
+ async Task<ReportRead201> FetchWsusReport(ComputerRow row,Func<WsusSettings,string,Task<string>>? reportOverride47=null,bool operatorRead201=false){
+  if(TransportBudget41.Paused){
+   const string paused="Чтение WSUS недоступно · опрос выключен";
+   if(!operatorRead201)Notify(paused);
+   return new(false,paused);
+  }
+  if(reportReading.TryGetValue(row.Host,out var running))return await running.Task;
+  using var read43=PollingControl43.Read();
+  string server=OverviewServer;
+  var ssl=WsusSsl.IsChecked;
+  var generation=PollingControl43.Token;
+  var serverTarget=ConnectionStore.Capture(new TargetRecord{Host=WsusHost.Text.Trim()});
+  var clientTarget=ConnectionStore.Capture(operatorRead201?new TargetRecord{Host=row.Host}:row.Target);
+  var lookupName=ConnectionStore.WsusName(row.Host);
+  string? BlockReason(){
+   if(closing)return "Чтение WSUS отменено · консоль закрывается";
+   if(TransportBudget41.Paused||generation.IsCancellationRequested)return "Чтение WSUS отменено · опрос остановлен";
+   if(server!=OverviewServer||ssl!=WsusSsl.IsChecked||!CurrentEndpoint(serverTarget))return "Чтение WSUS отменено · сервер или его подключение изменились";
+   bool currentClient=operatorRead201?CurrentIdentity(clientTarget)&&lookupName.Equals(ConnectionStore.WsusName(row.Host),StringComparison.OrdinalIgnoreCase):CurrentEndpoint(clientTarget);
+   return currentClient?null:"Чтение WSUS отменено · подключение или имя клиента изменилось";
+  }
+  var outcome=new ReportRead201(false,"Не удалось прочитать отчёт WSUS");
+  var completion=new TaskCompletionSource<ReportRead201>(TaskCreationOptions.RunContinuationsAsynchronously);
+  reportReading.Add(row.Host,completion);
+  try{
+   if(BlockReason() is {} blocked)return outcome=new(false,blocked);
+   var settings=ReadWsus();
+   var raw=await (reportOverride47!=null?reportOverride47(settings,lookupName):remote.Wsus(settings.Host,settings.Port,settings.Ssl,lookupName));
+   if(BlockReason() is {} outdated)return outcome=new(false,outdated);
+   var report=JsonSerializer.Deserialize<WsusReport>(raw,Store.Options)??throw new InvalidOperationException("Сервер вернул пустой отчёт");
+   var previous=reportCache.TryGetValue(row.Host,out var cached)&&CacheMatches(cached)&&cached.Found?cached.Report.LastReportedUtc:"";
+   var context=ExecutionRow(row,true).Target.State;
+   var started=reportWaiting.TryGetValue(row.Host,out var pending)?ReportWaitTarget54(row.Host,pending)?.State?.Started??"":context?.Started??"";
+   if(context?.SchemaVersion>=28&&!context.UpdateOperationStarted&&!context.ReportRequested)started="";
+   overviewErrors.Remove(row.Host);
+   SaveReportCache(row.Host,report,settings.Host+":"+settings.Port,started,false);
+   serverReports[row.Host]=report.Format(settings.Host+":"+settings.Port,started);
+   reportSeverity[row.Host]=report.Severity(started);
+   outcome=new(true,ReportReadSummary201(previous,report.LastReportedUtc));
+   RefreshOutcomes();
+   if(IsCurrent(row))ShowCurrent();
+   completion.TrySetResult(outcome);
+   if(!operatorRead201){
+    await CheckOldReport(row,report);
+    if(BlockReason()==null)await ExplainServerFailures(row,report);
+   }
+   return outcome;
+  }catch(Exception ex){
+   if(outcome.Success)throw;
+   if(BlockReason() is {} cancelled)return outcome=new(false,cancelled);
+   ApplyOverviewReply53(row,new(){Error=ex.Message},OverviewServer);
+   PersistReportCache58();
+   if(!serverReports.ContainsKey(row.Host))serverReports[row.Host]="Не удалось прочитать данные сервера WSUS: "+ex.Message;
+   RefreshOutcomes();
+   return outcome=new(false,"Не удалось прочитать отчёт WSUS · "+ShortConnectionError(ex.Message));
+  }finally{
+   completion.TrySetResult(outcome);
+   reportReading.Remove(row.Host);
+   if(IsCurrent(row))ShowCurrent();
+  }
+ }
+
+ static string ReportReadSummary201(string previous,string current){
+  if(!ReportPresentation35.HasReportTime(current,DateTimeOffset.UtcNow))return "Данные WSUS прочитаны · дата отчёта неизвестна";
+  string headline="Отчёт WSUS прочитан";
+  if(DateTimeOffset.TryParse(previous,out var before)&&DateTimeOffset.TryParse(current,out var after))
+   headline=before==after?"Данные WSUS прочитаны · дата отчёта без изменений":"Получен новый отчёт клиента в WSUS";
+  return headline+" · "+ReportPresentation35.Date(current);
+ }
+}
