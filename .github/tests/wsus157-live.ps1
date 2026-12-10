@@ -92,6 +92,11 @@ try {
         try { $target = $wsus.GetComputerTarget($id.ToString()) } catch {}
         if ($target -and $target.LastReportedStatusTime.ToUniversalTime() -ge $started) {
             Write-Host 'The real WSUS returned a fresh status report for the expected client ID.'
+            $direct = "http://${env:COMPUTERNAME}:8530"
+            Set-ItemProperty $policy -Name WUServer -Value $direct
+            Set-ItemProperty $policy -Name WUStatusServer -Value $direct
+            @{Id=$id.ToString(); Started=$started.ToString('o'); Job=$jobId} | ConvertTo-Json |
+                Set-Content (Join-Path $env:RUNNER_TEMP 'WSUS157Result.json') -Encoding UTF8
             exit 0
         }
         Start-Sleep 5
