@@ -1,0 +1,35 @@
+name: Probe disposable WSUS server for issue 157
+on:
+  push:
+    branches: [test/157-real-wsus]
+permissions:
+  contents: read
+jobs:
+  wsus:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - name: Configure a Windows Server Update Services role on the disposable runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $feature = Get-WindowsFeature -Name UpdateServices-Services,UpdateServices-WidDB
+          $feature | Select-Object Name,InstallState
+          if (@($feature | Where-Object InstallState -eq 'Removed').Count) {
+            throw 'The Windows image does not include the WSUS role payload.'
+          }
+          $result = Install-WindowsFeature -Name UpdateServices-Services,UpdateServices-WidDB -IncludeManagementTools
+          if (!$result.Success -or $result.RestartNeeded -ne 'No') {
+            throw ('WSUS is not ready in this runner session. Restart needed: ' + $result.RestartNeeded)
+          }
+          $content = Join-Path $env:RUNNER_TEMP 'WSUS157'
+          New-Item -ItemType Directory -Path $content | Out-Null
+          $util = Join-Path $env:ProgramFiles 'Update Services\Tools\WsusUtil.exe'
+          & $util postinstall "CONTENT_DIR=$content"
+          if ($LASTEXITCODE -ne 0) { throw 'WSUS post-install configuration failed.' }
+          Add-Type -AssemblyName Microsoft.UpdateServices.Administration
+          $wsus = [Microsoft.UpdateServices.Administration.AdminProxy]::GetUpdateServer($env:COMPUTERNAME,$false,8530)
+          $wsus.GetConfiguration() | Out-Null
+          $reply = Invoke-WebRequest http://localhost:8530/ClientWebService/client.asmx -UseBasicParsing -TimeoutSec 30
+          if ($reply.StatusCode -ne 200) { throw 'The real WSUS client endpoint is unavailable.' }
+          Write-Host 'Real Windows Server WSUS role, management API, and client HTTP endpoint verified.'
