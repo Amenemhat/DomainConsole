@@ -23,6 +23,12 @@ try {
     New-ItemProperty $policy -Name WUServer -Value $source -Force | Out-Null
     New-ItemProperty $policy -Name WUStatusServer -Value $source -Force | Out-Null
     New-ItemProperty "$policy\AU" -Name UseWUServer -Value 1 -PropertyType DWord -Force | Out-Null
+    # The disposable Windows image may disable Windows Update during CI.
+    Set-Service wuauserv -StartupType Manual
+    foreach ($name in 'BITS','UsoSvc') {
+        $service = Get-Service $name -ErrorAction SilentlyContinue
+        if ($service -and $service.StartType -eq 'Disabled') { Set-Service $name -StartupType Manual }
+    }
     Restart-Service wuauserv -Force
     $baseline = Start-Job {
         $search = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
