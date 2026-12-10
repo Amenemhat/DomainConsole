@@ -51,7 +51,11 @@ public partial class MainWindow {
    watch.Phase="Новая загрузка подтверждена · проверка состояния";watch.Next=watch.ReadyAfter>now?watch.ReadyAfter:now;
    Store.Write("reboot-watches.json",rebootWatches);
   }
-  if(maintenancePlans.TryGetValue(host,out var p)&&!p.Done&&p.Phase=="Ожидается перезагрузка"&&(RebootSnapshotPolicy.NewBoot(new(){BootUtc=p.BootUtc},snapshot)||returned)){
+  if(maintenancePlans.TryGetValue(host,out var p)&&!p.Done&&p.Phase=="Ожидается перезагрузка"){
+   var state=History.FirstOrDefault(j=>j.Id==p.JobId)?.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase))?.State;
+   bool afterInstall=RequiresPostInstallBoot203(state);
+   if(afterInstall?(!DateTimeOffset.TryParse(state!.Ended,out var ended)||boot<=ended):
+      !returned&&!RebootSnapshotPolicy.NewBoot(new(){BootUtc=p.BootUtc},snapshot))return;
    p.BootUtc=snapshot.BootUtc;p.SearchAfterBoot49=true;p.Phase="После перезагрузки: ожидание готовности";p.Detail="";
    p.ReadyAfter=now.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800));p.Next=p.ReadyAfter;SaveMaintenance();
   }

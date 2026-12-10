@@ -35,6 +35,7 @@ namespace DomainConsole.Shared {
   public string PolicySource {get;set;}="";
  }
  public class RemoteState {
+  public bool ReportDeferredForReboot203 {get;set;}
   public ManagedBitsTransfer ManagedBits187 {get;set;}public bool? ManagedSource54 {get;set;}public string UpdateSource54 {get;set;}="";public string ReportRequestedUtc54 {get;set;}="";public bool Deferred52 {get;set;}public string ServiceRecoveryError47 {get;set;}="";public List<InstalledUpdate45> InstalledUpdates45 {get;set;}=new List<InstalledUpdate45>();public int UpdateTotal38 {get;set;}public int UpdateIndex38 {get;set;}public int InstalledCount38 {get;set;}public int ExecutorPid37 {get;set;}public string ExecutorStarted37 {get;set;}="";public bool HasUpdateSteps {get;set;}public int SchemaVersion {get;set;}public bool UpdateOperationStarted {get;set;}public bool ReportRequested {get;set;}public string AutoRebootDueUtc {get;set;}="";
   public RebootEvidence RebootEvidence {get;set;}
 

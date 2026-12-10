@@ -29,6 +29,17 @@ namespace DomainConsole.Agent {
   static void Log(string message){lock(Gate)File.AppendAllText(FilePath("runner.log"),DateTime.UtcNow.ToString("o")+" "+message+Environment.NewLine,Encoding.UTF8);}
   static void Stage(string value){lock(Gate){DateTimeOffset started;if(DateTimeOffset.TryParse(State.StageStarted,out started))Log("Этап завершён: "+State.Stage+"; секунд: "+(int)(DateTimeOffset.UtcNow-started).TotalSeconds);State.Stage=value;State.StageEnded="";State.StageStarted=DateTime.UtcNow.ToString("o");State.Progress=null;State.ProgressValue="";State.LastOutputUtc="";State.LastProgressUtc="";State.LastMovementUtc=DateTime.UtcNow.ToString("o");State.ActivityMessage="";State.TransferText="";State.ForceCandidatePid=0;Log("Начат этап: "+value);Save();}}
   static int Report(){State.ReportRequested=true;State.ReportRequestedUtc54=DateTime.UtcNow.ToString("o");Save();Stage("WSUS · запрос отправки отчёта");int a=Run("UsoClient.exe","Report","report-uso",30000),b=Run("wuauclt.exe","/reportnow","report-wuauclt",30000);State.ReportRequestStatus="Запросы завершены: UsoClient="+a+", wuauclt="+b+". Это результат команд клиента; получение отчёта проверяется отдельно на сервере.";Log(State.ReportRequestStatus);Save();return a==0||b==0?0:1;}
+  static int ReportUpdateResult(bool useWsus,Func<RebootEvidence> probe=null,Func<int> request=null){
+   if(!useWsus||Cancelled())return 0;
+   if(!State.RebootRequired)State.RebootRequired=(probe??RebootEvidence.Collect)().Required==true;
+   if(!State.RebootRequired)return Cancelled()?0:(request??Report)();
+
+   State.ReportDeferredForReboot203=true;
+   State.ReportRequestStatus="Запрос контрольного отчёта WSUS отложен до перезагрузки и последующей проверки обновлений.";
+   Log(State.ReportRequestStatus);
+   Save();
+   return 0;
+  }
   static bool Cancelled()=>File.Exists(FilePath("cancel.flag"))||File.Exists(FilePath("stop-now.flag"));
   static string CurrentKind="";
   static ServiceRecovery47 serviceRecovery47;
@@ -122,7 +133,7 @@ namespace DomainConsole.Agent {
    dynamic result=SearchWithRetry(search);if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
    var details=new List<object>();int failures=0;int total=(int)result.Updates.Count;
    State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;Log("Поиск завершён. Применимых обновлений: "+total);Save();
-   if(Cancelled()){WriteJson(prefix+".updates.json",details);return 0;}if(scanOnly&&(!Job.AutoInstall54||total==0)){for(int n=0;n<total;n++){dynamic u=result.Updates.Item(n);details.Add(new{Title=(string)u.Title,Downloaded=(bool)u.IsDownloaded});}WriteJson(prefix+".updates.json",details);return useWsus?Report():0;}
+   if(Cancelled()){WriteJson(prefix+".updates.json",details);return 0;}if(scanOnly&&(!Job.AutoInstall54||total==0)){for(int n=0;n<total;n++){dynamic u=result.Updates.Item(n);details.Add(new{Title=(string)u.Title,Downloaded=(bool)u.IsDownloaded});}WriteJson(prefix+".updates.json",details);return ReportUpdateResult(useWsus);}
    for(int i=0;i<total;i++){
     if(Cancelled())break;State.UpdateIndex38=i+1;dynamic update=result.Updates.Item(i);string updateStarted54=DateTime.UtcNow.ToString("o");
     var observation=Stopwatch.StartNew();
@@ -190,7 +201,7 @@ namespace DomainConsole.Agent {
     State.UpdatesRemaining=total-State.InstalledCount38;WriteJson(prefix+".updates.json",details);Save();if(State.RebootRequired)break;
    }
    dynamic info=Com("Microsoft.Update.SystemInfo");State.RebootRequired=State.RebootRequired||(bool)info.RebootRequired;WriteJson(prefix+".updates.json",details);
-   if(Cancelled())return failures>0?1:0;int report=useWsus?Report():0;return failures>0?1:report;
+   int report=ReportUpdateResult(useWsus);return failures>0?1:report;
   }
   static string UpdateLogCode(string prefix){DateTimeOffset start;if(!DateTimeOffset.TryParse(State.Started,out start))start=DateTimeOffset.UtcNow.AddHours(-1);
    string folder=FilePath("").Replace("'","''"),log=FilePath(prefix+".WindowsUpdate.log").Replace("'","''"),quality=FilePath(prefix+".quality.log").Replace("'","''");

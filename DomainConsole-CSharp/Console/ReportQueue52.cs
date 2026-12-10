@@ -13,7 +13,8 @@ public partial class MainWindow {
  static string QueueHint52(ClientReportProbe p)=>"Очередь отчётности · "+(CompleteQueue52(p)?p.Queues.Sum(q=>(long)q.Files)+" файлов · "+p.Queues.Sum(q=>q.Bytes)+" байт":"Неизвестно: проверка неполная")+"\nПроверено: "+Display36.Date(p.CollectedUtc)+(p.QueueError.Length>0?"\n"+p.QueueError:"");
  void RememberQueue52(TargetRecord target,WsusReport report,ClientReportProbe probe){queueEvidence52[target.Host]=new(){Endpoint=Identity40.EndpointKey(target),Server=OverviewServer,ReportUtc=report.LastReportedUtc,Snapshot=probe};Store.Write("report-queue52.json",queueEvidence52);}
  QueueEvidence52? CurrentQueue52(ComputerRow row)=>queueEvidence52.TryGetValue(row.Host,out var q)&&q.Endpoint==Identity40.EndpointKey(ConnectionStore.Capture(row.Target))&&q.Server==OverviewServer?q:null;
- Criterion45 QueueCriterion52(ComputerRow row,Criterion45 criterion,WsusReport? report){
+ Criterion45 QueueCriterion52(ComputerRow row,Criterion45 criterion,WsusReport? report,bool afterReboot=false){
+  if(afterReboot)return criterion;
   var currentWait61=CurrentReportWait61(row.Host);
   var evidence=CurrentQueue52(row);var recovery=reportRecoveries.GetValueOrDefault(row.Host);if(recovery!=null&&(recovery.Server!=OverviewServer||!CurrentEndpoint(recovery.Target)||!CurrentIdentity(recovery.Target)))recovery=null;
   string expectedAfter=recovery!=null&&recovery.JobId.Length>0?History.FirstOrDefault(j=>j.Id==recovery.JobId)?.Targets.FirstOrDefault(t=>t.Host.Equals(row.Host,StringComparison.OrdinalIgnoreCase))?.State?.Started??recovery.CreatedUtc:evidence?.ReportUtc??"";

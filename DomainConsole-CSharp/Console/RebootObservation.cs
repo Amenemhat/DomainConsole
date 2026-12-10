@@ -13,9 +13,10 @@ public partial class MainWindow {
   if(state.Status is not ("AwaitingReboot" or "RebootScheduled" or "RebootObserved"))return;
   if(!DateTimeOffset.TryParse(snapshot.CollectedUtc,out var collected)||!DateTimeOffset.TryParse(state.Ended,out var ended)||collected<ended)return;
   bool returned=DateTimeOffset.TryParse(snapshot.BootUtc,out var boot)&&boot>ended;
-  if(!returned&&snapshot.Required!=false)return;
+  if(!returned&&(snapshot.Required!=false||RequiresPostInstallBoot203(state)))return;
   // New positive flags are a fresh requirement and must not be cleared by observing a boot alone.
   if(snapshot.Required==true)return;
+  if(state.ReportRequested&&state.ManagedSource54!=false)state.ReportDeferredForReboot203=true;
   state.Status=returned?(snapshot.Required==false?"VerifiedAfterReboot":"RebootObserved"):"Completed";
   state.RebootRequired=false;state.Updated=snapshot.CollectedUtc;state.RebootEvidence=new(){Required=snapshot.Required,CollectedUtc=snapshot.CollectedUtc,Sources=snapshot.Sources,PendingFileOperations=snapshot.PendingFileOperations,ProbeVersion=snapshot.ProbeVersion,Error=snapshot.Error};
  }
