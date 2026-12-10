@@ -16,8 +16,8 @@ public static class Criteria45 {
   return report.FailedUpdates.All(f=>Guid.TryParse(f.Id,out _)&&f.Revision>0&&state.InstalledUpdates45.Any(i=>i.Id.Equals(f.Id,StringComparison.OrdinalIgnoreCase)&&i.Revision==f.Revision&&Newer(i.At,report.LastReportedUtc)));
  }
  public static bool ReportAfterReboot(RemoteState? state,RebootView40 reboot)=>state is {ManagedSource54:not false}&&
-  (state.ReportDeferredForReboot203||state.ReportRequested||state.InstalledCount38>0)&&
-  (reboot.Required==true||reboot.Required==null&&(state.RebootRequired||state.Status is "AwaitingReboot" or "RebootScheduled"));
+  (state.ReportDeferredForReboot203||state.RebootRequired||state.RebootEvidence?.Required==true||
+   state.Status is "AwaitingReboot" or "RebootScheduled")&&reboot.Required!=false;
  public static List<Criterion45> Build(ClientAssessment41 status,WsusReport? r,RebootView40 reboot,RemoteState? state,bool active,string scan,int? remaining,bool saved,string error,string boot){
   bool ready=status.Kind=="Success";bool observed=status.Kind=="WsusHealthy";string install=state?.Results.Where(x=>(x.Kind=="Updates"||x.Kind=="UpdateScan"&&state.InstalledCount38>0)&&x.ExitCode==0).OrderByDescending(x=>x.Ended).FirstOrDefault()?.Ended??"";
   bool afterInstall=state?.InstalledCount38>0&&r!=null&&Newer(install,r.LastReportedUtc),installed=install.Length>0&&state?.InstalledCount38>0;
@@ -37,7 +37,10 @@ public static class Criteria45 {
   if(reportFailure)rt="Ошибок: "+r!.FailedCount+" · "+rt;
   string reportTone=r?.FailedCount>0&&!resolved&&!afterInstall||(r?.LastSyncResult is "Failed" or "FailedWithErrors")&&!afterInstall?"Error":r==null||afterInstall||beforeBoot45||r.LastSyncResult!="Succeeded"||error.Length>0||saved&&!ready?"Warning":ready?"Success":ReportPresentation35.Tone(r.LastReportedUtc,DateTimeOffset.UtcNow,ReportPresentation35.FreshHours);
   if(pendingReport54){rt="Предыдущий снимок · ожидается обновление";reportTone="Info";}
-  if(!active&&ReportAfterReboot(state,reboot)){rt="Контрольный отчёт после перезагрузки";reportTone="Info";}
+  if(!active&&ReportAfterReboot(state,reboot)){
+   if(reportTone=="Error")rt+=" · контрольный отчёт после перезагрузки";
+   else {rt="Контрольный отчёт после перезагрузки";reportTone="Info";}
+  }
   var reports=new List<Check45>{new(r==null?"Клиент на сервере не подтверждён":"Запись клиента на выбранном сервере найдена",r==null?"Warning":"Success",r==null?"Warning":"Success"),new(error.Length>0?"Чтение сервера не удалось · сохранены прежние данные":saved?"Сохранённый снимок сервера":"Данные сервера прочитаны",error.Length>0?"Warning":saved&&!ready&&!observed?"Info":"Success",error.Length>0?"Warning":saved&&!ready&&!observed?"Info":"Success")};
   if(beforeBoot45)reports.Add(observed?new("Отчёт получен до последней загрузки","Info","Info"):new("Отчёт получен до последней загрузки · нужен новый отчёт","Warning","Warning"));
   if(r!=null){reports.Add(new("Отчёт: "+Display36.Date(r.LastReportedUtc)+(afterInstall?" · предшествует установке":""),afterInstall?"Warning":ready?"Success":ReportPresentation35.Tone(r.LastReportedUtc,DateTimeOffset.UtcNow,ReportPresentation35.FreshHours),afterInstall?"Warning":"Info"));reports.Add(new("Последнее соединение с WSUS: "+Display36.Date(r.LastSyncUtc)+" · "+WsusReport.SyncLabel(r.LastSyncResult),r.LastSyncResult=="Succeeded"?"Success":"Warning",r.LastSyncResult=="Succeeded"?"Success":"Warning"));}

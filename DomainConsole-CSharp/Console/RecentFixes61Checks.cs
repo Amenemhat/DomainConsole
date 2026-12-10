@@ -77,10 +77,16 @@ public partial class MainWindow {
    var work=WorkState60(row,true);
    if(work is not {Reboot:true,Busy:false}||maintenancePlans[host].BootUtc!=bootBefore)
     throw new Exception("The reboot stage lost its visual priority or boot baseline");
-   var overview=Criteria45.Build(new("Reboot","",""),report,new(true,true,ended,new[]{"WUA"},""),
-    state,false,"",1,false,"",bootBefore);
-   if(overview[1].Tone!="Info"||!overview[1].Text.Contains("после перезагрузки"))
+   Criterion45 ReportCriterion()=>Criteria45.Build(new("Reboot","",""),report,new(true,true,ended,new[]{"WUA"},""),
+    state,false,"",1,false,"",bootBefore)[1];
+   var overview=ReportCriterion();
+   if(overview.Tone!="Info"||!overview.Text.Contains("после перезагрузки"))
     throw new Exception("Report criterion does not explain the deferral");
+   report.FailedCount=1;
+   var failedReport=ReportCriterion();
+   if(failedReport.Tone!="Error"||!failedReport.Text.Contains("после перезагрузки"))
+    throw new Exception("Deferred reporting hid a confirmed WSUS error");
+   report.FailedCount=0;
    ReconcileRebootState(state,new(){BootUtc=bootBefore,Required=false,CollectedUtc=now.ToString("o")});
    if(state.Status!="AwaitingReboot")throw new Exception("Same-boot flags completed an installation that required a reboot");
    ObserveRebootCheckpoint51(host,new(){BootUtc=now.AddMinutes(-15).ToString("o"),Required=false,CollectedUtc=now.ToString("o")});
