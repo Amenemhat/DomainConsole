@@ -182,13 +182,15 @@ public partial class MainWindow {
    await ConfirmRegistrationFromReport157(rows[1].Host,rows[1].Host,late,CancellationToken.None,Server);
    if(reads.Count!=1||IdentityConflict58(rows[1].Host)||attempts[1].Phase!="Подтверждено")
     throw new Exception("A fresh WSUS report did not clear a late registration without rereading completed registrations");
-   var recovery=new IdentityRepairAttempt58{JobId=failed.Id,DeadlineUtc=now.AddMinutes(-11).ToString("o")};
+   var recovery=new IdentityRepairAttempt58{JobId=failed.Id,DeadlineUtc=now.AddMinutes(-1).ToString("o")};
    var reset=failed.Targets[0];
    reset.State.Error="После сброса ID управляемый поиск не завершён: 0x80240439";
    if(!RegistrationNeedsSearch157(recovery,reset,now))throw new Exception("Post-reset search failure lost its recovery window");
    reset.Status="Running";
    if(RegistrationNeedsSearch157(recovery,reset,now))throw new Exception("Recovery allowed parallel WUA searches");
-   reset.Status="Failed";recovery.ReportSearchJobId157="issued";
+   reset.Status="Failed";recovery.DeadlineUtc=now.AddMinutes(-11).ToString("o");
+   if(RegistrationNeedsSearch157(recovery,reset,now))throw new Exception("Recovery resumed after its observation window expired");
+   recovery.DeadlineUtc=now.AddMinutes(-1).ToString("o");recovery.ReportSearchJobId157="issued";
    if(RegistrationNeedsSearch157(recovery,reset,now))throw new Exception("Recovery resubmitted an issued search");
    var search=BuildRegistrationSearch157(readings[0],20,true);
    if(search.AutoInstall54||search.AutoReboot||search.UpdateSource54!="WSUS"||search.Steps.Single().Kind!="UpdateScan"||
