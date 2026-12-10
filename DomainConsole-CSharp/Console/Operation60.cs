@@ -2,7 +2,7 @@ using System.Windows;
 using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
- sealed record Work60(string Text,bool Busy,int? Percent=null,bool Interrupted=false,bool Fast=false);
+ sealed record Work60(string Text,bool Busy,int? Percent=null,bool Interrupted=false,bool Fast=false,bool Reboot=false);
  static bool TransferStage(RemoteState? state)=>state!=null&&(state.Stage.StartsWith("Установка",StringComparison.OrdinalIgnoreCase)||state.Stage.StartsWith("Скачивание",StringComparison.OrdinalIgnoreCase)||state.Stage.StartsWith("Скачивает",StringComparison.OrdinalIgnoreCase));
  static bool TransferObservedAtLoss(ClientConnectionState link,RemoteState? stage,string received){
   if(string.IsNullOrWhiteSpace(stage?.Stage))return false;
@@ -57,13 +57,14 @@ public partial class MainWindow {
    return new(stage+(DateTimeOffset.TryParse(since,out var at)?" · "+Age(now-at):""),true,StatusReceiptFresh(live.Target)?state?.Progress:null,Fast:row.Target.Status=="Running"&&StatusReceiptFresh(live.Target)&&TransferStage(state));
   }
   if(!wsus)return null;
+  maintenancePlans.TryGetValue(selected.Host,out var plan);
+  if(plan is {Done:false,Phase:"Ожидается перезагрузка"})return new("Требуется перезагрузка",false,Reboot:true);
   if(CurrentReportWait61(selected.Host) is { } wait){
    if(ReportWaitExpired61(wait))return new("Свежий отчёт WSUS не получен за 10 минут",false);
    if(TransportBudget41.Paused)return new("Ожидание отчёта WSUS · опрос приостановлен",false);
    int sec=Math.Max(0,(int)Math.Ceiling((wait.Until-now).TotalSeconds));
    return new((reportReading.ContainsKey(selected.Host)?"Получаем отчёт WSUS":"Ожидаем новый отчёт WSUS")+" · до срока ожидания "+sec/60+" мин "+sec%60+" с",true);
   }
-  maintenancePlans.TryGetValue(selected.Host,out var plan);
   if(plan!=null&&!plan.Done){
    if(PostBootReadinessDeadline(plan) is { } deadline&&!TransportBudget41.Paused){
     if(deadline<=now)return new("Контрольный поиск после перезагрузки · ожидает запуска",false);
@@ -73,7 +74,7 @@ public partial class MainWindow {
     return new("Обслуживание · "+plan.Phase+" · "+cause+" · до тайм-аута "+minutes+" мин",!LostObservation51(selected.Host));
    }
 
-   bool waiting=plan.Phase=="Ожидается перезагрузка"||plan.Phase=="Требуется действие";
+   bool waiting=plan.Phase=="Требуется действие";
    return new(TransportBudget41.Paused?"Наблюдение за обслуживанием приостановлено":waiting?plan.Phase:"Обслуживание · "+plan.Phase, !waiting&&!TransportBudget41.Paused&&!LostObservation51(selected.Host));
   }
   return null;
@@ -84,7 +85,12 @@ public partial class MainWindow {
   if(work!=null){
    var row=ExecutionRow(selected,true);bool error=row.Target.Status is "Failed" or "CompletedWithErrors" or "InterventionRequired";
    if(error){OperationDetail38.Text=work.Text;OperationDetail38.Visibility=Visibility.Visible;}
-   else {CurrentStage.Text=work.Text;CurrentStage.Foreground=Theme.Tone(work.Busy?"Info":"Warning");OperationGlyph38.Kind=work.Busy?StatusGlyph.ForOperation50(work.Text):"Warning";OperationGlyph38.Tint=CurrentStage.Foreground;}
+   else {
+    CurrentStage.Text=work.Text;
+    CurrentStage.Foreground=Theme.Tone(work.Reboot?"Reboot":work.Busy?"Info":"Warning");
+    OperationGlyph38.Kind=work.Reboot?"Reboot":work.Busy?StatusGlyph.ForOperation50(work.Text):"Warning";
+    OperationGlyph38.Tint=CurrentStage.Foreground;
+   }
    CurrentProgress.Visibility=work.Busy?Visibility.Visible:Visibility.Collapsed;CurrentProgress.IsIndeterminate=false;CurrentProgress.Value=work.Percent??0;CurrentProgressMotion.Visibility=work.Busy&&!work.Interrupted&&!LostObservation51(selected.Host)?Visibility.Visible:Visibility.Collapsed;CurrentProgressMotion.Tag=work.Fast?"fast":"slow";CurrentProgress.ToolTip="Процесс операции; ожидание результата не является процентом установки";
   }
   var command=WorkState60(selected,false);

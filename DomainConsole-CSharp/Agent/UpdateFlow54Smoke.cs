@@ -31,6 +31,18 @@ namespace DomainConsole.Agent {
     try{Updates("flow54-blocked",true);}catch(InvalidOperationException){denied=true;}
     if(!denied)throw new Exception("Internet policy restriction bypassed");
     fixturePolicy54=()=>Tuple.Create("",0,0);
+    foreach(string scenario in new[]{"install","registry","no reboot","Internet"}){
+     State=new RemoteState{RebootRequired=scenario=="install"};
+     int probes=0,requests=0;
+     int code=ReportUpdateResult(scenario!="Internet",
+      ()=>{probes++;return new RebootEvidence{Required=scenario=="registry"};},
+      ()=>{requests++;return 7;});
+     bool deferred=scenario=="install"||scenario=="registry";
+     if(State.ReportDeferredForReboot203!=deferred||State.RebootRequired!=deferred||
+        probes!=(scenario is "registry" or "no reboot"?1:0)||requests!=(scenario=="no reboot"?1:0)||
+        code!=(scenario=="no reboot"?7:0))
+      throw new Exception("WSUS report request did not respect the reboot boundary: "+scenario);
+    }
     foreach(string mode in new[]{"scan","install","partial","reboot","empty","cached"}){
      var session=new Session54Fixture{FailFirst=mode=="partial",Reboot=mode=="reboot"};
      var updates=new Collection54Fixture();if(mode!="empty")foreach(string name in new[]{"A","B"})updates.Items.Add(new Update54Fixture{Title="KB "+name,IsDownloaded=mode=="cached",Identity=new Identity54Fixture{UpdateID=Guid.NewGuid().ToString()}});

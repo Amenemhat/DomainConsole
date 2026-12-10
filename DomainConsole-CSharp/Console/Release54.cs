@@ -54,10 +54,21 @@ public partial class MainWindow {
   }
   return result;
  }
+ static bool UpdateRebootPending203(RemoteState? state)=>state!=null&&
+  (state.RebootRequired||state.RebootEvidence?.Required==true||state.Status is "AwaitingReboot" or "RebootScheduled");
+ static bool ReportDeferredForReboot203(RemoteState? state)=>state!=null&&
+  (state.ReportDeferredForReboot203||UpdateRebootPending203(state)||state.Status is "VerifiedAfterReboot" or "RebootObserved");
+ static bool RequiresPostInstallBoot203(RemoteState? state)=>state is {InstalledCount38:>0,ManagedSource54:not false}&&
+  (state.ReportDeferredForReboot203||state.ReportRequested&&UpdateRebootPending203(state));
+ bool RemoveDeferredReportWait203(string host,ReportWait30 wait)=>
+  !wait.Stopped&&ReportDeferredForReboot203(ReportWaitTarget54(host,wait)?.State)&&reportWaiting.Remove(host);
+
  void ExpireReportWaits61(){
   bool changed=false;
-  foreach(var pair in reportWaiting){
-   var wait=pair.Value;if(wait.Stopped||wait.TimeoutRecorded61||!ReportWaitExpired61(wait))continue;
+  foreach(var pair in reportWaiting.ToArray()){
+   var wait=pair.Value;
+   if(RemoveDeferredReportWait203(pair.Key,wait)){changed=true;continue;}
+   if(wait.Stopped||wait.TimeoutRecorded61||!ReportWaitExpired61(wait))continue;
    wait.TimeoutRecorded61=true;changed=true;
    Event31(pair.Key,"report-delay54",wait.Id,"Отчёт WSUS задерживается","Warning","Свежий отчёт WSUS не получен за 10 минут. Последний отчёт клиента: "+ReportPresentation35.Date(reportCache.GetValueOrDefault(pair.Key)?.Report.LastReportedUtc??"")+". Результат клиентской операции сохранён. Сервер: "+wait.Server54,scope:wait.Id);
   }
@@ -67,7 +78,7 @@ public partial class MainWindow {
  ReportWait30? CurrentReportWait61(string host){
   if(!reportWaiting.TryGetValue(host,out var wait)||wait.Stopped||(wait.Server54.Length>0&&!wait.Server54.Equals(OverviewServer,StringComparison.OrdinalIgnoreCase)))return null;
   var target=ReportWaitTarget54(host,wait);
-  return target!=null&&(!CurrentIdentity(target)||!CurrentEndpoint(target))?null:wait;
+  return target!=null&&(ReportDeferredForReboot203(target.State)||!CurrentIdentity(target)||!CurrentEndpoint(target))?null:wait;
  }
  bool CanStopReportWait(string host)=>CurrentReportWait61(host) is { } wait&&!ReportWaitExpired61(wait);
  static bool ReportWaitExpired61(ReportWait30 wait)=>wait.Delayed54||DateTimeOffset.UtcNow>=wait.Until;
@@ -82,7 +93,8 @@ public partial class MainWindow {
  }
  bool ReconcileSavedReportWaits54(){
   bool changed=false;
-  foreach(var host in reportWaiting.Keys.ToArray())changed|=ConfirmCachedReport54(host);
+  foreach(var pair in reportWaiting.ToArray())
+   changed|=RemoveDeferredReportWait203(pair.Key,pair.Value)||ConfirmCachedReport54(pair.Key);
   if(changed)Store.Write("report-waits.json",reportWaiting);
   return changed;
  }
@@ -95,7 +107,7 @@ public partial class MainWindow {
   if(!reportWaiting.TryGetValue(host,out var pending)||pending.Stopped||
      (pending.Server54.Length>0&&!pending.Server54.Equals(server,StringComparison.OrdinalIgnoreCase)))return false;
   var target=ReportWaitTarget54(host,pending);
-  if(target!=null&&(!CurrentIdentity(target)||!CurrentEndpoint(target)))return false;
+  if(target!=null&&(ReportDeferredForReboot203(target.State)||!CurrentIdentity(target)||!CurrentEndpoint(target)))return false;
   var requested=pending.Requested54==default?pending.Until.AddMinutes(-15):pending.Requested54;
   if(incoming<requested&&!ConfirmsEmptySearch54(target?.State,report,incoming))return false;
   if(observed>=pending.Until)

@@ -48,8 +48,75 @@ public partial class MainWindow {
    Store.Write("report-waits.json",reportWaiting);
   }
  }
+ void VerifyReportAfterReboot203(){
+  const string host="reboot-report.fixture.invalid";
+  var now=DateTimeOffset.UtcNow;
+  string ended=now.AddMinutes(-11).ToString("o");
+  var state=new RemoteState{SchemaVersion=28,ManagedSource54=true,ReportRequested=true,Ended=ended,
+   Status="AwaitingReboot",RebootRequired=true,InstalledCount38=1};
+  var target=new TargetRecord{Host=host,Status=state.Status,State=state};
+  var install=new RemoteJob{OutputChannel="WSUS",Targets=new(){target},Steps=new(){new(){Kind="Updates"}}};
+  var row=new ComputerRow(target,install.Id);
+  History.Insert(0,install);
+  try{
+   reportWaiting[host]=NewReportWait54(install.Id,ended,OverviewServer);
+   if(ShouldWaitReport(state,install)||CurrentReportWait61(host)!=null||CanTriggerReportRecovery(install,host))
+    throw new Exception("Pre-reboot request retained a report wait or triggered automatic recovery");
+   var report=new WsusReport{LastReportedUtc=now.ToString("o")};
+   if(CompleteReportWait54(host,report,OverviewServer,now,now))
+    throw new Exception("A report before reboot confirmed the installation");
+   ExpireReportWaits61();
+   if(reportWaiting.ContainsKey(host))throw new Exception("Pre-reboot wait was not retired on an ordinary tick");
+   reportWaiting[host]=NewReportWait54(install.Id,ended,OverviewServer);
+   if(!ReconcileSavedReportWaits54()||reportWaiting.ContainsKey(host))
+    throw new Exception("Restored pre-reboot wait survived startup reconciliation");
+
+   maintenancePlans[host]=new(){Host=host,JobId=install.Id};
+   var bootBefore=now.AddHours(-2).ToString("o");
+   ReconcilePlan44(host,install.Id,new(){State=state,BootUtc=bootBefore});
+   var work=WorkState60(row,true);
+   if(work is not {Reboot:true,Busy:false}||maintenancePlans[host].BootUtc!=bootBefore)
+    throw new Exception("The reboot stage lost its visual priority or boot baseline");
+   Criterion45 ReportCriterion()=>Criteria45.Build(new("Reboot","",""),report,new(true,true,ended,new[]{"WUA"},""),
+    state,false,"",1,false,"",bootBefore)[1];
+   var overview=ReportCriterion();
+   if(overview.Tone!="Info"||!overview.Text.Contains("после перезагрузки"))
+    throw new Exception("Report criterion does not explain the deferral");
+   report.FailedCount=1;
+   var failedReport=ReportCriterion();
+   if(failedReport.Tone!="Error"||!failedReport.Text.Contains("после перезагрузки"))
+    throw new Exception("Deferred reporting hid a confirmed WSUS error");
+   report.FailedCount=0;
+   ReconcileRebootState(state,new(){BootUtc=bootBefore,Required=false,CollectedUtc=now.ToString("o")});
+   if(state.Status!="AwaitingReboot")throw new Exception("Same-boot flags completed an installation that required a reboot");
+   ObserveRebootCheckpoint51(host,new(){BootUtc=now.AddMinutes(-15).ToString("o"),Required=false,CollectedUtc=now.ToString("o")});
+   if(maintenancePlans[host].Phase!="Ожидается перезагрузка")
+    throw new Exception("A boot before installation was accepted as the post-install restart");
+   var afterBoot=new RebootSnapshot{BootUtc=now.AddMinutes(-2).ToString("o"),Required=false,CollectedUtc=now.ToString("o")};
+   ReconcileRebootState(state,afterBoot);
+   ObserveRebootCheckpoint51(host,afterBoot);
+   if(maintenancePlans[host].Phase!=PostBootReadinessPhase||!maintenancePlans[host].SearchAfterBoot49)
+    throw new Exception("The confirmed restart did not reach the post-boot readiness checkpoint");
+   if(state.Status!="VerifiedAfterReboot"||ShouldWaitReport(state,install))
+    throw new Exception("Old installation report reopened when a new boot was verified");
+
+   var scan=new RemoteJob{OutputChannel="WSUS",Steps=new(){new(){Kind="UpdateScan"}}};
+   var scanState=new RemoteState{SchemaVersion=28,ManagedSource54=true,ReportRequested=true,Status="Completed"};
+   var scanTarget=new TargetRecord{Host=host,Status=scanState.Status,State=scanState};
+   scan.Targets.Add(scanTarget);
+   History.Insert(0,scan);
+   try{
+    if(!ShouldWaitReport(scanState,scan)||RegisterReportWait54(host,scan.Id,now.ToString("o"))||
+       CurrentReportWait61(host)?.Id!=scan.Id||!CompleteReportWait54(host,report,OverviewServer,now,now))
+     throw new Exception("The post-boot control search lost its own report wait");
+   }finally{History.Remove(scan);}
+  }finally{
+   History.Remove(install);reportWaiting.Remove(host);maintenancePlans.Remove(host);SaveMaintenance();
+   Store.Write("report-waits.json",reportWaiting);
+  }
+ }
  void VerifyRecentFixes61(){
-  VerifyReportWaitReceipt170();
+  VerifyReportWaitReceipt170();VerifyReportAfterReboot203();
   var branchRow61=new ComputerRow(new(){Host="branch61.invalid"});var branch61=new OuBranchState("fixture","fixture",new(){branchRow61});int branchChanges61=0;branch61.PropertyChanged+=(s,e)=>branchChanges61++;
   branch61.Refresh(new());branch61.Refresh(new());if(branchChanges61!=0)throw new Exception("Unchanged branch broadcasts repaint notifications");
   branchRow61.Selected=true;branch61.Refresh(new(){branchRow61.Host});if(branch61.Selected!=true||!branch61.Busy||branchChanges61==0)throw new Exception("Branch selection/activity change not announced");

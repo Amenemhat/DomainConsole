@@ -98,7 +98,7 @@ public partial class MainWindow {
    var report=JsonSerializer.Deserialize<WsusReport>(raw,Store.Options)??throw new InvalidOperationException("Сервер вернул пустой отчёт");
    var previous=reportCache.TryGetValue(row.Host,out var cached)&&CacheMatches(cached)&&cached.Found?cached.Report.LastReportedUtc:"";
    var context=ExecutionRow(row,true).Target.State;
-   var started=reportWaiting.TryGetValue(row.Host,out var pending)?ReportWaitTarget54(row.Host,pending)?.State?.Started??"":context?.Started??"";
+   var started=CurrentReportWait61(row.Host) is {} pending?ReportWaitTarget54(row.Host,pending)?.State?.Started??"":context?.Started??"";
    if(context?.SchemaVersion>=28&&!context.UpdateOperationStarted&&!context.ReportRequested)started="";
    overviewErrors.Remove(row.Host);
    SaveReportCache(row.Host,report,settings.Host+":"+settings.Port,started,false);
