@@ -179,9 +179,21 @@ public partial class MainWindow {
    if(IdentityConflict58(rows[0].Host)||IdentityConflict58(rows[2].Host)||attempts[2].StartedUtc!=ago)
     throw new Exception("Late registration warnings survived or changed the legacy evidence boundary");
    stillOld=false;reads.Clear();
-   await RunIdentitySurvey(rows[1],false,readClient:Client,readServer:Server,verifyRegistration:true);
+   await ConfirmRegistrationFromReport157(rows[1].Host,rows[1].Host,late,CancellationToken.None,Server);
    if(reads.Count!=1||IdentityConflict58(rows[1].Host)||attempts[1].Phase!="Подтверждено")
-    throw new Exception("Explicit verification did not clear a late report without rereading completed registrations");
+    throw new Exception("A fresh WSUS report did not clear a late registration without rereading completed registrations");
+   var recovery=new IdentityRepairAttempt58{JobId=failed.Id,DeadlineUtc=now.AddMinutes(-11).ToString("o")};
+   var reset=failed.Targets[0];
+   reset.State.Error="После сброса ID управляемый поиск не завершён: 0x80240439";
+   if(!RegistrationNeedsSearch157(recovery,reset,now))throw new Exception("Post-reset search failure lost its recovery window");
+   reset.Status="Running";
+   if(RegistrationNeedsSearch157(recovery,reset,now))throw new Exception("Recovery allowed parallel WUA searches");
+   reset.Status="Failed";recovery.ReportSearchJobId157="issued";
+   if(RegistrationNeedsSearch157(recovery,reset,now))throw new Exception("Recovery resubmitted an issued search");
+   var search=BuildRegistrationSearch157(readings[0],20,true);
+   if(search.AutoInstall54||search.AutoReboot||search.UpdateSource54!="WSUS"||search.Steps.Single().Kind!="UpdateScan"||
+      search.ExpectedRegistrationId157!=Guid.Parse(readings[0].SusClientId))
+    throw new Exception("Registration recovery did not bind the scan-only job to the new ID");
    var old=new WsusServerRecord58{Id=shared,Name=rows[0].Host,Summary=new(){LastReportedUtc=early}};
    serverSnapshot58=new(){Server=OverviewServer+"|http",Records=new(){old,new(){Id=readings[0].SusClientId,Name=rows[0].Host,Summary=new(){LastReportedUtc=late}}}};
    if(DuplicateRecords58(rows[0].Host))throw new Exception("A historical WSUS row kept the warning after exact verification");

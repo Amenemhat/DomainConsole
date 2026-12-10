@@ -12,44 +12,62 @@ public sealed class IdentityServerReply58 {
 }
 public partial class MainWindow {
  readonly HashSet<string> identityChecks58=new(StringComparer.OrdinalIgnoreCase);
- bool readingManualRepairs;
- async Task ObserveManualRepairs58(){
-  if(readingManualRepairs||closing||App.RecoveryPending57)return;
-  readingManualRepairs=true;
-  using var manual=PollingControl43.Manual56("identity");
+ bool observingIdentityRepairs157;
+ async Task ObserveIdentityRepairs157(){
+  if(observingIdentityRepairs157||closing||App.RecoveryPending57)return;
+  observingIdentityRepairs157=true;
   try{
    while(!closing&&!App.RecoveryPending57){
-    var checkedSources=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
     var now=DateTimeOffset.UtcNow;
-    var pending=identityRepairs58.Values.Where(a=>a.Manual&&a.JobId.Length>0&&a.Phase!="Подтверждено"&&DateTimeOffset.TryParse(a.DeadlineUtc,out var limit)&&limit>now&&!RecordIdentityReadinessFailure(a)).ToList();
+    var pending=identityRepairs58.Values.Where(a=>IdentityObservationOpen157(a,now)&&!RecordIdentityReadinessFailure(a)).ToList();
     if(pending.Count==0)break;
+    var checkedSources=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
     foreach(var attempt in pending){
      if(closing||App.RecoveryPending57)break;
+     if(!attempt.Manual&&TransportBudget41.Paused)continue;
+     using var manual=attempt.Manual?PollingControl43.Manual56("identity"):null;
      var submitted=IdentityRepairTarget(attempt);
-     if(submitted?.Status is "Queued" or "Sending")continue;
-     if(surveyRun!=null||identityChecks58.Contains(attempt.Host)||DateTimeOffset.TryParse(attempt.LastClientReadUtc,out var previous)&&DateTimeOffset.UtcNow-previous<TimeSpan.FromMinutes(1))continue;
+     if(submitted?.Status is "Queued" or "Sending"||surveyRun!=null||identityChecks58.Contains(attempt.Host))continue;
      var row=Computers.FirstOrDefault(r=>r.Host.Equals(attempt.Host,StringComparison.OrdinalIgnoreCase));
      if(row==null||row.Target.AdDisabled||!ConnectionStore.CanConnect(row.Target))continue;
+     if(DateTimeOffset.TryParse(attempt.LastClientReadUtc,out var previous)&&now-previous<TimeSpan.FromMinutes(1))continue;
      var target=ConnectionStore.Capture(row.Target);
-     attempt.LastClientReadUtc=DateTimeOffset.UtcNow.ToString("o");Store.Write("identity-repairs58.json",identityRepairs58);
+     attempt.LastClientReadUtc=DateTimeOffset.UtcNow.ToString("o");
+     Store.Write("identity-repairs58.json",identityRepairs58);
+     bool Current()=>!closing&&!App.RecoveryPending57&&identityRepairs58.Values.Contains(attempt)&&
+      CurrentEndpoint(target)&&CurrentIdentity(target)&&!row.Target.AdDisabled;
      try{
-      // This is observation of a manually accepted job, including when background polling is paused.
-      if(submitted is {Status:"Submitted" or "SubmissionUnknown" or "Running"}&&CurrentEndpoint(submitted)&&CurrentIdentity(submitted))
-       await Poll(new ComputerRow(submitted,attempt.JobId),afterLink:true);
-      if(closing||!CurrentEndpoint(target)||!CurrentIdentity(target)||RecordIdentityReadinessFailure(attempt))continue;
-      var observed=await remote.ReadIdentity(target,CancellationToken.None);
-      await ResolveIdentitySource(observed,ReadWsus(),checkedSources,CancellationToken.None);
-      if(closing||!CurrentEndpoint(target)||!CurrentIdentity(target))continue;
+      var search=IdentityRepairTarget(attempt,attempt.ReportSearchJobId157);
+      if(search is {Status:"Queued",State:null}&&Current()){
+       await RestoreRegistrationSearchQueue157(attempt,search);
+       continue;
+      }
+      if(search?.Status=="Sending")continue;
+      var active=search??submitted;
+      if(active is {Status:"Submitted" or "SubmissionUnknown" or "Running"}&&CurrentEndpoint(active)&&CurrentIdentity(active))
+       await Poll(new ComputerRow(active,search==null?attempt.JobId:attempt.ReportSearchJobId157));
+      if(!Current()||RecordIdentityReadinessFailure(attempt))continue;
+      // Waiting for the existing executor is cheaper than probing the client during its search.
+      if(active!=null&&ActiveTarget(active))continue;
+      if(search!=null)ObserveRegistrationSearchResult157(attempt,search);
+      var observed=await remote.ReadIdentity(target,PollingControl43.Token);
+      await ResolveIdentitySource(observed,ReadWsus(),checkedSources,PollingControl43.Token);
+      if(!Current())continue;
       ObserveIdentity58(row.Host,observed,false);
-      await VerifyIdentityRegistration58(row.Host);
-     }catch(Exception ex){if(!closing)Event31(row.Host,"identity-registration-read58",attempt.JobId,"Проверка регистрации ожидает связи","Warning",ConnectionBrief31(ex.Message),scope:attempt.JobId);}
+      await VerifyIdentityRegistration58(row.Host,requested:search!=null);
+      if(Current()&&CanStartRegistrationSearch157(attempt,submitted,observed,DateTimeOffset.UtcNow))
+       await StartRegistrationSearch157(attempt,row,target,observed);
+     }catch(OperationCanceledException) when(PollingControl43.BackgroundPaused56||PollingControl43.Cancelled){}
+     catch(Exception ex){if(!closing)Event31(row.Host,"identity-registration-read58",attempt.JobId,"Проверка регистрации ожидает связи","Warning",ConnectionBrief31(ex.Message),scope:attempt.JobId);}
      refreshSurvey?.Invoke();
     }
     await Task.Delay(TimeSpan.FromSeconds(30));
    }
-  }finally{readingManualRepairs=false;if(!closing){ExpireIdentityRepairs58();refreshSurvey?.Invoke();}}
+  }finally{observingIdentityRepairs157=false;if(!closing){ExpireIdentityRepairs58();refreshSurvey?.Invoke();}}
  }
- TargetRecord? IdentityRepairTarget(IdentityRepairAttempt58 attempt)=>History.FirstOrDefault(j=>j.Id==attempt.JobId)?.Targets.FirstOrDefault(t=>t.Host.Equals(attempt.Host,StringComparison.OrdinalIgnoreCase));
+ TargetRecord? IdentityRepairTarget(IdentityRepairAttempt58 attempt)=>IdentityRepairTarget(attempt,attempt.JobId);
+ TargetRecord? IdentityRepairTarget(IdentityRepairAttempt58 attempt,string jobId)=>jobId.Length==0?null:
+  History.FirstOrDefault(j=>j.Id==jobId)?.Targets.FirstOrDefault(t=>t.Host.Equals(attempt.Host,StringComparison.OrdinalIgnoreCase));
  bool RecordIdentityReadinessFailure(IdentityRepairAttempt58 attempt){
   if(attempt.NewId.Length>0)return false;
   if(attempt.Phase.StartsWith("Перерегистрация не начата",StringComparison.Ordinal))return true;
@@ -65,6 +83,20 @@ public partial class MainWindow {
   bool changed=false;var now=DateTimeOffset.UtcNow;
   foreach(var attempt in identityRepairs58.Values.Where(a=>a.JobId.Length>0&&a.Phase!="Подтверждено")){
    if(RecordIdentityReadinessFailure(attempt))continue;
+   if(attempt.ReportSearchJobId157.Length>0){
+    if(IdentityObservationOpen157(attempt,now)||attempt.ReportSearchStopped157||
+       attempt.Phase.StartsWith("Контрольный поиск завершён без запроса",StringComparison.Ordinal)||
+       attempt.Phase.StartsWith("Контрольный поиск остановлен",StringComparison.Ordinal))continue;
+    var search=IdentityRepairTarget(attempt,attempt.ReportSearchJobId157);
+    string phase=search==null||ActiveTarget(search)?
+     "Истёк срок наблюдения за контрольным поиском · новый ID сохранён":
+     "Свежий отчёт WSUS пока не подтверждён · новый ID сохранён";
+    if(attempt.Phase!=phase){
+     attempt.Phase=phase;attempt.At=now.ToString("o");changed=true;
+     Event31(attempt.Host,"identity-delay58",attempt.ReportSearchJobId157,"Проверка перерегистрации WSUS","Warning",phase,scope:attempt.JobId);
+    }
+    continue;
+   }
    var target=IdentityRepairTarget(attempt);
    if(target?.Status=="Queued")continue;
    if(attempt.StartedUtc.Length==0&&DateTimeOffset.TryParse(attempt.At,out _)){attempt.StartedUtc=attempt.At;changed=true;}
@@ -136,25 +168,31 @@ public partial class MainWindow {
    ExpireIdentityRepairs58();var now=DateTimeOffset.UtcNow;
    var attempts=identityRepairs58.Values.Where(a=>a.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&
     a.Phase!="Подтверждено"&&MatchesRepairScope58(a,current)&&Guid.Parse(a.OldId)!=currentId&&
+    (a.NewId.Length==0||Guid.TryParse(a.NewId,out var savedId)&&savedId==currentId)&&
     DateTimeOffset.TryParse(a.StartedUtc.Length>0?a.StartedUtc:a.At,out var began)&&began<=now&&
-    (requested||a.JobId.Length>0&&DateTimeOffset.TryParse(a.DeadlineUtc,out var until)&&until>now&&
+    (requested||IdentityObservationOpen157(a,now)&&
       (!DateTimeOffset.TryParse(a.LastCheckUtc,out var last)||now-last>=TimeSpan.FromMinutes(1)))).ToList();
    if(attempts.Count==0)return;
    var settings=ReadWsus();
    if(!SameServer(current.Source,settings))return;
    var identity=Store.Clone(current);var source=OverviewServer;var ssl=activeWsus.Ssl;using var linked=CancellationTokenSource.CreateLinkedTokenSource(cancellation,PollingControl43.Token);var generation=linked.Token;var endpoint=ConnectionStore.Capture(new TargetRecord{Host=settings.Host});
    bool Current()=>!closing&&!generation.IsCancellationRequested&&!PollingControl43.BackgroundPaused56&&source==OverviewServer&&ssl==activeWsus.Ssl&&CurrentEndpoint(endpoint)&&identities58.TryGetValue(host,out var observed)&&observed.Fresh(DateTimeOffset.UtcNow)&&observed.SusClientId==identity.SusClientId&&observed.Machine==identity.Machine&&observed.Name==identity.Name&&observed.Key==identity.Key;
+   bool confirmed=false;
    foreach(var attempt in attempts){
     if(attempt.StartedUtc.Length==0)attempt.StartedUtc=attempt.At;
-    attempt.NewId=identity.SusClientId;attempt.LastCheckUtc=now.ToString("o");attempt.Phase="Новый ID прочитан; проверяются запись и отчёт WSUS";
+    attempt.NewId=identity.SusClientId;attempt.LastCheckUtc=now.ToString("o");
+    if(attempt.ReportSearchJobId157.Length==0)attempt.Phase="Новый ID прочитан; проверяются запись и отчёт WSUS";
    }
    Store.Write("identity-repairs58.json",identityRepairs58);
    try{
     var reply=existingReply??await (readServer??remote.ReadIdentityRegistration58)(settings,identity.SusClientId,generation);
     if(!Current())return;
-    foreach(var attempt in attempts){if(!identityRepairs58.Values.Contains(attempt)||attempt.Phase=="Подтверждено")continue;attempt.Groups=reply.Groups;if(!CompleteIdentityRegistration58(attempt,identity,reply)){attempt.Phase="Новый ID прочитан; имя записи или свежий отчёт пока не подтверждены";attempt.At=DateTimeOffset.UtcNow.ToString("o");}}
-   }catch(OperationCanceledException){}catch(Exception ex){if(Current())foreach(var attempt in attempts.Where(a=>identityRepairs58.Values.Contains(a)&&a.Phase!="Подтверждено")){attempt.Phase="Подтверждение WSUS не получено: "+ConnectionBrief31(ex.Message);attempt.At=DateTimeOffset.UtcNow.ToString("o");}}
+    foreach(var attempt in attempts){if(!identityRepairs58.Values.Contains(attempt)||attempt.Phase=="Подтверждено")continue;attempt.Groups=reply.Groups;
+    if(CompleteIdentityRegistration58(attempt,identity,reply))confirmed=true;
+    else if(attempt.ReportSearchJobId157.Length==0){attempt.Phase="Новый ID прочитан; имя записи или свежий отчёт пока не подтверждены";attempt.At=DateTimeOffset.UtcNow.ToString("o");}}
+   }catch(OperationCanceledException){}catch(Exception ex){if(Current())foreach(var attempt in attempts.Where(a=>identityRepairs58.Values.Contains(a)&&a.Phase!="Подтверждено"&&a.ReportSearchJobId157.Length==0)){attempt.Phase="Подтверждение WSUS не получено: "+ConnectionBrief31(ex.Message);attempt.At=DateTimeOffset.UtcNow.ToString("o");}}
    Store.Write("identity-repairs58.json",identityRepairs58);ExpireIdentityRepairs58();
+   if(confirmed){RefreshOutcomes();if(CurrentHost(host))RefreshIdentity58(host);refreshSurvey?.Invoke();}
   }catch(Exception ex){Event31(host,"identity-check58",ConnectionBrief31(ex.Message),"Проверка регистрации WSUS отложена","Warning",ConnectionBrief31(ex.Message));}
   finally{identityChecks58.Remove(host);}
  }

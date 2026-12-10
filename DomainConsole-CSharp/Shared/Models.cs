@@ -14,6 +14,9 @@ namespace DomainConsole.Shared {
   public string Id {get;set;}=Guid.NewGuid().ToString();public string Created {get;set;}=DateTime.UtcNow.ToString("o");
   public string Name {get;set;}="Задание";public string OutputChannel {get;set;}="";public bool MicrosoftSource {get;set;}public bool AutoReboot {get;set;}public bool ContinueOnError {get;set;}public int DiagnosticLookbackMinutes {get;set;}=15;
   public List<CommandStep> Steps {get;set;}=new List<CommandStep>();public List<TargetRecord> Targets {get;set;}=new List<TargetRecord>();
+  public Guid ExpectedRegistrationId157 {get;set;}
+  public string ExpectedRegistrationServer157 {get;set;}="";
+  public string ExpectedRegistrationStatusServer157 {get;set;}="";
   public bool PlainManualCommand195()=>Manual56&&OutputChannel=="Commands"&&!MicrosoftSource&&Steps.Count>0&&
    Steps.All(step=>!step.TouchesUpdates&&(step.Kind=="CMD"||step.Kind=="PowerShell"));
  }

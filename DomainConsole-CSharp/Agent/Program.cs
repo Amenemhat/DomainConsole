@@ -129,7 +129,9 @@ namespace DomainConsole.Agent {
    dynamic session=Com("Microsoft.Update.Session");session.ClientApplicationID="DomainConsole CSharp / "+Job.Id;
    dynamic search=session.CreateUpdateSearcher();search.ServerSelection=selected=="WSUS"?1:selected=="WindowsUpdate"?2:0;search.Online=true;
    Log("Источник поиска: "+selected+"; политика WSUS: "+managed+"; "+source);
-   dynamic result=SearchWithRetry(search);if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
+   dynamic result=Job.ExpectedRegistrationId157==Guid.Empty?SearchWithRetry(search):
+    SearchForRegistration157((object)search,CheckRegistrationReady157,WaitForRegistrationSearch157);
+   if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
    var details=new List<object>();int failures=0;int total=(int)result.Updates.Count;
    State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;Log("Поиск завершён. Применимых обновлений: "+total);Save();
    if(Cancelled()){WriteJson(prefix+".updates.json",details);return 0;}if(scanOnly&&(!Job.AutoInstall54||total==0)){for(int n=0;n<total;n++){dynamic u=result.Updates.Item(n);details.Add(new{Title=(string)u.Title,Downloaded=(bool)u.IsDownloaded});}WriteJson(prefix+".updates.json",details);return ReportUpdateResult(useWsus);}

@@ -73,6 +73,7 @@ public partial class MainWindow {
    var snapshot=await remote.ReadWsusSnapshot58(settings,cancellation.Token);
    if(!Current58())throw new OperationCanceledException();
    serverSnapshot58=snapshot;await Task.Run(()=>Store.Write("wsus-server-snapshot58.json",snapshot));
+   if(Current58())await CheckRegistrationsInSnapshot157(snapshot,cancellation.Token);
    var details=new List<ComputerRow>();
    foreach(var row in rows){
     var name=ConnectionStore.WsusName(row.Host);var matches=snapshot.Find(name);

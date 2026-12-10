@@ -133,6 +133,7 @@ public partial class MainWindow {
   bool newer=valid&&(previous==null||previous.Server!=server||!DateTimeOffset.TryParse(previous.Report.LastReportedUtc,out var old)||incoming>old);
   if(newer)Event31(host,"report-received54",server+"|"+report.LastReportedUtc,"Получен новый отчёт WSUS","Info","Обнаружен консолью сейчас; время отчёта на сервере: "+Display36.Date(report.LastReportedUtc)+". К установке по отчёту: "+report.NeededCount+"; ошибок: "+report.FailedCount+". Сопоставление с результатом клиента — в текущем статусе.",scope:server);
   if(valid&&CompleteReportWait54(host,report,server,incoming,DateTimeOffset.UtcNow))Store.Write("report-waits.json",reportWaiting);
+  if(newer)CheckRegistrationOnReport157(host,server,report);
  }
  async Task ReadDelayedQueue54(string host){
   var row=Computers.FirstOrDefault(r=>r.Host.Equals(host,StringComparison.OrdinalIgnoreCase));if(row==null)return;
