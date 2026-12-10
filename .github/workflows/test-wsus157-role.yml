@@ -1,4 +1,4 @@
-name: Probe disposable WSUS server for issue 157
+name: Exercise issue 157 against disposable WSUS
 on:
   push:
     branches: [test/157-real-wsus]
@@ -7,8 +7,12 @@ permissions:
 jobs:
   wsus:
     runs-on: windows-2022
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - name: Configure a Windows Server Update Services role on the disposable runner
         shell: powershell
         run: |
@@ -27,9 +31,13 @@ jobs:
           $util = Join-Path $env:ProgramFiles 'Update Services\Tools\WsusUtil.exe'
           & $util postinstall "CONTENT_DIR=$content"
           if ($LASTEXITCODE -ne 0) { throw 'WSUS post-install configuration failed.' }
-          Add-Type -AssemblyName Microsoft.UpdateServices.Administration
-          $wsus = [Microsoft.UpdateServices.Administration.AdminProxy]::GetUpdateServer($env:COMPUTERNAME,$false,8530)
+          $wsus = Get-WsusServer -Name $env:COMPUTERNAME -PortNumber 8530
           $wsus.GetConfiguration() | Out-Null
           $reply = Invoke-WebRequest http://localhost:8530/ClientWebService/client.asmx -UseBasicParsing -TimeoutSec 30
           if ($reply.StatusCode -ne 200) { throw 'The real WSUS client endpoint is unavailable.' }
           Write-Host 'Real Windows Server WSUS role, management API, and client HTTP endpoint verified.'
+      - name: Build agent from the tested code
+        run: dotnet build DomainConsole-CSharp/Agent/DomainConsole.Agent.csproj -c Release
+      - name: Verify the actual WUA timeout, retry and fresh server report
+        shell: powershell
+        run: ./.github/tests/wsus157-live.ps1
