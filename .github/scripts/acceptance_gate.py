@@ -98,12 +98,26 @@ def validate_acceptance(report, registry, request, plan=None):
     return sorted(closable)
 
 
-def load_acceptance(request):
-    registry_bytes = Path('docs/acceptance/requirements.json').read_bytes()
+def load_registry(root):
+    registry_bytes = (root / 'requirements.json').read_bytes()
     registry = json.loads(registry_bytes)
-    path = Path('docs/acceptance') / (request['version'] + '.json')
-    report = json.loads(path.read_text(encoding='utf-8'))
-    require(report.get('registry_sha256') == hashlib.sha256(registry_bytes).hexdigest(), 'Acceptance uses a different requirement inventory')
-    plan_bytes = Path('docs/acceptance/release-batches.json').read_bytes()
+    digest = hashlib.sha256(registry_bytes)
+    for path in sorted((root / 'requirements-additions').glob('*.json')):
+        supplement_bytes = path.read_bytes()
+        supplement = json.loads(supplement_bytes)
+        require(isinstance(supplement, dict) and set(supplement) == {'schema', 'issues'}
+                and supplement['schema'] == 1 and isinstance(supplement['issues'], list)
+                and supplement['issues'], 'Invalid requirement inventory addition')
+        registry['issues'].extend(supplement['issues'])
+        digest.update(hashlib.sha256(supplement_bytes).digest())
+    return registry, digest.hexdigest()
+
+
+def load_acceptance(request):
+    root = Path('docs/acceptance')
+    registry, digest = load_registry(root)
+    report = json.loads((root / (request['version'] + '.json')).read_text(encoding='utf-8'))
+    require(report.get('registry_sha256') == digest, 'Acceptance uses a different requirement inventory')
+    plan_bytes = (root / 'release-batches.json').read_bytes()
     require(report.get('batch_plan_sha256') == hashlib.sha256(plan_bytes).hexdigest(), 'Acceptance uses a different batch plan')
     return validate_acceptance(report, registry, request, json.loads(plan_bytes))

@@ -1,6 +1,6 @@
 import copy
 import unittest
-from acceptance_gate import batch_scope, validate_acceptance
+from acceptance_gate import batch_scope, load_registry, validate_acceptance
 import test_acceptance_gate
 
 class BatchTests(unittest.TestCase):
@@ -38,8 +38,10 @@ class BatchTests(unittest.TestCase):
         import json
         from pathlib import Path
         root=Path(__file__).resolve().parents[2]
-        registry=json.loads((root/'docs/acceptance/requirements.json').read_text(encoding="utf-8"))
-        plan=json.loads((root/'docs/acceptance/release-batches.json').read_text(encoding="utf-8"))
-        self.assertEqual(batch_scope(registry,plan,'0.48'),set(range(113,119)))
+        docs = root / 'docs' / 'acceptance'
+        registry, _ = load_registry(docs)
+        plan = json.loads((docs / 'release-batches.json').read_text(encoding='utf-8'))
+        self.assertEqual(batch_scope(registry, plan, '0.48'), set(range(113, 119)))
+        self.assertEqual(batch_scope(registry, plan, '0.59.1'), {195, 197, 201, 203, 205})
 
 if __name__=='__main__':unittest.main()

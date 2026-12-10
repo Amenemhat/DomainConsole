@@ -1070,6 +1070,40 @@
         "191.2",
         "191.3"
       ]
+    },
+    {
+      "version": "0.59.1",
+      "priority": "P0",
+      "title": "Остановка команд, настройки и контроль отчётности WSUS",
+      "status": "accepted",
+      "issues": [
+        195,
+        197,
+        201,
+        203,
+        205
+      ],
+      "condition_ids": [
+        "195.target",
+        "195.dispatch",
+        "195.child",
+        "195.result",
+        "197.layout",
+        "197.controls",
+        "197.save",
+        "197.isolation",
+        "201.freshness",
+        "201.manual",
+        "201.coalescing",
+        "201.server-path",
+        "203.pending",
+        "203.restart",
+        "203.followup",
+        "203.normal",
+        "205.wait",
+        "205.package"
+      ],
+      "acceptance": "0.59.1.json"
     }
   ],
   "mandatory_scenarios_each_release": [

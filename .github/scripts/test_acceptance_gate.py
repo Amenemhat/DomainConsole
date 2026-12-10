@@ -1,7 +1,11 @@
 import copy
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
-from acceptance_gate import validate_acceptance
+from acceptance_gate import load_registry, validate_acceptance
 from publish_release import main
 
 class AcceptanceTests(unittest.TestCase):
@@ -65,6 +69,26 @@ class AcceptanceTests(unittest.TestCase):
             with self.assertRaises(ValueError): self.validate()
         self.report['scenarios']=[]
         with self.assertRaises(ValueError): self.validate()
+    def test_inventory_additions_are_bound_to_the_acceptance_hash(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            baseline = json.dumps(self.registry).encode()
+            (root / 'requirements.json').write_bytes(baseline)
+            self.assertEqual(load_registry(root), (self.registry, hashlib.sha256(baseline).hexdigest()))
+            additions = root / 'requirements-additions'
+            additions.mkdir()
+            path = additions / 'new.json'
+            path.write_text(json.dumps({'schema': 1, 'issues': [{'issue': 2}]}))
+            registry, digest = load_registry(root)
+            self.assertEqual([x['issue'] for x in registry['issues']], [1, 2])
+            self.assertEqual(registry['mandatory_scenarios'], ['single-instance'])
+            self.assertNotEqual(digest, hashlib.sha256(baseline).hexdigest())
+            path.write_text(json.dumps({'schema': 1, 'issues': [{'issue': 3}]}))
+            self.assertNotEqual(load_registry(root)[1], digest)
+            path.write_text(json.dumps({'schema': 1, 'issues': [{'issue': 3}], 'mandatory_scenarios': []}))
+            with self.assertRaises(ValueError):
+                load_registry(root)
+
     def test_publication_stops_before_network_without_acceptance(self):
         request=dict(self.request,publish=True)
         with mock.patch('publish_release.Path.read_text', return_value=__import__('json').dumps(request)), mock.patch('publish_release.load_acceptance',side_effect=ValueError('Missing acceptance')), mock.patch('publish_release.GitHub') as api:

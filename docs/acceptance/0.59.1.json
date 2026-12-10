@@ -1,0 +1,319 @@
+{
+  "schema": 1,
+  "version": "0.59.1",
+  "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1",
+  "run_id": 48488799123,
+  "sha256": "1fdb689c0f79c0800725f1cb055066c81d0f88a38622202e181d525a58c8f2aa",
+  "registry_sha256": "270dcbd903e8454694d7db23454c6c4c34396796750083ead1d7453a90ed1262",
+  "batch_plan_sha256": "9fdf6e99ceea1994d5fc4caeabc03435958b59522f55eddb6ca9a09d29d2b64f",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-12-10T10:12+03:00",
+  "issues": [
+    {
+      "issue": 195,
+      "current_requirement": "Адресная остановка ручного задания из панели команд и из выбранной записи истории.",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "195.target",
+          "requirement": "Панель показывает и останавливает один активный ID. История останавливает выбранное старое задание на выбранном клиенте.",
+          "scenario": "Старое активное задание остаётся в истории после завершения более новой команды.",
+          "expected": "Плашка команд и остановка относятся к активному заданию. Выбор в истории адресует указанную запись.",
+          "actual": "VerifyOlderCommandStop195 сохранил старый активный ID и доступность кнопки. Обработчик истории передаёт ID выбранного задания и его клиента.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "195.dispatch",
+          "requirement": "Остановка имеет отдельный канал. Повторный клик объединяется с текущим запросом, а остановка на этапе передачи повторяется ограниченно после её подтверждения.",
+          "scenario": "Остановка во время передачи, отсутствующая операция и независимые задания.",
+          "expected": "Первый ответ об отсутствии задания сохраняет возможность повторить остановку после передачи. Повторный клик объединяется с запросом текущего ID.",
+          "actual": "В симуляции отправки запрос повторился ровно один раз после подтверждения передачи.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:29:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:24:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "195.child",
+          "requirement": "В режиме «Сейчас» исполнитель останавливает только принадлежащую команде группу, в том числе когда CMD вышел, а дочерний процесс удерживает поток вывода.",
+          "scenario": "CMD уже вышел, его дочерний процесс удерживал stdout. Параллельный тестовый процесс запущен отдельно.",
+          "expected": "Закрыта только группа процессов выбранной команды. Исход записан, вывод доступен, соседний процесс жив.",
+          "actual": "Стенд подтвердил статус Cancelled, завершение дочернего процесса и сохранение READY. Следующий шаг не стартовал, независимый процесс продолжил работу.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:34:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "195.result",
+          "requirement": "По завершении или утрате подтверждения текущей активности показан соответствующий статус. Сохраняются результат, предыдущий вывод, режим «После шага» и защита установки и служб.",
+          "scenario": "Открытый запрос остановки, потеря актуальности, остановка работающих CMD и PowerShell и сверка границ.",
+          "expected": "Показывается ожидание подтверждения, движение не выдаёт остановку за исполнение. Результат и ранний вывод остаются доступны. Остановка обычных команд изолирована от обслуживания.",
+          "actual": "Проверка окна скрыла анимацию для запроса остановки и старого снимка. Тесты процессов подтвердили итог и защиту остальных работ. Режим After использует прежний флаг после шага.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:33:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:34:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:30:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        }
+      ]
+    },
+    {
+      "issue": 197,
+      "current_requirement": "Единая форма настроек с тематическими карточками, общими контролами и проверкой перед сохранением.",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "197.layout",
+          "requirement": "Тематические карточки размещаются в двух колонках при достаточной ширине и в одной прокручиваемой колонке на узкой области. Проверяются три темы.",
+          "scenario": "Карточки настроек на узком и широком холсте в трёх темах.",
+          "expected": "Одна прокручиваемая колонка на узком холсте, две при достаточной ширине. Кнопка сохранения видна.",
+          "actual": "VerifySettingsForm проверил раскладку панелей и отрисовку полей. Просмотрены снимки реального WPF для светлой, тёмной и фиолетовой тем в обоих размерах.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:14:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/artifacts/16374202795",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "197.controls",
+          "requirement": "Числовые поля одинакового размера. Кнопки используют общий шаблон состояний, действия и диалоги обозначены отдельными кнопками.",
+          "scenario": "Числовые поля, кнопки действий и сохранения в реальном WPF и проверка ресурсов стилей.",
+          "expected": "Единые размеры полей и общие правила наведения, фокуса, нажатия и отключения у кнопок.",
+          "actual": "В трёх темах проверены размеры числовых полей. В XAML состояние кнопок задано общим стилем. На снимках видны отдельные кнопки открытия диалогов и действий.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:14:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/artifacts/16374202795",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "197.save",
+          "requirement": "Одна команда сохраняет проверенную форму и показывает ошибочное поле при недопустимом вводе. При повторном открытии сохраняются значения и ранее заданные пользовательские параметры.",
+          "scenario": "Меняются несколько полей, добавляется неверное значение, затем исправляется и сохраняется. Окно открывается снова.",
+          "expected": "Ошибочное поле оставляет параметры действующими. Корректная форма применяется вместе и восстанавливается.",
+          "actual": "В проверке неверное значение не записало интервал обзора и порог отчёта. Корректное сохранение обновило их в текущем сеансе и на диске. Повторное открытие сохранило применённые значения.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:12:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "197.isolation",
+          "requirement": "До сохранения фоновые действия используют действующие настройки. Применение формы само по себе не запускает клиентские задания.",
+          "scenario": "В форме введён другой адрес WSUS без сохранения. Отдельно проверен запуск с отключённым опросом.",
+          "expected": "Чтение обращается к действующему серверу, применение формы работает с локальными параметрами.",
+          "actual": "Тест применил ранее сохранённую настройку. При отключённом опросе фоновых запросов было ноль.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:23:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        }
+      ]
+    },
+    {
+      "issue": 201,
+      "current_requirement": "Актуальность отчёта, результаты ручного чтения и подтверждённые ошибки видны в интерфейсе.",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "201.freshness",
+          "requirement": "Заголовок и счётчик отражают дату отчёта и общий порог актуальности. Прежнее число, дата чтения и подтверждённые ошибки сохраняются независимо.",
+          "scenario": "Датированный устаревший снимок с нулём, затем новый снимок и ошибка чтения.",
+          "expected": "Число и дата прежнего снимка видны как исторические. Свежий снимок и ошибка чтения имеют свой статус.",
+          "actual": "Устаревший отчёт получил пометку и тон Stale, счётчик «по прежнему отчёту». Новый отчёт получил Success, ошибка сохранила снимок и причину.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "201.manual",
+          "requirement": "Ручной запрос показывает начало и итог чтения для одного и нескольких ПК, включая прежнюю дату, новый отчёт, ошибку и отключённый опрос.",
+          "scenario": "Чтение одного и двух ПК с тем же отчётом, новым отчётом, ошибкой и паузой опроса.",
+          "expected": "Видно начало и явный итог для компьютера и группы.",
+          "actual": "Проверены надпись до ответа, неизменившаяся дата, прочитан 1 из 2, отдельная ошибка и видимое сообщение об отключённом опросе.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "201.coalescing",
+          "requirement": "Повторный запрос использует уже выполняющееся чтение и видит его исход. Ошибки не заменяют подтверждённый снимок.",
+          "scenario": "Два вызова для одного ПК до окончания первого чтения.",
+          "expected": "Второй запрос ждёт тот же ответ, ошибки не заменяют подтверждённый снимок.",
+          "actual": "Проверка запретила повторный вход в транспорт и получила итог первой операции. После ошибки время прежнего подтверждённого снимка сохранилось.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "201.server-path",
+          "requirement": "Ручное чтение использует сохранённый сервер WSUS и не создаёт клиентский поиск, установку или восстановление.",
+          "scenario": "Несохранённый другой адрес и запрос отчёта, отдельно массовое чтение тестовых данных.",
+          "expected": "Ручной запрос использует применённый WSUS и не инициирует работу на компьютере.",
+          "actual": "Ручное и групповое чтение использовали источник отчёта, заданный в тестовой настройке.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:53:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        }
+      ]
+    },
+    {
+      "issue": 203,
+      "current_requirement": "Если установка требует перезагрузки, контрольный запрос отчёта относится к следующему отдельному поиску после новой загрузки.",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "203.pending",
+          "requirement": "До новой загрузки показано требование перезагрузки. Предварительный отчёт не завершает установку, сохранённый таймер этой операции удаляется.",
+          "scenario": "В модели WUA и реестра есть требование перезагрузки. В консоли сохранены прежний запрос и истёкший таймер исходного задания.",
+          "expected": "Показано требование перезагрузки. Отчёт до новой загрузки не подтверждает установку. Сохранённое ожидание удаляется.",
+          "actual": "Проверки агента пропустили запрос при положительном флаге. В окне главной стала перезагрузка, старый таймер исчез при обычном ходе и при восстановлении.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:25:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "203.restart",
+          "requirement": "Результат и ошибки отчёта сохраняются. Ручная и назначенная перезагрузки используют штатное подтверждение и проверку готовности.",
+          "scenario": "Отчёт с ошибкой, положительные флаги, ручное наблюдение и план перезагрузки.",
+          "expected": "Ошибка остаётся видимой. Возврат требует подтверждения новой загрузки. У назначенной перезагрузки сохраняются допуск и возможность отмены.",
+          "actual": "Проверка сохранила красный статус ошибки WSUS, отвергла прежнее время загрузки. На Windows проверены получение и отмена квитанции назначенной перезагрузки.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:55:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:54:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "203.followup",
+          "requirement": "После подтверждённой новой загрузки и проверки готовности запрос создаётся по отдельному контрольному поиску. Прежняя установка не запускается снова.",
+          "scenario": "В тестовый экземпляр консоли подаётся снимок новой загрузки, затем состояние готовности и результат отдельного контрольного поиска.",
+          "expected": "Запрос относится к новому поиску. Таймер исходной установки не открывается повторно. Наблюдается только один следующий поиск.",
+          "actual": "Проверки VerifyReportAfterReboot203, VerifyRebootFlow51 и VerifyMaintenance49 подтвердили контрольную точку после загрузки, отдельный поиск, блокирование при занятом установщике и отсутствие дубликатов.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:25:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "203.normal",
+          "requirement": "Обычная установка и поиск без требования перезагрузки продолжают использовать штатный запрос отчёта WSUS.",
+          "scenario": "Изолированные результаты агента после обычного обновления, пустого поиска, WSUS с чистыми флагами и сценария установки с флагом.",
+          "expected": "Обычное обновление сохраняет запрос WSUS. Для разных источников и требования перезагрузки применяются свои правила.",
+          "actual": "В Windows-проверке без флага вызов запроса выполнен один раз и его код возвращён. При установленном флаге запрос пропущен.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:25:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        }
+      ]
+    },
+    {
+      "issue": 205,
+      "current_requirement": "Компактная сборка с накопленными правками и известной идентичностью Windows ZIP.",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "205.wait",
+          "requirement": "Для пустого поиска согласующийся полный отчёт за время этого поиска с того же сервера завершает ожидание, в том числе после восстановления сохранённого состояния. Ранее полученные или неполные отчёты, чужой сервер и сценарии установки не подтверждаются этим правилом.",
+          "scenario": "Нулевой поиск и полный ранний отчёт, затем повторное открытие состояния. Отдельные варианты с другим сервером, давним и неполным снимком.",
+          "expected": "Полный отчёт за время пустого поиска снимает ожидание, прежний или несопоставимый снимок его не завершает.",
+          "actual": "Сохранённое ожидание и предупреждение сняты на подходящем отчёте. Тестовый другой сервер, старый снимок, неполные данные и кандидаты к установке не получили подтверждения по раннему отчёту.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        },
+        {
+          "condition_id": "205.package",
+          "requirement": "ZIP собран из точного коммита main, включает компактную консоль и совместимый агент и проверен штатным шлюзом с SHA-256.",
+          "scenario": "Компактная сборка из main, проверка поведения без Desktop Runtime и проверка скачанного ZIP.",
+          "expected": "Архив содержит консоль, агент и разрешённые вспомогательные файлы. Контрольная сумма точно соответствует артефакту.",
+          "actual": "Проверены загрузка без Runtime, действительный ZIP, точный SHA-256 и состав по штатным правилам публикации.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:10:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:66:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:67:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/artifacts/16375087772",
+          "result": "passed",
+          "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "single-instance",
+      "expected": "Клиентский опрос и ручные действия не плодят однотипные процессы и задачи.",
+      "actual": "В изолированном тесте подтверждены единственная резервация, ограничение повторов и самостоятельная отмена команды.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:29:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:44:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:63:1",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    },
+    {
+      "id": "two-consoles",
+      "expected": "Две консоли согласуют владение одной операцией и не создают дубликат.",
+      "actual": "Изолированный тест подтвердил допуск одного владельца, перенос управления и сохранность несвязанных задач.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:26:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:44:1",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    },
+    {
+      "id": "reboot-mid-operation",
+      "expected": "Прерванное выполнение восстанавливается безопасно. Снимок новой загрузки проверяется без повторного запуска установки.",
+      "actual": "Проверены реальное завершение тестового исполнителя, сохранённый checkpoint и обработка модели новой загрузки в Windows. Повторная установка из этой точки не запускалась.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:16:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:17:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    },
+    {
+      "id": "collector-remove-enable-recover",
+      "expected": "Восстановление только своего сборщика. Сохранён запрет переустановки до явного включения.",
+      "actual": "Изолированный тест подтвердил защиту несвязанных задач, запрет переустановки и свежий результат после восстановления.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:22:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:44:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:63:1",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    },
+    {
+      "id": "offline-and-reconnect",
+      "expected": "Сохраняется последнее подтверждение, ответы прежнего подключения отбрасываются, новый снимок может примениться.",
+      "actual": "Симуляция обрыва сохранила прежний этап, отклонила старый ответ и приняла свежий запрос.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:44:1",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    },
+    {
+      "id": "polling-master-off",
+      "expected": "Сохранённый OFF блокирует фоновый транспорт до старта таймеров, отменённое поколение не публикует ответ.",
+      "actual": "На обычном запуске с OFF транспортов ноль. Проверка окна подтвердила отмену старого чтения и явный ответ ручного отчёта при паузе.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:23:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    },
+    {
+      "id": "status-evidence-consistency",
+      "expected": "Статусы, возраст, подтверждённые ошибки, перезагрузка и результат чтения согласованы.",
+      "actual": "Проверены свежий ноль, устаревший отчёт, точная принадлежность сервера, срыв чтения, состояние установки и отдельное требование перезагрузки.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:52:1",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    },
+    {
+      "id": "ui-all-modes-themes-sizes",
+      "expected": "Все четыре режима реально отрисованы в трёх темах, в широком и узком окне и при масштабировании.",
+      "actual": "Пройдены проверки реального WPF, в том числе масштабирование. В архиве просмотрены окна всех режимов, широкая и узкая формы настроек во всех трёх темах.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:14:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/artifacts/16374202795",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    },
+    {
+      "id": "selection-scroll-preservation",
+      "expected": "Выделение и прокрутка сохраняются при обновлении, ввод остаётся отзывчивым на 400+ ПК и большой истории.",
+      "actual": "Тест синтетического списка подтвердил сохранение выделения, прокрутки и отклика при обновлении.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:14:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/artifacts/16374202795",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    },
+    {
+      "id": "full-command-output",
+      "expected": "Отображаемые журналы содержат вывод, источник, код и историю, включая остановленные команды.",
+      "actual": "Проверены stdout/stderr, UTF-8/OEM, копирование многошагового результата из истории и сохранение раннего вывода остановленного задания.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:15:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:34:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:13:1",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    },
+    {
+      "id": "cache-reset-failure-and-restoration",
+      "expected": "Первичная ошибка сохраняется, неудачное восстановление явно видно и не разрешает следующий этап.",
+      "actual": "Изолированные проверки чистки и восстановления сохранили исходную ошибку, отдельный результат восстановления и ограничения последующих действий.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:48:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:18:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/48488799123/job/148957832553#step:41:1",
+      "result": "passed",
+      "commit": "9f1d9cf4f2fa6d1afd2cd9e899cbf0c8833118b1"
+    }
+  ],
+  "close_issues": []
+}
