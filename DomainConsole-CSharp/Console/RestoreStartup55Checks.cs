@@ -10,7 +10,7 @@ public partial class MainWindow {
   var facts=Computers.Select(row=>new{row.Host,row.Outcome,row.OutcomeHint,
    Report=reportCache.TryGetValue(row.Host,out var cache)?CacheMatches(cache):false,
    Proof=readyProofs43.TryGetValue(row.Host,out var proof)?proof.Key:"",
-   ExpectedKey=Identity40.EndpointKey(ConnectionStore.Capture(row.Target))+"|"+OverviewServer+"|ssl="+(WsusSsl.IsChecked==true)+"|"+row.Target.DirectoryId,
+   ExpectedKey=Identity40.EndpointKey(ConnectionStore.Capture(row.Target))+"|"+OverviewServer+"|ssl="+(activeWsus.Ssl)+"|"+row.Target.DirectoryId,
    Job=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentIdentity(x.Target)).Job?.Id,
    Boot=rebootSnapshots.GetValueOrDefault(row.Host)?.BootUtc}).ToList();
   File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"restore-status55.json"),JsonSerializer.Serialize(facts,Store.Options));

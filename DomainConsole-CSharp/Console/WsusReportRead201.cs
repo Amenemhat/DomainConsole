@@ -75,15 +75,15 @@ public partial class MainWindow {
   if(reportReading.TryGetValue(row.Host,out var running))return await running.Task;
   using var read43=PollingControl43.Read();
   string server=OverviewServer;
-  var ssl=WsusSsl.IsChecked;
+  var ssl=activeWsus.Ssl;
   var generation=PollingControl43.Token;
-  var serverTarget=ConnectionStore.Capture(new TargetRecord{Host=WsusHost.Text.Trim()});
+  var serverTarget=ConnectionStore.Capture(new TargetRecord{Host=activeWsus.Host.Trim()});
   var clientTarget=ConnectionStore.Capture(operatorRead201?new TargetRecord{Host=row.Host}:row.Target);
   var lookupName=ConnectionStore.WsusName(row.Host);
   string? BlockReason(){
    if(closing)return "Чтение WSUS отменено · консоль закрывается";
    if(TransportBudget41.Paused||generation.IsCancellationRequested)return "Чтение WSUS отменено · опрос остановлен";
-   if(server!=OverviewServer||ssl!=WsusSsl.IsChecked||!CurrentEndpoint(serverTarget))return "Чтение WSUS отменено · сервер или его подключение изменились";
+   if(server!=OverviewServer||ssl!=activeWsus.Ssl||!CurrentEndpoint(serverTarget))return "Чтение WSUS отменено · сервер или его подключение изменились";
    bool currentClient=operatorRead201?CurrentIdentity(clientTarget)&&lookupName.Equals(ConnectionStore.WsusName(row.Host),StringComparison.OrdinalIgnoreCase):CurrentEndpoint(clientTarget);
    return currentClient?null:"Чтение WSUS отменено · подключение или имя клиента изменилось";
   }

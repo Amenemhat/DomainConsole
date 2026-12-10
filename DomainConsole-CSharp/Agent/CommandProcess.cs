@@ -29,6 +29,7 @@ namespace DomainConsole.Agent {
   }
   public bool Interrupt(){if(Process.HasExited)return true;FreeConsole();if(!AttachConsole((uint)Process.Id))return false;try{SetConsoleCtrlHandler(IntPtr.Zero,true);return GenerateConsoleCtrlEvent(0,0);}finally{FreeConsole();}}
   public void Force()=>group.Stop();
+  public bool HasActiveProcesses()=>group.HasActiveProcesses();
   public void Dispose(){group.Dispose();if(Output!=null)Output.Dispose();if(Error!=null)Error.Dispose();if(Process!=null)Process.Dispose();}
  }
 }

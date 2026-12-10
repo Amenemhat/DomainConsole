@@ -5,7 +5,7 @@ public static class ReportPresentation35 {
  internal static int? RefreshHours40;
  static int configuredHours=Math.Clamp(Store.Read("report-age-hours.json",24),1,720);
  public static int FreshHours=>RefreshHours40??configuredHours;
- internal static void SaveFreshHours(int hours){Store.Write("report-age-hours.json",hours);configuredHours=hours;}
+ internal static void ApplyFreshHours(int hours)=>configuredHours=hours;
  public static bool HasReportTime(string value,DateTimeOffset now)=>DateTimeOffset.TryParse(value,out var at)&&at.Year>=2000&&at<=now.AddMinutes(5);
  public static string Date(string value)=>Display36.Date(value,true);
  public static string Tone(string value,DateTimeOffset now,int hours){if(!DateTimeOffset.TryParse(value,out var at)||at.Year<2000)return "Unknown";var age=now-at;if(age<TimeSpan.FromMinutes(-5))return "Warning";return age<=TimeSpan.FromHours(hours)?"Success":"Stale";}

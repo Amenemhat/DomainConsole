@@ -91,7 +91,7 @@ $records=@(foreach($t in $known){
 }
 public partial class MainWindow {
  WsusServerSnapshot58 serverSnapshot58=Store.Read("wsus-server-snapshot58.json",new WsusServerSnapshot58());
- bool SnapshotMatches58=>serverSnapshot58.Server.Equals(OverviewServer+(WsusSsl.IsChecked==true?"|https":"|http"),StringComparison.OrdinalIgnoreCase);
+ bool SnapshotMatches58=>serverSnapshot58.Server.Equals(OverviewServer+(activeWsus.Ssl?"|https":"|http"),StringComparison.OrdinalIgnoreCase);
  bool DuplicateRecords58(string host){
   if(!SnapshotMatches58)return false;
   var records=serverSnapshot58.Find(ConnectionStore.WsusName(host));

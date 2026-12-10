@@ -24,7 +24,7 @@ public partial class MainWindow {
  string treeAnchor="",recentAnchor="";string statusScope=Store.Read("status-scope.json","");
  static readonly (string Key,string Label)[] StatusCategories={
   ("IdentityConflict","Дубли / конфликты ID"),("Working","Выполняется операция"),("AdDisabled","Отключены в AD"),("Error","Ошибка установки / задания"),("SyncError","Последний поиск: ошибка"),("Warning","Требует внимания"),("Discrepancy","Расхождение клиента и WSUS"),("ReportPending","Ожидается подтверждение WSUS"),("Reboot","Нужна перезагрузка"),("Success","Последняя полная проверка успешна"),("WsusHealthy","Норма по свежему отчёту WSUS"),("WsusIncomplete","Неполные данные WSUS"),("Needed","Есть необходимые обновления"),("Stale","Отчёт устарел"),("NoWsus","Нет в WSUS"),("Unreachable","Нет связи WinRM"),("Access","Нет доступа"),("Connected","Связь подтверждена"),("Unknown","Нет данных")};
- string OverviewServer=>WsusHost.Text.Trim()+":"+WsusPort.Text.Trim();
+ string OverviewServer=>activeWsus.Host.Trim()+":"+activeWsus.Port;
  bool CacheMatches(CachedWsusReport cached)=>cached.Server.Equals(OverviewServer,StringComparison.OrdinalIgnoreCase)&&(cached.Host41.Length==0||SavedEvidence55.Matches(cached.Endpoint41,new TargetRecord{Host=cached.Host41}));
  OverviewResult OverviewStatus(ComputerRow row){var status=AssessClient41(row);return new(status.Kind,status.Title+"\n"+status.Details);}
 
@@ -52,9 +52,8 @@ public partial class MainWindow {
  }
  void SetupOverview(){overviewSettings.Hours=Math.Clamp(overviewSettings.Hours,1,168);OverviewAutomatic.IsChecked=overviewSettings.Automatic;OverviewHours.Text=overviewSettings.Hours.ToString();RequestOverviewSoon();RenderOverview61();}
  void RequestOverviewSoon(){if(nextOverview<=DateTimeOffset.UtcNow)nextOverview=DateTimeOffset.UtcNow.AddSeconds(3);}
- void OverviewTick(){RenderOverview61();RefreshOutcomes();if(!TransportBudget41.Paused&&!closing&&overviewSettings.Automatic&&!overviewPaused&&!overviewRunning&&DateTimeOffset.UtcNow>=nextOverview&&!string.IsNullOrWhiteSpace(WsusHost.Text))_=RunOverview();}
+ void OverviewTick(){RenderOverview61();RefreshOutcomes();if(!TransportBudget41.Paused&&!closing&&overviewSettings.Automatic&&!overviewPaused&&!overviewRunning&&DateTimeOffset.UtcNow>=nextOverview&&!string.IsNullOrWhiteSpace(activeWsus.Host))_=RunOverview();}
  async void OverviewRefresh_Click(object sender,RoutedEventArgs e){if(overviewRunning){overviewPaused=true;overviewCancel?.Cancel();overviewRun61.Phase="Остановка обзора…";RenderOverview61();return;}overviewPaused=false;await RunOverview(true);}
- void SaveOverview_Click(object sender,RoutedEventArgs e)=>Guard(()=>{if(!int.TryParse(OverviewHours.Text,out var hours)||hours<1||hours>168)throw new Exception("Интервал: 1–168 часов.");overviewSettings=new(){Automatic=OverviewAutomatic.IsChecked==true,Hours=hours,ShowDisabled=overviewSettings.ShowDisabled};Store.Write("overview-settings.json",overviewSettings);if(!overviewSettings.Automatic){overviewCancel?.Cancel();}else{overviewPaused=false;RequestOverviewSoon();}Notify("Настройки обзора WSUS сохранены.");});
  public static List<ComputerRow> OrderForOverview(IEnumerable<ComputerRow> computers,IEnumerable<string> work,IEnumerable<string> recent){var priority=work.Concat(recent).Distinct(StringComparer.OrdinalIgnoreCase).ToList();return computers.OrderBy(r=>{int i=priority.FindIndex(h=>h.Equals(r.Host,StringComparison.OrdinalIgnoreCase));return i<0?int.MaxValue:i;}).DistinctBy(r=>r.Host,StringComparer.OrdinalIgnoreCase).ToList();}
  static (int Attempts,DateTimeOffset? Next) OverviewRetryPolicy45(bool failed,bool deferred,int attempts,DateTimeOffset now,DateTimeOffset allowed){int count=attempts+(deferred?0:1);return (count,!failed||count>=3||allowed==DateTimeOffset.MaxValue?null:allowed>now.AddMinutes(2)?allowed:now.AddMinutes(2));}
  DateTimeOffset OverviewNext45()=>overviewPending45.Count==0?DateTimeOffset.UtcNow.AddHours(overviewSettings.Hours):overviewPending45.Select(h=>overviewDue45.GetValueOrDefault(h,DateTimeOffset.UtcNow.AddMinutes(2))).Min();
@@ -63,10 +62,10 @@ public partial class MainWindow {
   using var manual58=manual45?PollingControl43.Manual56("wsus-overview"):null;
   if(PollingControl43.BackgroundPaused56||overviewRunning||closing)return;
   WsusSettings settings;try{settings=ReadWsus();}catch(Exception ex){Notify(ex.Message);return;}
-  var server=OverviewServer;var ssl=WsusSsl.IsChecked;
+  var server=OverviewServer;var ssl=activeWsus.Ssl;
   var rows=OrderForOverview(Computers,workHosts,recentHosts);
   overviewRunning=true;using var cancellation=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token);overviewCancel=cancellation;SetOverviewAction33(true);
-  bool Current58()=>!closing&&!cancellation.IsCancellationRequested&&server==OverviewServer&&ssl==WsusSsl.IsChecked;
+  bool Current58()=>!closing&&!cancellation.IsCancellationRequested&&server==OverviewServer&&ssl==activeWsus.Ssl;
   int done=0,errors=0,succeeded61=0;bool cancelled=false;
   overviewRun61=new(){Server=server,Started=DateTimeOffset.UtcNow.ToString("o"),Total=rows.Count,ReportsRead=0,LastPartial=overviewRun61.Server==server?overviewRun61.LastPartial:"",LastFull=overviewRun61.Server==server?overviewRun61.LastFull:""};
   try{

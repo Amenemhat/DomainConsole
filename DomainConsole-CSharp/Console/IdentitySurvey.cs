@@ -66,7 +66,7 @@ public partial class MainWindow {
   IdentityServerReply58? selectedReply=null;
   ClientIdentity58? selectedIdentity=null;
   var selectedServer=OverviewServer;
-  var selectedSsl=WsusSsl.IsChecked;
+  var selectedSsl=activeWsus.Ssl;
   using var stop=new CancellationTokenSource();surveyRun=stop;
   using var lane=PollingControl43.Manual56("identity");
   try{
@@ -95,7 +95,7 @@ public partial class MainWindow {
      ObserveIdentity58(host,result,false);
      if(!survey.VerifyRegistration&&host.Equals(selected.Host,StringComparison.OrdinalIgnoreCase)&&IdentityPolicy58.Usable(result)){
       try{
-       selectedServer=OverviewServer;selectedSsl=WsusSsl.IsChecked;
+       selectedServer=OverviewServer;selectedSsl=activeWsus.Ssl;
        var settings=ReadWsus();var server=readServer==null?await remote.FindIdentityRecords(settings,result.SusClientId,result.Name,stop.Token):await readServer(settings,result.SusClientId,stop.Token);stop.Token.ThrowIfCancellationRequested();
        selectedReply=server;selectedIdentity=result;
        survey.ServerName=server.Name;survey.ServerNames=server.Names;survey.ServerResult=server.Id.Length>0?"WSUS · "+server.Name+" · отчёт "+Display36.Date(server.ReportedUtc):"Запись по ID не подтверждена";if(server.LookupError.Length>0)survey.ServerResult+=" · "+ConnectionBrief31(server.LookupError);
@@ -113,7 +113,7 @@ public partial class MainWindow {
     stop.Token.ThrowIfCancellationRequested();
     if(!identities58.TryGetValue(host,out var known)||!survey.Results.TryGetValue(host,out var result)||
        !result.StartsWith(known.Name+" · "+known.SusClientId+" · ",StringComparison.OrdinalIgnoreCase))continue;
-    var reply=ReferenceEquals(known,selectedIdentity)&&selectedServer==OverviewServer&&selectedSsl==WsusSsl.IsChecked?selectedReply:null;
+    var reply=ReferenceEquals(known,selectedIdentity)&&selectedServer==OverviewServer&&selectedSsl==activeWsus.Ssl?selectedReply:null;
     survey.ScopeMessage="Сверяем запись и отчёт WSUS · "+host;refreshSurvey?.Invoke();
     await VerifyIdentityRegistration58(host,true,stop.Token,readServer,reply);
    }

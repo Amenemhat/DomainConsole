@@ -5,7 +5,12 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public sealed partial class RemoteService {
  static string GuardJobControl56(string id,string body){
-  var check="$manualJob56=Join-Path (Join-Path (Join-Path $env:ProgramData 'DomainConsoleCSharp') "+PowerShellBridge.Literal(id)+") 'job.json';$ownsManual56=$false;if(Test-Path -LiteralPath $manualJob56){$j56=Get-Content -LiteralPath $manualJob56 -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop;$ownsManual56=$j56.Manual56 -and $j56.OutputChannel -eq 'Commands' -and $j56.ConsoleId37 -eq "+PowerShellBridge.Literal(ConsoleId37)+"};if($ownsManual56){\n"+body+"\n}else{\n"+GuardControlScript37(body)+"\n}";
+   var jobId=PowerShellBridge.Literal(id);
+   var check="$jobRoot195=Join-Path (Join-Path $env:ProgramData 'DomainConsoleCSharp') "+jobId+";$manualJob56=Join-Path $jobRoot195 'job.json';"+
+    "if(!(Test-Path -LiteralPath $manualJob56) -and !(Test-Path -LiteralPath (Join-Path $jobRoot195 'status.json')) -and "+
+    "!(Get-ScheduledTask -TaskName ('DomainConsoleCSharp-'+ "+jobId+") -ErrorAction SilentlyContinue)){"+
+    "@{Message='Задание ещё не найдено на клиенте; отмена пока не подтверждена.';Status='NotSubmitted'}|ConvertTo-Json -Compress;return};"+
+    "$ownsManual56=$false;if(Test-Path -LiteralPath $manualJob56){$j56=Get-Content -LiteralPath $manualJob56 -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop;$ownsManual56=$j56.Manual56 -and $j56.OutputChannel -eq 'Commands' -and $j56.ConsoleId37 -eq "+PowerShellBridge.Literal(ConsoleId37)+"};if($ownsManual56){\n"+body+"\n}else{\n"+GuardControlScript37(body)+"\n}";
   return check;
  }
  public static string ControlScript56(bool repair=false)=>Resource42("control56.ps1").Replace("@@REPAIR@@",repair?"$true":"$false");

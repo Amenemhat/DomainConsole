@@ -40,13 +40,16 @@ public partial class MainWindow {
  }
  static string PreparationKey60(string host,string channel)=>host+"|"+channel;
  readonly Dictionary<string,(string Channel,string Stage,DateTimeOffset At)> preparing60=new(StringComparer.OrdinalIgnoreCase);
+  (RemoteJob Job,TargetRecord Target) ActiveWork60(string host,bool wsus,IEnumerable<(RemoteJob Job,TargetRecord Target)>? indexed=null)=>
+   RelevantActive61((indexed??HostJobs39(host)).Where(x=>IsWsusJob(x.Job)==wsus));
  Work60? WorkState60(ComputerRow selected,bool wsus,IEnumerable<(RemoteJob Job,TargetRecord Target)>? indexed=null){
   var now=DateTimeOffset.UtcNow;
-  if(preparing60.TryGetValue(PreparationKey60(selected.Host,wsus?"WSUS":"Commands"),out var prep)&&prep.Channel==(wsus?"WSUS":"Commands"))return new(prep.Stage+" · "+Age(now-prep.At),true);
-  var live=RelevantActive61((indexed??HostJobs39(selected.Host)).Where(x=>IsWsusJob(x.Job)==wsus));
+   var live=ActiveWork60(selected.Host,wsus,indexed);
+   if(!wsus&&live.Target!=null&&CommandStopText195(live.Job,live.Target,now) is { } stopText)return new(stopText,false);
+   if((wsus||live.Target==null)&&preparing60.TryGetValue(PreparationKey60(selected.Host,wsus?"WSUS":"Commands"),out var prep)&&prep.Channel==(wsus?"WSUS":"Commands"))return new(prep.Stage+" · "+Age(now-prep.At),true);
   if(live.Target!=null){
    var row=new ComputerRow(live.Target,live.Job.Id);var state=live.Target.State;
-   if(ObservationGap60(live.Job,live.Target,now) is { } gap)return gap;
+    if(ObservationGap60(live.Job,live.Target,now) is { } gap)return wsus?gap:gap with{Busy=false};
    string stage=row.Target.Status=="Queued"?"Ожидает отправки":row.Target.Status=="Sending"?"Передаём задание":row.Target.Status=="SubmissionUnknown"?"Проверяем передачу задания":StatusReceiptFresh(live.Target)?state?.Stage??"Ожидаем результат":"Получаем результат задания · последнее состояние устарело";
    if(state==null&&live.Job.PlanId37.Length>0){
     var predecessor=(indexed??HostJobs39(selected.Host)).FirstOrDefault(x=>x.Job.Id!=live.Job.Id&&x.Job.PlanId37==live.Job.PlanId37&&

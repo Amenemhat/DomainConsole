@@ -317,6 +317,9 @@ jobs:
             $state=Get-Content (Join-Path $folder 'status.json') -Raw | ConvertFrom-Json
             if ($p.ExitCode -ne 0 -or $state.Status -ne 'Cancelled' -or !$state.Ended -or $state.Step -ne 1) { throw 'Cancellation did not preserve a terminal state or skipped-step semantics' }
           }
+      - name: Verify stopping an isolated command after its shell exits
+        shell: pwsh
+        run: ./.github/scripts/test-command-stop195.ps1
       - name: Verify command failure state
         shell: pwsh
         run: |

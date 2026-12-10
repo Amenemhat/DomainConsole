@@ -64,6 +64,7 @@ public partial class MainWindow {
    DeliveryMayHaveStarted(new IOException("WinRM connection failed before dispatch")))
    throw new Exception("Pre-dispatch and post-dispatch transport failures were conflated");
   await VerifyManualPartialDispatch60(a,b).WaitAsync(TimeSpan.FromSeconds(10));
+  await VerifyStopBeforeReceipt195().WaitAsync(TimeSpan.FromSeconds(10));
   var selected=ComputerGrid.SelectedItem;var tab=MainTabs.SelectedItem;int theme=Theme.Current;
   var row=new ComputerRow(new(){Host="operation60.invalid",Name="OPERATION-60"});
   var now=DateTimeOffset.UtcNow;var state=new RemoteState{Status="Completed",Stage="Поиск завершён",Started=now.AddMinutes(-2).ToString("o"),Updated=now.ToString("o"),Ended=now.ToString("o")};
@@ -94,10 +95,52 @@ public partial class MainWindow {
    UpdateWsusStage();UpdateLayout();if(CommandActivity60.Visibility!=Visibility.Visible||CommandProgress60.Value!=37)throw new Exception("Commands have no process/progress banner");
    foreach(int color in new[]{0,1,2}){Theme.Apply(color,false);UpdateWsusStage();foreach(var size in new[]{(1280d,720d),(1920d,1080d)})CaptureContent38("operation60-command-"+color+"-"+size.Item1,size.Item1,size.Item2);}
    state.Progress=null;UpdateWsusStage();if(!CommandProgress60.IsIndeterminate)throw new Exception("Silent command lost running indication");
+   VerifyOlderCommandStop195(row,job);
    job.Targets[0].Status=state.Status="Completed";state.Ended=now.ToString("o");UpdateWsusStage();if(CommandActivity60.Visibility!=Visibility.Collapsed)throw new Exception("Command indicator survived completion");
    var choice=new UpdateConflictChoice(this,"Modeless decision fixture",false);var deciding=choice.Decide60();await Task.Delay(30);if(deciding.IsCompleted||!IsEnabled)throw new Exception("Conflict decision blocked parent workspace");choice.Close();if(await deciding)throw new Exception("Closing conflict decision accepted launch");
    File.WriteAllText(Path.Combine(Path.GetTempPath(),"ui-operation60.txt"),"PASS actual moving animation; terminal scan awaiting report; timeout; command with and without percent; completion; modeless conflict decision; three themes and two sizes");
   }finally{confirmedJobs.Remove(job.Id+row.Host);liveConnections.Remove(row.Host);clientConnections.Remove(row.Host);preparing60.Remove(PreparationKey60(row.Host,"Commands"));preparing60.Remove(PreparationKey60(row.Host,"WSUS"));manualLinkReads31.Remove(row.Host);reportWaiting.Remove(row.Host);History.Remove(job);Computers.Remove(row);ComputerGrid.SelectedItem=selected;MainTabs.SelectedItem=tab;Theme.Apply(theme,false);ShowCurrent();}
+ }
+ async Task VerifyStopBeforeReceipt195(){
+  var job=new RemoteJob{Manual56=true,OutputChannel="Commands",Steps=new(){new(){Kind="CMD"}}};
+  var target=new TargetRecord{Host="sending195.invalid",Status="Sending"};
+  string key=StopKey195(job.Id,target.Host);
+  var delivery=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+  sendingReceipts195.Add(key,delivery);
+  int requests=0;
+  try{
+   var pending=RequestStop195(job,target,"now",(selected,id,mode)=>{
+    if(selected!=target||id!=job.Id||mode!="now")throw new Exception("Stop was routed to a different job or host.");
+    return Task.FromResult(new CancellationReply{Status=++requests==1?"NotSubmitted":"Cancelled"});
+   });
+   if(pending.IsCompleted||requests!=1)throw new Exception("Missing in-flight job was treated as already stopped.");
+   target.Status="Submitted";
+   delivery.SetResult();
+   if((await pending).Status!="Cancelled"||requests!=2)throw new Exception("Stop was lost during dispatch, or resent more than once.");
+  }finally{sendingReceipts195.Remove(key);}
+ }
+ void VerifyOlderCommandStop195(ComputerRow row,RemoteJob running){
+  var completed=new RemoteJob{OutputChannel="Commands",Targets=new(){new(){Host=row.Host,Status="Completed"}}};
+  var target=running.Targets[0];
+  string key=StopKey195(running.Id,row.Host);
+  History.Insert(0,completed);
+  try{
+   if(ExecutionRow(row,false).JobId==running.Id||ActiveWork60(row.Host,false).Job!=running)
+    throw new Exception("An older active command did not remain the target of the command banner and Stop.");
+   RefreshActivity();
+   if(!StopButton.IsEnabled)throw new Exception("A newer completed command disabled Stop for the older active command.");
+   commandStops195[key]=(DateTimeOffset.UtcNow,"Остановка запрошена; завершение не подтверждено.");
+   RenderWork60(row);
+   if(CommandProgress60.IsIndeterminate||CommandProgress60.Visibility==Visibility.Visible||!CommandStage60.Text.Contains("не подтверждено"))
+    throw new Exception("A pending cancellation still looked like execution.");
+   commandStops195.Remove(key);
+   target.OutputReceivedUtc58=DateTimeOffset.UtcNow.AddMinutes(-3).ToString("o");
+   if(WorkState60(row,false)?.Busy==true)throw new Exception("An older command animated on stale evidence.");
+  }finally{
+   target.OutputReceivedUtc58="";
+   commandStops195.Remove(key);
+   History.Remove(completed);
+  }
  }
  async Task VerifyManualPartialDispatch60(TargetRecord a,TargetRecord b){
   var first=new RemoteJob{Manual56=true,OutputChannel="Commands",Targets=new(){a}};

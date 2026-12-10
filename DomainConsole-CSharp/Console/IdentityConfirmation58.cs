@@ -142,8 +142,8 @@ public partial class MainWindow {
    if(attempts.Count==0)return;
    var settings=ReadWsus();
    if(!SameServer(current.Source,settings))return;
-   var identity=Store.Clone(current);var source=OverviewServer;var ssl=WsusSsl.IsChecked;using var linked=CancellationTokenSource.CreateLinkedTokenSource(cancellation,PollingControl43.Token);var generation=linked.Token;var endpoint=ConnectionStore.Capture(new TargetRecord{Host=settings.Host});
-   bool Current()=>!closing&&!generation.IsCancellationRequested&&!PollingControl43.BackgroundPaused56&&source==OverviewServer&&ssl==WsusSsl.IsChecked&&CurrentEndpoint(endpoint)&&identities58.TryGetValue(host,out var observed)&&observed.Fresh(DateTimeOffset.UtcNow)&&observed.SusClientId==identity.SusClientId&&observed.Machine==identity.Machine&&observed.Name==identity.Name&&observed.Key==identity.Key;
+   var identity=Store.Clone(current);var source=OverviewServer;var ssl=activeWsus.Ssl;using var linked=CancellationTokenSource.CreateLinkedTokenSource(cancellation,PollingControl43.Token);var generation=linked.Token;var endpoint=ConnectionStore.Capture(new TargetRecord{Host=settings.Host});
+   bool Current()=>!closing&&!generation.IsCancellationRequested&&!PollingControl43.BackgroundPaused56&&source==OverviewServer&&ssl==activeWsus.Ssl&&CurrentEndpoint(endpoint)&&identities58.TryGetValue(host,out var observed)&&observed.Fresh(DateTimeOffset.UtcNow)&&observed.SusClientId==identity.SusClientId&&observed.Machine==identity.Machine&&observed.Name==identity.Name&&observed.Key==identity.Key;
    foreach(var attempt in attempts){
     if(attempt.StartedUtc.Length==0)attempt.StartedUtc=attempt.At;
     attempt.NewId=identity.SusClientId;attempt.LastCheckUtc=now.ToString("o");attempt.Phase="Новый ID прочитан; проверяются запись и отчёт WSUS";

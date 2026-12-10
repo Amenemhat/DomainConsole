@@ -7,23 +7,24 @@ public partial class MainWindow {
  async Task VerifyWsusReportRead201(){
   var originalSelection=ComputerGrid.SelectedItem;
   var originalTab=MainTabs.SelectedItem;
-  var originalServer=WsusHost.Text;
-  var originalPort=WsusPort.Text;
-  var originalSsl=WsusSsl.IsChecked;
+  var originalWsus=activeWsus;
+  string originalHostInput=WsusHost.Text;
   var paused=TransportBudget41.Paused;
   var first=new ComputerRow(new(){Host="report-201-first.fixture.invalid",Name="First"});
   var second=new ComputerRow(new(){Host="report-201-second.fixture.invalid",Name="Second"});
   try{
    PollingControl43.Resume();
-   WsusHost.Text="report-201.fixture.invalid";
-   WsusPort.Text="8530";
-   WsusSsl.IsChecked=false;
+   activeWsus=new(){Host="report-201.fixture.invalid",Port=8530,Ssl=false};
+   WsusHost.Text="unsaved-report-201.fixture.invalid";
    Computers.Add(first);Computers.Add(second);
    ComputerGrid.SelectedItem=first;
    MainTabs.SelectedItem=WsusTab;
    var report=new WsusReport{LastReportedUtc=DateTimeOffset.UtcNow.AddDays(-40).ToString("o"),LastSyncResult="Succeeded",NeededCount=0,RequiredComplete=true};
    var firstRead=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-   var reading=ReadWsusReports201(new[]{first},(_,_)=>firstRead.Task);
+   var reading=ReadWsusReports201(new[]{first},(settings,_)=>{
+    if(settings.Host!=activeWsus.Host)throw new Exception("Unsaved server used for WSUS report read");
+    return firstRead.Task;
+   });
    if(WsusReportTitle.Visibility!=Visibility.Visible||!WsusReportTitle.Text.Contains("Читаем отчёт")||reading.IsCompleted)
     throw new Exception("Manual WSUS read does not show progress before the server replies");
    firstRead.SetResult(JsonSerializer.Serialize(report));
@@ -62,7 +63,8 @@ public partial class MainWindow {
    if(!WsusReportTitle.Text.Contains("опрос выключен"))throw new Exception("Paused manual reading does not show its result");
   }finally{
    if(paused)PollingControl43.Pause();else PollingControl43.Resume();
-   WsusHost.Text=originalServer;WsusPort.Text=originalPort;WsusSsl.IsChecked=originalSsl;
+   activeWsus=originalWsus;
+   WsusHost.Text=originalHostInput;
    foreach(var row in new[]{first,second}){
     Computers.Remove(row);reportCache.Remove(row.Host);serverReports.Remove(row.Host);
     overviewErrors.Remove(row.Host);liveReports.Remove(row.Host);reportSeverity.Remove(row.Host);
