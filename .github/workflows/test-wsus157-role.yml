@@ -40,4 +40,6 @@ jobs:
         run: dotnet build DomainConsole-CSharp/Agent/DomainConsole.Agent.csproj -c Release
       - name: Verify the actual WUA timeout, retry and fresh server report
         shell: powershell
-        run: ./.github/tests/wsus157-live.ps1
+        run: |
+          $path = (Resolve-Path ./.github/tests/wsus157-live.ps1).Path
+          & ([ScriptBlock]::Create([IO.File]::ReadAllText($path,[Text.Encoding]::UTF8)))

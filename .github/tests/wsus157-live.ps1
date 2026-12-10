@@ -70,7 +70,7 @@ try {
     }
     if (!$agent.HasExited) { throw 'The scan job did not settle on the disposable runner.' }
     $status = Get-Content $statusPath -Raw | ConvertFrom-Json
-    $runner = Get-Content (Join-Path $jobDir 'runner.log') -Raw
+    $runner = Get-Content (Join-Path $jobDir 'runner.log') -Raw -Encoding UTF8
     $retryPattern = [regex]::Escape('контрольный поиск WSUS будет повторён один раз')
     if (!$released -or [regex]::Matches($runner,$retryPattern).Count -ne 1 -or
         $status.Status -ne 'Completed' -or !$status.ReportRequested -or $status.InstalledCount38 -ne 0) {
