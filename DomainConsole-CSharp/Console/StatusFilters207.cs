@@ -112,8 +112,10 @@ public partial class MainWindow {
   StatusFilterClear207.IsEnabled=statusFilter.Count>0;
   int more=statusFilter.Count(key=>!statusButtons207.ContainsKey(key));
   StatusFilterMore207.Content=more>0?"Ещё · "+more:"Ещё";
-  StatusFilterSummary207.Text=statusFilter.Count==0?"ПК: "+scopedHosts207.Count:
-   "ПК: "+visibleStatusHosts207.Count+" / "+scopedHosts207.Count;
+  string scopeLabel=statusScope=="manual-connections"?" · вручную":statusScope.Length>0?" · OU":"";
+  string countLabel=statusFilter.Count==0?scopedHosts207.Count.ToString(CultureInfo.CurrentCulture):
+   visibleStatusHosts207.Count+" / "+scopedHosts207.Count;
+  StatusFilterSummary207.Text="ПК: "+countLabel+scopeLabel;
   StatusFilterSummary207.ToolTip="Область: "+(statusScope.Length==0?"весь список":statusScope=="manual-connections"?"ручные подключения":statusScope)+
    ". Счётчики учитывают текстовый поиск.";
   ApplyStatusVisibility207(revealMatches);
