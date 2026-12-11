@@ -138,7 +138,15 @@ $snapshot
     dynamic installer = session.CreateUpdateInstaller();
     string stage = "Ожидание установщика Windows Update";
     bool busy = (bool)installer.IsBusy;
-    if (busy) emptyTransferReads = 0;
+    var waitPhase = UpdateWaitPhase.None;
+    if (busy) {
+     emptyTransferReads = 0;
+     try {
+      if ((bool)update.IsDownloaded && !(bool)update.IsInstalled) waitPhase = UpdateWaitPhase.Install;
+     } catch (System.Runtime.InteropServices.COMException) {
+      // The generic installer wait remains visible when the package state cannot be read.
+     }
+    }
     ExistingUpdateTransfer match = null;
     bool staleTransfer = false;
     if (!busy) {
@@ -177,6 +185,7 @@ $snapshot
       stage = !downloading ? "BITS завершил передачу · проверяем готовность пакета · " + title
        : matches[0].State == "Transferring" ? "Скачивает Windows Update · " + title
        : "Скачивание Windows Update · " + TransferStateLabel(matches[0].State) + " · " + title;
+      if (downloading && matches[0].State == "Queued") waitPhase = UpdateWaitPhase.Download;
       if (matches[0].Files == 1) match = matches[0];
      } else {
       stage = transfers == null ? "Не удалось обновить снимок BITS · " + title : transfers.Length == 0
@@ -185,7 +194,7 @@ $snapshot
     }
     if (busy && wait.Elapsed >= limit)
      throw new UpdateObservationTimeout("Истекло время ожидания занятого установщика Windows Update. Результат установки не подтверждён.");
-    if (State.Stage != stage) Stage(stage);
+    if (State.Stage != stage || State.WaitPhase207 != waitPhase) Stage(stage, waitPhase);
     var now = DateTime.UtcNow;
     if (!staleTransfer) State.ManagedBits187 = State.ManagedSource54 == true && match != null && match.Urls?.Length == 1
      ? new ManagedBitsTransfer { Id = match.Id, UpdateId = id.ToString("D"), Revision = revision,

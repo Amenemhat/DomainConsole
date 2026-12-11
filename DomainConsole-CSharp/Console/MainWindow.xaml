@@ -9,6 +9,37 @@
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
       <Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/>
     </Style>
+    <Style x:Key="StatusToggle207" TargetType="ToggleButton">
+      <Setter Property="Background" Value="{DynamicResource SidebarSurface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Outline}"/>
+      <Setter Property="MinWidth" Value="37"/>
+      <Setter Property="MinHeight" Value="25"/>
+      <Setter Property="Margin" Value="0,0,2,2"/>
+      <Setter Property="Padding" Value="3,2"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource ActiveSurface}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource SelectionSurface}"/>
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource InfoText}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource InfoText}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
   <Grid>
     <Grid.ColumnDefinitions>
@@ -37,13 +68,12 @@
               </TextBlock>
             </Grid>
           </DockPanel>
-          <DockPanel>
-            <Button x:Name="OverviewRefresh" local:UiIcon32.Icon="refresh" Click="OverviewRefresh_Click" Background="{DynamicResource SidebarSurface}" Foreground="{DynamicResource TextPrimary}" ToolTip="Прочитать записи и одобрения на сервере WSUS. Подключения к клиентам не выполняются. Повторное нажатие останавливает обзор." Style="{StaticResource IconButton}" DockPanel.Dock="Right" Margin="4,0,0,0"/>
-            <Button x:Name="StatusFilterButton" Content="Статусы: все" Click="StatusFilter_Click" Background="{DynamicResource SidebarSurface}" Foreground="{DynamicResource TextPrimary}" ToolTip="Несколько статусов со счётчиками; фильтр, отметка галочками и добавление в работу — отдельные действия. Счётчики учитывают поиск и выбранную область." Margin="0" Padding="6,4"/>
-          </DockPanel>
           <ProgressBar x:Name="OverviewBusy61" Height="3" Margin="4,3,0,2" Visibility="Collapsed" IsIndeterminate="False"/>
           <TextBlock x:Name="OverviewProgress" Foreground="{DynamicResource TextMuted}" FontSize="11" TextWrapping="Wrap" Margin="4,2,0,2"/>
-          <Button x:Name="OverviewDetails61" Click="OverviewDetails61_Click" Content="Обзор WSUS · подробности" Style="{StaticResource GhostButton}" Padding="4,2" Margin="0,0,0,3" ToolTip="Источник, итоги последнего обзора и следующий запуск"/>
+          <DockPanel LastChildFill="True" Margin="0,0,0,3">
+            <Button x:Name="OverviewRefresh" local:UiIcon32.Icon="refresh" Click="OverviewRefresh_Click" Background="{DynamicResource SidebarSurface}" Foreground="{DynamicResource TextPrimary}" ToolTip="Прочитать записи и одобрения на сервере WSUS. Подключения к клиентам не выполняются. Повторное нажатие останавливает обзор." Style="{StaticResource IconButton}" DockPanel.Dock="Right" Margin="4,0,0,0"/>
+            <Button x:Name="OverviewDetails61" Click="OverviewDetails61_Click" Content="Обзор WSUS · подробности" Style="{StaticResource GhostButton}" Padding="4,2" Margin="0" ToolTip="Источник, итоги последнего обзора и следующий запуск"/>
+          </DockPanel>
         </StackPanel>
         <TextBlock x:Name="SelectedLabel" Foreground="{DynamicResource TextMuted}" Text="Выберите компьютеры" Margin="3,5,0,0" DockPanel.Dock="Bottom"/>
         <Grid>
@@ -98,13 +128,27 @@
                 <TextBlock x:Name="TreeLabel32" Text="Дерево AD" VerticalAlignment="Center"/>
               </DockPanel>
             </Expander.Header>
-            <TreeView x:Name="OuTree" SelectedItemChanged="OuTree_Changed" Background="Transparent" Foreground="{DynamicResource TextPrimary}" BorderThickness="0" HorizontalContentAlignment="Stretch">
-              <TreeView.Resources>
-                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#1E3A5F"/>
-                <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#2A4863"/>
-                <Style TargetType="TreeViewItem" BasedOn="{StaticResource DomainTreeItem}"/>
-              </TreeView.Resources>
-            </TreeView>
+            <DockPanel LastChildFill="True">
+              <StackPanel DockPanel.Dock="Top" Margin="0,1,0,3">
+                <WrapPanel x:Name="StatusIcons207"/>
+                <DockPanel LastChildFill="True" Margin="0,2,0,0">
+                  <Button x:Name="StatusFilterMore207" Content="Ещё" Click="StatusFilter_Click" DockPanel.Dock="Right"
+                          Style="{StaticResource GhostButton}" Padding="4,2" MinHeight="22" Margin="2,0,0,0"/>
+                  <Button x:Name="StatusFilterClear207" Content="Все" Click="ClearStatusFilter207_Click" DockPanel.Dock="Left"
+                          Style="{StaticResource GhostButton}" Padding="4,2" MinHeight="22" Margin="0"
+                          ToolTip="Сбросить фильтры по статусам, сохранив поиск и область"/>
+                  <TextBlock x:Name="StatusFilterSummary207" Foreground="{DynamicResource TextMuted}" Margin="5,0,2,0"
+                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="11"/>
+                </DockPanel>
+              </StackPanel>
+              <TreeView x:Name="OuTree" SelectedItemChanged="OuTree_Changed" Background="Transparent" Foreground="{DynamicResource TextPrimary}" BorderThickness="0" HorizontalContentAlignment="Stretch">
+                <TreeView.Resources>
+                  <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#1E3A5F"/>
+                  <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#2A4863"/>
+                  <Style TargetType="TreeViewItem" BasedOn="{StaticResource DomainTreeItem}"/>
+                </TreeView.Resources>
+              </TreeView>
+            </DockPanel>
           </Expander>
         </Grid>
       </DockPanel>
