@@ -5,7 +5,23 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
  async Task VerifySubmission47(){
-  var rows=Computers.Take(3).ToList();var oldRow=ComputerGrid.SelectedItem;var oldTab=MainTabs.SelectedItem;
+  var rows=Computers.Take(3).ToList();
+  foreach(string kind in new[]{"Updates","UpdateScan"}){
+   var native=new CommandStep{Kind=kind};
+   if(!RoutineWsus208("WSUS",new[]{native},false)||
+      RoutineWsus208("Commands",new[]{native},false)||
+      RoutineWsus208("WSUS",new[]{native},true)||
+      RoutineWsus208("WSUS",new[]{native,new CommandStep{Kind="CacheCleanup"}},false))
+    throw new Exception("Routine WSUS launch bypassed the wrong confirmation.");
+  }
+  var disabled=new ComputerRow(new TargetRecord{Host="disabled-208.invalid",AdDisabled=true});
+  if(ConfirmRoutineWsus208(rows[0],new[]{rows[0],disabled},false)||
+     !ConfirmRoutineWsus208(rows[0],new[]{rows[1]},false)||
+     !ConfirmRoutineWsus208(rows[0],Array.Empty<ComputerRow>(),true)||
+     !ConfirmRoutineWsus208(disabled,Array.Empty<ComputerRow>(),false)||
+     !ConfirmRoutineWsus208(null,rows,false))
+   throw new Exception("Routine WSUS launch changed the confirmed target or reboot scope.");
+  var oldRow=ComputerGrid.SelectedItem;var oldTab=MainTabs.SelectedItem;
   var text=Editor.Text;int selectionStart=Editor.SelectionStart,selectionLength=Editor.SelectionLength;
   var recent=recentHosts.ToList();var work=workHosts.ToList();int oldLimit=recentLimit;bool expanded=RecentGroup.IsExpanded;var oldHistory=historyViewId;var microsoft=MicrosoftBox.IsChecked;var reboot=RebootBox.IsChecked;
   var saved=rows.Select(r=>(Row:r,Job:r.JobId,Target:Store.Clone(r.Target),Marked:r.Selected)).ToList();
@@ -47,6 +63,7 @@ public partial class MainWindow {
     ()=>throw new InvalidOperationException("Manual service restart entered WSUS preparation"),false)||
     restart.ExclusiveMaintenance||queue.Count(q=>q.Job.Id==restart.Id)!=1)
     throw new Exception("Confirmed manual service restart did not dispatch independently");
+   await VerifyRoutineWsusDispatch208();
   }finally{
    var ids=jobs.Select(j=>j.Id).ToHashSet();var pending=queue.Where(q=>!ids.Contains(q.Job.Id)).ToList();queue.Clear();foreach(var q in pending)queue.Enqueue(q);
    foreach(var j in jobs){History.Remove(j);foreach(var t in j.Targets)confirmedJobs.Remove(j.Id+t.Host);}
@@ -56,4 +73,68 @@ public partial class MainWindow {
    Editor.Text=text;Editor.Select(selectionStart,selectionLength);Save();ShowCurrent();if(ticking)timer.Start();
   }
  }
+ async Task VerifyRoutineWsusDispatch208(){
+  var prior=ComputerGrid.SelectedItem;
+  var recent=recentHosts.ToList();
+  var work=workHosts.ToList();
+  var rows=Enumerable.Range(1,3).Select(i=>new ComputerRow(new TargetRecord{
+   Name="WSUS fixture "+i,Host="routine-wsus-"+i+".invalid"
+  })).ToArray();
+  var hosts=rows.Select(row=>row.Host).ToHashSet();
+  var inspections=rows.ToDictionary(row=>row.Host,_=>new TaskCompletionSource<string>());
+  var started=new HashSet<string>();
+  var sent=new List<string>();
+  const string clear="{\"Removed\":[]}";
+  foreach(var row in rows)Computers.Add(row);
+  var template=new RemoteJob{Manual56=true,OutputChannel="WSUS",WaitForInstaller208=true,AutoInstall54=true,
+   UpdateSource54="WSUS",Steps=new(){new(){Kind="UpdateScan"}}};
+  Task<string> Inspect(TargetRecord target){
+   if(!started.Add(target.Host))throw new Exception("A repeated WSUS click duplicated preparation.");
+   return inspections[target.Host].Task;
+  }
+  Task Dispatch(string id){
+   sent.Add(History.Single(job=>job.Id==id).Targets.Single().Host);
+   return Task.CompletedTask;
+  }
+  Task Start(ComputerRow row)=>SubmitTargets60(template,new(){row},
+   new(){new ComputerRow(ConnectionStore.Capture(row.Target))},false,Inspect,Dispatch);
+  Task[] pending=Array.Empty<Task>();
+  try{
+   pending=rows.Select(Start).ToArray();
+   if(started.Count!=3||sent.Count!=0)throw new Exception("Routine WSUS did not prepare three targets independently.");
+   await Start(rows[0]);
+   if(pending[0].IsCompleted||sent.Count!=0)throw new Exception("Repeated launch displaced the pending request.");
+   ComputerGrid.SelectedItem=rows[2];
+   inspections[rows[1].Host].SetResult(clear);
+   await pending[1];
+   inspections[rows[2].Host].SetException(new InvalidOperationException("Fixture unavailable"));
+   await pending[2];
+   if(!sent.SequenceEqual(new[]{rows[1].Host})||pending[0].IsCompleted||
+      !History.Any(job=>job.Targets.Any(t=>t.Host==rows[2].Host&&t.Status=="LaunchRejected"&&t.Output.Contains("Fixture unavailable"))))
+    throw new Exception("A late or failed WSUS preparation prevented independent dispatch or was not recorded.");
+   inspections[rows[0].Host].SetResult(clear);
+   await pending[0];
+   var released=queue.Where(item=>hosts.Contains(item.Target.Host)).ToArray();
+   if(!sent.SequenceEqual(new[]{rows[1].Host,rows[0].Host})||ComputerGrid.SelectedItem!=rows[2]||
+      released.Length!=2||released.Any(item=>item.Job.UpdateSource54!="WSUS"||!item.Job.WaitForInstaller208||
+      item.Job.AllowUpdateConflict||item.Job.QueueAfterWsus||item.Job.AutoReboot))
+    throw new Exception("Routine WSUS preparation altered navigation or the approved update options.");
+  }finally{
+   foreach(var inspection in inspections.Values)inspection.TrySetResult(clear);
+   await Task.WhenAll(pending);
+   var keep=queue.Where(item=>!hosts.Contains(item.Target.Host)).ToList();
+   queue.Clear();
+   foreach(var item in keep)queue.Enqueue(item);
+   foreach(var job in History.Where(job=>job.Targets.Any(t=>hosts.Contains(t.Host))).ToArray()){
+    History.Remove(job);
+    foreach(var target in job.Targets)confirmedJobs.Remove(job.Id+target.Host);
+   }
+   foreach(var row in rows)Computers.Remove(row);
+   recentHosts.Clear();recentHosts.AddRange(recent);
+   workHosts.Clear();workHosts.AddRange(work);
+   ComputerGrid.SelectedItem=prior;
+   RefreshRecent();
+  }
+ }
+
 }

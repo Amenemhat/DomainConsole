@@ -27,7 +27,7 @@ namespace DomainConsole.Agent {
   static void WriteJson(string name,object value){lock(Gate){var path=FilePath(name);var staging=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{File.WriteAllText(staging,Json.Serialize(value),new UTF8Encoding(true));for(int attempt=0;;attempt++){try{if(File.Exists(path))File.Replace(staging,path,null);else File.Move(staging,path);return;}catch(IOException){if(attempt>=4)throw;Thread.Sleep(50*(attempt+1));}}}finally{if(File.Exists(staging))try{File.Delete(staging);}catch(IOException){}}}}
   static void Save(){lock(Gate){State.Updated=DateTime.UtcNow.ToString("o");if(statusWritePending&&DateTime.UtcNow<nextStatusWrite)return;try{WriteJson("status.json",State);if(statusWritePending)Log("Запись статуса восстановлена; операция продолжала контролироваться агентом.");statusWritePending=false;}catch(IOException ex){if(!statusWritePending)Log("WARNING: Временно не удалось сохранить статус; операция продолжает выполняться: "+ex.Message);statusWritePending=true;nextStatusWrite=DateTime.UtcNow.AddSeconds(3);}}}
   static void Log(string message){lock(Gate)File.AppendAllText(FilePath("runner.log"),DateTime.UtcNow.ToString("o")+" "+message+Environment.NewLine,Encoding.UTF8);}
-  static void Stage(string value){lock(Gate){DateTimeOffset started;if(DateTimeOffset.TryParse(State.StageStarted,out started))Log("Этап завершён: "+State.Stage+"; секунд: "+(int)(DateTimeOffset.UtcNow-started).TotalSeconds);State.Stage=value;State.StageEnded="";State.StageStarted=DateTime.UtcNow.ToString("o");State.Progress=null;State.ProgressValue="";State.LastOutputUtc="";State.LastProgressUtc="";State.LastMovementUtc=DateTime.UtcNow.ToString("o");State.ActivityMessage="";State.TransferText="";State.ForceCandidatePid=0;Log("Начат этап: "+value);Save();}}
+  static void Stage(string value,UpdateWaitPhase waitPhase=UpdateWaitPhase.None){lock(Gate){DateTimeOffset started;if(DateTimeOffset.TryParse(State.StageStarted,out started))Log("Этап завершён: "+State.Stage+"; секунд: "+(int)(DateTimeOffset.UtcNow-started).TotalSeconds);State.Stage=value;State.WaitPhase207=waitPhase;State.StageEnded="";State.StageStarted=DateTime.UtcNow.ToString("o");State.Progress=null;State.ProgressValue="";State.LastOutputUtc="";State.LastProgressUtc="";State.LastMovementUtc=DateTime.UtcNow.ToString("o");State.ActivityMessage="";State.TransferText="";State.ForceCandidatePid=0;Log("Начат этап: "+value);Save();}}
   static int Report(){State.ReportRequested=true;State.ReportRequestedUtc54=DateTime.UtcNow.ToString("o");Save();Stage("WSUS · запрос отправки отчёта");int a=Run("UsoClient.exe","Report","report-uso",30000),b=Run("wuauclt.exe","/reportnow","report-wuauclt",30000);State.ReportRequestStatus="Запросы завершены: UsoClient="+a+", wuauclt="+b+". Это результат команд клиента; получение отчёта проверяется отдельно на сервере.";Log(State.ReportRequestStatus);Save();return a==0||b==0?0:1;}
   static int ReportUpdateResult(bool useWsus,Func<RebootEvidence> probe=null,Func<int> request=null){
    if(!useWsus||Cancelled())return 0;
@@ -130,7 +130,9 @@ namespace DomainConsole.Agent {
    dynamic session=Com("Microsoft.Update.Session");session.ClientApplicationID="DomainConsole CSharp / "+Job.Id;
    dynamic search=session.CreateUpdateSearcher();search.ServerSelection=selected=="WSUS"?1:selected=="WindowsUpdate"?2:0;search.Online=true;
    Log("Источник поиска: "+selected+"; политика WSUS: "+managed+"; "+source);
-   dynamic result=SearchWithRetry(search);if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
+   dynamic result=Job.ExpectedRegistrationId157==Guid.Empty?SearchWithRetry(search):
+    SearchForRegistration157((object)search,CheckRegistrationReady157,WaitForRegistrationSearch157);
+   if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
    var details=new List<object>();int failures=0;
    var installScope=Job.InstallScope209;
    var searchMatches=new List<int>();
@@ -306,7 +308,20 @@ namespace DomainConsole.Agent {
         if(Cancelled()){State.Status="Cancelled";return 0;}
         if(!Job.AllowUpdateConflict&&!ManualCommands56(Job)&&!Job.QueueAfterWsus&&(Job.ExclusiveMaintenance||Job.OutputChannel=="WSUS"))using(var legacyGate=new Mutex(false,@"Global\DomainConsoleCSharp.Execution")){bool legacy=false;try{try{legacy=legacyGate.WaitOne(0);}catch(AbandonedMutexException){legacy=true;}if(!legacy)throw new Exception("На клиенте выполняется задание старого исполнителя. Дождитесь его завершения; разделение очередей доступно для новых заданий.");}finally{if(legacy)legacyGate.ReleaseMutex();}}
         if(Job.MicrosoftSource&&Job.Steps.Any(s=>(s.Kind=="Updates"||s.Kind=="UpdateScan")))throw new Exception("Separate Microsoft repair and WSUS update jobs.");
-        if(!Job.AllowUpdateConflict&&!ManualCommands56(Job)&&!Job.QueueAfterWsus&&(Job.ExclusiveMaintenance||Job.MicrosoftSource)){using(var maintenance=new Mutex(false,@"Global\DomainConsoleCSharp.Execution.WSUS")){bool taken=false;try{try{taken=maintenance.WaitOne(0);}catch(AbandonedMutexException){taken=true;}if(!taken)throw new Exception("На клиенте выполняется операция WSUS. Обслуживание не начато; дождитесь её завершения.");if((bool)Com("Microsoft.Update.Installer").IsBusy)throw new Exception("Установщик Windows Update занят. Обслуживание не начато.");}finally{if(taken)maintenance.ReleaseMutex();}}}
+        if(!Job.AllowUpdateConflict&&!ManualCommands56(Job)&&!Job.QueueAfterWsus&&(Job.ExclusiveMaintenance||Job.MicrosoftSource)){
+         using(var maintenance=new Mutex(false,@"Global\DomainConsoleCSharp.Execution.WSUS")){
+          bool taken=false;
+          try{
+           try{taken=maintenance.WaitOne(0);}catch(AbandonedMutexException){taken=true;}
+           if(!taken)throw new Exception("На клиенте выполняется операция WSUS. Обслуживание не начато; дождитесь её завершения.");
+           if(Job.WaitForInstaller208){
+            if(!WaitForNativeInstaller208())return 0;
+           }else if((bool)Com("Microsoft.Update.Installer").IsBusy){
+            throw new Exception("Установщик Windows Update занят. Обслуживание не начато.");
+           }
+          }finally{if(taken)maintenance.ReleaseMutex();}
+         }
+        }
         if(Job.QueueAfterWsus){Stage("Ожидание завершения Windows Update");var readinessClock52=Stopwatch.StartNew();while(true){if(Cancelled()){State.Status="Cancelled";return 0;}if(DeferWait52(readinessClock52.Elapsed,"Ожидание готовности Windows Update"))return 0;int waitCode=PowerShell("if((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or @(Get-Process MRT -ErrorAction SilentlyContinue).Count -or @(Get-BitsTransfer -AllUsers|Where-Object {$_.DisplayName -eq 'WU Client Download' -and $_.JobState -in @('Connecting','Transferring','Queued','TransientError')}).Count){exit 2}","wait-updates",15000);if(waitCode==0)break;if(waitCode!=2)throw new Exception("Не удалось проверить завершение фоновых обновлений; задание ожидания остановлено.");State.ActivityMessage="Ожидание установки или загрузки Windows Update; можно отменить.";Save();Thread.Sleep(3000);}}if(Job.MicrosoftSource)EnableMicrosoft();
         foreach(var step in Job.Steps){
          if(step.Kind=="PS")step.Kind="PowerShell";

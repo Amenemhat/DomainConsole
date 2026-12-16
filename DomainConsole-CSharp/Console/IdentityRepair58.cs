@@ -9,6 +9,9 @@ public sealed class IdentityRepairAttempt58 {
  public string JobId {get;set;}="";
  public string StartedUtc {get;set;}="";
  public string DeadlineUtc {get;set;}="";
+ public string ReportSearchJobId157 {get;set;}="";
+ public string ReportSearchUntilUtc157 {get;set;}="";
+ public bool ReportSearchStopped157 {get;set;}
  public bool Manual {get;set;}
  public string LastClientReadUtc {get;set;}="";
  public string LastCheckUtc {get;set;}="";
@@ -44,7 +47,7 @@ public partial class MainWindow {
  List<(RemoteJob Job,TargetRecord Target)> QueuedIdentityRepairs58(string key){
   if(key.Length==0)return new();
   var ids=identityRepairs58.Values.Where(a=>a.JobId.Length>0&&a.Key.StartsWith(key+"|",StringComparison.OrdinalIgnoreCase))
-   .Select(a=>a.JobId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+   .SelectMany(a=>new[]{a.JobId,a.ReportSearchJobId157}).Where(id=>id.Length>0).ToHashSet(StringComparer.OrdinalIgnoreCase);
   if(ids.Count==0)return new();
   return History.Where(job=>ids.Contains(job.Id)).SelectMany(job=>job.Targets
    .Where(target=>target.Status=="Queued"&&target.State==null).Select(target=>(job,target))).ToList();
@@ -54,7 +57,15 @@ public partial class MainWindow {
   if(key.Length==0)return;
   identityRepairStops.TryGetValue(key,out var stop);
   var unsent=QueuedIdentityRepairs58(key);
-  if(stop==null&&unsent.Count==0)return;
+  var pending=identityRepairs58.Values.Where(a=>a.Key.StartsWith(key+"|",StringComparison.OrdinalIgnoreCase)&&
+   a.Phase!="Подтверждено"&&IdentityObservationOpen157(a,DateTimeOffset.UtcNow)).ToList();
+  if(stop==null&&unsent.Count==0&&pending.Count==0)return;
+  foreach(var attempt in pending){
+   attempt.ReportSearchStopped157=true;
+   attempt.Phase="Автоматическое продолжение остановлено";
+   attempt.At=DateTimeOffset.UtcNow.ToString("o");
+  }
+  Store.Write("identity-repairs58.json",identityRepairs58);
   stop?.Cancel();
   manualIdentityScopes[key]=new();
   Store.Write("identity-scope-approvals.json",manualIdentityScopes);
@@ -213,7 +224,7 @@ public partial class MainWindow {
    }
    Store.Write("identity-repairs58.json",identityRepairs58);
   }catch(Exception ex){Event31(host,"identity-repair58-error",ex.Message,"Перерегистрация требует проверки","Warning",ex.Message);}
-  finally{identityRepairStops.Remove(observed.Key);identityRepairBusy58.Remove(observed.Key);refreshSurvey?.Invoke();if(manual)_=ObserveManualRepairs58();}
+  finally{identityRepairStops.Remove(observed.Key);identityRepairBusy58.Remove(observed.Key);refreshSurvey?.Invoke();_=ObserveIdentityRepairs157();}
  }
 }
 public sealed partial class RemoteService {

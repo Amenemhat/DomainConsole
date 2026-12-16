@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace DomainConsole.Shared {
  public class ControlRecord37 {public int Protocol {get;set;}=1;public string AgentPath37 {get;set;}="";public string OwnerId {get;set;}="";public string OwnerLabel {get;set;}="";public string PlanId {get;set;}="";public string LastJobId {get;set;}="";public string Operation {get;set;}="";public string StartedUtc {get;set;}="";public string UpdatedUtc {get;set;}="";public List<string> JobIds {get;set;}=new List<string>();}
  public class CommandStep { public bool TouchesUpdates {get;set;} public string Name {get;set;}="Новая команда"; public string Kind {get;set;}="CMD"; public string Code {get;set;}=""; }
- public class RemoteJob : System.ComponentModel.INotifyPropertyChanged {public WsusInstallScope209 InstallScope209 {get;set;}public bool Manual56 {get;set;}public string UpdateSource54 {get;set;}="Policy";public bool AutoInstall54 {get;set;}public bool BeginPlan38 {get;set;}public int WaitBudgetSeconds52 {get;set;}=300;
+ public class RemoteJob : System.ComponentModel.INotifyPropertyChanged {public WsusInstallScope209 InstallScope209 {get;set;}public bool Manual56 {get;set;}public string UpdateSource54 {get;set;}="Policy";public bool AutoInstall54 {get;set;}public bool BeginPlan38 {get;set;}public int WaitBudgetSeconds52 {get;set;}=300;public bool WaitForInstaller208 {get;set;}
   public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;public void RefreshSummary(){if(PropertyChanged!=null)PropertyChanged(this,new System.ComponentModel.PropertyChangedEventArgs("Summary"));}
   public string CommandPreview {get {var text=string.Join("; ",Steps.Select(s=>string.IsNullOrWhiteSpace(s.Code)?s.Name:Regex.Replace(s.Code,@"\s+"," ").Trim()));return text.Length>180?text.Substring(0,177)+"…":text;}}
   public string Summary {get {int running=Targets.Count(t=>t.Status=="Queued"||t.Status=="Sending"||t.Status=="SubmissionUnknown"||t.Status=="Submitted"||t.Status=="Running");int rejected=Targets.Count(t=>t.Status=="LaunchRejected");int errors=Targets.Count(t=>t.Status=="Failed"||t.Status=="CompletedWithErrors"||t.Status=="InterventionRequired"||t.Status=="ConnectionFailed"||t.Status=="AccessDenied");return running>0?"Активно: "+running:errors>0?"Ошибок: "+errors:rejected>0?"Запусков не выполнено: "+rejected:Targets.Count==0?"Нет целей":"Завершено: "+Targets.Count;}}
@@ -14,6 +14,9 @@ namespace DomainConsole.Shared {
   public string Id {get;set;}=Guid.NewGuid().ToString();public string Created {get;set;}=DateTime.UtcNow.ToString("o");
   public string Name {get;set;}="Задание";public string OutputChannel {get;set;}="";public bool MicrosoftSource {get;set;}public bool AutoReboot {get;set;}public bool ContinueOnError {get;set;}public int DiagnosticLookbackMinutes {get;set;}=15;
   public List<CommandStep> Steps {get;set;}=new List<CommandStep>();public List<TargetRecord> Targets {get;set;}=new List<TargetRecord>();
+  public Guid ExpectedRegistrationId157 {get;set;}
+  public string ExpectedRegistrationServer157 {get;set;}="";
+  public string ExpectedRegistrationStatusServer157 {get;set;}="";
   public bool PlainManualCommand195()=>Manual56&&OutputChannel=="Commands"&&!MicrosoftSource&&Steps.Count>0&&
    Steps.All(step=>!step.TouchesUpdates&&(step.Kind=="CMD"||step.Kind=="PowerShell"));
  }
@@ -36,7 +39,11 @@ namespace DomainConsole.Shared {
   public bool SystemOwned {get;set;}
   public string PolicySource {get;set;}="";
  }
- public class RemoteState {public List<InstalledUpdate45> OfferedUpdates210 {get;set;}=null!;public bool AutoInstallNoMatch209 {get;set;}
+ public enum UpdateWaitPhase {None,Download,Install}
+ public class RemoteState {
+  public UpdateWaitPhase WaitPhase207 {get;set;}
+  public List<InstalledUpdate45> OfferedUpdates210 {get;set;}=null!;
+  public bool AutoInstallNoMatch209 {get;set;}
   public bool ReportDeferredForReboot203 {get;set;}
   public ManagedBitsTransfer ManagedBits187 {get;set;}public bool? ManagedSource54 {get;set;}public string UpdateSource54 {get;set;}="";public string ReportRequestedUtc54 {get;set;}="";public bool Deferred52 {get;set;}public string ServiceRecoveryError47 {get;set;}="";public List<InstalledUpdate45> InstalledUpdates45 {get;set;}=new List<InstalledUpdate45>();public int UpdateTotal38 {get;set;}public int UpdateIndex38 {get;set;}public int InstalledCount38 {get;set;}public int ExecutorPid37 {get;set;}public string ExecutorStarted37 {get;set;}="";public bool HasUpdateSteps {get;set;}public int SchemaVersion {get;set;}public bool UpdateOperationStarted {get;set;}public bool ReportRequested {get;set;}public string AutoRebootDueUtc {get;set;}="";
   public RebootEvidence RebootEvidence {get;set;}

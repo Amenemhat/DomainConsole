@@ -108,16 +108,29 @@ public partial class MainWindow {
   }
   Save();RefreshActivity();if(CurrentHost(host))ShowCurrent();
  }
+ async Task VerifyRoutineWsusEndpoint208(ComputerRow row){
+  var target=row.Target;
+  if(!CurrentEndpoint(target)||!CurrentIdentity(target))
+   throw new InvalidOperationException("Подключение изменилось. Проверьте адрес клиента и запустите задание заново.");
+  if(ConnectionStore.Address(target).Length==0)return;
+  if(!ConnectionStore.CanConnect(target))
+   throw new InvalidOperationException("Для подключения по IP нужны учётные данные. Откройте настройки подключения клиента.");
+  if(!await EnsureIpConnection52(row))
+   throw new InvalidOperationException("Связь по IP не подтверждена. Проверьте состояние подключения клиента.");
+ }
+
  static bool SubmissionCanStillRun(TargetRecord target,bool queued)=>target.Status is "Sending" or "Submitted" or "SubmissionUnknown"||
   ActiveTarget(target)&&(queued||StateFresh(target.State));
 
- async Task SubmitTargets60(RemoteJob template,List<ComputerRow> selected,List<ComputerRow> frozen,bool beginPlan){
-  // Each target owns its decision and submission. A modeless decision cannot hold ready peers.
+ readonly SemaphoreSlim preparationSlots60=new(3);
+
+ async Task SubmitTargets60(RemoteJob template,List<ComputerRow> selected,List<ComputerRow> frozen,bool beginPlan,
+  Func<TargetRecord,Task<string>>? inspect=null,Func<string,Task>? dispatch=null){
+  // Limit preparation across successive clicks as well as within a batch.
   var admitted=new List<(ComputerRow Selected,ComputerRow Frozen)>();
   foreach(var frozenRow in frozen){if(preparing60.ContainsKey(PreparationKey60(frozenRow.Host,template.OutputChannel))||History.Any(j=>j.OutputChannel==template.OutputChannel&&j.Steps.Count==template.Steps.Count&&j.Steps.Zip(template.Steps).All(p=>p.First.Kind==p.Second.Kind&&p.First.Code==p.Second.Code)&&j.Targets.Any(t=>t.Host.Equals(frozenRow.Host,StringComparison.OrdinalIgnoreCase)&&SubmissionCanStillRun(t,queue.Any(q=>q.Job.Id==j.Id&&q.Target.Host.Equals(t.Host,StringComparison.OrdinalIgnoreCase)))))){Notify(frozenRow.Name+": это действие уже принято или его исход уточняется. Проверьте результат в истории.");continue;}preparing60[PreparationKey60(frozenRow.Host,template.OutputChannel)]=(template.OutputChannel,"Подготовка · проверяем возможность запуска",DateTimeOffset.UtcNow);admitted.Add((selected.Single(r=>r.Host==frozenRow.Host),frozenRow));}
   PromoteRecent(admitted.Select(p=>p.Frozen.Host),true);
   RefreshActivity();UpdateWsusStage();
-  using var slots=new SemaphoreSlim(3);
   await Task.WhenAll(admitted.Select(async pair=>{
    var job=Store.Clone(template);job.Id=Guid.NewGuid().ToString();job.Targets.Clear();
    void FailedPreparation(string message){if(History.Contains(job))return;var target=Store.Clone(pair.Frozen.Target);target.Status="LaunchRejected";target.State=new(){Id=job.Id,Status="LaunchRejected",Ended=DateTime.UtcNow.ToString("o")};target.Output="## Запуск не выполнен\n"+message;job.Targets.Add(target);History.Insert(0,job);Event31(target.Host,"prepare60",job.Id,"Запуск не выполнен","Warning",message);Save();}
@@ -125,19 +138,24 @@ public partial class MainWindow {
     Event31(pair.Frozen.Host,"manual-accepted",job.Id,"Ручная команда принята","Info",job.Name+" · проверка перед отправкой",scope:job.Id);
     async Task<(bool Accepted,bool Force,bool Wait)> Prepare(){
      if(template.OutputChannel=="WSUS"){
-      await slots.WaitAsync();
+      await preparationSlots60.WaitAsync();
       try{
-       var repaired=await remote.InspectControl56(pair.Frozen.Target,true);
+       if(job.WaitForInstaller208)
+        await VerifyRoutineWsusEndpoint208(pair.Frozen);
+       var repaired=await (inspect??(target=>remote.InspectControl56(target,true)))(pair.Frozen.Target);
+       if(job.WaitForInstaller208&&(!CurrentEndpoint(pair.Frozen.Target)||!CurrentIdentity(pair.Frozen.Target)))
+        throw new InvalidOperationException("Подключение изменилось во время подготовки. Запустите задание заново.");
        using var repairDoc=System.Text.Json.JsonDocument.Parse(repaired);
        ApplyReconciled60(pair.Frozen.Host,repairDoc.RootElement);
        if(repairDoc.RootElement.GetProperty("Removed").GetArrayLength()>0)
         Event31(pair.Frozen.Host,"reconcile60",job.Id,"Освобождены блокировки прерванных заданий","Warning",repairDoc.RootElement.GetProperty("Message").GetString()??"");
       }catch(Exception ex){throw new InvalidOperationException("Проверка заданий и блокировок: "+ex.Message,ex);}
-      finally{slots.Release();}
+      finally{preparationSlots60.Release();}
      }
-     return await PrepareUpdateAction(new(){pair.Frozen},job.Steps,job.MicrosoftSource,slots);
+     if(job.WaitForInstaller208)return (true,false,false);
+     return await PrepareUpdateAction(new(){pair.Frozen},job.Steps,job.MicrosoftSource,preparationSlots60);
     }
-    if(await CompletePreparedSubmission47(job,new(){pair.Selected},new(){pair.Frozen},Prepare,beginPlan))await SendQueue(job.Id);else FailedPreparation("Подготовка не подтверждена или действие отменено пользователем. Прежние задания продолжаются.");
+    if(await CompletePreparedSubmission47(job,new(){pair.Selected},new(){pair.Frozen},Prepare,beginPlan))await (dispatch??SendQueue)(job.Id);else FailedPreparation("Подготовка не подтверждена или действие отменено пользователем. Прежние задания продолжаются.");
    }catch(Exception ex){FailedPreparation(ex.Message);Notify(pair.Frozen.Name+": "+ShortConnectionError(ex.Message));}
    finally{preparing60.Remove(PreparationKey60(pair.Frozen.Host,template.OutputChannel));RefreshActivity();if(CurrentHost(pair.Frozen.Host))ShowCurrent();}
   }));

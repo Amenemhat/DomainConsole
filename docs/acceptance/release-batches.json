@@ -1104,6 +1104,32 @@
         "205.package"
       ],
       "acceptance": "0.59.1.json"
+    },
+    {
+      "version": "0.59.2",
+      "priority": "P0",
+      "title": "Быстрые статусы, запуск обслуживания и сверка WSUS",
+      "status": "verification",
+      "issues": [
+        207,
+        208,
+        209,
+        210,
+        212
+      ],
+      "condition_ids": [
+        "207.counts",
+        "207.navigation",
+        "208.routine",
+        "208.busy",
+        "209.reason",
+        "209.fallback",
+        "210.approval",
+        "210.result",
+        "212.registration",
+        "212.package"
+      ],
+      "acceptance": "0.59.2.json"
     }
   ],
   "mandatory_scenarios_each_release": [

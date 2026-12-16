@@ -64,7 +64,7 @@ public partial class MainWindow {
   void RefreshClock(){
    var now=DateTimeOffset.UtcNow;
    var remaining=RepairGroupFor(row.Host).Where(a=>a.JobId.Length>0&&a.Phase!="Подтверждено")
-    .Select(a=>DateTimeOffset.TryParse(a.DeadlineUtc,out var limit)?limit-now:TimeSpan.Zero).Where(t=>t>TimeSpan.Zero).ToList();
+    .Select(a=>DateTimeOffset.TryParse(a.ReportSearchJobId157.Length>0?a.ReportSearchUntilUtc157:a.DeadlineUtc,out var limit)?limit-now:TimeSpan.Zero).Where(t=>t>TimeSpan.Zero).ToList();
    string phase=surveyRun!=null&&survey.Owner.Equals(row.Host,StringComparison.OrdinalIgnoreCase)?"Идёт проверка · прошло "+Age(now-survey.Started):"";
    if(remaining.Count>0)phase+=(phase.Length>0?" · ":"")+"до ближайшего срока подтверждения "+remaining.Min().ToString(@"mm\:ss");
    clock.Text=phase;clock.Visibility=phase.Length>0?Visibility.Visible:Visibility.Collapsed;
@@ -86,7 +86,8 @@ public partial class MainWindow {
    var anchor=RepairAnchor58(row.Host);
    var groupKey=anchor?.Key??IdentityRepairGroupKey58(row.Host);
    bool repairing=identityRepairBusy58.Contains(groupKey)||QueuedIdentityRepairs58(groupKey).Count>0;
-   bool busy=surveyRun!=null||repairing;peers.IsEnabled=all.IsEnabled=!busy;stop.IsEnabled=busy;resume.IsEnabled=!busy&&owner&&survey.Results.Count<survey.Hosts.Count;
+   bool busy=surveyRun!=null||repairing;peers.IsEnabled=all.IsEnabled=!busy;
+   stop.IsEnabled=busy||RepairGroupFor(row.Host).Any(a=>IdentityObservationOpen157(a,DateTimeOffset.UtcNow));resume.IsEnabled=!busy&&owner&&survey.Results.Count<survey.Hosts.Count;
    var current=anchor;
    var members=current==null?new List<ClientIdentity58>():IdentityPolicy58.Participants(identities58.Values,current,DateTimeOffset.UtcNow,manual:true);
    bool confirmed=current!=null&&IdentityPolicy58.Confirmed(members,current,DateTimeOffset.UtcNow,manual:true);
