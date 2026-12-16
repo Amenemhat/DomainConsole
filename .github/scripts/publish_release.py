@@ -87,7 +87,16 @@ class GitHub:
         except urllib.error.HTTPError as error:
             if allow_missing and error.code == 404:
                 return None
-            raise RuntimeError(f'GitHub API {method} failed: HTTP {error.code}') from None
+            detail = ''
+            try:
+                payload = json.loads(error.read(4096))
+                message = payload.get('message', '')
+                if isinstance(message, str):
+                    detail = ' '.join(message.split())[:300]
+            except (OSError, ValueError, AttributeError):
+                pass
+            raise RuntimeError(f'GitHub API {method} failed: HTTP {error.code}' +
+                               (f' ({detail})' if detail else '')) from None
 
     def repo_call(self, endpoint, **kwargs):
         return self.call('/repos/' + self.repository + endpoint, **kwargs)
