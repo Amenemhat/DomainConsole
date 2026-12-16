@@ -6,7 +6,7 @@ namespace DomainConsole.Agent {
  internal static partial class Program {
   static int? RegistryNumber209(RegistryKey key,string name)=>key?.GetValue(name) is int value?(int?)value:null;
 
-  static void VerifyAutomaticInstall209(string source){
+  static void VerifyAutomaticInstall209(string source,bool reviewOnly=false){
    var scope=Job.InstallScope209;
    if(scope==null)return;
    if(Job.UpdateSource54!="WSUS"||Job.AutoReboot||Job.AllowUpdateConflict||scope.Updates.Count==0||
@@ -38,7 +38,7 @@ namespace DomainConsole.Agent {
    }
    if(!WsusInstallScope209.SameUri(scope.Server,source)||!WsusInstallScope209.SameUri(scope.StatusServer,reporting)||
       !Guid.TryParse(installedId,out var current)||!Guid.TryParse(scope.ClientId,out var expected)||current!=expected||current==Guid.Empty||
-      policy.Disabled||policy.Key!=scope.PolicyKey)
+      (!reviewOnly&&policy.Disabled)||policy.Key!=scope.PolicyKey)
     throw new InvalidOperationException("Источник WSUS, регистрация клиента или политика установки изменились после проверки.");
    if(RebootEvidence.Collect().Required!=false)
     throw new InvalidOperationException("Автоустановка отложена: требуется перезагрузка или её флаги не подтверждены.");

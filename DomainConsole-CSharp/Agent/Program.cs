@@ -120,7 +120,7 @@ namespace DomainConsole.Agent {
    if(selected=="WSUS"&&(managed!=1||string.IsNullOrWhiteSpace(source)))throw new InvalidOperationException("Выбран WSUS, но политика клиента не задаёт этот источник. Выберите текущие политики или Windows Update; настройки клиента не изменены.");
    if(selected=="WindowsUpdate"&&blocked==1)throw new InvalidOperationException("Обращение к Windows Update в Интернете запрещено политикой клиента. Политика не изменена.");
    if(selected!="Policy"&&selected!="WSUS"&&selected!="WindowsUpdate")throw new InvalidOperationException("Неизвестный источник обновлений: "+selected);
-   VerifyAutomaticInstall209(source);
+   VerifyAutomaticInstall209(source,scanOnly&&!Job.AutoInstall54);
    State.UpdateSource54=selected;Save();
    bool useWsus=selected=="WSUS"||(selected=="Policy"&&managed==1);
    State.ManagedSource54=useWsus;Save();
@@ -131,17 +131,41 @@ namespace DomainConsole.Agent {
    dynamic search=session.CreateUpdateSearcher();search.ServerSelection=selected=="WSUS"?1:selected=="WindowsUpdate"?2:0;search.Online=true;
    Log("Источник поиска: "+selected+"; политика WSUS: "+managed+"; "+source);
    dynamic result=SearchWithRetry(search);if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
-   var details=new List<object>();int failures=0;int total=(int)result.Updates.Count;
+   var details=new List<object>();int failures=0;
    var installScope=Job.InstallScope209;
-   bool matchedAutomaticScope=false;
-   if(installScope!=null)Log("Автоустановка использует только согласованные с WSUS ID и ревизии обновлений.");
-   State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;Log("Поиск завершён. Применимых обновлений: "+total);Save();
-   if(Cancelled()){WriteJson(prefix+".updates.json",details);return 0;}if(scanOnly&&(!Job.AutoInstall54||total==0)){for(int n=0;n<total;n++){dynamic u=result.Updates.Item(n);details.Add(new{Title=(string)u.Title,Downloaded=(bool)u.IsDownloaded});}WriteJson(prefix+".updates.json",details);return ReportUpdateResult(useWsus);}
+   var searchMatches=new List<int>();
+   for(int position=0;position<(int)result.Updates.Count;position++){
+    if(installScope==null)searchMatches.Add(position);
+    else{
+     dynamic option=result.Updates.Item(position);
+     if(installScope.Includes((string)option.Identity.UpdateID,(int)option.Identity.RevisionNumber))searchMatches.Add(position);
+    }
+   }
+   if(installScope!=null){
+    State.OfferedUpdates210=new List<InstalledUpdate45>();
+    foreach(int position in searchMatches){
+     dynamic option=result.Updates.Item(position);
+     State.OfferedUpdates210.Add(new InstalledUpdate45{Id=(string)option.Identity.UpdateID,
+      Revision=(int)option.Identity.RevisionNumber,Title=(string)option.Title});
+    }
+   }
+   int total=searchMatches.Count;
+   State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;
+   Log("Поиск завершён. Применимых обновлений: "+total);Save();
+   if(Cancelled()){WriteJson(prefix+".updates.json",details);return 0;}
+   if(scanOnly&&(!Job.AutoInstall54||total==0)){
+    foreach(int position in searchMatches){
+     dynamic candidate=result.Updates.Item(position);
+     details.Add(new{Title=(string)candidate.Title,Downloaded=(bool)candidate.IsDownloaded});
+    }
+    WriteJson(prefix+".updates.json",details);
+    // A scoped applicability check supplies its own evidence without waiting for WSUS reporting.
+    return installScope!=null&&!Job.AutoInstall54?0:ReportUpdateResult(useWsus);
+   }
    for(int i=0;i<total;i++){
     if(Cancelled())break;
-    dynamic update=result.Updates.Item(i);
-    if(installScope!=null&&!installScope.Includes((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber))continue;
-    matchedAutomaticScope|=installScope!=null;
+    dynamic update=result.Updates.Item(searchMatches[i]);
+    if(installScope!=null&&!installScope.CanInstall((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber))continue;
     State.UpdateIndex38=i+1;string updateStarted54=DateTime.UtcNow.ToString("o");
     var observation=Stopwatch.StartNew();
     bool installerWasBusy=false, downloadedHere=false;
@@ -154,6 +178,7 @@ namespace DomainConsole.Agent {
      int revision=(int)update.Identity.RevisionNumber;
      if((bool)update.IsInstalled){
       State.InstalledCount38++;
+      State.OfferedUpdates210?.RemoveAll(u=>u.Id.Equals(id,StringComparison.OrdinalIgnoreCase)&&u.Revision==revision);
       dynamic systemInfo=Com("Microsoft.Update.SystemInfo");
       State.RebootRequired=State.RebootRequired||(bool)systemInfo.RebootRequired;
       details.Add(new{Id=id,Revision=revision,Started54=updateStarted54,Ended54=DateTime.UtcNow.ToString("o"),Title=title,ResultCode=2,HResult=0,RebootRequired=State.RebootRequired,InstalledByWindows=true});
@@ -197,6 +222,7 @@ namespace DomainConsole.Agent {
      dynamic item=installed.GetUpdateResult(0);int code=(int)item.ResultCode;
      if(code==2){
       State.InstalledCount38++;
+      State.OfferedUpdates210?.RemoveAll(u=>u.Id.Equals(id,StringComparison.OrdinalIgnoreCase)&&u.Revision==revision);
       State.InstalledUpdates45.Add(new InstalledUpdate45{Id=id,Revision=revision,Title=title,At=DateTime.UtcNow.ToString("o")});
      }
      details.Add(new{Id=id,Revision=revision,Started54=updateStarted54,Ended54=DateTime.UtcNow.ToString("o"),Title=title,ResultCode=code,HResult=(int)item.HResult,RebootRequired=(bool)installed.RebootRequired});
@@ -210,7 +236,7 @@ namespace DomainConsole.Agent {
     State.UpdatesRemaining=total-State.InstalledCount38;WriteJson(prefix+".updates.json",details);Save();if(State.RebootRequired)break;
    }
    dynamic info=Com("Microsoft.Update.SystemInfo");State.RebootRequired=State.RebootRequired||(bool)info.RebootRequired;WriteJson(prefix+".updates.json",details);
-   if(installScope!=null&&!matchedAutomaticScope&&!Cancelled()){
+   if(installScope!=null&&total==0&&!Cancelled()){
     State.AutoInstallNoMatch209=true;Save();
     Log("Поиск Windows Update не подтвердил применимость согласованных с WSUS обновлений. Автоустановка не выполнялась.");
    }

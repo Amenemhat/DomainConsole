@@ -30,16 +30,35 @@ public partial class MainWindow {
   var cache=new CachedWsusReport{Found=true,Report=report};
   var row=new ComputerRow(new TargetRecord{Host="wsus-install-wait209.invalid"});
   var reboot=new RebootView40(false,true,now.ToString("o"),Array.Empty<string>(),"");
-  if(!ReplacedOnly209(report)||EligibleUpdates209(report).Count!=0||
-     !InstallWaitText209(row,cache,reboot,now).Contains("заменённый пакет")||
+  if(EligibleUpdates209(report).Count!=1||
      !InstallWaitText209(row,cache,reboot with{Required=true},now).Contains("перезагрузка"))
-   throw new Exception("A superseded update or reboot was presented as eligible for installation.");
+   throw new Exception("A supersession marker excluded an approved package or indicated the wrong step before reboot.");
   report.NeededCount=2;report.RequiredUpdates.Add(current);
-  var scope=new WsusInstallScope209{Updates=EligibleUpdates209(report)};
-  if(scope.Updates.Count!=1||scope.Includes(old.Id,old.Revision)||scope.Includes(current.Id,current.Revision-1)||
-     !scope.Includes(current.Id,current.Revision)||scope.Includes(Guid.NewGuid().ToString(),current.Revision))
+  var scope=new WsusInstallScope209{Updates=new(){WsusInstallScope209.UpdateKey(current.Id,current.Revision)}};
+  if(scope.Includes(old.Id,old.Revision)||scope.Includes(current.Id,current.Revision-1)||
+     !scope.CanInstall(current.Id,current.Revision)||scope.Includes(Guid.NewGuid().ToString(),current.Revision))
    throw new Exception("Fallback can target a different package or revision than WSUS authorized.");
+  scope.InstallKeys210=new();
+  if(!scope.Includes(current.Id,current.Revision)||scope.CanInstall(current.Id,current.Revision))
+   throw new Exception("An applicability scan was permitted to install a package.");
   report.RequiredListComplete=false;
-  if(EligibleUpdates209(report).Count!=0)throw new Exception("An incomplete WSUS report allowed automatic installation.");
+  if(EligibleUpdates209(report).Count!=0)throw new Exception("An incomplete report was treated as positive evidence of a missed window.");
+
+  var mismatch=new ClientAssessment41("Discrepancy","Расхождение","");
+  var empty=new EffectiveUpdateView210("Необходимых обновлений нет",Array.Empty<InstalledUpdate45>());
+  var available=new EffectiveUpdateView210("Доступно к установке: 1",new[]{new InstalledUpdate45{Id=current.Id,Revision=current.Revision,Title="Approved replacement"}});
+  if(ApplyOfferAssessment210(mismatch,null).Title!="Уточняется список обновлений клиента"||
+     ApplyOfferAssessment210(mismatch,empty).Kind!="WsusHealthy"||
+     ApplyOfferAssessment210(mismatch,available).Title!=available.Caption||
+     ApplyOfferAssessment210(new ClientAssessment41("Error","Ошибка установки",""),empty).Kind!="Error"||
+     ApplyOfferAssessment210(new ClientAssessment41("Reboot","Перезагрузка",""),empty).Kind!="Reboot"||
+     ApplyOfferAssessment210(new ClientAssessment41("ReportPending","Счётчики относятся к разному времени",""),empty).Kind!="WsusHealthy")
+   throw new Exception("An obsolete approval discrepancy hid precise evidence or a different condition.");
+  old.Title="Previous packet";
+  var currentText=report.Format("fixture.invalid","",available.Offers,available.Caption);
+  var emptyText=report.Format("fixture.invalid","",empty.Offers,empty.Caption);
+  if(!currentText.Contains("Approved replacement")||!currentText.Contains("По последнему серверному отчёту к установке: 2")||
+     currentText.Contains(old.Title)||emptyText.Contains("## Необходимые обновления"))
+   throw new Exception("The WSUS card showed an obsolete package as needed after verifying current offers.");
  }
 }
