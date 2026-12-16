@@ -135,15 +135,16 @@ namespace DomainConsole.Agent {
    if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
    var details=new List<object>();int failures=0;
    var installScope=Job.InstallScope209;
+   bool reportOnly=installScope is {RequestReport215:true,Updates.Count:0};
    var searchMatches=new List<int>();
    for(int position=0;position<(int)result.Updates.Count;position++){
-    if(installScope==null)searchMatches.Add(position);
+    if(installScope==null||reportOnly)searchMatches.Add(position);
     else{
      dynamic option=result.Updates.Item(position);
      if(installScope.Includes((string)option.Identity.UpdateID,(int)option.Identity.RevisionNumber))searchMatches.Add(position);
     }
    }
-   if(installScope!=null){
+   if(installScope!=null&&!reportOnly){
     State.OfferedUpdates210=new List<InstalledUpdate45>();
     foreach(int position in searchMatches){
      dynamic option=result.Updates.Item(position);
@@ -162,7 +163,7 @@ namespace DomainConsole.Agent {
     }
     WriteJson(prefix+".updates.json",details);
     // A scoped applicability check supplies its own evidence without waiting for WSUS reporting.
-    return installScope!=null&&!Job.AutoInstall54?0:ReportUpdateResult(useWsus);
+    return installScope is {RequestReport215:false}&&!Job.AutoInstall54?0:ReportUpdateResult(useWsus);
    }
    for(int i=0;i<total;i++){
     if(Cancelled())break;

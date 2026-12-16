@@ -53,6 +53,7 @@ namespace DomainConsole.Shared {
   public string Server {get;set;}="";
   public string ReportServer {get;set;}="";
   public string ReportKey210 {get;set;}="";
+  public bool RequestReport215 {get;set;}
   public string StatusServer {get;set;}="";
   public string ClientId {get;set;}="";
   public string PolicyKey {get;set;}="";
