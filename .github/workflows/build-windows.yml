@@ -921,15 +921,38 @@ jobs:
         run: |
           $folder=Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke'
           $env:TEMP=$folder; $env:TMP=$folder
-          Add-Type 'namespace Microsoft.UpdateServices.Administration { [System.Flags] public enum ApprovedStates {LatestRevisionApproved=1} [System.Flags] public enum UpdateApprovalActions {Install=1} [System.Flags] public enum UpdateInstallationStates {NotInstalled=1,Downloaded=2,Failed=4,Unknown=8} public class UpdateScope {public ApprovedStates ApprovedStates;public UpdateApprovalActions UpdateApprovalActions;public UpdateInstallationStates IncludedInstallationStates;} }'
+          Add-Type 'namespace Microsoft.UpdateServices.Administration { [System.Flags] public enum ApprovedStates {LatestRevisionApproved=1,HasStaleUpdateApprovals=2} [System.Flags] public enum UpdateApprovalActions {Install=1} [System.Flags] public enum UpdateInstallationStates {NotInstalled=1,Downloaded=2,Failed=4,Unknown=8} public class UpdateScope {public ApprovedStates ApprovedStates;public UpdateApprovalActions UpdateApprovalActions;public UpdateInstallationStates IncludedInstallationStates;} }'
           . (Join-Path $folder 'required-updates31.ps1')
           $target=[pscustomobject]@{}
           $target|Add-Member ScriptMethod GetUpdateInstallationInfoPerUpdate {param($scope)
-            if($scope.ApprovedStates -ne 'LatestRevisionApproved' -or $scope.UpdateApprovalActions -ne 'Install'){throw 'Approval scope missing'}
+            if([int]$scope.ApprovedStates -ne 3 -or $scope.UpdateApprovalActions -ne 'Install'){throw 'Approval scope missing'}
             @([pscustomobject]@{UpdateId='a';UpdateApprovalAction='Install';UpdateInstallationState='NotInstalled'},[pscustomobject]@{UpdateId='a';UpdateApprovalAction='Install';UpdateInstallationState='NotInstalled'},[pscustomobject]@{UpdateId='b';UpdateApprovalAction='Install';UpdateInstallationState='Downloaded'},[pscustomobject]@{UpdateId='c';UpdateApprovalAction='Install';UpdateInstallationState='Failed'},[pscustomobject]@{UpdateId='d';UpdateApprovalAction='Uninstall';UpdateInstallationState='NotInstalled'},[pscustomobject]@{UpdateId='e';UpdateApprovalAction='Install';UpdateInstallationState='Unknown'})
           }
           $result=Read-RequiredUpdates31 $target
           if($result.NeededCount -ne 3 -or $result.ApprovedDownloadedCount -ne 1 -or $result.ApprovedFailedCount -ne 1 -or $result.ApprovedUnknownCount -ne 1 -or $result.RequiredComplete){throw ('Incorrect count: '+($result|ConvertTo-Json))}
+          $effective=Get-Content (Join-Path $folder 'wsus-effective-updates210.ps1') -Raw
+          $effective=$effective -replace '(?m)^\[void\]\[Reflection.Assembly\].*
+?$', '' -replace '(?m)^\$(wsus|target)=.*
+?$', ''
+          $updates=@(
+            [pscustomobject]@{Title='Approved superseded package';Revision=200;Action='Install';Declined=$false;Superseded=$true}
+            [pscustomobject]@{Title='Approved replacement';Revision=201;Action='Install';Declined=$false}
+            [pscustomobject]@{Title='Not assigned to this client';Revision=200;Action='NotApproved';Declined=$false}
+            [pscustomobject]@{Title='Declined';Revision=200;Action='Install';Declined=$true}
+          )
+          $entries=@(foreach($update in $updates){
+            $metadata=[pscustomobject]@{Id=[pscustomobject]@{UpdateId=[guid]::NewGuid();RevisionNumber=$update.Revision};Title=$update.Title;HasStaleUpdateApprovals=$false;IsDeclined=$update.Declined;IsSuperseded=[bool]$update.Superseded;PublicationState='Published'}
+            $entry=[pscustomobject]@{UpdateApprovalAction=$update.Action;Metadata=$metadata}
+            $entry|Add-Member ScriptMethod GetUpdate { $this.Metadata }
+            $entry
+          })
+          $target=[pscustomobject]@{Entries=$entries}
+          $target|Add-Member ScriptMethod GetUpdateInstallationInfoPerUpdate {param($scope)
+            if([int]$scope.ApprovedStates -ne 3 -or $scope.UpdateApprovalActions -ne 'Install'){throw 'Effective approval scope missing'}
+            $this.Entries
+          }
+          $offers=@((& ([scriptblock]::Create($effective)))|ConvertFrom-Json)
+          if($offers.Count -ne 2 -or $offers[0].Revision -ne 200 -or $offers[1].Revision -ne 201){throw 'Effective approvals include an unapproved or declined update, or exclude the approved superseded package'}
           $check=@'
           $fixture=Join-Path $env:TEMP ('dc-cache31-'+[Guid]::NewGuid().ToString('N'));$original=$env:windir;$originalData=$env:ProgramData;$env:windir=$fixture;$env:ProgramData=Join-Path $fixture 'ProgramData'
           $body=[IO.File]::ReadAllText((Join-Path $env:TEMP 'cache-full31.ps1')).Replace('(New-Object -ComObject Microsoft.Update.Installer).IsBusy','$false')
