@@ -36,6 +36,12 @@ jobs:
           $reply = Invoke-WebRequest http://localhost:8530/ClientWebService/client.asmx -UseBasicParsing -TimeoutSec 30
           if ($reply.StatusCode -ne 200) { throw 'The real WSUS client endpoint is unavailable.' }
           Write-Host 'Real Windows Server WSUS role, management API, and client HTTP endpoint verified.'
+      - name: Confirm the exact application source of the compact release candidate
+        shell: pwsh
+        run: |
+          $tree = git rev-parse 'HEAD:DomainConsole-CSharp'
+          if ($LASTEXITCODE -ne 0 -or $tree -ne '20e75ead43c5058dc946d5cfcdc3d312ed073578') { throw 'Application source differs from the release candidate.' }
+          Write-Host 'Application tree matches release candidate 70b1be3c45b558a006bc584ca46534a6d06c883c.'
       - name: Build agent from the tested code
         run: dotnet build DomainConsole-CSharp/Agent/DomainConsole.Agent.csproj -c Release
       - name: Verify the actual WUA timeout, retry and fresh server report

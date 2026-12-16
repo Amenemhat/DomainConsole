@@ -64,13 +64,12 @@ try {
     $released = $false
     $deadline = [DateTime]::UtcNow.AddMinutes(6)
     while (!$agent.HasExited -and [DateTime]::UtcNow -lt $deadline) {
-        if (Test-Path $statusPath) {
-            $status = Get-Content $statusPath -Raw | ConvertFrom-Json
-            if (!$released -and $status.StopStatus -in @('AbortRequested','AwaitingSafePoint')) {
-                Write-Host 'The actual managed search reached the agent deadline.'
-                Remove-Item $gate
-                $released = $true
-            }
+        try { $status = Get-Content $statusPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+        catch { $status = $null }
+        if (!$released -and $status -and $status.StopStatus -in @('AbortRequested','AwaitingSafePoint')) {
+            Write-Host 'The actual managed search reached the agent deadline.'
+            Remove-Item $gate
+            $released = $true
         }
         Start-Sleep 2
     }
