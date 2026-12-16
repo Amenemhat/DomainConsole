@@ -81,10 +81,8 @@ public partial class MainWindow {
   return kind;
  }
 
- string ScenarioScope215(ComputerRow row){
-  var target=ConnectionStore.Capture(row.Target);
-  return OverviewServer+"|"+activeWsus.Ssl+"|"+Identity40.EndpointKey(target)+"|"+target.ConnectionGeneration54+"|"+target.ConnectionIdentity;
- }
+ string ScenarioScope215(ComputerRow row)=>
+  OverviewServer+"|"+activeWsus.Ssl+"|"+Identity40.EndpointKey(row.Target);
  void SaveScenarios215()=>Store.Write(ScenarioFile215,scenarios215);
  static bool ScenarioExpired215(ClientScenario215 run,DateTimeOffset now)=>
   run.Operations>=ScenarioOperationLimit215||now-run.Started>=ScenarioLimit215;
