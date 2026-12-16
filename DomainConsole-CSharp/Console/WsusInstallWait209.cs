@@ -176,7 +176,8 @@ public partial class MainWindow {
     return;
    }
    var snapshot=rebootSnapshots.GetValueOrDefault(row.Host);
-   if(!FreshPolicy209(snapshot,now))snapshot=await ReadClientStatus(row,generation);
+   if(!FreshPolicy209(snapshot,now)||snapshot?.Identity58?.Fresh(now)!=true)
+    snapshot=await ReadClientStatus(row,generation);
    if(!Current()||snapshot?.UpdatePolicy209 is not { } policy||!FreshPolicy209(snapshot,DateTimeOffset.UtcNow))return;
    if(snapshot.Required!=false||!snapshot.ControlRead37){
     Explain("нужна полная проверка флагов перезагрузки и заданий клиента");return;
