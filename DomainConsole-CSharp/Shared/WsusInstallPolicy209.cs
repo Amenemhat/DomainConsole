@@ -1,0 +1,68 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace DomainConsole.Shared {
+ public sealed class WsusInstallPolicy209 {
+  public int? AUOptions {get;set;}
+  public int? NoAutoUpdate {get;set;}
+  public int? Day {get;set;}
+  public int? Hour {get;set;}
+  public int? Maintenance {get;set;}
+  public int WeekMask {get;set;}
+  public string TimeZoneId {get;set;}="";
+  public const string RegistryPath=@"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate";
+  public static readonly string[] WeekKeys={"ScheduledInstallFirstWeek","ScheduledInstallSecondWeek","ScheduledInstallThirdWeek","ScheduledInstallFourthWeek"};
+  public bool Disabled=>NoAutoUpdate.HasValue&&NoAutoUpdate!=0;
+  public bool ManualInstall=>!Disabled&&(AUOptions==2||AUOptions==3||AUOptions==7);
+  public bool FixedSchedule=>!Disabled&&AUOptions==4&&Maintenance.GetValueOrDefault()==0&&
+   Day>=0&&Day<=7&&Hour>=0&&Hour<=23&&WeekMask>=0&&WeekMask<=15;
+  public string Key=>string.Join("|",AUOptions,NoAutoUpdate,Day,Hour,Maintenance,WeekMask,TimeZoneId);
+
+  public bool Windows(DateTimeOffset now,out DateTimeOffset previous,out DateTimeOffset next){
+   previous=next=default(DateTimeOffset);
+   if(!FixedSchedule||string.IsNullOrEmpty(TimeZoneId))return false;
+   TimeZoneInfo zone;
+   try{zone=TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);}
+   catch(TimeZoneNotFoundException){return false;}
+   catch(InvalidTimeZoneException){return false;}
+   var local=TimeZoneInfo.ConvertTime(now,zone).Date;
+   bool Occurrence(int delta,out DateTimeOffset instant){
+    instant=default(DateTimeOffset);
+    var start=local.AddDays(delta).AddHours(Hour.GetValueOrDefault());
+    int weekday=Day.GetValueOrDefault();
+    if(weekday!=0&&(int)start.DayOfWeek+1!=weekday)return false;
+    int week=Math.Min(3,(start.Day-1)/7);
+    if(WeekMask!=0&&(WeekMask&(1<<week))==0)return false;
+    if(zone.IsInvalidTime(start)||zone.IsAmbiguousTime(start))return false;
+    instant=new DateTimeOffset(start,zone.GetUtcOffset(start));
+    return true;
+   }
+   for(int delta=0;delta>=-40;delta--)
+    if(Occurrence(delta,out var instant)&&instant<=now){previous=instant;break;}
+   for(int delta=0;delta<=40;delta++)
+    if(Occurrence(delta,out var instant)&&instant>now){next=instant;break;}
+   return previous!=default(DateTimeOffset)&&next!=default(DateTimeOffset);
+  }
+
+  public static bool Missed(DateTimeOffset window,DateTimeOffset firstSeen,DateTimeOffset reported,DateTimeOffset now)=>
+   firstSeen!=default(DateTimeOffset)&&firstSeen<=window&&now>=window.AddHours(2)&&reported>=window.AddHours(2)&&reported<=now;
+ }
+
+ public sealed class WsusInstallScope209 {
+  public string Server {get;set;}="";
+  public string ReportServer {get;set;}="";
+  public string StatusServer {get;set;}="";
+  public string ClientId {get;set;}="";
+  public string PolicyKey {get;set;}="";
+  public string ExpiresUtc {get;set;}="";
+  public List<string> Updates {get;set;}=new List<string>();
+
+  public static string UpdateKey(string id,int revision)=>
+   Guid.TryParse(id,out var parsed)&&parsed!=Guid.Empty&&revision>0?parsed.ToString("D")+":"+revision:"";
+  public bool Includes(string id,int revision)=>Updates.Contains(UpdateKey(id,revision),StringComparer.OrdinalIgnoreCase);
+  public static bool SameUri(string a,string b)=>
+   Uri.TryCreate(a,UriKind.Absolute,out var left)&&Uri.TryCreate(b,UriKind.Absolute,out var right)&&
+   (left.Scheme=="http"||left.Scheme=="https")&&left.Equals(right);
+ }
+}

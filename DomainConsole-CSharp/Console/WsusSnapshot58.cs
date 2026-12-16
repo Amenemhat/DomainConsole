@@ -64,7 +64,7 @@ $rows58=@(foreach($wantedRow58 in @($wanted58)){
   $target58=$s.GetComputerTarget([string]$wantedRow58.Id)
   if($target58.FullDomainName.TrimEnd('.') -ne $wantedRow58.Name.TrimEnd('.') -and $target58.FullDomainName.Split('.')[0] -ne $wantedRow58.Name){throw 'Имя серверной записи изменилось; требуется новый обзор'}
   $need58=Read-RequiredUpdates31 $target58
-  $reply58.Report=@{RequiredUpdates=@($need58.RequiredUpdates);RequiredListComplete=$need58.RequiredListComplete;RequiredListError=$need58.RequiredListError;NeededCount=$need58.NeededCount;ApprovedUnknownCount=$need58.ApprovedUnknownCount;ApprovedDownloadedCount=$need58.ApprovedDownloadedCount;ApprovedFailedCount=$need58.ApprovedFailedCount;RequiredComplete=$need58.RequiredComplete;RequiredError=$need58.RequiredError}
+  $reply58.Report=@{ComputerTargetId209=[string]$target58.Id;RequiredUpdates=@($need58.RequiredUpdates);RequiredListComplete=$need58.RequiredListComplete;RequiredListError=$need58.RequiredListError;NeededCount=$need58.NeededCount;ApprovedUnknownCount=$need58.ApprovedUnknownCount;ApprovedDownloadedCount=$need58.ApprovedDownloadedCount;ApprovedFailedCount=$need58.ApprovedFailedCount;RequiredComplete=$need58.RequiredComplete;RequiredError=$need58.RequiredError}
  }catch{$reply58.Error=$_.Exception.Message}
  $reply58
 })

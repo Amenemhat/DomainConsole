@@ -2,6 +2,7 @@ using System.Text.Json;
 namespace DomainConsole;
 public sealed class WsusRequiredUpdate37 {public bool? Superseded54 {get;set;}public string Publication54 {get;set;}="";public string Id {get;set;}="";public int Revision {get;set;}public string Title {get;set;}="";public string KB {get;set;}="";public string State {get;set;}="";}
 public sealed class WsusReport {
+ public string ComputerTargetId209 {get;set;}="";
  public List<WsusRequiredUpdate37> RequiredUpdates {get;set;}=new();public bool RequiredListComplete {get;set;}public string RequiredListError {get;set;}="";
  public int? ClientSearchCount31 {get;set;}public string ClientSearchUtc31 {get;set;}="";
  public int? NeededCount {get;set;}public int ApprovedUnknownCount {get;set;}public int ApprovedDownloadedCount {get;set;}public int ApprovedFailedCount {get;set;}public bool RequiredComplete {get;set;}public string RequiredError {get;set;}="";

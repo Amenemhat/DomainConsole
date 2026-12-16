@@ -120,6 +120,7 @@ namespace DomainConsole.Agent {
    if(selected=="WSUS"&&(managed!=1||string.IsNullOrWhiteSpace(source)))throw new InvalidOperationException("Выбран WSUS, но политика клиента не задаёт этот источник. Выберите текущие политики или Windows Update; настройки клиента не изменены.");
    if(selected=="WindowsUpdate"&&blocked==1)throw new InvalidOperationException("Обращение к Windows Update в Интернете запрещено политикой клиента. Политика не изменена.");
    if(selected!="Policy"&&selected!="WSUS"&&selected!="WindowsUpdate")throw new InvalidOperationException("Неизвестный источник обновлений: "+selected);
+   VerifyAutomaticInstall209(source);
    State.UpdateSource54=selected;Save();
    bool useWsus=selected=="WSUS"||(selected=="Policy"&&managed==1);
    State.ManagedSource54=useWsus;Save();
@@ -131,10 +132,17 @@ namespace DomainConsole.Agent {
    Log("Источник поиска: "+selected+"; политика WSUS: "+managed+"; "+source);
    dynamic result=SearchWithRetry(search);if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
    var details=new List<object>();int failures=0;int total=(int)result.Updates.Count;
+   var installScope=Job.InstallScope209;
+   bool matchedAutomaticScope=false;
+   if(installScope!=null)Log("Автоустановка использует только согласованные с WSUS ID и ревизии обновлений.");
    State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;Log("Поиск завершён. Применимых обновлений: "+total);Save();
    if(Cancelled()){WriteJson(prefix+".updates.json",details);return 0;}if(scanOnly&&(!Job.AutoInstall54||total==0)){for(int n=0;n<total;n++){dynamic u=result.Updates.Item(n);details.Add(new{Title=(string)u.Title,Downloaded=(bool)u.IsDownloaded});}WriteJson(prefix+".updates.json",details);return ReportUpdateResult(useWsus);}
    for(int i=0;i<total;i++){
-    if(Cancelled())break;State.UpdateIndex38=i+1;dynamic update=result.Updates.Item(i);string updateStarted54=DateTime.UtcNow.ToString("o");
+    if(Cancelled())break;
+    dynamic update=result.Updates.Item(i);
+    if(installScope!=null&&!installScope.Includes((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber))continue;
+    matchedAutomaticScope|=installScope!=null;
+    State.UpdateIndex38=i+1;string updateStarted54=DateTime.UtcNow.ToString("o");
     var observation=Stopwatch.StartNew();
     bool installerWasBusy=false, downloadedHere=false;
     UpdateAttempt54 intent54=null;
@@ -153,6 +161,7 @@ namespace DomainConsole.Agent {
       break;
      }
      if((bool)update.InstallationBehavior.CanRequestUserInput){Log("Skipped interactive update: "+title);break;}
+     VerifyAutomaticInstall209(source);
      if(!(bool)update.EulaAccepted)update.AcceptEula();
      dynamic one=Com("Microsoft.Update.UpdateColl");
      one.Add(update);
@@ -178,6 +187,7 @@ namespace DomainConsole.Agent {
       details.Add(new{Id=id,Revision=revision,Started54=updateStarted54,Ended54=DateTime.UtcNow.ToString("o"),Title=title,Download=2,HResult=0});
       break;
      }
+     if(downloadedHere)VerifyAutomaticInstall209(source);
      Stage("Установка · "+title);
      dynamic installer=session.CreateUpdateInstaller();installer.Updates=one;installer.AllowSourcePrompts=false;
      intent54.Phase54="Install";Save();
@@ -200,6 +210,10 @@ namespace DomainConsole.Agent {
     State.UpdatesRemaining=total-State.InstalledCount38;WriteJson(prefix+".updates.json",details);Save();if(State.RebootRequired)break;
    }
    dynamic info=Com("Microsoft.Update.SystemInfo");State.RebootRequired=State.RebootRequired||(bool)info.RebootRequired;WriteJson(prefix+".updates.json",details);
+   if(installScope!=null&&!matchedAutomaticScope&&!Cancelled()){
+    State.AutoInstallNoMatch209=true;Save();
+    Log("Поиск Windows Update не подтвердил применимость согласованных с WSUS обновлений. Автоустановка не выполнялась.");
+   }
    int report=ReportUpdateResult(useWsus);return failures>0?1:report;
   }
   static string UpdateLogCode(string prefix){DateTimeOffset start;if(!DateTimeOffset.TryParse(State.Started,out start))start=DateTimeOffset.UtcNow.AddHours(-1);
