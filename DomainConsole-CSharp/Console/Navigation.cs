@@ -15,7 +15,10 @@ public partial class MainWindow {
  readonly HashSet<string> confirmedJobs=new(StringComparer.OrdinalIgnoreCase);
  bool updatingRecent;int recentLimit=Store.Read("recent-limit.json",20);
  void RestoreNavigation(){recentLimit=Math.Clamp(recentLimit,5,200);RecentLimitBox.Text=recentLimit.ToString();limit=Math.Max(0,Store.Read("parallel-limit.json",0));LimitBox.Text=limit.ToString();RecentGroup.IsExpanded=viewState.RecentExpanded;TreeGroup.IsExpanded=viewState.TreeExpanded;ApplyNavigationLayout();foreach(var entry in reportCache){if(entry.Value.LookupError53.Length>0)overviewErrors[entry.Key]=entry.Value.LookupError53;serverReports[entry.Key]=CachedReportText(entry.Value);reportSeverity[entry.Key]=entry.Value.Report.Severity(entry.Value.Started);}if(recentHosts.Count==0)foreach(var host in History.SelectMany(j=>j.Targets.Select(t=>t.Host)).Distinct(StringComparer.OrdinalIgnoreCase).Take(recentLimit))recentHosts.Add(host);}
- static string CachedReportText(CachedWsusReport cached)=>!cached.Found?"Сохранённые данные WSUS: компьютер не найден. Получены: "+LocalDateConverter.Format(cached.ReceivedUtc)+". Доступность клиента не проверялась.":ReportLookupWarning61(cached.Report.Format(cached.Server,cached.Started),cached)+"\n\n## Актуальность снимка\nСохранённые данные. "+(cached.LookupError53.Length>0?"Последнее чтение не обновило снимок.":"Текущее состояние после получения снимка не проверялось.")+""+(cached.LookupError53.Length>0?"\n\n## Последнее чтение WSUS\n"+Display36.Date(cached.LookupUtc53)+" · "+cached.LookupError53:"");
+ static string CachedReportText(CachedWsusReport cached)=>!cached.Found?
+  "Сохранённые данные WSUS: компьютер не найден. Получены: "+LocalDateConverter.Format(cached.ReceivedUtc)+". Доступность клиента не проверялась.":
+  ReportLookupWarning61(cached.Report.Format(cached.Server,cached.Started),cached)+
+  (cached.LookupError53.Length==0?"\n\n## Актуальность снимка\nСохранённые данные. Текущее состояние после получения снимка не проверялось.":"");
  static string ReportLookupWarning61(string text,CachedWsusReport cached){
   if(cached.LookupError53.Length==0)return text;
   const string heading="## Требуется клиенту\n";

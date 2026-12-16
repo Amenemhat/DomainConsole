@@ -71,18 +71,65 @@ public sealed class LogViewer:UserControl {
  void ScheduleRender(){if(!IsVisible||renderPending)return;renderPending=true;Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>{renderPending=false;Render();}));}
  public static List<(int Start,int Length)> MatchRanges(string text,string query){var result=new List<(int,int)>();if(string.IsNullOrEmpty(query))return result;int start=0,index;while(start<text.Length&&(index=text.IndexOf(query,start,StringComparison.OrdinalIgnoreCase))>=0){result.Add((index,query.Length));start=index+query.Length;}return result;}
  void MoveMatch(int delta){if(hits.Count==0)return;if(currentHit>=0)hits[currentHit].Run.Background=Brushes.DarkSlateBlue;currentHit=currentHit<0?(delta<0?hits.Count-1:0):(currentHit+delta+hits.Count)%hits.Count;var hit=hits[currentHit];hit.Run.Background=Theme.Brush("WarningText");hit.Group.IsExpanded=true;hit.Box.UpdateLayout();hit.Box.Selection.Select(hit.Run.ContentStart,hit.Run.ContentEnd);hit.Box.BringIntoView(hit.Run.ContentStart.GetCharacterRect(LogicalDirection.Forward));counter.Text=(currentHit+1)+" / "+hits.Count;}
+ static readonly Regex OutputFileHeading213=new(@"(?m)^\[[^\]\r\n]+\.(?:out|err)\](?: · [^\r\n]*)?\r?$",RegexOptions.IgnoreCase);
+ static readonly Regex BitsOutputHeading213=new(@"^\[step-\d+-bits-observation\.(out|err)\]$",RegexOptions.IgnoreCase);
+ static readonly Regex EmptyBitsSnapshots213=new(@"\A\s*(?:\[\s*\]\s*)+\z");
+ static readonly Regex BitsTimeline213=new(@"(?m)^Не удалось обновить снимок BITS · (.+) · (\d+ сек) · завершено$");
+ static string? TechnicalHeading213(string title){
+  const string prefix="Технические подробности · ";
+  if(title==prefix+"вывод операции")return null;
+  if(title.Length>prefix.Length&&title.StartsWith(prefix,StringComparison.Ordinal)){
+   string heading=title[prefix.Length..];
+   return char.ToUpperInvariant(heading[0])+heading[1..];
+  }
+  return title switch{
+   "Технические подробности"=>"",
+   "Этапы выполнения"=>"Этапы выполнения",
+   "Актуальность снимка" or "Последнее чтение WSUS"=>title,
+   _ when title.StartsWith("Технические сведения",StringComparison.Ordinal)||
+          title.StartsWith("Техническая статистика",StringComparison.Ordinal)||
+          title.StartsWith("Сведения о задании",StringComparison.Ordinal)=>title,
+   _=>null
+  };
+ }
  public static List<(string Title,string Body)> CompactSections61(List<(string Title,string Body)> source,bool omitMain){
-  // Only metadata belonging to this result is compacted. Raw output and previous
-  // operations retain their own sections, regardless of their current length.
-  bool Metadata((string Title,string Body) part)=>
-   (part.Title=="Технические подробности"||part.Title.StartsWith("Технические сведения",StringComparison.Ordinal)||part.Title.StartsWith("Техническая статистика",StringComparison.Ordinal)||part.Title.StartsWith("Сведения о задании",StringComparison.Ordinal)||part.Title is "Актуальность снимка" or "Последнее чтение WSUS")
-   &&part.Body.Length<=4096&&part.Body.Count(c=>c=='\n')<24;
-  // Repeated job/source metadata can describe independent results in imported history.
-  // Do not combine their sources into a single ambiguous block.
-  if(source.Where(x=>x.Title.StartsWith("Сведения о задании",StringComparison.Ordinal)||x.Title.StartsWith("Технические сведения",StringComparison.Ordinal)).GroupBy(x=>x.Title).Any(g=>g.Select(x=>x.Body).Distinct().Count()>1))return source.Where(x=>!omitMain||x.Title!="Главное").ToList();
-  var technical=source.Where(Metadata).ToList();
-  var result=source.Where(x=>(!omitMain||x.Title!="Главное")&&!Metadata(x)).ToList();
-  if(technical.Count>0)result.Add(("Технические подробности",string.Join("\n\n",technical.Select(x=>(x.Title=="Технические подробности"?"":x.Title+"\n")+x.Body))));
+  var result=new List<(string Title,string Body)>();
+  var technical=new List<string>();
+  var seen=new HashSet<(string Title,string Body)>();
+  foreach(var (title,body) in source){
+   if(omitMain&&title=="Главное")continue;
+   if(title=="Вывод команды"&&body.Contains("-bits-observation.",StringComparison.OrdinalIgnoreCase)){
+    var headers=OutputFileHeading213.Matches(body);
+    if(!headers.Cast<Match>().Any(h=>BitsOutputHeading213.IsMatch(h.Value.TrimEnd()))){
+     result.Add((title,body));continue;
+    }
+    var raw=new StringBuilder(body[..headers[0].Index]);
+    var bits=new List<string>();
+    for(int i=0;i<headers.Count;i++){
+     var header=headers[i];
+     int end=i+1<headers.Count?headers[i+1].Index:body.Length;
+     var block=body[header.Index..end];
+     var file=BitsOutputHeading213.Match(header.Value.TrimEnd());
+     if(!file.Success){raw.Append(block);continue;}
+     string value=body[(header.Index+header.Length)..end].Trim();
+     if(value.Length>0&&(file.Groups[1].Value.Equals("err",StringComparison.OrdinalIgnoreCase)||!EmptyBitsSnapshots213.IsMatch(value)))
+      bits.Add(block.TrimEnd());
+    }
+    string ordinary=raw.ToString().TrimEnd();
+    if(ordinary.Length>0)result.Add((title,ordinary));
+    if(bits.Count>0)technical.Add("Снимки BITS\n"+string.Join("\n\n",bits));
+    continue;
+   }
+   string? heading=TechnicalHeading213(title);
+   if(heading==null){
+    result.Add((title=="Технические подробности · вывод операции"?"Вывод операции":title,body));continue;
+   }
+   string value213=string.Equals(heading,"Этапы выполнения",StringComparison.OrdinalIgnoreCase)?
+    BitsTimeline213.Replace(body,"Снимок BITS · $1 · $2 · не получен"):body;
+   if(!string.IsNullOrWhiteSpace(value213)&&seen.Add((heading,value213.Trim())))
+    technical.Add(heading.Length==0?value213:heading+"\n"+value213);
+  }
+  if(technical.Count>0)result.Add(("Технические подробности",string.Join("\n\n",technical)));
   return result;
  }
  List<(string Title,string Body)> DisplaySections46(List<(string Title,string Body)> source)=>CompactSections61(source,OmitMain46);

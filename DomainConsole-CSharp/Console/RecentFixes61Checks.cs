@@ -116,7 +116,7 @@ public partial class MainWindow {
   }
  }
  void VerifyRecentFixes61(){
-  VerifyReportWaitReceipt170();VerifyReportAfterReboot203();
+  VerifyReportWaitReceipt170();VerifyReportAfterReboot203();VerifyReportOutput213();
   var branchRow61=new ComputerRow(new(){Host="branch61.invalid"});var branch61=new OuBranchState("fixture","fixture",new(){branchRow61});int branchChanges61=0;branch61.PropertyChanged+=(s,e)=>branchChanges61++;
   branch61.Refresh(new());branch61.Refresh(new());if(branchChanges61!=0)throw new Exception("Unchanged branch broadcasts repaint notifications");
   branchRow61.Selected=true;branch61.Refresh(new(){branchRow61.Host});if(branch61.Selected!=true||!branch61.Busy||branchChanges61==0)throw new Exception("Branch selection/activity change not announced");
@@ -128,15 +128,21 @@ public partial class MainWindow {
    var viewer=new LogViewer{OmitMain46=omit,Text=string.Join("\n\n",parts.Select(p=>"## "+p.Title+"\n"+p.Body))};viewer.SetExpanded("Технические подробности",true);
    if(!viewer.VisibleText().Contains("Клиент не найден")||!viewer.VisibleText().Contains("WSUS: server"))throw new Exception("Compacted metadata lost copyable content");
    var output=new List<(string Title,string Body)>{("Вывод команды","one line"),("Сбор диагностики","diagnostic"),("Технические подробности · вывод операции","raw"),("Предыдущее обслуживание","previous"),("Технические сведения",new string('x',5000))};
-   if(!LogViewer.CompactSections61(output,omit).SequenceEqual(output))throw new Exception("Raw logs/previous operations were folded into metadata");
+   var visible=LogViewer.CompactSections61(output,omit);
+   if(!visible.Take(4).SequenceEqual(new[]{output[0],output[1],("Вывод операции","raw"),output[3]})||
+      visible[^1].Title!="Технические подробности"||!visible[^1].Body.Contains(output[^1].Body))
+    throw new Exception("Raw output changed or long metadata produced a separate group");
   }
   var separate=new List<(string Title,string Body)>{("Технические сведения","source A"),("Вывод команды","A"),("Технические сведения","source B")};
-  if(!LogViewer.CompactSections61(separate,false).SequenceEqual(separate))throw new Exception("Independent sources were combined");
+  var separateSources=LogViewer.CompactSections61(separate,false);
+  if(separateSources.Count!=2||separateSources[0]!=("Вывод команды","A")||
+     separateSources[1]!=("Технические подробности","Технические сведения\nsource A\n\nТехнические сведения\nsource B"))
+   throw new Exception("Technical summaries lost the boundaries between sources");
   var cache=new CachedWsusReport{Found=true,Report=new(){LastSyncResult="Succeeded",NeededCount=0},LookupError53="Клиент не найден при последнем чтении",LookupUtc53=DateTimeOffset.UtcNow.ToString("o")};
   string report=CachedReportText(cache);
   int warningPosition=report.IndexOf(cache.LookupError53,StringComparison.Ordinal);
   int cachedCountPosition=report.IndexOf("К установке по отчёту без подтверждённой даты: ≥ 0",StringComparison.Ordinal);
-  if(warningPosition<0||cachedCountPosition<=warningPosition||!report.Contains("## Последнее чтение WSUS"))
+  if(warningPosition<0||cachedCountPosition<=warningPosition||warningPosition!=report.LastIndexOf(cache.LookupError53,StringComparison.Ordinal))
    throw new Exception("Cached zero hides latest lookup warning");
   var selected=ComputerGrid.SelectedItem;var tab=MainTabs.SelectedItem;var recent=recentHosts.ToList();var pinned=workHosts.ToList();int oldLimit=recentLimit;var overview=overviewRun61;bool running=overviewRunning;int theme=Theme.Current;
   var rows=Enumerable.Range(0,8).Select(i=>new ComputerRow(new(){Host="recent61-"+i+".invalid",Name="RECENT61-"+i})).ToList();
@@ -179,4 +185,51 @@ public partial class MainWindow {
    reportWaiting.Remove(rows[0].Host);reportCache.Remove(rows[0].Host);liveReports.Remove(rows[0].Host);History.Remove(stale);foreach(var row in rows){Computers.Remove(row);criteria45.Remove(row.Host);}recentHosts.Clear();recentHosts.AddRange(recent);workHosts.Clear();workHosts.AddRange(pinned);recentLimit=oldLimit;overviewRun61=overview;overviewRunning=running;RenderOverview61();Theme.Apply(theme,false);ComputerGrid.SelectedItem=selected;MainTabs.SelectedItem=tab;RefreshRecent();ShowCurrent();
   }
  }
+ void VerifyReportOutput213(){
+  const string jobId="report213";
+  const string first="Платформа Defender KB4052623";
+  const string second="Сигнатуры Defender KB2267602";
+  var state=new RemoteState{Started="2026-01-03T11:23:00Z",Ended="2026-01-03T11:33:00Z",Status="AwaitingReboot",HasUpdateSteps=true,
+   UpdateOperationStarted=true,ReportDeferredForReboot203=true,RebootEvidence=new(){Required=true,Sources=new(){"Windows Update API","RebootPending (CBS)"}},
+   Results=new(){new(){Name="WSUS · проверка и запрос отчёта",Kind="UpdateScan"}}};
+  var data=new PollResult{State=state,Updates=new(){new(){Title=first,ResultCode=2},new(){Title=second,ResultCode=2}},
+   Files=new(){new(){Name="runner.log",Body="x Этап завершён: Установка · "+first+"; секунд: 124\nx Этап завершён: Не удалось обновить снимок BITS · "+second+"; секунд: 316"},
+    new(){Name="step-1-bits-observation.out",Body="[]\n[]"}}};
+  var present=PresentResult("output213.fixture.invalid",data)+MaintenanceText(new(){JobId=jobId,Phase="Ожидается перезагрузка",
+   Detail="Связь восстановлена; проверяем результат прежнего задания.",Install=true},jobId,state.Status,true)+
+   ReportRecoveryText(new(){Done=true,TriggerId=jobId,Phase="Автоматическая очистка не запущена"},jobId,true);
+  var compact=LogViewer.CompactSections61(LogViewer.Sections(ResultPresentation36.Format(present)),true);
+  if(compact.Count!=2||compact[0].Title!="Результаты обновлений"||compact[1].Title!="Технические подробности"||
+     !compact[0].Body.Contains(first)||!compact[0].Body.Contains(second)||!compact[0].Body.Contains("RebootPending (CBS)")||
+     !compact[1].Body.Contains("316 сек · не получен")||!compact[1].Body.Contains("0x00000000")||
+     compact.Any(section=>section.Body.Contains("[]")||section.Body.Contains("проверяем результат прежнего задания")||section.Body.Contains("циклов: 0")))
+   throw new Exception("The WSUS install report hid current results or retained duplicate and empty technical entries");
+  var viewer=new LogViewer{Text=present,OmitMain46=true};
+  viewer.SetExpanded("Технические подробности",true);
+  string copied=viewer.VisibleText();
+  if(!copied.Contains(first)||!copied.Contains("Результаты шагов")||copied.Contains("[step-1-bits-observation.out]"))
+   throw new Exception("Technical notes or update outcomes were missing from copyable output");
+
+  var outputs=LogViewer.CompactSections61(LogViewer.Sections(
+   "## Вывод команды\n[step-1-bits-observation.out]\n[]\n[step-1.out] · Шаг 1 · stdout\n[]\n[]\n"+
+   "[step-2-bits-observation.out]\n[{\"State\":\"TransientError\"}]\n[step-2-bits-observation.err]\n0x80070020"),false);
+  if(outputs.Count!=2||outputs[0].Body!="[step-1.out] · Шаг 1 · stdout\n[]\n[]"||
+     !outputs[^1].Body.Contains("TransientError")||!outputs[^1].Body.Contains("0x80070020"))
+   throw new Exception("Empty BITS suppression damaged real diagnostics or literal command output");
+
+  var reboot=new ClientAssessment41("Reboot","Установка успешна","");
+  if(SeparateWsusOutcome213("Нужна перезагрузка · WSUS · проверка и запрос отчёта",reboot).Length>0||
+     SeparateWsusOutcome213("Нужна перезагрузка\nПроверьте ошибку выполнения",reboot)!="Проверьте ошибку выполнения"||
+     SeparateWsusOutcome213("Ошибка · 0x80070020",reboot)!="Ошибка · 0x80070020")
+   throw new Exception("Repeated reboot summary suppressed an independent error or recommendation");
+
+  var server=new WsusReport{NeededCount=1,RequiredComplete=true,RequiredListComplete=true,LastSyncResult="Succeeded",
+   RequiredUpdates=new(){new(){Title=first,Id="package-213",Revision=200,State="NotInstalled"}}};
+  var report=LogViewer.CompactSections61(LogViewer.Sections(server.Format("fixture.invalid","")),false);
+  if(report[^1].Title!="Технические подробности"||!report[^1].Body.Contains("package-213")||
+     report.Take(report.Count-1).Any(section=>section.Body.Contains("package-213")||section.Body.Contains("скачано: 0"))||
+     report.Any(section=>section.Body.Contains("Клиент: \n")))
+   throw new Exception("The separate WSUS report placed package metadata or empty counters in its summary");
+ }
+
 }

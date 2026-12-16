@@ -146,7 +146,19 @@ public partial class MainWindow {
   if(changed){SaveMaintenance();Save();}
  }
 
- string MaintenanceText(string host)=>maintenancePlans.TryGetValue(host,out var p)?"\n\n## Обслуживание клиента\n"+p.Phase+(p.Detail.Length>0?"\n"+p.Detail:"")+"\nПлан начат: "+Display36.Date(p.StartedUtc,true)+" · задание: "+p.JobId+"\nРежим: "+(p.Install?"полное обслуживание":"только поиск и отчёт")+"; циклов: "+p.Cycles+" / 3":"";
+ static string MaintenanceText(MaintenancePlan? plan,string jobId,string status,bool showOtherPlan){
+  if(plan==null)return "";
+  bool sameJob=jobId.Length>0&&(jobId==plan.JobId||jobId==plan.NextJobId||jobId==plan.PostBootFallbackJobId);
+  if(!sameJob&&(!showOtherPlan||plan.Done))return "";
+  bool rebootShown=sameJob&&status is ("AwaitingReboot" or "RebootScheduled")&&plan.Phase=="Ожидается перезагрузка";
+  var detail=rebootShown&&plan.Detail.StartsWith("Связь восстановлена; проверяем ",StringComparison.Ordinal)?"":plan.Detail;
+  string metadata="План начат: "+Display36.Date(plan.StartedUtc,true)+" · задание: "+plan.JobId+
+   "\nРежим: "+(plan.Install?"полное обслуживание":"только поиск и отчёт")+
+   (plan.Cycles>0?"; циклов: "+plan.Cycles+" / 3":"");
+  string overview=rebootShown?"":"\n\n## План обслуживания\n"+plan.Phase+(detail.Length>0?"\n"+detail:"");
+  return overview+"\n\n## Технические подробности · план обслуживания\n"+
+   (rebootShown&&detail.Length>0?detail+"\n":"")+metadata;
+ }
  void RefreshAttentionButton(){if(AttentionButton==null)return;var rows=AttentionEntries36().Where(x=>x.Required).ToList();AttentionButton.Content="Требуют внимания · "+rows.Count;AttentionButton.Foreground=rows.Any(x=>x.Tone=="Error")?Theme.Tone("Error"):rows.Count>0?Theme.Tone("Warning"):Theme.Brush("TextPrimary");}
  void Attention_Click(object sender,RoutedEventArgs e)=>AttentionWindow36().ShowDialog();
  async void FullMaintenance_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{if(SelectedUpdateSource54()=="WSUS")ReadWsus();MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;await Submit(new(){new(){Kind="Updates",Name="Полное обслуживание · установка и запрос отчёта"}},"WSUS",fullMaintenance:true);});
