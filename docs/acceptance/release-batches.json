@@ -1109,7 +1109,7 @@
       "version": "0.59.2",
       "priority": "P0",
       "title": "Быстрые статусы, запуск обслуживания и сверка WSUS",
-      "status": "verification",
+      "status": "accepted",
       "issues": [
         207,
         208,
