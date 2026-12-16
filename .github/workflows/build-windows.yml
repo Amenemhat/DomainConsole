@@ -931,9 +931,7 @@ jobs:
           $result=Read-RequiredUpdates31 $target
           if($result.NeededCount -ne 3 -or $result.ApprovedDownloadedCount -ne 1 -or $result.ApprovedFailedCount -ne 1 -or $result.ApprovedUnknownCount -ne 1 -or $result.RequiredComplete){throw ('Incorrect count: '+($result|ConvertTo-Json))}
           $effective=Get-Content (Join-Path $folder 'wsus-effective-updates210.ps1') -Raw
-          $effective=$effective -replace '(?m)^\[void\]\[Reflection.Assembly\].*
-?$', '' -replace '(?m)^\$(wsus|target)=.*
-?$', ''
+          $effective='$ErrorActionPreference="Stop"'+[Environment]::NewLine+$effective.Substring($effective.IndexOf('$scope='))
           $updates=@(
             [pscustomobject]@{Title='Approved superseded package';Revision=200;Action='Install';Declined=$false;Superseded=$true}
             [pscustomobject]@{Title='Approved replacement';Revision=201;Action='Install';Declined=$false}
