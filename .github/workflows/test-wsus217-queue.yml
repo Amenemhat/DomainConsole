@@ -30,6 +30,7 @@ jobs:
           '@ | Set-Content Queue217Check/Queue217Check.csproj -Encoding utf8
           @'
           using System.Reflection;
+          using System.IO;
           using System.Windows;
           using System.Windows.Controls;
           using System.Windows.Media;
@@ -70,7 +71,7 @@ jobs:
               Field("scenarioQueueTab217").SetValue(window,tab);
               var list=(ListView)Field("scenarioQueue217").GetValue(window)!;
               var check=(CheckBox)Field("scenarioAttention217").GetValue(window)!;
-              using var images=new ImageFolder();
+              var images=new ImageFolder();
               var view=new Window{Content=tabs,Height=550,Width=960};
               view.Show();
               Invoke(window,"RefreshScenarioQueue217",true);
@@ -94,7 +95,7 @@ jobs:
               System.Console.WriteLine("PASS production queue: 450 clients, ten attention cases, preserved selection, 3 themes at 2 widths.");
             }
           }
-          sealed class ImageFolder : IDisposable {
+          sealed class ImageFolder {
             public ImageFolder() => Directory.CreateDirectory("queue217-images");
             public void Save(FrameworkElement element,int theme,int width) {
               var target=new RenderTargetBitmap((int)element.ActualWidth,(int)element.ActualHeight,96,96,PixelFormats.Pbgra32);
@@ -104,7 +105,6 @@ jobs:
               using var file=File.Create($"queue217-images/{theme}-{width}.png");
               encoder.Save(file);
             }
-            public void Dispose() {}
           }
           '@ | Set-Content Queue217Check/Program.cs -Encoding utf8
           dotnet run --project Queue217Check -c Release
