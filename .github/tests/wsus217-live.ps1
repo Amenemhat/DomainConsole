@@ -100,23 +100,45 @@ try {
     $restartSource = '$names=@(''UsoSvc'',''wuauserv'',''BITS'',''CryptSvc'');' + $body.Groups[1].Value
     $deadline = [DateTime]::UtcNow.AddMinutes(5)
     while (@(Get-Process TiWorker,TrustedInstaller,MRT -ErrorAction SilentlyContinue).Count -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep 5 }
-    $recovery = Start-ScenarioJob @(@{Kind='WsusRestart217'; Name='Group restart'; Code=$restartSource},$searchStep)
-    if (!$recovery.Process.WaitForExit(360000)) { throw 'The group recovery job did not settle.' }
-    $result = Read-State $recovery
-    if ($result.Status -ne 'Completed' -or $result.Results.Count -ne 2 -or
-        !$result.SearchCompleted217 -or !$result.ReportRequested -or $result.InstalledCount38 -ne 0) {
-        throw ('Group restart and repeated managed search failed. ' + $result.Error)
+    $restartStep = @{Kind='WsusRestart217'; Name='Group restart'; Code=$restartSource}
+    $blocked = Start-ScenarioJob @($restartStep,$searchStep)
+    if (!$blocked.Process.WaitForExit(60000)) { throw 'The dependency safety check did not settle.' }
+    $blockedState = Read-State $blocked
+    if ($blockedState.Status -ne 'Failed' -or $blockedState.Results.Count -ne 1 -or
+        $blockedState.Error -notmatch 'WsusService' -or (Get-Service WsusService).Status -ne 'Running') {
+        throw ('The recovery did not protect the running server dependency. '+$blockedState.Error)
     }
-    $transcript = Get-Content (Join-Path $recovery.Dir 'step-1.out') -Raw -Encoding UTF8
-    foreach ($name in $names) {
-        if ((Get-Service $name).StartType -ne $types[$name] -or $transcript -notmatch [regex]::Escape($name+': запуск подтверждён')) {
-            throw ('Service restart or preservation of startup type was not confirmed: '+$name)
+    Write-Host 'The recovery rejected an external dependency without stopping it or starting a search.'
+
+    # Both roles share this disposable runner. Stop the fixture-only WSUS
+    # service around the client-only restart, then restore it before scanning.
+    Stop-Service WsusService -ErrorAction Stop
+    try {
+        $recovery = Start-ScenarioJob @($restartStep)
+        if (!$recovery.Process.WaitForExit(300000)) { throw 'The group recovery job did not settle.' }
+        $restartResult = Read-State $recovery
+        if ($restartResult.Status -ne 'Completed' -or $restartResult.Results.Count -ne 1) {
+            throw ('Group restart failed. ' + $restartResult.Error)
         }
+        $transcript = Get-Content (Join-Path $recovery.Dir 'step-1.out') -Raw -Encoding UTF8
+        foreach ($name in $names) {
+            if ((Get-Service $name).StartType -ne $types[$name] -or $transcript -notmatch [regex]::Escape($name+': запуск подтверждён')) {
+                throw ('Service restart or preservation of startup type was not confirmed: '+$name)
+            }
+        }
+        Write-Host 'The four real client services restarted in one job. All startup types retained.'
+    } finally { Start-Service WsusService -ErrorAction Stop }
+
+    $repeat = Start-ScenarioJob @($searchStep)
+    if (!$repeat.Process.WaitForExit(180000)) { throw 'The repeated managed search did not settle.' }
+    $result = Read-State $repeat
+    if ($result.Status -ne 'Completed' -or $result.Results.Count -ne 1 -or
+        !$result.SearchCompleted217 -or !$result.ReportRequested -or $result.InstalledCount38 -ne 0) {
+        throw ('The repeated managed search failed. ' + $result.Error)
     }
     if ([Guid](Get-ItemPropertyValue $identity -Name SusClientId) -ne $id) { throw 'The recovery changed SusClientId.' }
-    Write-Host 'The four real services restarted in one job. Startup types retained. Repeated search succeeded.'
-
-    $began = [DateTimeOffset]::Parse($result.Results[1].Started).UtcDateTime
+    Write-Host 'The repeated search succeeded with the same WSUS identity.'
+    $began = [DateTimeOffset]::Parse($result.Results[0].Started).UtcDateTime
     $requested = [DateTimeOffset]::Parse($result.ReportRequestedUtc54).UtcDateTime
     $deadline = [DateTime]::UtcNow.AddMinutes(4)
     do {
