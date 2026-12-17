@@ -37,10 +37,12 @@ namespace DomainConsole.Agent {
        !WsusInstallScope209.SameUri(source,Convert.ToString(wu?.GetValue("WUServer"))))
      throw new InvalidOperationException("Источник Windows Update изменился перед автоустановкой.");
    }
-   if(!WsusInstallScope209.SameUri(scope.Server,source)||!WsusInstallScope209.SameUri(scope.StatusServer,reporting)||
-      !Guid.TryParse(installedId,out var current)||!Guid.TryParse(scope.ClientId,out var expected)||current!=expected||current==Guid.Empty||
-      (!reviewOnly&&policy.Disabled)||policy.Key!=scope.PolicyKey)
-    throw new InvalidOperationException("Источник WSUS, регистрация клиента или политика установки изменились после проверки.");
+   if(!WsusInstallScope209.SameUri(scope.Server,source)||!WsusInstallScope209.SameUri(scope.StatusServer,reporting))
+    throw new InvalidOperationException("Источник поиска или сервер отчётов WSUS изменился после проверки.");
+   if(!Guid.TryParse(installedId,out var current)||!Guid.TryParse(scope.ClientId,out var expected)||current!=expected||current==Guid.Empty)
+    throw new InvalidOperationException("Регистрация клиента WSUS изменилась после проверки.");
+   if((!reviewOnly&&policy.Disabled)||policy.Key!=scope.PolicyKey)
+    throw new InvalidOperationException("Политика Windows Update изменилась после проверки.");
    if(RebootEvidence.Collect().Required!=false)
     throw new InvalidOperationException("Автоустановка отложена: требуется перезагрузка или её флаги не подтверждены.");
   }

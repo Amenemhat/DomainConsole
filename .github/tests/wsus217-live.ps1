@@ -23,6 +23,11 @@ try {
     New-ItemProperty $policy -Name WUServer -Value $source -Force | Out-Null
     New-ItemProperty $policy -Name WUStatusServer -Value $source -Force | Out-Null
     New-ItemProperty "$policy\AU" -Name UseWUServer -Value 1 -PropertyType DWord -Force | Out-Null
+    $fixtureAu = @{ AUOptions=3; NoAutoUpdate=0; ScheduledInstallDay=0; ScheduledInstallTime=3
+                    AutomaticMaintenanceEnabled=0; ScheduledInstallEveryWeek=1 }
+    foreach ($pair in $fixtureAu.GetEnumerator()) {
+        New-ItemProperty "$policy\AU" -Name $pair.Key -Value $pair.Value -PropertyType DWord -Force | Out-Null
+    }
     # The disposable Windows image may disable Windows Update during CI.
     Set-Service wuauserv -StartupType Manual
     foreach ($name in 'BITS','UsoSvc') {
@@ -44,16 +49,7 @@ try {
     $id = [Guid](Get-ItemPropertyValue $identity -Name SusClientId)
     if ($id -eq [Guid]::Empty) { throw 'WUA has not created a client ID.' }
     Write-Host 'Baseline managed WUA search against the real WSUS succeeded.'
-    $au = Get-ItemProperty "$policy\AU"
-    $weeks = @('ScheduledInstallFirstWeek','ScheduledInstallSecondWeek','ScheduledInstallThirdWeek','ScheduledInstallFourthWeek')
-    $weekMask = 0
-    if ($au.ScheduledInstallEveryWeek -ne 1) {
-        for ($i=0; $i -lt $weeks.Length; $i++) {
-            if ($au.($weeks[$i]) -eq 1) { $weekMask = $weekMask -bor (1 -shl $i) }
-        }
-        if ($null -ne $au.ScheduledInstallEveryWeek -and $au.ScheduledInstallEveryWeek -eq 0 -and $weekMask -eq 0) { $weekMask = 16 }
-    }
-    $key = @($au.AUOptions,$au.NoAutoUpdate,$au.ScheduledInstallDay,$au.ScheduledInstallTime,$au.AutomaticMaintenanceEnabled,$weekMask,[TimeZoneInfo]::Local.Id) -join '|'
+    $key = '3|0|0|3|0|0|' + [TimeZoneInfo]::Local.Id
     $agentPath = (Resolve-Path DomainConsole-CSharp/Agent/bin/Release/net462/DomainConsole.Agent.exe).Path
     function Start-ScenarioJob([array]$steps) {
         $jobId = [Guid]::NewGuid().ToString()
