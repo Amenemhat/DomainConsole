@@ -34,7 +34,7 @@ public partial class MainWindow {
   var downloadReceipt=bitsReceipts187.GetValueOrDefault(row.Host);
   if(downloadReceipt?.Endpoint!=Identity40.EndpointKey(ConnectionStore.Capture(selected.Target)))downloadReceipt=null;
   backgroundUpdates.TryGetValue(row.Host,out var live);
-  if(downloadReceipt!=null||live!=null&&(live.Downloads.Count>0||live.InstallerBusy||live.Limitation.Length>0)){
+  if(downloadReceipt!=null||live!=null&&(live.Downloads.Count>0||live.InstallerBusy||live.InstallationEvidence.Length>0||live.Limitation.Length>0)){
    live??=new();
    BackgroundGroup.Visibility=Visibility.Visible;BackgroundSummary.Text="Фоновая активность клиента";BackgroundSummary.ToolTip=BackgroundLabel(live);BackgroundRelation.Text="Это отдельный снимок клиента, не результат выбранного задания. Связь записей BITS с этим запуском не установлена.";
    if(downloadReceipt!=null)BackgroundRelation.Text=downloadReceipt.Text;

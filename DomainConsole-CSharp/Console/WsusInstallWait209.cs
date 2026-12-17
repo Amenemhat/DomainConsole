@@ -244,7 +244,7 @@ public partial class MainWindow {
    progress?.Invoke("Проверяем занятость установщика Windows");
    var activity=await remote.LiveUpdates(target);
    if(!Current()||!AutoInstallAllowed209())return null;
-   backgroundUpdates[row.Host]=activity;
+   RememberActivity221(row.Host,target,activity);
    if(!FreshActivity(activity)||!DateTimeOffset.TryParse(activity.CollectedUtc,out var activityAt)||
       activityAt>DateTimeOffset.UtcNow||activity.Limitation.Length>0){
     Explain("нужна актуальная проверка фоновой активности");return null;

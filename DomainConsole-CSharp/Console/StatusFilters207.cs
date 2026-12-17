@@ -42,7 +42,8 @@ public partial class MainWindow {
   if(primary is "Error" or "SyncError")yield return Errors207;
   if(conflict||primary is ("Warning" or "Discrepancy" or "WsusIncomplete" or "Stale" or "NoWsus"))yield return Warnings207;
   if(row.Target.AdDisabled)yield break;
-  var wait=ReadWaitPhase207(row.Host);
+  var activity=AssessClient41(row).Activity221;
+  var wait=activity==null?ReadWaitPhase207(row.Host):activity.WaitingForDownload?UpdateWaitPhase.Download:UpdateWaitPhase.None;
   if(wait==UpdateWaitPhase.Download)yield return DownloadWait207;
   if(wait==UpdateWaitPhase.Install)yield return InstallWait207;
  }

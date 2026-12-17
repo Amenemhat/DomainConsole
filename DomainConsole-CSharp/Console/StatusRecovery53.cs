@@ -24,9 +24,10 @@ public partial class MainWindow {
  void ObserveInstaller53(ComputerRow row,LiveUpdateActivity live){
   // Only WUA's confirmed installer state invalidates the negative result.
   // BITS downloads and a TiWorker process alone do not prove installation.
-  if(!live.InstallerBusy||!DateTimeOffset.TryParse(live.CollectedUtc,out var at)||at>DateTimeOffset.UtcNow.AddMinutes(1)||DateTimeOffset.UtcNow-at>TimeSpan.FromSeconds(90))return;
+  var stamp=live.InstallerObservedUtc221.Length>0?live.InstallerObservedUtc221:live.CollectedUtc;
+  if(!live.InstallerBusy||!DateTimeOffset.TryParse(stamp,out var at)||at>DateTimeOffset.UtcNow.AddMinutes(1)||DateTimeOffset.UtcNow-at>TimeSpan.FromSeconds(90))return;
   if(installerObservations53.TryGetValue(row.Host,out var old)&&DateTimeOffset.TryParse(old.Stamp,out var prior)&&prior>=at)return;
-  installerObservations53[row.Host]=new(Identity40.EndpointKey(row.Target),live.CollectedUtc);
+  installerObservations53[row.Host]=new(Identity40.EndpointKey(row.Target),stamp);
   Store.Write("installer-observations53.json",installerObservations53);
  }
  bool InstallerChanged53(ComputerRow row,string checkedAt)=>installerObservations53.TryGetValue(row.Host,out var observed)&&SavedEvidence55.Matches(observed.Endpoint,row.Target)&&DateTimeOffset.TryParse(observed.Stamp,out var at)&&at<=DateTimeOffset.UtcNow.AddMinutes(1)&&(!DateTimeOffset.TryParse(checkedAt,out var read)||at>read);

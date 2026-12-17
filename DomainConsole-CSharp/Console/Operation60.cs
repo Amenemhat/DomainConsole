@@ -87,7 +87,7 @@ public partial class MainWindow {
   CurrentProgressMotion.Visibility=Visibility.Collapsed;
   if(work!=null){
    var row=ExecutionRow(selected,true);bool error=row.Target.Status is "Failed" or "CompletedWithErrors" or "InterventionRequired";
-   if(error){OperationDetail38.Text=work.Text;OperationDetail38.Visibility=Visibility.Visible;}
+   if(error||!work.Reboot&&AssessClient41(selected).Activity221!=null){OperationDetail38.Text=work.Text;OperationDetail38.Visibility=Visibility.Visible;}
    else {
     CurrentStage.Text=work.Text;
     CurrentStage.Foreground=Theme.Tone(work.Reboot?"Reboot":work.Busy?"Info":"Warning");

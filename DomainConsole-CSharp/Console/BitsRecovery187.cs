@@ -187,7 +187,7 @@ public partial class MainWindow {
     }
     // Preserve the previous trusted snapshot when a manual read reports a partial result.
     if(live.Limitation.Length==0){
-     backgroundUpdates[row.Host]=live;
+     RememberActivity221(row.Host,endpoint,live);
      RememberBits(row.Host,endpoint,live);
     }
    }
