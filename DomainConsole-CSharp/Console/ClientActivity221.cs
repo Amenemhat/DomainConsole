@@ -29,19 +29,18 @@ public partial class MainWindow {
   download.Total>0&&download.Received>=0&&download.Received<=download.Total?(double)download.Received*100/download.Total.Value:null;
 
  internal static ClientActivity221? ClassifyActivity221(LiveUpdateActivity live,DateTimeOffset servicingAt,
-    DateTimeOffset now,DateTimeOffset failureAt,bool showDownload,Func<BackgroundDownload,bool>? stalled=null){
-  if(!FreshWaitSample207(live.CollectedUtc,now)||!DateTimeOffset.TryParse(live.CollectedUtc,out var at)||at<failureAt)return null;
+    DateTimeOffset now,DateTimeOffset since,Func<BackgroundDownload,bool>? stalled=null){
+  if(!FreshWaitSample207(live.CollectedUtc,now)||!DateTimeOffset.TryParse(live.CollectedUtc,out var at)||at<since)return null;
 
-  if(live.InstallerBusy&&InstallerReadAfter221(live,now,failureAt))
+  if(live.InstallerBusy&&InstallerReadAfter221(live,now,since))
    return new("Установщик Windows Update занят","Операция WUA подтверждена · пакет и процент установки недоступны.","Install",true);
-  if(!showDownload)return null;
 
   var downloads=live.Downloads.Where(d=>d.SystemOwned&&Guid.TryParse(d.Id,out _)).ToList();
   var transferring=downloads.FirstOrDefault(d=>d.State=="Transferring"&&stalled?.Invoke(d)!=true);
   if(transferring!=null)return new("Скачивание Windows Update · BITS"+Progress(transferring),
    "BITS сообщает о передаче данных Windows Update.","Download",true);
 
-  if(servicingAt!=default&&servicingAt>=failureAt&&now-servicingAt<TimeSpan.FromSeconds(90))
+  if(servicingAt!=default&&servicingAt>=since&&now-servicingAt<TimeSpan.FromSeconds(90))
    return new("Обслуживание Windows · процессы активны","Замеры подтверждают работу процессов обслуживания. Установка конкретного обновления не подтверждена.","Working",true);
 
   var waiting=downloads.FirstOrDefault(d=>d.State is "Queued" or "Connecting" or "Transferring" or "Suspended" or "TransientError" or "Error");
@@ -59,7 +58,7 @@ public partial class MainWindow {
   if(live.BitsService221 is "StopPending" or "StartPending" or "PausePending" or "ContinuePending")
    return new("BITS · состояние службы меняется","Состояние службы: "+live.BitsService221+". Очередь BITS пока недоступна.","Warning",false);
   if(downloads.Any(d=>d.State=="Transferred"&&(d.Total==null||d.Total==d.Received)&&
-     BitsModification187(d,at) is { } finished&&finished>=failureAt&&now-finished<TimeSpan.FromSeconds(120)))
+     BitsModification187(d,at) is { } finished&&finished>=since&&now-finished<TimeSpan.FromSeconds(120)))
    return new("BITS · данные переданы · установка уточняется","BITS подтверждает передачу файлов Windows Update. Установка пока не подтверждена.","Info",false);
   if(live.InstallationEvidence.Length>0)
    return new("Обнаружены процессы обслуживания Windows",live.InstallationEvidence,"Info",false);
@@ -72,18 +71,14 @@ public partial class MainWindow {
   live.InstallerRead221&&DateTimeOffset.TryParse(live.InstallerObservedUtc221,out var observed)&&observed>=minimum&&
   observed<=now&&now-observed<TimeSpan.FromSeconds(90);
 
- ClientAssessment41 ApplyActivity221(ComputerRow row,ClientAssessment41 status,RemoteState? state,WsusReport? report){
+ ClientAssessment41 ApplyActivity221(ComputerRow row,ClientAssessment41 status,RemoteState? state){
   if(status.Kind is "Reboot" or "Working"||row.Target.AdDisabled||TransportBudget41.Paused||LostObservation51(row.Host)||
      ConnectionStore.Disconnected54(row.Host)||HeaderRebootJob(row)!=null)return status;
 
   bool error=status.Kind is "Error" or "SyncError";
-  var failureAt=default(DateTimeOffset);
-  if(error&&state?.Status is "Failed" or "CompletedWithErrors" or "InterventionRequired" or "SubmissionUnknown"){
-   if(!DateTimeOffset.TryParse(state.Ended,out failureAt))DateTimeOffset.TryParse(state.Updated,out failureAt);
-  }
-  if(error&&report is {FailedCount:>0}&&DateTimeOffset.TryParse(report.LastReportedUtc,out var reported)&&reported>failureAt)failureAt=reported;
-  if(error&&report?.LastSyncResult is "Failed" or "FailedWithErrors"&&
-     DateTimeOffset.TryParse(report.LastSyncUtc,out var sync)&&sync>failureAt)failureAt=sync;
+  // A local operation can end between two snapshots. Expect a newer reading
+  // for its current activity. WSUS timestamps describe a separate observation.
+  DateTimeOffset.TryParse(state?.Ended,out var since);
   var now=DateTimeOffset.UtcNow;
   var context=activityContext221.GetValueOrDefault(row.Host);
   var live=context.Endpoint!=null&&CurrentEndpoint(context.Endpoint)&&CurrentIdentity(context.Endpoint)?backgroundUpdates.GetValueOrDefault(row.Host):null;
@@ -92,19 +87,26 @@ public partial class MainWindow {
    var collected=DateTimeOffset.TryParse(live.CollectedUtc,out var at)?at:default;
    bool Stalled(BackgroundDownload d)=>Guid.TryParse(d.Id,out var id)&&bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)&&
     sample.Seen==collected&&sample.Samples>=2&&sample.Seen-sample.Changed>=TimeSpan.FromSeconds(45);
-   activity=ClassifyActivity221(live,context.ServicingAt,now,failureAt,error,Stalled);
+   activity=ClassifyActivity221(live,context.ServicingAt,now,since,Stalled);
   }
-  if(activity==null&&error&&!(live!=null&&live.Limitation.Length==0&&InstallerReadAfter221(live,now,failureAt)&&FreshActivity(live))){
+  bool currentSnapshot=live!=null&&FreshActivity(live)&&DateTimeOffset.TryParse(live.CollectedUtc,out var stamp)&&stamp>=since;
+  if(activity==null&&currentSnapshot){
+   if(live!.Limitation.Length>0)
+    activity=new("Текущее состояние Windows Update уточнено частично",live.Limitation.Trim(' ',';'),"Warning",false);
+   else if(error&&InstallerReadAfter221(live,now,since)&&!live.InstallerBusy)
+    activity=new("Активность BITS и установщика WUA сейчас не обнаружена", "Последний результат обновления требует проверки.","Warning",false);
+  }
+  if(activity==null&&!currentSnapshot){
    if(backgroundReading is { } reading&&reading.Host.Equals(row.Host,StringComparison.OrdinalIgnoreCase)&&CurrentEndpoint(reading)&&CurrentIdentity(reading))
-    activity=new("Проверяем BITS и установщик Windows Update","Прежний результат сохранён до завершения опроса.","Info",false);
-   else if(live!=null&&live.Limitation.Length>0&&FreshActivity(live))
-    activity=new("Текущее состояние Windows Update не подтверждено",live.Limitation.Trim(' ',';'),"Warning",false);
-   else if(readFailures34.TryGetValue(row.Host+"|фоновая активность",out var failure)&&failure.Last>=failureAt)
+    activity=new("Проверяем BITS и установщик Windows Update","Опрос текущей активности клиента выполняется.","Info",false);
+   else if(error&&readFailures34.TryGetValue(row.Host+"|фоновая активность",out var failure)&&failure.Last>=since)
     activity=new("Текущее состояние Windows Update не подтверждено",failure.Error,"Warning",false);
+   else if(error&&live!=null)
+    activity=new("Текущее состояние Windows Update не подтверждено","Снимок активности устарел либо получен до завершения последней операции.","Warning",false);
   }
   if(activity==null)return status;
 
-  string source=live!=null&&FreshActivity(live)?"Снимок клиента · "+Display36.Date(live.CollectedUtc):"";
+  string source=currentSnapshot?"Снимок клиента · "+Display36.Date(live!.CollectedUtc):"";
   string detail=string.Join("\n",new[]{activity.Detail,source,error?"Предыдущий результат · "+status.Title:""}.Where(text=>text.Length>0));
   if(criteria45.TryGetValue(row.Host,out var criteria)){
    var checks=new List<Check45>();

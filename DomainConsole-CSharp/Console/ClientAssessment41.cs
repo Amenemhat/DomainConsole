@@ -93,7 +93,7 @@ public partial class MainWindow {
    bool expired=ReportWaitExpired61(pending61);
    assessment=new(expired?"Warning":"ReportPending",expired?"Отчёт WSUS задерживается · срок ожидания истёк":"Клиентская часть завершена · ожидается подтверждение WSUS", "Результат клиентской операции сохранён. Срок ожидания: "+Display36.Date(pending61.Until.ToString("o"))+".\n"+assessment.Details);
   }
-  if(!active)assessment=ApplyActivity221(row,assessment,state,cache?.Report);
+  if(!active)assessment=ApplyActivity221(row,assessment,state);
   return row.Target.AdDisabled?new("AdDisabled","Учётная запись компьютера отключена в AD",assessment.Title+"\n"+assessment.Details):assessment;
  }
  string CurrentReportText41(ComputerRow row){

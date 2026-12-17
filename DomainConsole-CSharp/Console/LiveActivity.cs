@@ -76,14 +76,12 @@ public partial class MainWindow {
  public static bool FreshActivity(LiveUpdateActivity live)=>FreshWaitSample207(live.CollectedUtc,DateTimeOffset.UtcNow);
  async Task RefreshBackground(){
   if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")=="1"||TransportBudget41.Paused||closing||backgroundReading!=null||
-     ComputerGrid.SelectedItem is not ComputerRow row||row.Target.AdDisabled||LostObservation51(row.Host))return;
+     MainTabs.SelectedItem!=WsusTab||ComputerGrid.SelectedItem is not ComputerRow row||row.Target.AdDisabled||LostObservation51(row.Host))return;
   var target=ConnectionStore.Capture(row.Target);
-  if(!CurrentEndpoint(target)||!CurrentIdentity(target)||!RemoteService.SnapshotDue42(target)||!ReadDue34(row.Host+"|фоновая активность"))return;
-  var outcome=AssessClient41(row).Kind;
-  bool priority=outcome is "Error" or "SyncError" or "Working";
-  if(!priority&&!NeedsRoutineClientDiagnosis(row,outcome))return;
+  if(!CurrentEndpoint(target)||!CurrentIdentity(target)||!ConnectionStore.CanConnect(target)||!RemoteService.SnapshotDue42(target)||!ReadDue34(row.Host+"|фоновая активность"))return;
   var now=DateTimeOffset.UtcNow;
-  if(backgroundReads.TryGetValue(row.Host,out var last)&&now-last<TimeSpan.FromSeconds(priority?50:300))return;
+  if(!ActivityReadDue221(backgroundReads.GetValueOrDefault(row.Host),now)||
+     !ActivityReadDue221(LastActivityRead221(row.Host),now))return;
   backgroundReads[row.Host]=now;
   backgroundReading=target;
   var generation=PollingControl43.Token;
@@ -93,9 +91,13 @@ public partial class MainWindow {
    if(IsCurrent(row))UpdateWsusStage();
    LiveUpdateActivity? live=null;
    try{live=await remote.LiveUpdates(target);}
+   catch(PollWait42 wait) when(Current()&&wait.Next==DateTimeOffset.MaxValue){
+    ReadFailed34(row.Host,"фоновая активность",wait);
+    return;
+   }
    catch(Exception ex) when(Current()){ReadFailed34(row.Host,"фоновая активность",ex);}
    if(!Current())return;
-   if(priority&&(live==null||live.InstallerObservedUtc221.Length==0&&live.Limitation.Length>0)){
+   if(live==null||live.InstallerObservedUtc221.Length==0&&live.Limitation.Length>0){
     try{live=await remote.ReadInstaller221(target,generation);}
     catch(Exception ex) when(Current()){
      live??=new();
@@ -104,15 +106,23 @@ public partial class MainWindow {
    }
    if(!Current())return;
    if(live==null){ForgetBits(row.Host);return;}
-   if(RememberActivity221(row.Host,target,live)){
-    if(live.InstallerRead221&&live.Limitation.Length==0)ReadSucceeded34(row.Host,"фоновая активность");
-    ObserveInstaller53(row,live);
-    if(live.InstallerObservedUtc221.Length>0)ConnectionSucceeded(row.Host,now);
-    RememberBits(row.Host,target,live);
-   }
+   if(AcceptActivity221(row,target,live)&&live.InstallerObservedUtc221.Length>0)ConnectionSucceeded(row.Host,now);
   }catch(OperationCanceledException) when(!Current()){}
   catch(Exception ex){if(Current()){ForgetBits(row.Host);ReadFailed34(row.Host,"фоновая активность",ex);}}
   finally{backgroundReading=null;Display();}
+ }
+ internal static bool ActivityReadDue221(DateTimeOffset last,DateTimeOffset now)=>last==default||now-last>=TimeSpan.FromSeconds(50);
+ DateTimeOffset LastActivityRead221(string host){
+  var context=activityContext221.GetValueOrDefault(host);
+  return context.Endpoint!=null&&CurrentEndpoint(context.Endpoint)&&CurrentIdentity(context.Endpoint)&&
+   backgroundUpdates.TryGetValue(host,out var live)&&DateTimeOffset.TryParse(live.CollectedUtc,out var at)?at:default;
+ }
+ bool AcceptActivity221(ComputerRow row,TargetRecord target,LiveUpdateActivity live){
+  if(!RememberActivity221(row.Host,target,live))return false;
+  if(live.InstallerRead221&&live.Limitation.Length==0)ReadSucceeded34(row.Host,"фоновая активность");
+  ObserveInstaller53(row,live);
+  RememberBits(row.Host,target,live);
+  return true;
  }
  string BackgroundText(string host,LiveUpdateActivity live){
   var lines=new List<string>();
