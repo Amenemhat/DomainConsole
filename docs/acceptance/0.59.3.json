@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "version": "0.59.3",
+  "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f",
+  "run_id": 50115942317,
+  "sha256": "8dded5ed1aae1941aa7cc818819f1983a097435f4b9532efcd6310433a1f5a0b",
+  "registry_sha256": "dbea1c7e450517a2e6898f3ff691d39f343c6962b1d4d1ce29eafa8d53514d8e",
+  "batch_plan_sha256": "a091d91b3fc63ca948f35be1aae68ec9bdacfb9d5011ff6ac76fc7cfb92d3ec8",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-12-17T18:08:23+00:00",
+  "issues": [
+    {
+      "issue": 213,
+      "current_requirement": "WSUS: единый технический раздел внизу отчёта",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "213.sections",
+          "requirement": "Операция WSUS и отчёт показывают по одному техническому разделу внизу. Значимые сведения доступны для просмотра и копирования.",
+          "scenario": "Сводка и отрисовка карточки после обновления",
+          "expected": "Операция WSUS и отчёт показывают по одному техническому разделу внизу. Значимые сведения доступны для просмотра и копирования.",
+          "actual": "Единый технический раздел внизу. Итоги и исходные сведения сохранены.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1",
+          "result": "passed",
+          "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+        },
+        {
+          "condition_id": "213.compact",
+          "requirement": "Пустые, служебные и дублируемые записи скрываются. Итог операции и перезагрузка сохраняют контекст.",
+          "scenario": "Пустые секции, технические повторы и прежний вывод",
+          "expected": "Пустые, служебные и дублируемые записи скрываются. Итог операции и перезагрузка сохраняют контекст.",
+          "actual": "Лишние секции и повторяющиеся фрагменты удалены, полезный вывод остался доступен.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1",
+          "result": "passed",
+          "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+        }
+      ]
+    },
+    {
+      "issue": 215,
+      "current_requirement": "Ограниченные автоматические сценарии и видимый прогресс WSUS",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "215.status",
+          "requirement": "Статус определяет сценарий и следующее действие. Текущий шаг, попытка и срок видны.",
+          "scenario": "Сверка отчёта, правила по статусам, отображение шага",
+          "expected": "Статус определяет сценарий и следующее действие. Текущий шаг, попытка и срок видны.",
+          "actual": "Правила выбирают проверку клиента и отчёта. Очередь показала шаги, попытки и сроки на 450 строках.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:52:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:61:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50116026237/artifacts/17145072520",
+          "result": "passed",
+          "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+        },
+        {
+          "condition_id": "215.bounded",
+          "requirement": "Повторы ограничены, промежуточное состояние сохраняется, опрос здоровых клиентов не усиливается.",
+          "scenario": "Тайм-аут, остановка агента, сохранённый шаг, выключенный опрос",
+          "expected": "Повторы ограничены, промежуточное состояние сохраняется, опрос здоровых клиентов не усиливается.",
+          "actual": "Повторы имеют отдельные сроки и общий лимит, незавершённое задание не воспроизводится без подтверждения.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:16:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:17:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:23:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:63:1",
+          "result": "passed",
+          "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+        },
+        {
+          "condition_id": "215.control",
+          "requirement": "Для выбранного клиента доступны правила, пауза и повторная проверка.",
+          "scenario": "Выбор сценария, сохранённые пауза и повтор, текущий отчёт",
+          "expected": "Для выбранного клиента доступны правила, пауза и повторная проверка.",
+          "actual": "Проверены правила, сохранение следующей попытки и защита более нового или остановленного запроса отчёта.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50116026237/artifacts/17145072520",
+          "result": "passed",
+          "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+        }
+      ]
+    },
+    {
+      "issue": 217,
+      "current_requirement": "Общий финал сценариев WSUS, групповой перезапуск и очередь",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "217.fallback",
+          "requirement": "Неизвестный сбой запускает ограниченный сценарий. Завершившийся тайм-аут поиска допускает повтор.",
+          "scenario": "Неизвестный статус, безопасная граница тайм-аута Windows Update",
+          "expected": "Неизвестный сбой запускает ограниченный сценарий. Завершившийся тайм-аут поиска допускает повтор.",
+          "actual": "Неизвестная ошибка получила контрольный поиск. Реальный поиск достиг тайм-аута и завершился перед повтором.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:16:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115957317/job/154527738666#step:6:1",
+          "result": "passed",
+          "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+        },
+        {
+          "condition_id": "217.services",
+          "requirement": "Один групповой перезапуск UsoSvc, wuauserv, BITS и CryptSvc выполняется при подтверждённой готовности. Состояние служб и ошибки записываются, исходные типы запуска сохраняются.",
+          "scenario": "Работающая зависимость WSUS и групповой перезапуск четырёх клиентских служб",
+          "expected": "Один групповой перезапуск UsoSvc, wuauserv, BITS и CryptSvc выполняется при подтверждённой готовности. Состояние служб и ошибки записываются, исходные типы запуска сохраняются.",
+          "actual": "При активной зависимости задание остановилось до поиска. Затем подтверждён запуск четырёх служб с прежними типами запуска. Проверено восстановление при прерывании PowerShell.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:18:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:41:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115957317/job/154527738666#step:6:1",
+          "result": "passed",
+          "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+        },
+        {
+          "condition_id": "217.report",
+          "requirement": "Поиск завершается подтверждением свежего отчёта нужного клиента. Задержка отчёта допускает повтор запроса без нового поиска.",
+          "scenario": "Групповой перезапуск, повторный поиск и серверный отчёт",
+          "expected": "Поиск завершается подтверждением свежего отчёта нужного клиента. Задержка отчёта допускает повтор запроса без нового поиска.",
+          "actual": "Поиск повторился с прежним ID. WSUS принял свежий отчёт. Проверено различие поискового шага и отдельного запроса отчёта.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:39:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115957317/job/154527738666#step:6:1",
+          "result": "passed",
+          "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+        },
+        {
+          "condition_id": "217.queue",
+          "requirement": "Очередь показывает шаг, попытку, срок и причину. Есть фильтр случаев, требующих участия, и причины ожидания установки.",
+          "scenario": "Очередь на 450 клиентах и ожидание по политикам",
+          "expected": "Очередь показывает шаг, попытку, срок и причину. Есть фильтр случаев, требующих участия, и причины ожидания установки.",
+          "actual": "Очередь отфильтровала 10 случаев, требующих участия, и сохранила выделение при обновлении. Таблица проверена в трёх темах и двух размерах.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:53:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50116026237/artifacts/17145072520",
+          "result": "passed",
+          "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "single-instance",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "Собственный исполнитель и отдельные каналы без повторного допуска.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:26:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:28:1",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    },
+    {
+      "id": "two-consoles",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "Проверены конкурирующее владение и изоляция чужой задачи.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:26:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:44:1",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    },
+    {
+      "id": "reboot-mid-operation",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "На Windows прерван тестовый исполнитель и восстановлен промежуточный результат. Новая загрузка проверена на изолированной записи.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:16:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:17:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:56:1",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    },
+    {
+      "id": "collector-remove-enable-recover",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "Проверены безопасное обновление, восстановление своей резервации и ограниченный опрос.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:22:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:44:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:63:1",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    },
+    {
+      "id": "offline-and-reconnect",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "Проверены просроченный ответ, обрыв и восстановление связи в тестовой конфигурации.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:44:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:63:1",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    },
+    {
+      "id": "polling-master-off",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "Запуск с выключенным опросом сохранил режим и не поднял транспорт.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:23:1",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    },
+    {
+      "id": "status-evidence-consistency",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "Проверены актуальность WSUS, соответствие одобрениям, ошибки и флаги перезагрузки.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:52:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:56:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:61:1",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    },
+    {
+      "id": "ui-all-modes-themes-sizes",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "Прогон отрисовки трёх тем и отдельных режимов прошёл. Очередь просмотрена при ширине 650 и 970.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:68:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50116026237/artifacts/17145072520",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    },
+    {
+      "id": "selection-scroll-preservation",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "Дерево и фильтры проверены на большой выборке. Очередь сохранила выделение после обновления.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:13:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:53:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50116026237/artifacts/17145072520",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    },
+    {
+      "id": "full-command-output",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "Подтверждён вывод при обычном завершении и остановке, включая потоки дочерней команды.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:15:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:33:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:34:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:36:1",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    },
+    {
+      "id": "cache-reset-failure-and-restoration",
+      "expected": "Штатное и ограниченное поведение на изолированном Windows-стенде.",
+      "actual": "В изолированных проверках сохранены причина ошибки, резервные данные и исходное состояние служб.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:18:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:41:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50115942317/job/154524993742#step:48:1",
+      "result": "passed",
+      "commit": "6da85d6dfe57c12aeb5db694b3ab869e4b89b76f"
+    }
+  ],
+  "close_issues": []
+}

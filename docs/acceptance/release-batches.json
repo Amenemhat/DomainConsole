@@ -1135,7 +1135,7 @@
       "version": "0.59.3",
       "priority": "P0",
       "title": "Сценарии восстановления и компактный отчёт WSUS",
-      "status": "planned",
+      "status": "accepted",
       "issues": [
         213,
         215,
