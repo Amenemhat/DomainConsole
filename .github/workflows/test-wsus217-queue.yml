@@ -69,7 +69,7 @@ jobs:
               tabs.SelectedItem=tab;
               Field("scenarioTabs217").SetValue(window,tabs);
               Field("scenarioQueueTab217").SetValue(window,tab);
-              var list=(ListView)Field("scenarioQueue217").GetValue(window)!;
+              var list=(DataGrid)Field("scenarioQueue217").GetValue(window)!;
               var check=(CheckBox)Field("scenarioAttention217").GetValue(window)!;
               var images=new ImageFolder();
               var view=new Window{Content=tabs,Height=550,Width=960};

@@ -11,7 +11,7 @@ public partial class MainWindow {
  Button? scenarioPause215,scenarioRetry215;
  TabControl? scenarioTabs217;
  TabItem? scenarioQueueTab217;
- ListView? scenarioQueue217;
+ DataGrid? scenarioQueue217;
  CheckBox? scenarioAttention217;
  DateTimeOffset scenarioQueueUpdated217;
  sealed record ScenarioQueueEntry217(ComputerRow Row,string Computer,string Status,string Attempt,string Next,string Detail);
@@ -155,13 +155,20 @@ public partial class MainWindow {
   scenarioAttention217.Unchecked+=(_,_)=>RefreshScenarioQueue217(true);
   DockPanel.SetDock(scenarioAttention217,Dock.Top);
   layout.Children.Add(scenarioAttention217);
-  var columns=new GridView();
+  scenarioQueue217=new DataGrid{AutoGenerateColumns=false,IsReadOnly=true,CanUserAddRows=false,
+   EnableRowVirtualization=true,SelectionMode=DataGridSelectionMode.Single,
+   SelectionUnit=DataGridSelectionUnit.FullRow,HeadersVisibility=DataGridHeadersVisibility.Column};
   foreach(var (label,property,width) in new[]{
-   ("Компьютер","Computer",120),("Состояние","Status",135),("Попытка","Attempt",65),
-   ("Следующая проверка","Next",135),("Шаг или причина","Detail",400)}){
-   columns.Columns.Add(new(){Header=label,Width=width,DisplayMemberBinding=new System.Windows.Data.Binding(property)});
+   ("Компьютер","Computer",112),("Состояние","Status",146),("Попытка","Attempt",62),
+   ("Следующая проверка","Next",122),("Шаг или причина","Detail",0)}){
+   var column=new DataGridTextColumn{Header=label,Binding=new System.Windows.Data.Binding(property),
+    Width=width==0?new DataGridLength(1,DataGridLengthUnitType.Star):new DataGridLength(width),MinWidth=width==0?135:0};
+   var textStyle=new Style(typeof(TextBlock));
+   textStyle.Setters.Add(new Setter(TextBlock.MarginProperty,new Thickness(5,3,5,3)));
+   textStyle.Setters.Add(new Setter(TextBlock.TextWrappingProperty,TextWrapping.Wrap));
+   column.ElementStyle=textStyle;
+   scenarioQueue217.Columns.Add(column);
   }
-  scenarioQueue217=new ListView{View=columns};
   scenarioQueue217.MouseDoubleClick+=(_,_)=>{
    if(scenarioQueue217.SelectedItem is ScenarioQueueEntry217 entry){
     scenarioWindowRow215=entry.Row;

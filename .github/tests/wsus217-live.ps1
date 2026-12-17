@@ -96,7 +96,6 @@ try {
     $body = [regex]::Match($script,'(?s)RestartGroup217="""\s*(.*?)\s*"""')
     if (!$body.Success) { throw 'The production group restart script was not found.' }
     $names = @('UsoSvc','wuauserv','BITS','CryptSvc')
-    $types = @{}; foreach ($name in $names) { $types[$name] = (Get-Service $name).StartType }
     $restartSource = '$names=@(''UsoSvc'',''wuauserv'',''BITS'',''CryptSvc'');' + $body.Groups[1].Value
     $deadline = [DateTime]::UtcNow.AddMinutes(5)
     while (@(Get-Process TiWorker,TrustedInstaller,MRT -ErrorAction SilentlyContinue).Count -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep 5 }
@@ -114,6 +113,13 @@ try {
     # service around the client-only restart, then restore it before scanning.
     Stop-Service WsusService -ErrorAction Stop
     try {
+        # The Windows image may let BITS switch its demand-start mode during a
+        # scan or while WSUS is shutting down. Pin the fixture's mode before
+        # taking the baseline, and restore it during fixture teardown.
+        $originalBits = (Get-Service BITS).StartType
+        Set-Service BITS -StartupType Automatic
+        $types = @{}
+        foreach ($name in $names) { $types[$name] = (Get-Service $name).StartType }
         $recovery = Start-ScenarioJob @($restartStep)
         if (!$recovery.Process.WaitForExit(300000)) { throw 'The group recovery job did not settle.' }
         $restartResult = Read-State $recovery
@@ -122,12 +128,19 @@ try {
         }
         $transcript = Get-Content (Join-Path $recovery.Dir 'step-1.out') -Raw -Encoding UTF8
         foreach ($name in $names) {
-            if ((Get-Service $name).StartType -ne $types[$name] -or $transcript -notmatch [regex]::Escape($name+': запуск подтверждён')) {
+            $after = (Get-Service $name).StartType
+            $confirmed = $transcript -match [regex]::Escape($name+': запуск подтверждён')
+            Write-Host ('Client service {0}: startup before={1}, after={2}, running verified by agent={3}' -f $name,$types[$name],$after,$confirmed)
+            if ($after -ne $types[$name] -or !$confirmed) {
+                Write-Host $transcript
                 throw ('Service restart or preservation of startup type was not confirmed: '+$name)
             }
         }
         Write-Host 'The four real client services restarted in one job. All startup types retained.'
-    } finally { Start-Service WsusService -ErrorAction Stop }
+    } finally {
+        if ($null -ne $originalBits) { Set-Service BITS -StartupType $originalBits }
+        Start-Service WsusService -ErrorAction Stop
+    }
 
     $repeat = Start-ScenarioJob @($searchStep)
     if (!$repeat.Process.WaitForExit(180000)) { throw 'The repeated managed search did not settle.' }
