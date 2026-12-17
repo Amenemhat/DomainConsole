@@ -31,20 +31,38 @@ public sealed class WsusReport {
    _=>"К установке по отчёту без подтверждённой даты: "
   };
   var lines=new List<string>{"## Требуется клиенту",offers!=null?offerCaption:reviewing?"Список доступных клиенту обновлений уточняется":NeededCount.HasValue?countLabel+(RequiredComplete?"":"≥ ")+NeededCount+(RequiredComplete?" — одобрены и применимы":" — одобрены; подсчёт применимости неполный"):countLabel+"— · количество пока не определено",
-   "Последний отчёт клиента: "+Date(LastReportedUtc)+" · "+ReportPresentation35.Age(LastReportedUtc),
-   "Последнее соединение с WSUS: "+Date(LastSyncUtc)+" · "+SyncLabel(LastSyncResult)};
+   "Последний отчёт клиента: "+Date(LastReportedUtc)+" · "+ReportPresentation35.Age(LastReportedUtc)};
+  if(LastSyncUtc.Length>0||LastSyncResult.Length>0)
+   lines.Add("Последнее соединение с WSUS: "+Date(LastSyncUtc)+(LastSyncResult.Length>0?" · "+SyncLabel(LastSyncResult):""));
   if(FailedCount>0)lines.Add("Ошибок по отчёту WSUS: "+FailedCount);
   if(InstalledPendingRebootCount>0)lines.Add("Требуют перезагрузки по отчёту WSUS: "+InstalledPendingRebootCount);
-  if(offers==null&&!reviewing&&NeededCount.HasValue)lines.Add("Из них скачано: "+ApprovedDownloadedCount+"; с неудачей последней попытки: "+ApprovedFailedCount);
+  if(offers==null&&!reviewing&&ApprovedDownloadedCount>0)lines.Add("Из них скачано: "+ApprovedDownloadedCount);
+  if(offers==null&&!reviewing&&ApprovedFailedCount>0&&ApprovedFailedCount!=FailedCount)
+   lines.Add("С неудачей последней попытки: "+ApprovedFailedCount);
+  var packageDetails=new List<string>();
 
   if(offers is {Count:>0}){
    lines.Add("## Необходимые обновления · "+offers.Count);
-   foreach(var update in offers)lines.Add(update.Title+" · UpdateID: "+update.Id+" · ревизия: "+update.Revision);
+   int number=0;
+   foreach(var update in offers){
+    lines.Add((++number)+". "+update.Title);
+    packageDetails.Add("Пакет "+number+" · UpdateID: "+update.Id+" · ревизия: "+update.Revision);
+   }
   }
   if(offers==null&&!reviewing&&NeededCount>0){
    lines.Add("## Необходимые обновления · "+NeededCount);
    var updates=RequiredUpdates.GroupBy(u=>u.Id,StringComparer.OrdinalIgnoreCase).Select(g=>g.OrderByDescending(u=>u.Revision).First()).ToList();
-   int number=0;foreach(var update in updates){string title=update.Title.Length>0?update.Title:"Название не получено";string kb=update.KB.Length>0?"KB"+update.KB.Replace("KB", "",StringComparison.OrdinalIgnoreCase):"";if(kb.Length>0&&!title.Contains(kb,StringComparison.OrdinalIgnoreCase))title=kb+" — "+title;lines.Add((++number)+". "+title+" · "+(update.State=="Downloaded"?"скачано":update.State=="Failed"?"ошибка последней попытки":"не скачано")+(update.Superseded54==true?" · заменено более новым пакетом":""));lines.Add("   UpdateID: "+update.Id+" · ревизия: "+update.Revision+" · "+update.Publication54);}
+   int number=0;
+   foreach(var update in updates){
+    string title=update.Title.Length>0?update.Title:"Название не получено";
+    string kb=update.KB.Length>0?"KB"+update.KB.Replace("KB","",StringComparison.OrdinalIgnoreCase):"";
+    if(kb.Length>0&&!title.Contains(kb,StringComparison.OrdinalIgnoreCase))title=kb+" — "+title;
+    string state=update.State switch{"Downloaded"=>"скачано","Failed"=>"ошибка последней попытки",_=>"не скачано"};
+    lines.Add((++number)+". "+title+" · "+state+(update.Superseded54==true?" · заменено более новым пакетом":""));
+    if(update.Id.Length>0)packageDetails.Add("Пакет "+number+" · UpdateID: "+update.Id+
+     (update.Revision>0?" · ревизия: "+update.Revision:"")+
+     (update.Publication54.Length>0?" · "+update.Publication54:""));
+   }
    if(updates.Count==0)lines.Add("Список обновлений не получен");
    else if(!RequiredListComplete||updates.Count!=NeededCount)lines.Add("Получено названий: "+updates.Count+" из "+NeededCount+" · список неполный");
    if(!RequiredComplete)lines.Add("Применимость части одобренных обновлений пока не определена");
@@ -52,12 +70,29 @@ public sealed class WsusReport {
   }
   if(offers==null&&!reviewing&&ApprovedUnknownCount>0)lines.Add("Одобрены, применимость не определена: "+ApprovedUnknownCount);
   if(offers==null&&RequiredError.Length>0)lines.Add("Подсчёт неполный: "+MainWindow.ConnectionBrief31(RequiredError));
-  if(ClientSearchCount31.HasValue)lines.Add("Последний успешный поиск на клиенте: найдено "+ClientSearchCount31+" · "+Date(ClientSearchUtc31)+". Отдельный источник; одобрения WSUS не подсчитывает.");
-  lines.Add("## Технические сведения · источник и актуальность");lines.Add("Сервер WSUS: "+server);lines.Add("Клиент: "+FullDomainName);lines.Add("Консоль прочитала данные WSUS · "+(ReceivedUtc41.Length>0?Date(ReceivedUtc41):"время чтения не сохранено"));lines.Add(Freshness(started));
-  if((offers!=null||reviewing)&&NeededCount.HasValue)lines.Add("По последнему серверному отчёту к установке: "+NeededCount);
   if(SyncExplanation.Length>0)lines.Add(SyncExplanation);
-  if(FailedCount>0){lines.Add("## Сохранённые неудачи WSUS");foreach(var f in FailedUpdates){var code=f.Events.Where(e=>e.IsError&&e.ErrorCode.HasValue&&e.ErrorCode!=0).OrderByDescending(e=>e.Date).FirstOrDefault();lines.Add("KB "+f.KB+(code==null?" · код причины не получен":" · "+DomainConsole.Shared.ExecutionDiagnosis.Code(unchecked((int)code.ErrorCode!.Value))+" · "+DomainConsole.Shared.ExecutionDiagnosis.Explain(unchecked((int)code.ErrorCode.Value))));}if(FailedUpdates.Count==0)lines.Add("В сводке: "+FailedCount+". Подробности не получены.");}
-  lines.Add("## Техническая статистика · все обновления");lines.Add("Установлено: "+InstalledCount+"; скачано: "+DownloadedCount+"; не установлено: "+NotInstalledCount);lines.Add("Ошибок: "+FailedCount+"; нужна перезагрузка: "+InstalledPendingRebootCount+"; неизвестно: "+UnknownCount);lines.Add("Неприменимо: "+NotApplicableCount);if(FailureDetailsError.Length>0)lines.Add(FailureDetailsError);if(FailureSummary.Length>0&&!FailureSummary.Contains("см. в разделе"))lines.Add(FailureSummary);
+  lines.Add("## Технические сведения · источник и актуальность");
+  lines.Add("Сервер WSUS: "+server);
+  if(FullDomainName.Length>0)lines.Add("Клиент: "+FullDomainName);
+  if(ReceivedUtc41.Length>0)lines.Add("Консоль прочитала данные WSUS · "+Date(ReceivedUtc41));
+  if(started.Length>0||TaskEndedUtc.Length>0)lines.Add(Freshness(started));
+  if(ClientSearchCount31.HasValue)lines.Add("Последний успешный поиск на клиенте: найдено "+ClientSearchCount31+" · "+Date(ClientSearchUtc31)+". Отдельный источник; одобрения WSUS не подсчитывает.");
+  if((offers!=null||reviewing)&&NeededCount.HasValue)lines.Add("По последнему серверному отчёту к установке: "+NeededCount);
+
+  if(FailedCount>0){lines.Add("## Сохранённые неудачи WSUS");foreach(var f in FailedUpdates){var code=f.Events.Where(e=>e.IsError&&e.ErrorCode.HasValue&&e.ErrorCode!=0).OrderByDescending(e=>e.Date).FirstOrDefault();lines.Add("KB "+f.KB+(code==null?" · код причины не получен":" · "+DomainConsole.Shared.ExecutionDiagnosis.Code(unchecked((int)code.ErrorCode!.Value))+" · "+DomainConsole.Shared.ExecutionDiagnosis.Explain(unchecked((int)code.ErrorCode.Value))));}if(FailedUpdates.Count==0)lines.Add("Подробности ошибок не получены.");}
+  if(packageDetails.Count>0){
+   lines.Add("## Технические подробности · пакеты обновлений");
+   lines.AddRange(packageDetails);
+  }
+  var statistics=new[]{("Установлено",InstalledCount),("Скачано",DownloadedCount),("Не установлено",NotInstalledCount),
+   ("Статус неизвестен",UnknownCount),("Неприменимо",NotApplicableCount)};
+  var totals=statistics.Where(item=>item.Item2>0).Select(item=>item.Item1+": "+item.Item2).ToList();
+  if(FailureDetailsError.Length>0)totals.Add(FailureDetailsError);
+  if(FailureSummary.Length>0&&!FailureSummary.Contains("см. в разделе"))totals.Add(FailureSummary);
+  if(totals.Count>0){
+   lines.Add("## Техническая статистика · все обновления");
+   lines.AddRange(totals);
+  }
   return string.Join("\n",lines);
  }
 }

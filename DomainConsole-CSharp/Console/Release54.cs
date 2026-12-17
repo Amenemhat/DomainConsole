@@ -108,6 +108,9 @@ public partial class MainWindow {
      (pending.Server54.Length>0&&!pending.Server54.Equals(server,StringComparison.OrdinalIgnoreCase)))return false;
   var target=ReportWaitTarget54(host,pending);
   if(target!=null&&(ReportDeferredForReboot203(target.State)||!CurrentIdentity(target)||!CurrentEndpoint(target)))return false;
+  var scope=History.FirstOrDefault(job=>job.Id==pending.Id)?.InstallScope209;
+  if(scope is {RequestReport215:true}&&(!Guid.TryParse(scope.ClientId,out var expected)||
+     !FreshScenarioReport217(report,target?.State,expected,observed)))return false;
   var requested=pending.Requested54==default?pending.Until.AddMinutes(-15):pending.Requested54;
   if(incoming<requested&&!ConfirmsEmptySearch54(target?.State,report,incoming))return false;
   if(observed>=pending.Until)

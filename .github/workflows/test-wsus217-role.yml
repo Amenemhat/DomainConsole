@@ -1,0 +1,45 @@
+name: Verify scenario recovery on disposable Windows and WSUS
+on:
+  push:
+    branches: ['release/0.59.3']
+permissions:
+  contents: read
+jobs:
+  wsus:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Configure a Windows Server Update Services role on the disposable runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $feature = Get-WindowsFeature -Name UpdateServices-Services,UpdateServices-WidDB
+          $feature | Select-Object Name,InstallState
+          if (@($feature | Where-Object InstallState -eq 'Removed').Count) {
+            throw 'The Windows image does not include the WSUS role payload.'
+          }
+          $result = Install-WindowsFeature -Name UpdateServices-Services,UpdateServices-WidDB -IncludeManagementTools
+          if (!$result.Success -or $result.RestartNeeded -ne 'No') {
+            throw ('WSUS is not ready in this runner session. Restart needed: ' + $result.RestartNeeded)
+          }
+          $content = Join-Path $env:RUNNER_TEMP 'WSUS217'
+          New-Item -ItemType Directory -Path $content | Out-Null
+          $util = Join-Path $env:ProgramFiles 'Update Services\Tools\WsusUtil.exe'
+          & $util postinstall "CONTENT_DIR=$content"
+          if ($LASTEXITCODE -ne 0) { throw 'WSUS post-install configuration failed.' }
+          $wsus = Get-WsusServer -Name $env:COMPUTERNAME -PortNumber 8530
+          $wsus.GetConfiguration() | Out-Null
+          $reply = Invoke-WebRequest http://localhost:8530/ClientWebService/client.asmx -UseBasicParsing -TimeoutSec 30
+          if ($reply.StatusCode -ne 200) { throw 'The real WSUS client endpoint is unavailable.' }
+          Write-Host 'Real Windows Server WSUS role, management API, and client HTTP endpoint verified.'
+      - name: Build agent from the tested code
+        run: dotnet build DomainConsole-CSharp/Agent/DomainConsole.Agent.csproj -c Release
+      - name: Verify the WUA timeout, grouped restart, repeated search and report on WSUS
+        shell: powershell
+        run: |
+          $path = (Resolve-Path ./.github/tests/wsus217-live.ps1).Path
+          & ([ScriptBlock]::Create([IO.File]::ReadAllText($path,[Text.Encoding]::UTF8)))

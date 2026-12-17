@@ -11,7 +11,7 @@ namespace DomainConsole.Agent {
   readonly string root; readonly Action<string> restore;
   internal ServiceRecovery47(string path,Action<string> restoreService=null){root=path;restore=restoreService??StartService;}
   internal string Root=>root;
-  internal static bool Protected(string kind)=>kind=="CacheCleanup"||kind=="ReportRecovery";
+  internal static bool Protected(string kind)=>kind=="CacheCleanup"||kind=="ReportRecovery"||kind=="WsusRestart217";
   static void StartService(string name){
    using(var service=new ServiceController(name)){
     service.Refresh();

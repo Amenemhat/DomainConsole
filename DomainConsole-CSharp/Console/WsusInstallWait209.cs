@@ -134,32 +134,41 @@ public partial class MainWindow {
   var now=DateTimeOffset.UtcNow;
   if(reviewingInstall209||!AutoInstallAllowed209()||now<nextInstallReview209)return;
   nextInstallReview209=now.AddMinutes(1);
-  // One client at a time, independently of the server-only WSUS overview.
   ComputerRow? row;
   var previousIndex=refreshJobs39;
   refreshJobs39??=IndexJobs39(History);
   try{
    row=Computers.Where(r=>nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
-     reportCache.TryGetValue(r.Host,out var cached)&&CanReviewInstall209(r,cached,now)&&!HoldsInstall209(r))
+     reportCache.TryGetValue(r.Host,out var cached)&&CanReviewInstall209(r,cached,now)&&!HoldsInstall209(r)&&
+     !ScenarioGovernsInstall215(r,cached,now))
     .OrderBy(r=>nextInstallRead209.GetValueOrDefault(r.Host)).FirstOrDefault();
   }finally{refreshJobs39=previousIndex;}
   if(row==null)return;
-  reviewingInstall209=true;
   nextInstallRead209[row.Host]=now.AddMinutes(30);
-  var cache=reportCache[row.Host];
+  await ReviewInstallation209(row,reportCache[row.Host],now);
+ }
+
+ async Task<RemoteJob?> ReviewInstallation209(ComputerRow row,CachedWsusReport cache,DateTimeOffset now,
+  Action<string>? progress=null,Func<bool>? scenarioCurrent=null){
+  bool reviewOnly=progress!=null;
+  if(reviewingInstall209||!AutoInstallAllowed209()||!CanReviewInstall209(row,cache,now)||HoldsInstall209(row))return null;
+  reviewingInstall209=true;
   installReadLimits209.Remove(row.Host);
-  void Explain(string reason)=>installReadLimits209[row.Host]=(cache,reason);
+  void Explain(string reason){
+   installReadLimits209[row.Host]=(cache,reason);
+   progress?.Invoke(reason);
+  }
   var target=ConnectionStore.Capture(row.Target);
   var generation=PollingControl43.Token;
   var server=OverviewServer;
   var ssl=activeWsus.Ssl;
   bool Current()=>!closing&&!TransportBudget41.Paused&&!generation.IsCancellationRequested&&server==OverviewServer&&ssl==activeWsus.Ssl&&
    CurrentEndpoint(target)&&CurrentIdentity(target)&&Computers.Contains(row)&&reportCache.TryGetValue(row.Host,out var current)&&
-   ReferenceEquals(current,cache)&&CanReviewInstall209(row,current,DateTimeOffset.UtcNow)&&!HoldsInstall209(row);
+   AutoInstallAllowed209()&&(scenarioCurrent?.Invoke()??true)&&ReferenceEquals(current,cache)&&CanReviewInstall209(row,current,DateTimeOffset.UtcNow)&&!HoldsInstall209(row);
   try{
    var report=cache.Report;
    var reportedKeys=EligibleUpdates209(report);
-   if(!DateTimeOffset.TryParse(report.LastReportedUtc,out var reported))return;
+   if(!DateTimeOffset.TryParse(report.LastReportedUtc,out var reported))return null;
    var watch=installWatches209.GetValueOrDefault(row.Host);
    string scope=ReportScope209(cache),pending=string.Join("|",reportedKeys);
    if(watch?.Scope!=scope){
@@ -171,48 +180,55 @@ public partial class MainWindow {
     Store.Write(InstallWatchFile209,installWatches209);
    }
    if(LostObservation51(row.Host)){
+    Explain("Проверяем доступность клиента");
     await CheckConnectionObserved47(row);
-    nextInstallRead209[row.Host]=now.AddMinutes(5);
-    return;
+    if(!reviewOnly)nextInstallRead209[row.Host]=now.AddMinutes(5);
+    return null;
    }
    var snapshot=rebootSnapshots.GetValueOrDefault(row.Host);
-   if(!FreshPolicy209(snapshot,now)||snapshot?.Identity58?.Fresh(now)!=true)
+   if(!FreshPolicy209(snapshot,now)||snapshot?.Identity58?.Fresh(now)!=true){
+    progress?.Invoke("Читаем политику и флаги клиента");
     snapshot=await ReadClientStatus(row,generation);
-   if(!Current()||snapshot?.UpdatePolicy209 is not { } policy||!FreshPolicy209(snapshot,DateTimeOffset.UtcNow))return;
+   }
+   if(!Current())return null;
+   if(snapshot?.UpdatePolicy209 is not { } policy||!FreshPolicy209(snapshot,DateTimeOffset.UtcNow)){
+    Explain(readOutcome45.GetValueOrDefault(row.Host,"Политика клиента пока не подтверждена"));return null;
+   }
    if(snapshot.Required!=false||!snapshot.ControlRead37){
-    Explain("нужна полная проверка флагов перезагрузки и заданий клиента");return;
+    Explain("нужна полная проверка флагов перезагрузки и заданий клиента");return null;
    }
-   if(!DateTimeOffset.TryParse(snapshot.BootUtc,out var boot)||boot>reported){
-    Explain("нужен отчёт WSUS после последней загрузки");return;
+   if(!DateTimeOffset.TryParse(snapshot.BootUtc,out var boot)||(!reviewOnly&&boot>reported)){
+    Explain("нужен отчёт WSUS после последней загрузки");return null;
    }
-   if(!AutoInstallAllowed209()||History.Any(job=>job.InstallScope209!=null&&job.Targets.Any(ActiveTarget)))return;
+   if(!AutoInstallAllowed209()||History.Any(job=>job.InstallScope209!=null&&job.Targets.Any(ActiveTarget)))return null;
    var reportKey=ApprovalReportKey210(cache);
    bool beforeWindow=policy.Windows(now,out var previous,out _)&&WsusInstallPolicy209.Missed(previous,watch.FirstSeen,reported,now);
-   bool mayInstall=now-watch.LastAttempt>=TimeSpan.FromHours(24)&&(policy.ManualInstall||beforeWindow);
-   bool needsReview=NeedsOfferReview210(row,report)&&(watch.ReviewKey210!=reportKey||
-    now-watch.LastReview210>=ApprovalEvidenceAge210);
-   if(!mayInstall&&!needsReview)return;
-   if(EffectiveUpdateViewFor210(row,cache,now) is {Offers.Count:0})return;
+   bool mayInstall=!reviewOnly&&now-watch.LastAttempt>=TimeSpan.FromHours(24)&&(policy.ManualInstall||beforeWindow);
+   bool needsReview=reviewOnly;
+   if(!mayInstall&&!needsReview)return null;
+   if(EffectiveUpdateViewFor210(row,cache,now) is {Offers.Count:0})return null;
    var identity=snapshot.Identity58;
    if(identity==null||!identity.Fresh(DateTimeOffset.UtcNow)||!IdentityPolicy58.Usable(identity)||
       !Guid.TryParse(identity.SusClientId,out var clientId)||clientId!=Guid.Parse(report.ComputerTargetId209)||
       !identity.Name.TrimEnd('.').Equals(report.FullDomainName.TrimEnd('.'),StringComparison.OrdinalIgnoreCase)){
-    Explain("клиентский ID или имя не совпадает с записью WSUS");return;
+    Explain("клиентский ID или имя не совпадает с записью WSUS");return null;
    }
    var settings=ReadWsus();
+   progress?.Invoke("Подтверждаем источник WSUS и назначение клиента");
    if(!await IsClientWsus209(identity.Server,settings,generation)||
       !await IsClientWsus209(identity.StatusServer,settings,generation)){
     if(Current())Explain("источник или сервер отчётов клиента не совпадает с выбранным WSUS");
-    return;
+    return null;
    }
-   if(!Current()||!AutoInstallAllowed209())return;
+   if(!Current()||!AutoInstallAllowed209())return null;
+   progress?.Invoke("Читаем одобренные пакеты клиента в WSUS");
    var effective=await remote.ReadEffectiveUpdates210(settings,clientId,generation);
-   if(!Current()||!AutoInstallAllowed209())return;
+   if(!Current()||!AutoInstallAllowed209())return null;
    var updates=effective.Select(update=>WsusInstallScope209.UpdateKey(update.Id,update.Revision))
     .Where(key=>key.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
    if(updates.Count==0){
     noApprovals210[row.Host]=(DateTimeOffset.UtcNow,reportKey);
-    return;
+    return null;
    }
    noApprovals210.Remove(row.Host);
    var toInstall=mayInstall?updates.Where(key=>!watch.Attempted.Contains(key)&&
@@ -224,19 +240,20 @@ public partial class MainWindow {
     Store.Write(InstallWatchFile209,installWatches209);
    }
    bool install=toInstall.Count>0;
-   if(!install&&!needsReview)return;
+   if(!install&&!needsReview)return null;
+   progress?.Invoke("Проверяем занятость установщика Windows");
    var activity=await remote.LiveUpdates(target);
-   if(!Current()||!AutoInstallAllowed209())return;
+   if(!Current()||!AutoInstallAllowed209())return null;
    backgroundUpdates[row.Host]=activity;
    if(!FreshActivity(activity)||!DateTimeOffset.TryParse(activity.CollectedUtc,out var activityAt)||
       activityAt>DateTimeOffset.UtcNow||activity.Limitation.Length>0){
-    Explain("нужна актуальная проверка фоновой активности");return;
+    Explain("нужна актуальная проверка фоновой активности");return null;
    }
    if(activity.Busy||activity.Jobs.Count>0){
-    Explain("Windows или другое задание уже обслуживает клиент");return;
+    Explain("Windows или другое задание уже обслуживает клиент");return null;
    }
    if(activity.InstallationEvidence.Length>0){
-    Explain("обнаружены процессы обслуживания · ожидается проверка готовности");return;
+    Explain("обнаружены процессы обслуживания · ожидается проверка готовности");return null;
    }
    target.Status="Queued";target.State=null!;target.Output="";
    string name=install?"Авто · установка доступных обновлений WSUS":"Авто · сверка доступных обновлений WSUS";
@@ -245,7 +262,7 @@ public partial class MainWindow {
     Steps=new(){new(){Kind=install?"Updates":"UpdateScan",Name=name}},
     InstallScope209=new(){Server=identity.Server,StatusServer=identity.StatusServer,ClientId=identity.SusClientId,ReportServer=server+"|"+ssl,
      ReportKey210=reportKey,PolicyKey=policy.Key,ExpiresUtc=DateTimeOffset.UtcNow.AddMinutes(45).ToString("o"),
-     Updates=updates,InstallKeys210=toInstall}};
+     Updates=updates,InstallKeys210=toInstall,RequestReport215=reviewOnly}};
    watch.LastReview210=DateTimeOffset.UtcNow;watch.ReviewKey210=reportKey;
    if(install){
     watch.LastAttempt=watch.LastReview210;
@@ -255,11 +272,14 @@ public partial class MainWindow {
    History.Insert(0,job);queue.Enqueue((job,target));Save();
    Event31(row.Host,"install-wait209",job.Id,install?"Запланирована автоустановка WSUS":"Запланирована сверка обновлений WSUS","Info",
     "Используются действующие назначения WSUS для клиента; доступность пакетов проверит Windows.",scope:job.Id);
-   await SendQueue();
+   progress?.Invoke("Поиск Windows и запрос отчёта подготовлены");
+   if(!reviewOnly)await SendQueue();
+   return job;
   }catch(Exception ex) when(!App.IsRenderFailure(ex)){
-   if(Current())Explain("проверка клиента или WSUS не завершилась · см. журнал");
+   if(Current())Explain("Проверка клиента или WSUS не завершилась · "+ShortConnectionError(ex.Message));
    Event31(row.Host,"install-wait209","read|"+ShortConnectionError(ex.Message),
     "Проверка причины ожидания установки отложена","Warning",ShortConnectionError(ex.Message));
+   return null;
   }finally{reviewingInstall209=false;RefreshOutcomes();if(CurrentHost(row.Host))ShowCurrent();}
  }
 }

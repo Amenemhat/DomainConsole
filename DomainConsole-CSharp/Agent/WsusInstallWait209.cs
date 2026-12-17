@@ -9,7 +9,8 @@ namespace DomainConsole.Agent {
   static void VerifyAutomaticInstall209(string source,bool reviewOnly=false){
    var scope=Job.InstallScope209;
    if(scope==null)return;
-   if(Job.UpdateSource54!="WSUS"||Job.AutoReboot||Job.AllowUpdateConflict||scope.Updates.Count==0||
+   if(Job.UpdateSource54!="WSUS"||Job.AutoReboot||Job.AllowUpdateConflict||
+      (scope.RequestReport215?!reviewOnly:scope.Updates.Count==0)||
       !DateTimeOffset.TryParse(scope.ExpiresUtc,out var expires)||expires<=DateTimeOffset.UtcNow)
     throw new InvalidOperationException("Срок или условия автоустановки WSUS больше не действуют.");
 

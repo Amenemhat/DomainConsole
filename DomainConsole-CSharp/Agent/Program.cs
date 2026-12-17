@@ -135,15 +135,16 @@ namespace DomainConsole.Agent {
    if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
    var details=new List<object>();int failures=0;
    var installScope=Job.InstallScope209;
+   bool reportOnly=installScope is {RequestReport215:true,Updates.Count:0};
    var searchMatches=new List<int>();
    for(int position=0;position<(int)result.Updates.Count;position++){
-    if(installScope==null)searchMatches.Add(position);
+    if(installScope==null||reportOnly)searchMatches.Add(position);
     else{
      dynamic option=result.Updates.Item(position);
      if(installScope.Includes((string)option.Identity.UpdateID,(int)option.Identity.RevisionNumber))searchMatches.Add(position);
     }
    }
-   if(installScope!=null){
+   if(installScope!=null&&!reportOnly){
     State.OfferedUpdates210=new List<InstalledUpdate45>();
     foreach(int position in searchMatches){
      dynamic option=result.Updates.Item(position);
@@ -152,7 +153,7 @@ namespace DomainConsole.Agent {
     }
    }
    int total=searchMatches.Count;
-   State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;
+   State.SearchCompleted217=true;State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;
    Log("Поиск завершён. Применимых обновлений: "+total);Save();
    if(Cancelled()){WriteJson(prefix+".updates.json",details);return 0;}
    if(scanOnly&&(!Job.AutoInstall54||total==0)){
@@ -162,7 +163,7 @@ namespace DomainConsole.Agent {
     }
     WriteJson(prefix+".updates.json",details);
     // A scoped applicability check supplies its own evidence without waiting for WSUS reporting.
-    return installScope!=null&&!Job.AutoInstall54?0:ReportUpdateResult(useWsus);
+    return installScope is {RequestReport215:false}&&!Job.AutoInstall54?0:ReportUpdateResult(useWsus);
    }
    for(int i=0;i<total;i++){
     if(Cancelled())break;
@@ -336,6 +337,15 @@ namespace DomainConsole.Agent {
            var cacheFile50=FilePath(prefix+".cache-result50.json");if(File.Exists(cacheFile50))File.Delete(cacheFile50);
            stepResult.ExitCode=PowerShell("$dcCacheResult50='"+cacheFile50.Replace("'","''")+"';"+step.Code,prefix,300000);
            if(stepResult.ExitCode==0&&File.Exists(cacheFile50)){try{stepResult.Cache50=Json.Deserialize<CacheResult50>(File.ReadAllText(cacheFile50));}catch(Exception ex){Log("Не удалось прочитать сводку очистки: "+ex.Message);}}
+          }
+          else if(step.Kind=="WsusRestart217"||step.Kind=="WsusReport217"){
+           if(Job.InstallScope209 is not {RequestReport215:true}||Job.AutoInstall54)
+            throw new InvalidOperationException("Служебное действие требует подтверждённого источника WSUS.");
+           VerifyAutomaticInstall209(ReadUpdatePolicy54().Item1,true);
+           State.ManagedSource54=true;
+           State.UpdateSource54="WSUS";
+           Save();
+           stepResult.ExitCode=step.Kind=="WsusRestart217"?PowerShell(step.Code,prefix,240000):ReportUpdateResult(true);
           }
           else if(step.Kind=="ReportRecovery")stepResult.ExitCode=PowerShell(step.Code,prefix,120000);
           else if(step.Kind=="ReportQueueVerify")stepResult.ExitCode=PowerShell(step.Code,prefix,45000);

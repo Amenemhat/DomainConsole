@@ -16,7 +16,7 @@ namespace DomainConsole.Agent {
   // Real Windows PowerShell process and real timeout/job-object termination.
   // Only service START is substituted: no Windows service is changed by this test.
   static int ServiceRecoverySmoke47(string root){
-   foreach(var kind in new[]{"CacheCleanup","ReportRecovery"})foreach(var scenario in new[]{"Timeout","RestoreFailure","NormalFinally"}){
+   foreach(var kind in new[]{"CacheCleanup","ReportRecovery","WsusRestart217"})foreach(var scenario in new[]{"Timeout","RestoreFailure","NormalFinally"}){
     Folder=Path.Combine(Path.GetFullPath(root),kind+scenario);Directory.CreateDirectory(Folder);
     State=new RemoteState{Status="Running"};Job=new RemoteJob();CurrentKind=kind;
     var restored=new List<string>();serviceRestorerFixture47=name=>{restored.Add(name);if(scenario=="RestoreFailure")throw new IOException("FIXTURE_RESTORE_FAILURE");};

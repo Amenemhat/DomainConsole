@@ -66,7 +66,7 @@ public partial class MainWindow {
   }finally{manualReportReading201=false;}
  }
 
- async Task<ReportRead201> FetchWsusReport(ComputerRow row,Func<WsusSettings,string,Task<string>>? reportOverride47=null,bool operatorRead201=false){
+ async Task<ReportRead201> FetchWsusReport(ComputerRow row,Func<WsusSettings,string,Task<string>>? reportOverride47=null,bool operatorRead201=false,bool scenarioRead215=false){
   if(TransportBudget41.Paused){
    const string paused="Чтение WSUS недоступно · опрос выключен";
    if(!operatorRead201)Notify(paused);
@@ -108,7 +108,7 @@ public partial class MainWindow {
    RefreshOutcomes();
    if(IsCurrent(row))ShowCurrent();
    completion.TrySetResult(outcome);
-   if(!operatorRead201){
+   if(!operatorRead201&&!scenarioRead215){
     await CheckOldReport(row,report);
     if(BlockReason()==null)await ExplainServerFailures(row,report);
    }
