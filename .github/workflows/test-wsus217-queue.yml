@@ -1,0 +1,115 @@
+name: Verify the WSUS scenario queue on Windows
+on:
+  push:
+    branches: ['test/217-scenario-queue']
+permissions:
+  contents: read
+jobs:
+  queue:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Exercise the production queue and its filter with 450 clients
+        shell: pwsh
+        run: |
+          New-Item Queue217Check -ItemType Directory -Force | Out-Null
+          @'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <TargetFramework>net10.0-windows</TargetFramework>
+              <UseWPF>true</UseWPF>
+              <ImplicitUsings>enable</ImplicitUsings>
+            </PropertyGroup>
+            <ItemGroup><ProjectReference Include="../DomainConsole-CSharp/Console/DomainConsole.csproj"/></ItemGroup>
+          </Project>
+          '@ | Set-Content Queue217Check/Queue217Check.csproj -Encoding utf8
+          @'
+          using System.Reflection;
+          using System.Windows;
+          using System.Windows.Controls;
+          using System.Windows.Media;
+          using System.Windows.Media.Imaging;
+          using DomainConsole;
+          using DomainConsole.Shared;
+
+          static class QueueCheck {
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            static object Invoke(MainWindow window, string name, params object[] args) =>
+              typeof(MainWindow).GetMethod(name,Flags)!.Invoke(window,args)!;
+            static FieldInfo Field(string name) => typeof(MainWindow).GetField(name,Flags)!;
+            static void Require(bool test, string message) {
+              if(!test) throw new InvalidOperationException(message);
+            }
+            [STAThread]
+            static void Main() {
+              Environment.SetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE","1");
+              var app=new App();
+              app.InitializeComponent();
+              var window=new MainWindow();
+              var states=(Dictionary<string,ClientScenario215>)Field("scenarios215").GetValue(window)!;
+              var now=DateTimeOffset.UtcNow;
+              for(int i=0;i<450;i++){
+                var computer=new ComputerRow(new TargetRecord {Name="PC-"+i,Host="pc-"+i+".invalid"});
+                computer.SetOutcome("Error","WSUS fixture");
+                window.Computers.Add(computer);
+                states[computer.Host]=new ClientScenario215 {
+                  Kind="Error",Scope=(string)Invoke(window,"ScenarioScope215",computer),Started=now,
+                  Step=2,Attempts=1,Next=now.AddMinutes(2),Finished=i<10,Detail="Fixture reason"
+                };
+              }
+              var tab=(TabItem)Invoke(window,"BuildScenarioQueue217");
+              var tabs=new TabControl();
+              tabs.Items.Add(tab);
+              tabs.SelectedItem=tab;
+              Field("scenarioTabs217").SetValue(window,tabs);
+              Field("scenarioQueueTab217").SetValue(window,tab);
+              var list=(ListView)Field("scenarioQueue217").GetValue(window)!;
+              var check=(CheckBox)Field("scenarioAttention217").GetValue(window)!;
+              using var images=new ImageFolder();
+              var view=new Window{Content=tabs,Height=550,Width=960};
+              view.Show();
+              Invoke(window,"RefreshScenarioQueue217",true);
+              Require(list.Items.Count==450,"The queue lost clients");
+              list.SelectedIndex=0;
+              var selected=list.SelectedItem;
+              Invoke(window,"RefreshScenarioQueue217",true);
+              Require(ReferenceEquals(selected,list.SelectedItem),"Refresh lost the selected client");
+              check.IsChecked=true;
+              Require(list.Items.Count==10,"The attention filter did not select only stopped unresolved cases");
+              check.IsChecked=false;
+              Require(list.Items.Count==450,"Clearing the attention filter lost clients");
+              foreach(int theme in new[]{0,1,2}) foreach(int width in new[]{650,970}){
+                Theme.Apply(theme,false);
+                view.Width=width;
+                view.UpdateLayout();
+                Require(list.IsVisible&&list.ActualWidth>300&&list.ActualHeight>200,"Queue layout is unavailable");
+                images.Save(tabs,theme,width);
+              }
+              view.Close();
+              System.Console.WriteLine("PASS production queue: 450 clients, ten attention cases, preserved selection, 3 themes at 2 widths.");
+            }
+          }
+          sealed class ImageFolder : IDisposable {
+            public ImageFolder() => Directory.CreateDirectory("queue217-images");
+            public void Save(FrameworkElement element,int theme,int width) {
+              var target=new RenderTargetBitmap((int)element.ActualWidth,(int)element.ActualHeight,96,96,PixelFormats.Pbgra32);
+              target.Render(element);
+              var encoder=new PngBitmapEncoder();
+              encoder.Frames.Add(BitmapFrame.Create(target));
+              using var file=File.Create($"queue217-images/{theme}-{width}.png");
+              encoder.Save(file);
+            }
+            public void Dispose() {}
+          }
+          '@ | Set-Content Queue217Check/Program.cs -Encoding utf8
+          dotnet run --project Queue217Check -c Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scenario-queue-images-217
+          path: queue217-images/
+          if-no-files-found: error
