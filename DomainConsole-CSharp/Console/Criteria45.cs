@@ -75,12 +75,24 @@ public partial class MainWindow {
  readonly Dictionary<string,bool> expansion45=new(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> seenProblems45=new(StringComparer.OrdinalIgnoreCase);
  string rendered45="";bool rendering45;
- ClientAssessment41 ExplainAssessment45(ComputerRow row,ClientAssessment41 a,CachedWsusReport? cache,RebootView40 reboot,RemoteState? state,bool active,string scan,int? remaining,TargetRecord? activeTarget=null,Work60? transfer=null){
+ ClientAssessment41 ExplainAssessment45(ComputerRow row,ClientAssessment41 a,CachedWsusReport? cache,RebootView40 reboot,RemoteState? state,bool active,string scan,int? remaining,TargetRecord? activeTarget=null,Work60? transfer=null,EffectiveUpdateView210? effective=null){
   if(a.Kind=="Success"&&readyProofs43.TryGetValue(row.Host,out var ready45)){if(scan.Length==0){scan=ready45.Scan;remaining=0;}}
   var list=a.Kind=="Success"&&readyProofs43.TryGetValue(row.Host,out var complete45)?Criteria45.Confirmed(complete45):Criteria45.Build(a,cache?.Found==true?cache.Report:null,reboot,state,active,scan,remaining,cache!=null&&!liveReports.Contains(row.Host),overviewErrors.GetValueOrDefault(row.Host,""),rebootSnapshots.GetValueOrDefault(row.Host)?.BootUtc??"");if(active&&(a.Kind=="Unknown"||!(activeTarget==null?StateFresh(state):StatusReceiptFresh(activeTarget))))list[0]=list[0] with{Text="Обновления · состояние задания не подтверждено",Tone="Unknown",Glyph="Unknown",Checks=list[0].Checks.Select(c=>c.Text=="Операция ещё выполняется"?new Check45("Выполнение сейчас не подтверждено; последнее состояние: "+Display36.Date(state?.Updated??""),"Unknown","Unknown"):c).ToList()};if(LostObservation51(row.Host)&&active)list[0]=list[0] with{Text="Обновления · связь потеряна, результат неизвестен",Tone="Unknown",Glyph="Unknown"};if(transfer!=null)list[0]=list[0] with{Text="Обновления · "+transfer.Text,Tone=transfer.Busy?"Info":"Unknown",Glyph=transfer.Busy?StatusGlyph.ForOperation50(state!.Stage):"Unknown"};list[1]=QueueCriterion52(row,list[1],cache?.Report,!active&&Criteria45.ReportAfterReboot(state,reboot));if(a.Kind=="Discrepancy")list[0]=list[0] with{Diagnose54=true};
-  if(!active&&a.Kind=="Needed"&&InstallWaitText209(row,cache,reboot,DateTimeOffset.UtcNow,state) is {Length:>0} wait209){
+  if(!active&&effective!=null&&a.Kind is ("Needed" or "WsusHealthy")){
+   string tone=effective.Offers.Count==0?"Success":"Info";
+   var checks=effective.Offers.Take(5).Select(update=>new Check45(update.Title,"Info","Info")).ToList();
+   if(checks.Count==0)checks.Add(new Check45(effective.Caption,"Success","Success"));
+   if(effective.Offers.Count>5)checks.Add(new Check45("Полный список показан в карточке WSUS","Info","Info"));
+   list[0]=list[0] with{Text="Обновления · "+effective.Caption,Tone=tone,Glyph=StatusGlyph.ForTone50(tone),Checks=checks,Diagnose54=false};
+  }else if(!active&&a.Kind=="Needed"&&a.Title=="Уточняется список обновлений клиента"){
+   const string title="Уточняется список обновлений клиента";
+   a=a with{Title=title};
+   list[0]=list[0] with{Text="Обновления · "+title,Tone="Info",Glyph="Info",Diagnose54=false,
+    Checks=new(){new Check45("Консоль сверяет действующие назначения WSUS с результатом поиска Windows.","Info","Info")}};
+  }
+  if(!active&&a.Kind=="Needed"&&InstallWaitText209(row,cache,reboot,DateTimeOffset.UtcNow,state,effective?.Offers) is {Length:>0} wait209){
    a=a with{Title=a.Title+" · "+wait209};
-   list[0]=list[0] with{Text=list[0].Text+" · "+wait209,Diagnose54=list[0].Diagnose54||ReplacedOnly209(cache!.Report)};
+   list[0]=list[0] with{Text=list[0].Text+" · "+wait209};
   }
   criteria45[row.Host]=list;
   if(a.Kind=="Warning"&&reboot.Limitation.Length==0&&list.Count(g=>g.Tone is "Warning" or "Error")>1)a=a with{Title="Готовность не подтверждена · несколько условий не выполнены"};

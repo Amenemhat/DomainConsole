@@ -6,7 +6,7 @@ function Read-RequiredUpdates31($target){
  $result=@{NeededCount=$null;ApprovedUnknownCount=0;ApprovedDownloadedCount=0;ApprovedFailedCount=0;RequiredComplete=$false;RequiredError='';RequiredUpdates=@();RequiredListComplete=$false;RequiredListError=''}
  try {
   $scope=New-Object Microsoft.UpdateServices.Administration.UpdateScope
-  $scope.ApprovedStates=[Microsoft.UpdateServices.Administration.ApprovedStates]::LatestRevisionApproved
+  $scope.ApprovedStates=[Microsoft.UpdateServices.Administration.ApprovedStates]::LatestRevisionApproved -bor [Microsoft.UpdateServices.Administration.ApprovedStates]::HasStaleUpdateApprovals
   $scope.UpdateApprovalActions=[Microsoft.UpdateServices.Administration.UpdateApprovalActions]::Install
   $scope.IncludedInstallationStates=[Microsoft.UpdateServices.Administration.UpdateInstallationStates]::NotInstalled -bor [Microsoft.UpdateServices.Administration.UpdateInstallationStates]::Downloaded -bor [Microsoft.UpdateServices.Administration.UpdateInstallationStates]::Failed -bor [Microsoft.UpdateServices.Administration.UpdateInstallationStates]::Unknown
   $infos=@($target.GetUpdateInstallationInfoPerUpdate($scope)|Where-Object {[string]$_.UpdateApprovalAction -eq 'Install'}|Group-Object {[string]$_.UpdateId}|ForEach-Object {$_.Group[0]})
@@ -17,7 +17,7 @@ function Read-RequiredUpdates31($target){
   $result.RequiredComplete=$result.ApprovedUnknownCount -eq 0
   $names=@();$nameErrors=@()
   foreach($info in @($needed|Select-Object -First 200)){
-   try{$update=$info.GetUpdate();$names+=@{Id=[string]$info.UpdateId;Revision=[int]$update.Id.RevisionNumber;Title=[string]$update.Title;Superseded54=[bool]$update.IsSuperseded;Publication54=[string]$update.PublicationState;KB=($update.KnowledgebaseArticles -join ', ');State=[string]$info.UpdateInstallationState}}
+   try{$update=$info.GetUpdate();$names+=@{Id=[string]$info.UpdateId;Revision=[int]$update.Id.RevisionNumber;Title=[string]$update.Title;Superseded54=[bool]$update.IsSuperseded;PriorRevision210=[bool]$update.HasStaleUpdateApprovals;Publication54=[string]$update.PublicationState;KB=($update.KnowledgebaseArticles -join ', ');State=[string]$info.UpdateInstallationState}}
    catch{$nameErrors+=$_.Exception.Message}
   }
   $result.RequiredUpdates=@($names);$result.RequiredListComplete=($names.Count -eq $needed.Count)
@@ -30,6 +30,29 @@ function Read-RequiredUpdates31($target){
 }
 public partial class MainWindow {
  void AddClientSearch31(string host,WsusReport report){report.ClientSearchCount31=null;report.ClientSearchUtc31="";var job=History.FirstOrDefault(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)));var target=job?.Targets.First(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));if(target?.State==null||job==null||!CurrentIdentity(target))return;var step=target.State.Results.LastOrDefault(r=>r.Kind=="UpdateScan"&&r.ExitCode==0);if(step==null||!DateTimeOffset.TryParse(step.Ended,out var ended))return;if(DateTimeOffset.TryParse(report.LastReportedUtc,out var serverAt)&&serverAt>=ended)return;report.ClientSearchCount31=target.State.UpdatesRemaining;report.ClientSearchUtc31=step.Ended;}
- string UpdateCountText31(string host){if(!reportCache.TryGetValue(host,out var cached)||!cached.Found||!CacheMatches(cached))return "К установке: —";var r=cached.Report;if(!r.NeededCount.HasValue)return "К установке: —";if(ReportPresentation35.Tone(r.LastReportedUtc,DateTimeOffset.UtcNow,ReportPresentation35.FreshHours)!="Success")return "К установке: ? · в прежнем отчёте: "+r.NeededCount;var row54=Computers.FirstOrDefault(x=>x.Host.Equals(host,StringComparison.OrdinalIgnoreCase));var kind54=row54==null?"":AssessClient41(row54).Kind;if(kind54 is "ReportPending" or "Discrepancy")return "WSUS: "+r.NeededCount+(kind54=="ReportPending"?" · прежний отчёт":" · расхождение");return "К установке: "+(r.RequiredComplete?"":"≥ ")+r.NeededCount+(ReportPresentation35.Tone(r.LastReportedUtc,DateTimeOffset.UtcNow,ReportPresentation35.FreshHours)!="Success"?" · снимок":"");}
- Brush UpdateCountBrush31(string host){if(!reportCache.TryGetValue(host,out var cached)||!CacheMatches(cached)||!cached.Report.NeededCount.HasValue)return Theme.Brush("TextMuted");var r=cached.Report;return !r.RequiredComplete?Theme.Tone("Warning"):r.NeededCount>0?Theme.Tone("Info"):ReportPresentation35.Tone(r.LastReportedUtc,DateTimeOffset.UtcNow,ReportPresentation35.FreshHours)=="Success"?Theme.Tone("Success"):Theme.Brush("TextMuted");}
+ string UpdateCountText31(string host){
+  if(!reportCache.TryGetValue(host,out var cached)||!cached.Found||!CacheMatches(cached))return "К установке: —";
+  var report=cached.Report;var row=Computers.FirstOrDefault(x=>x.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
+  var now=DateTimeOffset.UtcNow;
+  string kind=row==null?"":AssessClient41(row).Kind;
+  if(kind=="ReportPending"&&report.NeededCount.HasValue)return "WSUS: "+report.NeededCount+" · прежний отчёт";
+  if(row!=null&&EffectiveUpdateViewFor210(row,cached,now) is { } effective)return "К установке: "+effective.Offers.Count;
+  if(!report.NeededCount.HasValue)return "К установке: —";
+  if(ReportPresentation35.Tone(report.LastReportedUtc,now,ReportPresentation35.FreshHours)!="Success")
+   return "К установке: ? · в прежнем отчёте: "+report.NeededCount;
+  if(row!=null&&NeedsOfferReview210(row,report))return "К установке: уточняется";
+  return "К установке: "+(report.RequiredComplete?"":"≥ ")+report.NeededCount;
+ }
+ Brush UpdateCountBrush31(string host){
+  if(!reportCache.TryGetValue(host,out var cached)||!CacheMatches(cached))return Theme.Brush("TextMuted");
+  var row=Computers.FirstOrDefault(x=>x.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
+  var now=DateTimeOffset.UtcNow;
+  if(row!=null&&EffectiveUpdateViewFor210(row,cached,now) is { } effective)
+   return Theme.Tone(effective.Offers.Count==0?"Success":"Info");
+  var report=cached.Report;
+  if(!report.NeededCount.HasValue||ReportPresentation35.Tone(report.LastReportedUtc,now,ReportPresentation35.FreshHours)!="Success")
+   return Theme.Brush("TextMuted");
+  if(row!=null&&NeedsOfferReview210(row,report))return Theme.Tone("Info");
+  return Theme.Tone(!report.RequiredComplete?"Warning":report.NeededCount>0?"Info":"Success");
+ }
 }

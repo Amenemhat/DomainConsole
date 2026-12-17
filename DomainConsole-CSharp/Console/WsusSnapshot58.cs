@@ -50,7 +50,7 @@ public sealed partial class RemoteService {
    var wantedRow=wanted.Single(r=>r.Host.Equals(reply.Host,StringComparison.OrdinalIgnoreCase));
    var summary=snapshot.Records.Single(r=>r.Id==wantedRow.Id).Summary!;var report=reply.Report!;
    report.FullDomainName=summary.FullDomainName;report.LastReportedUtc=summary.LastReportedUtc;report.LastSyncUtc=summary.LastSyncUtc;report.LastSyncResult=summary.LastSyncResult;
-   report.UnknownCount=summary.UnknownCount;report.NotApplicableCount=summary.NotApplicableCount;report.NotInstalledCount=summary.NotInstalledCount;report.DownloadedCount=summary.DownloadedCount;report.InstalledCount=summary.InstalledCount;report.InstalledPendingRebootCount=summary.InstalledPendingRebootCount;report.FailedCount=summary.FailedCount;
+   report.UnknownCount=summary.UnknownCount;report.NotApplicableCount=summary.NotApplicableCount;report.NotInstalledCount=summary.NotInstalledCount;report.DownloadedCount=summary.DownloadedCount;report.InstalledCount=summary.InstalledCount;report.InstalledPendingRebootCount=summary.InstalledPendingRebootCount;report.FailedCount=report.ApprovedFailedCount;
   }
   return replies;
  }
@@ -82,7 +82,7 @@ $records=@(foreach($t in $known){
  $summary=$summaryById[[string]$t.Id]
  $report=$null;$errorText=''
  if($null -eq $summary){$errorText='Сводка клиента отсутствует в пакетном ответе'}else{
-  $report=@{FullDomainName=$t.FullDomainName;LastReportedUtc=$t.LastReportedStatusTime.ToUniversalTime().ToString('o');LastSyncUtc=$t.LastSyncTime.ToUniversalTime().ToString('o');LastSyncResult=[string]$t.LastSyncResult;UnknownCount=$summary.UnknownCount;NotApplicableCount=$summary.NotApplicableCount;NotInstalledCount=$summary.NotInstalledCount;DownloadedCount=$summary.DownloadedCount;InstalledCount=$summary.InstalledCount;InstalledPendingRebootCount=$summary.InstalledPendingRebootCount;FailedCount=$summary.FailedCount;RequiredComplete=$false;RequiredListComplete=$false;RequiredError='Эффективные одобрения уточняются отдельно'}
+  $report=@{FullDomainName=$t.FullDomainName;LastReportedUtc=$t.LastReportedStatusTime.ToUniversalTime().ToString('o');LastSyncUtc=$t.LastSyncTime.ToUniversalTime().ToString('o');LastSyncResult=[string]$t.LastSyncResult;UnknownCount=$summary.UnknownCount;NotApplicableCount=$summary.NotApplicableCount;NotInstalledCount=$summary.NotInstalledCount;DownloadedCount=$summary.DownloadedCount;InstalledCount=$summary.InstalledCount;InstalledPendingRebootCount=$summary.InstalledPendingRebootCount;FailedCount=0;RequiredComplete=$false;RequiredListComplete=$false;RequiredError='Эффективные одобрения уточняются отдельно'}
  }
  @{Id=[string]$t.Id;Name=$t.FullDomainName;Address=[string]$t.IPAddress;OS=[string]$t.OSDescription;Summary=$report;Error=$errorText}
 })

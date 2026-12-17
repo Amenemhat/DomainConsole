@@ -75,10 +75,15 @@ public partial class MainWindow {
   if(!active&&cache?.Found==false&&assessment.Kind is not ("Error" or "SyncError" or "Reboot"))assessment=overviewErrors.GetValueOrDefault(row.Host,"").Length>0?new("Warning","Не удалось обновить данные WSUS","Прежний результат: клиент не найден · "+Display36.Date(cache.ReceivedUtc)):!liveReports.Contains(row.Host)?new("Stale","Сохранённый результат: клиент не найден в WSUS","Получен: "+Display36.Date(cache.ReceivedUtc)+" · требуется чтение сервера"):new("NoWsus","Клиент не найден в WSUS","Проверьте регистрацию клиента");
   if(HeaderRebootJob(row)!=null&&assessment.Kind is not ("Error" or "SyncError"))assessment=new("Reboot","Перезагрузка назначена",assessment.Title+"\n"+assessment.Details);
   assessment=PreserveReady43(row,assessment,active,state,cache,proof,scan.Step?.Ended??"");if(assessment.Kind=="Success"&&rebootWatches.TryGetValue(row.Host,out var watch43)&&!watch43.Done&&rebootSnapshots.TryGetValue(row.Host,out var snap43)&&RebootReturned(watch43,snap43)&&ObservedAfter(snap43,watch43.RequestedUtc)&&snap43.Required==false){watch43.Done=true;watch43.Phase="Перезагрузка и готовность подтверждены";Store.Write("reboot-watches.json",rebootWatches);}
+  var effective=!active?EffectiveUpdateViewFor210(row,cache,DateTimeOffset.UtcNow):null;
+  if(!active&&CurrentReportWait61(row.Host)==null){
+   bool review=cache is {Found:true}&&cache.Report.LastSyncResult=="Succeeded"&&NeedsOfferReview210(row,cache.Report);
+   assessment=ApplyOfferAssessment210(assessment,effective,review);
+  }
   var observation=operation.Target!=null&&operation.Job!=null&&HeaderRebootJob(row)==null?ObservationGap60(operation.Job,operation.Target,DateTimeOffset.UtcNow):null;
   var observed51=operation.Target!=null?new ComputerRow(operation.Target,operation.Job?.Id??""):new ComputerRow(target??row.Target,wsus.Job?.Id??"");
   var transfer=observation;
-  assessment=ExplainAssessment45(row,assessment,cache,proof,state,active,scan.Step?.Ended??"",scan.State?.UpdatesRemaining,operation.Target,transfer);
+  assessment=ExplainAssessment45(row,assessment,cache,proof,state,active,scan.Step?.Ended??"",scan.State?.UpdatesRemaining,operation.Target,transfer,effective);
   assessment=ApplySourceResult54(row,assessment,active);
   if(!active&&rebootWatches.TryGetValue(row.Host,out var observing51)&&!observing51.Done)assessment=new(HeaderRebootJob(row)!=null||observing51.ReadyAfter==default?"Reboot":"Working",RebootHeadline51(observing51,DateTimeOffset.UtcNow),assessment.Title+"\n"+assessment.Details);
   if(active&&(LostObservation51(row.Host)||(stoppedObservations51.Count>0&&ObservationStopped51(observed51)))){assessment=new("Unknown",IsCurrentExecution(observed51.Target.Status)?ObservationExpired51(observed51)||ObservationStopped51(observed51)?"Ожидание завершено · результат операции неизвестен":"Связь потеряна · результат операции неизвестен":"Связь потеряна · текущее состояние неизвестно",assessment.Title+"\nПоследнее состояние: "+Display36.Date(observed51.Target.State?.Updated??""));}
@@ -90,7 +95,17 @@ public partial class MainWindow {
   }
   return row.Target.AdDisabled?new("AdDisabled","Учётная запись компьютера отключена в AD",assessment.Title+"\n"+assessment.Details):assessment;
  }
- string CurrentReportText41(ComputerRow row){if(reportCache.TryGetValue(row.Host,out var c)&&CacheMatches(c)&&c.Found){c.Report.ReceivedUtc41=c.ReceivedUtc;return liveReports.Contains(row.Host)&&c.LookupError53.Length==0?c.Report.Format(c.Server,c.Started):CachedReportText(c);}return serverReports.GetValueOrDefault(row.Host,"Отчёт выбранного компьютера можно прочитать кнопкой «Отчёт WSUS».");}
+ string CurrentReportText41(ComputerRow row){
+  if(!reportCache.TryGetValue(row.Host,out var cache)||!CacheMatches(cache)||!cache.Found)
+   return serverReports.GetValueOrDefault(row.Host,"Отчёт выбранного компьютера можно прочитать кнопкой «Отчёт WSUS».");
+  cache.Report.ReceivedUtc41=cache.ReceivedUtc;
+  var effective=EffectiveUpdateViewFor210(row,cache,DateTimeOffset.UtcNow);
+  if(effective!=null)return cache.Report.Format(cache.Server,cache.Started,effective.Offers,effective.Caption);
+  if(liveReports.Contains(row.Host)&&cache.LookupError53.Length==0)
+   return cache.Report.Format(cache.Server,cache.Started,reviewing:FreshInstallReport209(cache.Report,DateTimeOffset.UtcNow)&&
+    cache.Report.LastSyncResult=="Succeeded"&&NeedsOfferReview210(row,cache.Report));
+  return CachedReportText(cache);
+ }
  string reportMinute41="";
  void RefreshReportAge41(){if(ComputerGrid.SelectedItem is not ComputerRow row||MainTabs.SelectedItem!=WsusTab)return;var stamp=reportCache.GetValueOrDefault(row.Host)?.Report.LastReportedUtc??"";string minute=DateTime.Now.ToString("yyyyMMdd")+"|"+row.Host+"|"+stamp+"|"+ReportPresentation35.Age(stamp)+"|"+ReportPresentation35.Tone(stamp,DateTimeOffset.UtcNow,ReportPresentation35.FreshHours);if(reportMinute41==minute)return;reportMinute41=minute;WsusServerOutput.Text=CurrentReportText41(row);PaintReport(row.Host);}
  async void ProbeTools41_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{

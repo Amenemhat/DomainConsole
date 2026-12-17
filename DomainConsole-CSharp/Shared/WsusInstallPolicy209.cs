@@ -52,15 +52,19 @@ namespace DomainConsole.Shared {
  public sealed class WsusInstallScope209 {
   public string Server {get;set;}="";
   public string ReportServer {get;set;}="";
+  public string ReportKey210 {get;set;}="";
   public string StatusServer {get;set;}="";
   public string ClientId {get;set;}="";
   public string PolicyKey {get;set;}="";
   public string ExpiresUtc {get;set;}="";
   public List<string> Updates {get;set;}=new List<string>();
+  public List<string> InstallKeys210 {get;set;}=null!;
 
   public static string UpdateKey(string id,int revision)=>
    Guid.TryParse(id,out var parsed)&&parsed!=Guid.Empty&&revision>0?parsed.ToString("D")+":"+revision:"";
   public bool Includes(string id,int revision)=>Updates.Contains(UpdateKey(id,revision),StringComparer.OrdinalIgnoreCase);
+  public bool CanInstall(string id,int revision)=>Includes(id,revision)&&
+   (InstallKeys210==null||InstallKeys210.Contains(UpdateKey(id,revision),StringComparer.OrdinalIgnoreCase));
   public static bool SameUri(string a,string b)=>
    Uri.TryCreate(a,UriKind.Absolute,out var left)&&Uri.TryCreate(b,UriKind.Absolute,out var right)&&
    (left.Scheme=="http"||left.Scheme=="https")&&left.Equals(right);
