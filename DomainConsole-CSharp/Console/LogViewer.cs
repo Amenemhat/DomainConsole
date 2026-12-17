@@ -78,12 +78,15 @@ public sealed class LogViewer:UserControl {
  static string? TechnicalHeading213(string title){
   const string prefix="Технические подробности · ";
   if(title==prefix+"вывод операции")return null;
-  if(title.Length>prefix.Length&&title.StartsWith(prefix,StringComparison.Ordinal)){
-   string heading=title[prefix.Length..];
+  const string legacyPrefix="Технический журнал · ";
+  int prefixLength=title.StartsWith(prefix,StringComparison.Ordinal)?prefix.Length:
+   title.StartsWith(legacyPrefix,StringComparison.Ordinal)?legacyPrefix.Length:0;
+  if(prefixLength>0&&title.Length>prefixLength){
+   string heading=title[prefixLength..];
    return char.ToUpperInvariant(heading[0])+heading[1..];
   }
   return title switch{
-   "Технические подробности"=>"",
+   "Технические подробности" or "Технический журнал"=>"",
    "Этапы выполнения"=>"Этапы выполнения",
    "Актуальность снимка" or "Последнее чтение WSUS"=>title,
    _ when title.StartsWith("Технические сведения",StringComparison.Ordinal)||

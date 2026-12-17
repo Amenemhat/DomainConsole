@@ -210,6 +210,23 @@ public partial class MainWindow {
   if(!copied.Contains(first)||!copied.Contains("Результаты шагов")||copied.Contains("[step-1-bits-observation.out]"))
    throw new Exception("Technical notes or update outcomes were missing from copyable output");
 
+  const string legacyJournals="## Технический журнал · преобразование ETL\nwinupdate.etl: 12 записей"+
+   "\n\n## План обслуживания\nОжидается отчёт WSUS"+
+   "\n\n## Технический журнал · локальные события отчётности\nReportingEvents.log: 5 записей"+
+   "\n\n## Технический журнал · WSUS и HTTPERR\nHTTPERR: 2 записи"+
+   "\n\n## Технические подробности · преобразование ETL\nwinupdate.etl: 12 записей"+
+   "\n\n## Технический журнал\nВремя диагностики: 20:57";
+  var legacyViewer=new LogViewer{Text=legacyJournals};
+  legacyViewer.SetExpanded("Технические подробности",true);
+  string legacyCopy=legacyViewer.VisibleText();
+  var legacy=LogViewer.CompactSections61(LogViewer.Sections(legacyJournals),false);
+  if(!legacy.Select(section=>section.Title).SequenceEqual(new[]{"План обслуживания","Технические подробности"})||
+     !legacy[^1].Body.Contains("Преобразование ETL\nwinupdate.etl: 12 записей")||
+     legacy[^1].Body.Split("winupdate.etl: 12 записей").Length!=2||
+     !legacyCopy.Contains("ReportingEvents.log: 5 записей")||!legacyCopy.Contains("HTTPERR: 2 записи")||
+     !legacyCopy.Contains("Время диагностики: 20:57"))
+   throw new Exception("Legacy ETL and delivery diagnostics escaped or duplicated the unified technical section");
+
   var outputs=LogViewer.CompactSections61(LogViewer.Sections(
    "## Вывод команды\n[step-1-bits-observation.out]\n[]\n[step-1.out] · Шаг 1 · stdout\n[]\n[]\n"+
    "[step-2-bits-observation.out]\n[{\"State\":\"TransientError\"}]\n[step-2-bits-observation.err]\n0x80070020"),false);
