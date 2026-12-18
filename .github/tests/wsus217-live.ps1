@@ -69,6 +69,32 @@ try {
         try { Get-Content (Join-Path $run.Dir 'status.json') -Raw | ConvertFrom-Json }
         catch { $null }
     }
+    function Wait-ScenarioWindowsIdle([datetime]$deadline) {
+        do {
+            $servicing = @(Get-Process TiWorker,TrustedInstaller,MRT -ErrorAction SilentlyContinue)
+            $installer = New-Object -ComObject Microsoft.Update.Installer
+            try { $busy = [bool]$installer.IsBusy }
+            finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($installer) }
+            if (!$busy -and !$servicing.Count) { return }
+            Start-Sleep -Seconds 10
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw 'Windows servicing on the disposable WSUS image did not finish in time.'
+    }
+    function Invoke-ScenarioRestart([array]$steps,[int]$waitMilliseconds) {
+        $deadline = [DateTime]::UtcNow.AddMinutes(8)
+        do {
+            Wait-ScenarioWindowsIdle $deadline
+            $run = Start-ScenarioJob $steps
+            if (!$run.Process.WaitForExit($waitMilliseconds)) { throw 'The group recovery job did not settle.' }
+            $state = Read-State $run
+            if ($state.Error -notmatch 'Обслуживание Windows ещё не завершено|Windows сейчас устанавливает обновления') {
+                return @{ Run=$run; State=$state }
+            }
+            Write-Host 'The agent observed new Windows servicing and left services untouched. Waiting for the fixture to settle.'
+            Start-Sleep -Seconds 10
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw 'Windows servicing repeatedly deferred the grouped recovery on the disposable image.'
+    }
     $searchStep = @{ Kind='UpdateScan'; Name='Controlled Windows search' }
     Restart-Service wuauserv -Force
     New-Item $gate -ItemType File -Force | Out-Null
@@ -97,12 +123,8 @@ try {
     if (!$body.Success) { throw 'The production group restart script was not found.' }
     $names = @('UsoSvc','wuauserv','BITS','CryptSvc')
     $restartSource = '$names=@(''UsoSvc'',''wuauserv'',''BITS'',''CryptSvc'');' + $body.Groups[1].Value
-    $deadline = [DateTime]::UtcNow.AddMinutes(5)
-    while (@(Get-Process TiWorker,TrustedInstaller,MRT -ErrorAction SilentlyContinue).Count -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep 5 }
     $restartStep = @{Kind='WsusRestart217'; Name='Group restart'; Code=$restartSource}
-    $blocked = Start-ScenarioJob @($restartStep,$searchStep)
-    if (!$blocked.Process.WaitForExit(60000)) { throw 'The dependency safety check did not settle.' }
-    $blockedState = Read-State $blocked
+    $blockedState = (Invoke-ScenarioRestart @($restartStep,$searchStep) 60000).State
     if ($blockedState.Status -ne 'Failed' -or $blockedState.Results.Count -ne 1 -or
         $blockedState.Error -notmatch 'WsusService' -or (Get-Service WsusService).Status -ne 'Running') {
         throw ('The recovery did not protect the running server dependency. '+$blockedState.Error)
@@ -120,9 +142,9 @@ try {
         Set-Service BITS -StartupType Automatic
         $types = @{}
         foreach ($name in $names) { $types[$name] = (Get-Service $name).StartType }
-        $recovery = Start-ScenarioJob @($restartStep)
-        if (!$recovery.Process.WaitForExit(300000)) { throw 'The group recovery job did not settle.' }
-        $restartResult = Read-State $recovery
+        $attempt = Invoke-ScenarioRestart @($restartStep) 300000
+        $recovery = $attempt.Run
+        $restartResult = $attempt.State
         if ($restartResult.Status -ne 'Completed' -or $restartResult.Results.Count -ne 1) {
             throw ('Group restart failed. ' + $restartResult.Error)
         }
