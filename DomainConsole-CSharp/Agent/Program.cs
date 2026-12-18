@@ -355,6 +355,7 @@ namespace DomainConsole.Agent {
            Save();
            stepResult.ExitCode=step.Kind=="WsusRestart217"?PowerShell(step.Code,prefix,240000):ReportUpdateResult(true);
           }
+          else if(step.Kind=="BitsRestart219")stepResult.ExitCode=PowerShell(step.Code,prefix,120000);
           else if(step.Kind=="ReportRecovery")stepResult.ExitCode=PowerShell(step.Code,prefix,120000);
           else if(step.Kind=="ReportQueueVerify")stepResult.ExitCode=PowerShell(step.Code,prefix,45000);
           else if(step.Kind=="ClientDiagnostics")stepResult.ExitCode=PowerShell("$dcFolder='"+Folder.Replace("'","''")+"';"+step.Code,prefix,120000);

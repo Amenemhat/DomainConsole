@@ -12,6 +12,7 @@ public sealed class ObservedBitsRecovery219 {
  public DateTimeOffset Started {get;set;}
  public string RestartJob {get;set;}="";
  public bool SearchQueued {get;set;}
+ public bool NeedsAttention {get;set;}
  public string Detail {get;set;}="";
 }
 
@@ -141,6 +142,12 @@ public partial class MainWindow {
   if(saved.RestartJob.Length>0){
    var restart=HostJobs39(row.Host).FirstOrDefault(entry=>entry.Job.Id==saved.RestartJob).Target;
    if(restart==null||ActiveTarget(restart))return;
+   if(restart.State?.ServiceRecoveryError47 is {Length:>0} failure){
+    saved.NeedsAttention=true;saved.SearchQueued=true;saved.Detail=failure;
+    Store.Write(BitsRecoveryFile219,observedBits219);
+    Event31(row.Host,"bits219",saved.RestartJob,"Не подтверждено восстановление BITS","Warning",failure);
+    return;
+   }
    if(!HoldsInstall209(row))
     ScheduleBitsSearch219(row,saved,now,restart.Status=="Completed"?"Служба BITS перезапущена · проверяем обновления":
      "Перезапуск BITS не подтверждён · повторяем штатную проверку");
@@ -152,7 +159,7 @@ public partial class MainWindow {
   var jobTarget=Store.Clone(target);
   jobTarget.Status="Queued";jobTarget.State=null!;jobTarget.Output="";
   var job=new RemoteJob{Name="Авто · перезапуск BITS",OutputChannel="Commands",AutomaticChild31=true,
-   ExclusiveMaintenance=true,Targets=new(){jobTarget},Steps=new(){new(){Kind="PowerShell",Name="Перезапуск службы BITS",
+   ExclusiveMaintenance=true,Targets=new(){jobTarget},Steps=new(){new(){Kind="BitsRestart219",Name="Перезапуск службы BITS",
     TouchesUpdates=true,Code=RestartObservedBitsScript219(id,download)}}};
   saved.RestartJob=job.Id;saved.VerifyAfter=now.AddMinutes(3);saved.Detail="Без роста после возобновления · перезапускаем BITS";
   History.Insert(0,job);queue.Enqueue((job,jobTarget));Save();
@@ -185,7 +192,9 @@ public partial class MainWindow {
    return "Передача отложена политикой BITS"+(due>now?" · следующая проверка "+ScenarioTime215(due):"");
   }
   var bits=observedBits219.GetValueOrDefault(row.Host);
-  if(bits==null||bits.SearchQueued||bits.Scope!=ScenarioScope215(row))return "";
+  if(bits==null||bits.Scope!=ScenarioScope215(row))return "";
+  if(bits.NeedsAttention)return bits.Detail;
+  if(bits.SearchQueued)return "";
   var next=bitsPolls219.GetValueOrDefault(row.Host);
   var check=bits.VerifyAfter>now?bits.VerifyAfter:next;
   return bits.Detail+(check>now?" · проверка "+ScenarioTime215(check):" · ожидается свежий снимок");
@@ -201,6 +210,10 @@ public partial class MainWindow {
    download.Received.ToString(CultureInfo.InvariantCulture)+" -or $files[0].RemoteName -ne "+
    PowerShellBridge.Literal(download.RemoteName)+" -or $files[0].LocalName -ne "+PowerShellBridge.Literal(download.LocalName)+
    "){throw 'Передача BITS изменилась после проверки, перезапуск отложен.'}\n"+
-   RestartServicesScript(new[]{"BITS"},false)+"\n}finally{if($locked){$mutex.ReleaseMutex()};$mutex.Dispose()}";
+   "$bits=Get-Service -Name BITS -ErrorAction Stop\n"+
+   "if($bits.Status -notin 'Stopped','Running' -or $bits.StartType -eq 'Disabled' -or @($bits.DependentServices|Where-Object Status -eq 'Running').Count){throw 'BITS или его зависимости не готовы к перезапуску.'}\n"+
+   "$intent=Join-Path $dcServiceRecovery47 'BITS.pending';[IO.File]::WriteAllText($intent,'restart219')\n"+
+   RestartServicesScript(new[]{"BITS"},false)+"\nRemove-Item -LiteralPath $intent -ErrorAction Stop\n"+
+   "}finally{if($locked){$mutex.ReleaseMutex()};$mutex.Dispose()}";
  }
 }
