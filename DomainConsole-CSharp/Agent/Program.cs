@@ -171,15 +171,18 @@ namespace DomainConsole.Agent {
     dynamic update=result.Updates.Item(searchMatches[i]);
     if(downloadOnly){
      string key=WsusInstallScope209.UpdateKey((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber);
-     if(!installScope.DownloadKeys223.Contains(key,StringComparer.OrdinalIgnoreCase)||
-        (bool)update.IsDownloaded||!MatchingQueuedTransfer223((object)update,prefix,source))continue;
+     if(!installScope.DownloadKeys223.Contains(key,StringComparer.OrdinalIgnoreCase)||(bool)update.IsDownloaded)continue;
     }else if(installScope!=null&&!installScope.CanInstall((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber))continue;
     State.UpdateIndex38=i+1;string updateStarted54=DateTime.UtcNow.ToString("o");
     var observation=Stopwatch.StartNew();
     bool installerWasBusy=false, downloadedHere=false;
     UpdateAttempt54 intent54=null;
     while(!Cancelled()){
-     update=ObserveExistingUpdate(session,(object)update,(int)search.ServerSelection,prefix,observation,installerWasBusy,!downloadedHere,source);
+     if(downloadOnly){
+      // Submit the same approved package to WUA. An observation loop alone
+      // cannot restart a queue whose progress already stopped.
+      if(InstallerBusy37()||!MatchingQueuedTransfer223((object)update,prefix,source))break;
+     }else update=ObserveExistingUpdate(session,(object)update,(int)search.ServerSelection,prefix,observation,installerWasBusy,!downloadedHere,source);
      if(Cancelled())break;
      string title=(string)update.Title;
      string id=(string)update.Identity.UpdateID;

@@ -86,7 +86,8 @@ $snapshot
    var matches=ReadUpdateTransfers(prefix)?.Where(transfer=>HasObservedUrl(transfer,urls)).Take(2).ToArray();
    if(matches==null||matches.Length!=1)return false;
    var match=matches[0];
-   return match.SystemOwned&&match.Files==1&&match.State is ("Queued" or "Suspended" or "TransientError")&&
+   return match.SystemOwned&&match.Files==1&&match.Bytes>=0&&(match.Total<=0||match.Bytes<match.Total)&&
+    match.State is ("Queued" or "Suspended" or "TransientError")&&
     Guid.TryParse(match.Id,out var id)&&id!=Guid.Empty&&match.Urls?.Length==1&&
     Uri.TryCreate(match.Urls[0],UriKind.Absolute,out var url)&&url.Scheme==server.Scheme&&url.Host==server.Host&&
     url.Port==server.Port&&url.AbsolutePath.StartsWith("/Content/",StringComparison.OrdinalIgnoreCase);

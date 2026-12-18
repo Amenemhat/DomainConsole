@@ -36,6 +36,7 @@ public partial class MainWindow {
 
    var repeated=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
    var ongoing=FetchWsusReport(first,(_,_)=>repeated.Task,operatorRead201:true);
+   if(!CanCheckScenarioNow223(first))throw new Exception("A running server read disabled the ordinary check on the scenario card");
    var joined=ReadWsusReports201(new[]{first},(_,_)=>throw new Exception("Manual WSUS read duplicated an in-flight request"));
    if(!WsusReportTitle.Text.Contains("уже выполняется")||joined.IsCompleted)
     throw new Exception("Manual request did not join the in-flight WSUS read");
