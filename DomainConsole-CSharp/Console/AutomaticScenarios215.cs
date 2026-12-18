@@ -142,6 +142,7 @@ public partial class MainWindow {
   ComputerRow? row=null;
   string kind="";
   var beforeIndex=refreshJobs39;refreshJobs39??=IndexJobs39(History);
+  bool upgraded=false;
   try{
    var candidates=preferred!=null?Computers.Where(row=>ReferenceEquals(row,preferred)):
     Computers.OrderBy(row=>scenarios215.GetValueOrDefault(row.Host)?.Next??DateTimeOffset.MinValue);
@@ -149,7 +150,7 @@ public partial class MainWindow {
     if(candidate.Target.AdDisabled||ConnectionStore.Disconnected54(candidate.Host))continue;
     var run=scenarios215.GetValueOrDefault(candidate.Host);
     if(run?.Paused==true)continue;
-    if(run is {Extended223:false}){UpgradeScenario223(run,now);SaveScenarios215();}
+    if(run is {Extended223:false}){UpgradeScenario223(run,now);upgraded=true;}
     if(run!=null&&(run.Scope!=ScenarioScope215(candidate)||NeedsNewRun217(candidate,run))){scenarios215.Remove(candidate.Host);SaveScenarios215();run=null;}
     var status=ScenarioKind215(candidate,now);
     if(run!=null&&run.JobId.Length==0&&run.StepStarted!=default){
@@ -235,7 +236,10 @@ public partial class MainWindow {
     if(run!=null&&(run.Next>now&&!run.Finished||run.Kind==status&&run.Finished))continue;
     row=candidate;kind=status;break;
    }
-  }finally{refreshJobs39=beforeIndex;}
+  }finally{
+   refreshJobs39=beforeIndex;
+   if(upgraded)SaveScenarios215();
+  }
   if(row==null)return;
   await AdvanceClientScenario215(row,kind,now);
  }
