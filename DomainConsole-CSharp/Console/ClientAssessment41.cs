@@ -94,8 +94,19 @@ public partial class MainWindow {
    assessment=new(expired?"Warning":"ReportPending",expired?"Отчёт WSUS задерживается · срок ожидания истёк":"Клиентская часть завершена · ожидается подтверждение WSUS", "Результат клиентской операции сохранён. Срок ожидания: "+Display36.Date(pending61.Until.ToString("o"))+".\n"+assessment.Details);
   }
   if(!active)assessment=ApplyActivity221(row,assessment,state);
+  if(!active&&assessment.Kind=="Needed"&&assessment.Activity221==null&&
+     assessment.Title.StartsWith("Уточняется список обновлений клиента",StringComparison.Ordinal)){
+   var run=scenarios215.GetValueOrDefault(row.Host);
+   if(run!=null&&(run.Scope!=ScenarioScope215(row)||NeedsNewRun217(row,run)))run=null;
+   assessment=assessment with{Title=OfferReviewHeadline225(run,AutoInstallAllowed209())};
+  }
   return row.Target.AdDisabled?new("AdDisabled","Учётная запись компьютера отключена в AD",assessment.Title+"\n"+assessment.Details):assessment;
  }
+ static string OfferReviewHeadline225(ClientScenario215? run,bool automatic)=>
+  run?.Paused==true?"Проверка применимости приостановлена":
+  run is {Finished:true,Resolved217:false}?"Проверка применимости не завершена · требуется действие":
+  !automatic?"Требуется проверка применимости · автоматическая проверка выключена":
+  run?.RetriedTimeout225==true?"Повтор проверки применимости в очереди":"Ожидает проверки применимости";
  string CurrentReportText41(ComputerRow row){
   if(!reportCache.TryGetValue(row.Host,out var cache)||!CacheMatches(cache)||!cache.Found)
    return serverReports.GetValueOrDefault(row.Host,"Отчёт выбранного компьютера можно прочитать кнопкой «Отчёт WSUS».");

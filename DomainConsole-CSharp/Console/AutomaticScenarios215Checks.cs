@@ -19,6 +19,10 @@ public partial class MainWindow {
   DeferScenario223(postponed,now,busy.Next,busy.Message);
   if(!TransientScenarioWait223(busy)||postponed.Attempts!=2||postponed.Operations!=4||postponed.Next!=busy.Next||postponed.Detail!=busy.Message)
    throw new Exception("Waiting for a busy WSUS connection consumed a check or concealed the next time");
+  if(OfferReviewHeadline225(new(){Finished=true},true)!="Проверка применимости не завершена · требуется действие"||
+     OfferReviewHeadline225(new(){RetriedTimeout225=true},true)!="Повтор проверки применимости в очереди"||
+     OfferReviewHeadline225(null,true)!="Ожидает проверки применимости")
+   throw new Exception("The headline represented queued or exhausted offer review as an active search");
   var queued=new TargetRecord{Status="InterventionRequired",State=new(){Deferred52=true}};
   if(!ScenarioWasDeferred223(queued)||ScenarioDidWork223(queued))throw new Exception("Installer admission was counted as a search");
   queued.Status="Failed";queued.State.Deferred52=false;queued.State.UpdateOperationStarted=true;
