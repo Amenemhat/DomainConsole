@@ -127,10 +127,14 @@ public partial class MainWindow {
    if(compact.Count(p=>p.Title=="Технические подробности")!=1||compact.Any(p=>p.Title=="Актуальность снимка")||compact.Any(p=>p.Title=="Главное")==omit||!compact.Last().Body.Contains("Клиент не найден"))throw new Exception("Compact metadata differs across viewers");
    var viewer=new LogViewer{OmitMain46=omit,Text=string.Join("\n\n",parts.Select(p=>"## "+p.Title+"\n"+p.Body))};viewer.SetExpanded("Технические подробности",true);
    if(!viewer.VisibleText().Contains("Клиент не найден")||!viewer.VisibleText().Contains("WSUS: server"))throw new Exception("Compacted metadata lost copyable content");
-   var output=new List<(string Title,string Body)>{("Вывод команды","one line"),("Сбор диагностики","diagnostic"),("Технические подробности · вывод операции","raw"),("Предыдущее обслуживание","previous"),("Технические сведения",new string('x',5000))};
+   var output=new List<(string Title,string Body)>{("Вывод команды","one line"),("Сбор диагностики","diagnostic"),
+    ("Технический журнал · преобразование ETL","etl"),("Технические подробности · вывод операции","raw"),
+    ("Предыдущее обслуживание","previous"),("Технические сведения",new string('x',5000))};
    var visible=LogViewer.CompactSections61(output,omit);
-   if(!visible.Take(4).SequenceEqual(new[]{output[0],output[1],("Вывод операции","raw"),output[3]})||
-      visible[^1].Title!="Технические подробности"||!visible[^1].Body.Contains(output[^1].Body))
+   if(visible.Count!=4||!visible.Take(3).SequenceEqual(new[]{output[0],("Вывод операции","raw"),output[4]})||
+      visible[^1].Title!="Технические подробности"||!visible[^1].Body.Contains(output[^1].Body)||
+      !visible[^1].Body.Contains("Сбор диагностики\ndiagnostic")||
+      !visible[^1].Body.Contains("Технический журнал · преобразование ETL\netl"))
     throw new Exception("Raw output changed or long metadata produced a separate group");
   }
   var separate=new List<(string Title,string Body)>{("Технические сведения","source A"),("Вывод команды","A"),("Технические сведения","source B")};

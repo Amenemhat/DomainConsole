@@ -113,7 +113,8 @@ try {
     }
     $modified=$job.ModificationTime.ToUniversalTime()
     $reconnect=(!$request.Automatic -and $request.State -eq 'Transferring' -and $job.JobState -eq 'Transferring')
-    if ($job.JobState -ne $request.State -or (!$reconnect -and $job.JobState -notin 'Suspended','Queued') -or
+    $observedRetry=$request.Automatic -and $request.Observed219 -and $job.JobState -in 'Queued','TransientError','Transferring'
+    if ($job.JobState -ne $request.State -or (!$reconnect -and !$observedRetry -and $job.JobState -notin 'Suspended','Queued') -or
         [decimal]$job.BytesTransferred -lt [decimal]$request.Received -or [decimal]$job.BytesTotal -ne [decimal]$request.Total -or
         [decimal]$job.BytesTransferred -ge [decimal]$job.BytesTotal -or
         (!$reconnect -and ([decimal]$job.BytesTransferred -ne [decimal]$request.Received -or
@@ -123,7 +124,7 @@ try {
     }
     if (!$request.Automatic -and $job.JobState -eq 'Queued' -and $request.ManualJobAgeMinutes) {
         $minutes=[int]$request.ManualJobAgeMinutes
-        if ($minutes -lt 10 -or $minutes -gt 180 -or $job.CreationTime -isnot [DateTime] -or
+        if ($minutes -lt 5 -or $minutes -gt 180 -or $job.CreationTime -isnot [DateTime] -or
             $job.CreationTime -eq [DateTime]::MinValue -or $modified -lt $job.CreationTime.ToUniversalTime() -or
             [DateTime]::UtcNow-$modified -lt [TimeSpan]::FromMinutes($minutes)) {
             Reply 'Пропущено · BITS на клиенте не подтвердил нужное время без изменений.'
@@ -138,7 +139,7 @@ try {
 
     if ($request.Automatic) {
         $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
-        if ($job.JobState -ne 'Queued' -or !(Confirm-ActiveUpdate $root)) {
+        if (!$observedRetry -and ($job.JobState -ne 'Queued' -or !(Confirm-ActiveUpdate $root))) {
             Reply 'Пропущено · текущее скачивание выбранного пакета не подтверждено.'
             return
         }

@@ -85,9 +85,10 @@ public sealed class LogViewer:UserControl {
   return title switch{
    "Технические подробности"=>"",
    "Этапы выполнения"=>"Этапы выполнения",
-   "Актуальность снимка" or "Последнее чтение WSUS"=>title,
+   "Актуальность снимка" or "Последнее чтение WSUS" or "Сбор диагностики"=>title,
    _ when title.StartsWith("Технические сведения",StringComparison.Ordinal)||
           title.StartsWith("Техническая статистика",StringComparison.Ordinal)||
+          title.StartsWith("Технический журнал",StringComparison.Ordinal)||
           title.StartsWith("Сведения о задании",StringComparison.Ordinal)=>title,
    _=>null
   };

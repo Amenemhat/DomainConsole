@@ -33,13 +33,21 @@ public partial class MainWindow {
    if(target!=null&&ActiveTarget(target)){
     var state=target.State;
     string stage=state?.Stage.Length>0?state.Stage:ComputerRow.StatusText(target.Status);
+    if(state!=null&&DateTimeOffset.TryParse(state.SearchStarted225,out var started)&&
+       DateTimeOffset.TryParse(state.SearchDeadline225,out var deadline)&&
+       (stage.Contains(" · поиск обновлений",StringComparison.Ordinal)||stage=="WSUS · ожидание повторного поиска")){
+     if(now>=deadline)return "Срок поиска истёк · ждём завершения операции Windows перед повтором";
+     var caption=run.RetriedTimeout225?"Повторная проверка обновлений":"Проверяем применимость на клиенте";
+     return caption+" · начато "+ScenarioTime215(started)+" · срок "+ScenarioTime215(deadline);
+    }
     var progress=state!=null&&StatusReceiptFresh(target)&&state.Progress>0?" · "+state.Progress+"%":"";
     return "Контрольный поиск · "+stage+progress;
    }
   }
-  if(kind=="Reboot"&&RebootViewFor40(row).Fresh)return "Ждём перезагрузку Windows · режим и время определяет действующее задание или политика";
   if(TransportBudget41.Paused)return "Сценарий на паузе · опрос выключен";
   if(!AutoServiceEnabled)return "Сценарий на паузе · «Авто» выключено";
+  if(kind=="Reboot")return RebootPollSummary203(row,now);
+  if(kind!="Working"&&BitsScenarioSummary219(row,now) is {Length:>0} bits)return bits;
   if(run!=null&&run.Scope==ScenarioScope215(row)&&
      (run.Kind==kind||!run.Finished&&run.Next>now&&kind!="Working"||
       run.Finished&&ScenarioExpired215(run,now)&&run.Kind is not ("Success" or "WsusHealthy"))){

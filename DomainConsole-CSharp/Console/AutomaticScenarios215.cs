@@ -26,6 +26,8 @@ public sealed class ClientScenario215 {
  public DateTimeOffset Completed217 {get;set;}
  public bool Extended223 {get;set;}
  public DateTimeOffset RetrySince223 {get;set;}
+ public bool RetriedTimeout225 {get;set;}
+ public string CompletedReport225 {get;set;}="";
 }
 
 public partial class MainWindow {
@@ -54,7 +56,8 @@ public partial class MainWindow {
   "IdentityConflict"=>new("Проверка идентичности WSUS","Читаем ID клиента и отчёт сервера. Подтверждённое переназначение продолжает существующая перерегистрация.",
    ScenarioStep215.ClientState,ScenarioStep215.ServerReport),
   "Access"=>new("Требуется доступ WinRM","Уточните подключение и учётную запись в карточке клиента."),
-  "Needed"=>new("Ожидание установки","Продолжение определяют расписание Windows и действующий режим автоустановки."),
+  "Needed"=>new("Подготовка к установке","Проверяем предложения Windows и применяем расписание клиента.",
+   ScenarioStep215.EffectiveOffers,ScenarioStep215.ServerReport),
   "Working" or "Download" or "Install"=>new("Наблюдение за операцией","Сценарий использует прогресс уже работающего задания или установщика."),
   "AdDisabled"=>new("Компьютер отключён в AD","Автоматические действия приостановлены."),
   _=>new("Состояние подтверждено","Дополнительные проверки не требуются.")
@@ -161,6 +164,7 @@ public partial class MainWindow {
  void CompleteScenario215(ComputerRow row,ClientScenario215 run,string detail,bool success){
   run.Finished=true;run.Resolved217=success;run.Completed217=DateTimeOffset.UtcNow;
   run.JobId="";run.StepStarted=default;run.RetrySearch=false;run.ReportOnly217=false;run.Detail=detail;
+  run.CompletedReport225=ScenarioReportKey225(row);
   SaveScenarios215();
   Event31(row.Host,"scenario215",run.Kind+"|"+run.Started.ToString("o"),
    success?"Сценарий завершён":"Сценарий требует внимания",success?"Success":"Warning",detail);
@@ -251,6 +255,12 @@ public partial class MainWindow {
      }else if(observed.Status=="InterventionRequired"||observed.State is {Ended.Length:0}){
       CompleteScenario215(candidate,run,"Завершение прежней операции не подтверждено · "+ScenarioJobError217(observed),false);
       continue;
+     }else if(CanRepeatSearch215(observed)&&!run.RetriedTimeout225){
+      run.RetriedTimeout225=true;run.ReportOnly217=false;run.RetrySearch=true;
+      var steps=ScenarioRuleFor215(run.Kind).Steps;
+      run.Step=Math.Max(0,Array.FindIndex(steps,step=>step is ScenarioStep215.SearchAndReport or ScenarioStep215.EffectiveOffers));
+      run.Next=now;run.Attempts++;
+      run.Detail="Срок поиска истёк · штатная проверка в очереди";
      }else{
       if(LocalSearchFailure217(observed))run.LocalFailures217++;
       run.RetrySearch=true;
@@ -269,7 +279,10 @@ public partial class MainWindow {
     }
     if(CurrentReportWait61(candidate.Host) is {} wait&&!ReportWaitExpired61(wait))continue;
     if(HostJobs39(candidate.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target)))continue;
-    if(status=="Reboot"&&RebootViewFor40(candidate).Fresh)continue;
+    if(status=="Reboot")continue; // Dedicated boot observation uses the regular client snapshot.
+    if(status=="Needed"&&run is not {RetrySearch:true}&&
+       (!reportCache.TryGetValue(candidate.Host,out var needed)||!CanReviewInstall209(candidate,needed,now)||
+        EffectiveUpdateViewFor210(candidate,needed,now)!=null))continue;
     if(status is ("Unknown" or "Unreachable")&&run==null&&!reportCache.ContainsKey(candidate.Host)&&
        !clientConnections.ContainsKey(candidate.Host))continue;
     if(ScenarioRuleFor215(status).Steps.Length==0)continue;
@@ -413,7 +426,8 @@ public partial class MainWindow {
     }
     if(!read.Success)return new(false,read.Text,DeferredUntil:read.DeferredUntil);
    }
-   if(run.ReportOnly217||ShouldRestart217(run))return await SearchAndReport215(row,run,current,progress,token);
+   if(run.ReportOnly217||run.RetriedTimeout225&&run.RetrySearch||ShouldRestart217(run))
+    return await SearchAndReport215(row,run,current,progress,token);
   }
   if(step==ScenarioStep215.EffectiveOffers&&reportCache.TryGetValue(row.Host,out var cache)&&
      CanReviewInstall209(row,cache,DateTimeOffset.UtcNow)){

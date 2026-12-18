@@ -54,7 +54,8 @@ public partial class MainWindow {
     ScenarioStep215.EffectiveOffers,ScenarioStep215.ServerReport})||
      ScenarioRuleFor215("Reboot").Steps.Any(step=>step!=ScenarioStep215.ClientState)||
      ScenarioRuleFor215("Error").Steps.First()!=ScenarioStep215.SearchAndReport||
-     ScenarioRuleFor215("Needed").Steps.Length!=0||ScenarioRuleFor215("WsusHealthy").Steps.Length!=0)
+     !ScenarioRuleFor215("Needed").Steps.SequenceEqual(new[]{ScenarioStep215.EffectiveOffers,ScenarioStep215.ServerReport})||
+     ScenarioRuleFor215("WsusHealthy").Steps.Length!=0)
    throw new Exception("A WSUS status was mapped to an unsafe or incomplete workflow");
 
   var search=new TargetRecord{Status="Failed",State=new(){Ended=now.ToString("o"),

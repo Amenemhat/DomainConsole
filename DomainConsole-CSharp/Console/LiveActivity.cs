@@ -119,10 +119,12 @@ public partial class MainWindow {
    backgroundUpdates.TryGetValue(host,out var live)&&DateTimeOffset.TryParse(live.CollectedUtc,out var at)?at:default;
  }
  bool AcceptActivity221(ComputerRow row,TargetRecord target,LiveUpdateActivity live){
+  var previous=backgroundUpdates.GetValueOrDefault(row.Host);
   if(!RememberActivity221(row.Host,target,live))return false;
   if(live.InstallerRead221&&live.Limitation.Length==0)ReadSucceeded34(row.Host,"фоновая активность");
   ObserveInstaller53(row,live);
   RememberBits(row.Host,target,live);
+  ObserveBitsHandoff219(row,previous,live);
   return true;
  }
  string BackgroundText(string host,LiveUpdateActivity live){

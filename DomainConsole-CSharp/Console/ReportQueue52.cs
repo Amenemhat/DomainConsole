@@ -36,8 +36,14 @@ public partial class MainWindow {
  async void RecoverReport52_Click(object sender,RoutedEventArgs e)=>await Guard(()=>RecoverReport52(true));
  bool ReportRepairBusy52(ComputerRow row)=>pendingReportRepairs52.Contains(Identity40.EndpointKey(ConnectionStore.Capture(row.Target)))||History.Any(j=>j.Steps.Any(s=>s.Kind is "ReportRecovery" or "ReportQueueVerify")&&j.Targets.Any(t=>t.Host.Equals(row.Host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t)));
  async Task RecoverReport52(bool focusOnly){
-  var targets=focusOnly?new List<ComputerRow>{Current()}:Selected();if(targets.Count==0)targets.Add(Current());
-  var possible=targets.ToList();if(ComputerGrid.SelectedItem is ComputerRow focused&&!possible.Contains(focused))possible.Add(focused);
+  var focused=ComputerGrid.SelectedItem as ComputerRow;
+  var marked=focusOnly?new List<ComputerRow>():Selected();
+  var possible=TargetConfirmation.DirectTargets(focused,marked);
+  if(possible==null){
+   possible=TargetConfirmation.ResolveTargets(focused,marked,true);
+   if(focused!=null&&!possible.Contains(focused))possible.Add(focused);
+  }
+  if(possible.Count==0)throw new InvalidOperationException("Выберите компьютер или отметьте цели.");
   if(possible.Any(ReportRepairBusy52)){Notify("Восстановление отчётности уже подготавливается или выполняется. Повтор не создан.");return;}
   var keys=possible.Select(r=>Identity40.EndpointKey(ConnectionStore.Capture(r.Target))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();foreach(var key in keys)pendingReportRepairs52.Add(key);
   try{ReadWsus();MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;await Submit(new(){new(){Name="Восстановление очереди отчётности",Kind="ReportRecovery",Code=DeliveryScripts.Recovery},QueueVerifyStep52(),new(){Name="WSUS · проверка и запрос свежего отчёта",Kind="UpdateScan"}},"WSUS",focusOnly:focusOnly);}finally{foreach(var key in keys)pendingReportRepairs52.Remove(key);}

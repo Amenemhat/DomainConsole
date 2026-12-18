@@ -22,14 +22,15 @@ public sealed partial class RemoteService {
  }
 
  public async Task<string> ResumeBits187(TargetRecord target,BackgroundDownload download,LiveUpdateActivity live,
-  ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes) {
+  ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes,bool observed219=false) {
   using var lane=automatic?null:PollingControl43.Manual56("control");
   using var read=automatic?PollingControl43.Read():null;
   using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(65));
   if(Local(target))RequireLocalAdmin();
   var input=JsonSerializer.Serialize(new {
    download.Id,download.State,download.Received,download.Total,download.RemoteName,download.LocalName,
-   download.ModifiedUtc,live.PolicySource,Automatic=automatic,Proof=proof,Operation=operation,ManualJobAgeMinutes=manualJobAgeMinutes
+   download.ModifiedUtc,live.PolicySource,Automatic=automatic,Proof=proof,Operation=operation,ManualJobAgeMinutes=manualJobAgeMinutes,
+   Observed219=observed219
   });
   return await PowerShellBridge.Execute(Invoke(target,BitsSystemScript187(input)),timeout.Token);
  }
@@ -63,7 +64,7 @@ public partial class MainWindow {
    var key=BitsKey187(host,id);
    var old=bits187.GetValueOrDefault(key);
    if(old!=null&&old.Endpoint==identity&&at<=old.Seen)continue;
-   bool follows=old!=null&&old.Endpoint==identity&&old.State==download.State&&old.Url==download.RemoteName
+   bool follows=old!=null&&old.Endpoint==identity&&old.Url==download.RemoteName
     &&old.File==download.LocalName&&at-old.Seen<=TimeSpan.FromSeconds(90)&&download.Received>=old.Bytes;
    var changed=follows&&download.Received==old!.Bytes?old.Changed:at;
    var speed=follows?(download.Received-old!.Bytes)/Math.Max(1,(at-old.Seen).TotalSeconds):0;
@@ -148,7 +149,7 @@ public partial class MainWindow {
   bool unchanged=same&&at-old!.Seen<=TimeSpan.FromSeconds(90)&&old.Bytes==proof.Bytes;
   var sample=new BitsSample187(key,proof.State,proof.Url,proof.LocalName,proof.Bytes,at,unchanged?old!.Changed:at,unchanged?old!.Samples+1:1,0);
   bitsJobSamples187[row.Host]=(id,sample);
-  var stopped=TimeSpan.FromMinutes(Math.Clamp(settings.NoMovementMinutes,10,180));
+  var stopped=TimeSpan.FromMinutes(Math.Clamp(settings.NoMovementMinutes,5,180));
   if(bitsPending187.Contains(row.Host)||sample.Samples<3||at-sample.Changed<stopped)return;
   bitsAutoRequests187.TryGetValue(row.Host,out var sent);
   if(sent?.Id!=id||sent.Endpoint!=key)sent=null;
@@ -191,7 +192,7 @@ public partial class MainWindow {
      RememberBits(row.Host,endpoint,live);
     }
    }
-   var minimum=Math.Clamp(Store.Read("download-settings.json",new DownloadSettings()).NoMovementMinutes,10,180);
+   var minimum=Math.Clamp(Store.Read("download-settings.json",new DownloadSettings()).NoMovementMinutes,5,180);
    var now=DateTimeOffset.UtcNow;
    var offered=live.Downloads.Where(d=>d.State is "Suspended" or "Queued" or "Transferring").ToArray();
    var candidates=offered.Where(d=>CanResumeBits187(endpoint,d,live,minimum,now,manual:true)).ToList();

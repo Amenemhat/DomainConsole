@@ -4,7 +4,7 @@ namespace DomainConsole;
 public partial class MainWindow {
  const string PostBootReadinessPhase="После перезагрузки: ожидание готовности";
  static DateTimeOffset? PostBootReadinessDeadline(MaintenancePlan plan){
-  if(plan.Done||plan.Phase!=PostBootReadinessPhase)return null;
+  if(plan.Done||plan.ObservedReboot203&&!plan.BootFlagsCleared203||plan.Phase!=PostBootReadinessPhase)return null;
   var ready=plan.ReadyAfter!=default?plan.ReadyAfter:
    DateTimeOffset.TryParse(plan.StartedUtc,out var started)?started:DateTimeOffset.MinValue;
   return ready.AddMinutes(10);

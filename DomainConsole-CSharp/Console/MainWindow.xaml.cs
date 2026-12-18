@@ -48,7 +48,7 @@ public partial class MainWindow:Window {
    LoadRows(samples);if(Computers[0].JobId!=History[0].Id||Computers[0].Target.Output!="SMOKE_RESULT")throw new Exception("AD refresh lost saved job association.");
    OpenJob(History[0],false);if(OutputBox.Text!="SMOKE_RESULT")throw new Exception("History result did not open: selected="+(ComputerGrid.SelectedItem as ComputerRow)?.Name+"; output="+OutputBox.Text);LoadRows(samples);Dispatcher.BeginInvoke(new Action(VerifyLayout),DispatcherPriority.ApplicationIdle);
   }else {SearchBox.Text=viewState.Search;LoadRows(Store.Read("computers.json",new List<TargetRecord>()));MainTabs.SelectedIndex=Math.Clamp(viewState.Tab,0,2);if(ReconcileSavedReportWaits54())RefreshOutcomes();ShowCurrent();SetupOverview();RestoreMaintenanceQueues();RestoreReportRecoveryQueues();RestoreAutoMaintenance31();RefreshAttentionButton();_=ObserveIdentityRepairs157();}};
-  timer.Tick+=async(s,e)=>await Guard(async()=>{ExpirePlans44();ExpireQueuedWsus();ExpireReportWaits61();RefreshOutcomes();_=RefreshBackground();await PollRows43();UpdateWsusStage();if(refreshTick39)return;refreshTick39=true;try{await SendQueue();if(!TransportBudget41.Paused){await ConfirmPendingReports();await ArchiveSavedResults();}RefreshReportAge41();UpdateWsusStage();RefreshBranches();OverviewTick();_=CleanOutput58();if(!TransportBudget41.Paused)_=ObserveCurrentReboot();}finally{refreshTick39=false;}});if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")!="1"&&Environment.GetEnvironmentVariable("DOMAINCONSOLE_LOCAL_SMOKE")!="1")timer.Start();rebootTimer.Tick+=async(s,e)=>await Guard(async()=>{if(!TransportBudget41.Paused){await MonitorReboots();await AdvanceReportRecovery();await AdvanceMaintenance();await PollBackgroundLinks31();await AdvanceScenarios215();await AdvanceInstallWaiting209();}});if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")!="1"&&Environment.GetEnvironmentVariable("DOMAINCONSOLE_LOCAL_SMOKE")!="1")rebootTimer.Start();Closing+=OnClosing;
+  timer.Tick+=async(s,e)=>await Guard(async()=>{ExpirePlans44();ExpireQueuedWsus();ExpireReportWaits61();RefreshOutcomes();_=RefreshBackground();await PollRows43();UpdateWsusStage();if(refreshTick39)return;refreshTick39=true;try{await SendQueue();if(!TransportBudget41.Paused){await ConfirmPendingReports();await ArchiveSavedResults();}RefreshReportAge41();UpdateWsusStage();RefreshBranches();OverviewTick();_=CleanOutput58();if(!TransportBudget41.Paused)_=ObserveCurrentReboot();}finally{refreshTick39=false;}});if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")!="1"&&Environment.GetEnvironmentVariable("DOMAINCONSOLE_LOCAL_SMOKE")!="1")timer.Start();rebootTimer.Tick+=async(s,e)=>await Guard(async()=>{if(!TransportBudget41.Paused){await MonitorReboots();await AdvanceReportRecovery();await AdvanceMaintenance();await PollBackgroundLinks31();await PollUnplannedReboots203();await AdvanceObservedBits219();await AdvanceScenarios215();await AdvanceInstallWaiting209();}});if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")!="1"&&Environment.GetEnvironmentVariable("DOMAINCONSOLE_LOCAL_SMOKE")!="1")rebootTimer.Start();Closing+=OnClosing;
  }
  void VerifyLayout(){
   // Restart smoke preserves history/settings; synthetic plan fixtures are reset
@@ -248,23 +248,50 @@ public partial class MainWindow:Window {
  void ImportLibrary_Click(object s,RoutedEventArgs e)=>Guard(()=>{var d=new OpenFileDialog{Filter="JSON|*.json"};if(d.ShowDialog(this)!=true)return;var list=JsonSerializer.Deserialize<List<LibraryEntry>>(File.ReadAllText(d.FileName),Store.Options)??throw new Exception("Пустая библиотека.");foreach(var entry in list)NormalizeCommandKinds34(entry.Steps);if(list.Any(t=>t.Steps.Count==0||t.Steps.Any(x=>x.Kind is not ("CMD" or "PowerShell" or "Updates" or "UpdateScan" or "Diagnostics"))))throw new Exception("Неверный формат библиотеки.");foreach(var t in list)Library.Add(t);Save();});
  void ExportLibrary_Click(object s,RoutedEventArgs e)=>Guard(()=>{var d=new SaveFileDialog{Filter="JSON|*.json",FileName="commands.json"};if(d.ShowDialog(this)==true)File.WriteAllText(d.FileName,JsonSerializer.Serialize(Library,Store.Options));});
  async void Run_Click(object s,RoutedEventArgs e)=>await Guard(async()=>{if(Steps.Count==0)throw new Exception("Последовательность пуста. Добавьте шаг или нажмите «Выполнить команду из редактора».");await Submit(Steps.ToList());});
- async Task Submit(List<CommandStep> source,string channel="Commands",bool focusOnly=false,bool fullMaintenance=false,ComputerRow? explicitTarget223=null){using var manual56=PollingControl43.Manual56();SuggestionsPopup.IsOpen=false;if(source.Count==0)throw new Exception("Добавьте команды.");var marked=focusOnly||explicitTarget223!=null?new List<ComputerRow>():Selected();var focused=explicitTarget223??(ComputerGrid.SelectedItem as ComputerRow);if(focused==null&&marked.Count==0)throw new Exception("Выберите компьютер или отметьте цели.");if(!int.TryParse(LimitBox.Text,out limit)||limit<0)throw new Exception("Лимит: целое число от 0.");if(MicrosoftBox.IsChecked==true&&source.Any(x=>x.Kind is "Updates" or "UpdateScan"))throw new Exception("Разделите восстановление Microsoft и обновления WSUS.");var steps=Store.Clone(source);NormalizeCommandKinds34(steps);if(channel=="WSUS"&&steps.Count==1&&steps[0].Code.Contains("function Save-Dependents("))steps.Add(new(){Kind="UpdateScan",Name="Поиск после восстановления служб"});if(!ConfirmShells(steps))return;if(IsIndependentControl(steps)){MicrosoftBox.IsChecked=false;foreach(var step in steps)step.TouchesUpdates=false;}
+ async Task Submit(List<CommandStep> source,string channel="Commands",bool focusOnly=false,bool fullMaintenance=false,ComputerRow? explicitTarget223=null){
+  using var manual56=PollingControl43.Manual56();
+  SuggestionsPopup.IsOpen=false;
+  if(source.Count==0)throw new Exception("Добавьте команды.");
+  var marked=focusOnly||explicitTarget223!=null?new List<ComputerRow>():Selected();
+  var focused=explicitTarget223??(ComputerGrid.SelectedItem as ComputerRow);
+  var selected=TargetConfirmation.DirectTargets(focused,marked);
+  if(selected is {Count:0})throw new Exception("Выберите компьютер или отметьте цели.");
+  if(!int.TryParse(LimitBox.Text,out limit)||limit<0)throw new Exception("Лимит: целое число от 0.");
+  if(MicrosoftBox.IsChecked==true&&source.Any(step=>step.Kind is "Updates" or "UpdateScan"))
+   throw new Exception("Разделите восстановление Microsoft и обновления WSUS.");
+  var steps=Store.Clone(source);
+  NormalizeCommandKinds34(steps);
+  if(channel=="WSUS"&&steps.Count==1&&steps[0].Code.Contains("function Save-Dependents("))
+   steps.Add(new(){Kind="UpdateScan",Name="Поиск после восстановления служб"});
+  if(!ConfirmShells(steps))return;
+  if(IsIndependentControl(steps)){
+   MicrosoftBox.IsChecked=false;
+   foreach(var step in steps)step.TouchesUpdates=false;
+  }
   foreach(var name in Regex.Matches(string.Join("\n",steps.Select(x=>x.Code)),@"\{\{([A-Za-z][A-Za-z0-9_]*)\}\}").Select(m=>m.Groups[1].Value).Distinct()){var value=Prompt("Параметр "+name);if(value==null)return;foreach(var t in steps)t.Code=t.Code.Replace("{{"+name+"}}",value);}
   bool beginPlan=fullMaintenance||(AutoServiceEnabled&&channel=="WSUS"&&steps.Any(s=>s.Kind is "Updates" or "UpdateScan" or "CacheCleanup" or "ReportRecovery"));
   bool routineWsus=RoutineWsus208(channel,steps,MicrosoftBox.IsChecked==true);
   bool autoReboot=explicitTarget223==null&&RebootBox.IsChecked==true;
   var job=new RemoteJob{UpdateSource54=explicitTarget223!=null?"Policy":SelectedUpdateSource54(),AutoInstall54=channel=="WSUS",SearchTimeoutMinutes37=Store.Read("search-minutes37.json",20),ScanAfterReboot=postReboot.Scan,OutputChannel=channel,StallMinutes=Store.Read("stall-minutes.json",10),Name=steps[0].Name,Steps=steps,MicrosoftSource=MicrosoftBox.IsChecked==true,AutoReboot=autoReboot,ContinueOnError=ContinueBox.IsChecked==true&&!steps.Any(s=>s.Kind=="ReportQueueVerify"),DiagnosticLookbackMinutes=ReadDiagnosticMinutes(),Manual56=true,WaitForInstaller208=routineWsus};
-  List<ComputerRow> selected;
-  if(routineWsus&&!ConfirmRoutineWsus208(focused,marked,autoReboot)){
-   selected=new(){focused!};
-  }else{
+  bool reportRecovery=steps.Any(step=>step.Kind=="ReportRecovery");
+  bool keepReportBackup=false;
+  if(selected==null){
    var preview=(channel=="WSUS"&&steps.Any(t=>t.Kind is "UpdateScan" or "Updates")?"Источник обновлений: "+job.UpdateSource54+". После успешного поиска применимые обновления устанавливаются автоматически.\n\n":"")+(beginPlan?"Полное обслуживание: поиск, скачивание и установка; после вручную разрешённой перезагрузки — продолжение. До 3 циклов, срок 2 суток. Автоматическая перезагрузка не разрешается этим режимом.\n\n":"")+"Источник восстановления Microsoft: "+(job.MicrosoftSource?"временное переключение включено; Kerio этим не разблокируется":"текущие политики клиента")+"\nАвтоперезагрузка: "+(job.AutoReboot?"включена":"выключена")+"\n\n"+string.Join("\n\n",steps.Select(t=>t.Name+" ["+t.Kind+"]\n"+(t.Kind=="ReportRecovery"?"Очистка только кэша отчётности. Параметр сохранения копии выбирается галочкой выше. Затем выполняются поиск и запрос отчёта.":t.Code)));
-   var confirmation=new TargetConfirmation(this,focused,marked,preview,steps.Any(t=>t.Kind=="ReportRecovery"));
+   var confirmation=new TargetConfirmation(this,focused,marked,preview,reportRecovery);
    if(confirmation.ShowDialog()!=true)return;
    selected=confirmation.Result!;
-   foreach(var step in steps.Where(t=>t.Kind=="ReportRecovery"))step.Code=CacheScripts.Build("Queue",confirmation.KeepReportBackup,false);
+   keepReportBackup=confirmation.KeepReportBackup;
    if(confirmation.BatchChosen)ClearSelection_Click(this,new RoutedEventArgs());
+  }else if(reportRecovery){
+   var copy=MessageBox.Show(this,$"Очередь отчётности на {selected[0].Name} будет очищена. Сохранить диагностическую копию?",
+    "Восстановление отчётности",MessageBoxButton.YesNoCancel,MessageBoxImage.Warning,MessageBoxResult.Cancel);
+   if(copy is not (MessageBoxResult.Yes or MessageBoxResult.No))return;
+   keepReportBackup=copy==MessageBoxResult.Yes;
+  }else if(autoReboot&&MessageBox.Show(this,$"Разрешить автоматическую перезагрузку {selected[0].Name} после задания, если Windows её потребует?",
+    "Автоперезагрузка",MessageBoxButton.OKCancel,MessageBoxImage.Warning,MessageBoxResult.Cancel)!=MessageBoxResult.OK){
+   return;
   }
+  foreach(var step in steps.Where(step=>step.Kind=="ReportRecovery"))step.Code=CacheScripts.Build("Queue",keepReportBackup,false);
   if(!routineWsus&&!await EnsureEndpointCredentials(selected))return;
   var frozen=selected.Select(r=>new ComputerRow(ConnectionStore.Capture(r.Target))).ToList();
   await SubmitTargets60(job,selected,frozen,beginPlan,accepted223:explicitTarget223==null?null:_=>{
