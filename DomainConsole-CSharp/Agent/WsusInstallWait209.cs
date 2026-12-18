@@ -41,6 +41,8 @@ namespace DomainConsole.Agent {
     throw new InvalidOperationException("Источник поиска или сервер отчётов WSUS изменился после проверки.");
    if(!Guid.TryParse(installedId,out var current)||!Guid.TryParse(scope.ClientId,out var expected)||current!=expected||current==Guid.Empty)
     throw new InvalidOperationException("Регистрация клиента WSUS изменилась после проверки.");
+   if(scope.DownloadKeys223?.Count>0&&(!scope.RequestReport215||!reviewOnly||Job.AutoInstall54||!policy.AllowsBackgroundDownload223))
+    throw new InvalidOperationException("Политика Windows не разрешает восстановление фоновой загрузки.");
    if((!reviewOnly&&policy.Disabled)||policy.Key!=scope.PolicyKey)
     throw new InvalidOperationException("Политика Windows Update изменилась после проверки.");
    if(RebootEvidence.Collect().Required!=false)

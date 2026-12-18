@@ -5,10 +5,11 @@ using System.Windows.Controls;
 using DomainConsole.Shared;
 namespace DomainConsole;
 public sealed record ClientAssessment41(string Kind,string Title,string Details){
+ public ClientActivity221? Activity221 {get;init;}
  public bool InstallationSucceeded51 {get;init;}
- public string HeadlineTone51=>InstallationSucceeded51?"Success":Tone;
+ public string HeadlineTone51=>InstallationSucceeded51?"Success":Activity221 is {Glyph:"Warning"}?"Warning":Activity221!=null?"Info":Tone;
  public string Tone=>Kind switch{"Success" or "WsusHealthy"=>"Success","Reboot"=>"Reboot","Error" or "SyncError"=>"Error","Needed" or "Working" or "ReportPending"=>"Info","Stale"=>"Stale","Unknown" or "WsusIncomplete"=>"Unknown",_=>"Warning"};
- public string Glyph=>Kind switch{"Success" or "WsusHealthy"=>"Success","Error" or "SyncError"=>"Error","Reboot"=>"Reboot","Working"=>"Working","Needed" or "ReportPending"=>"Info","Stale"=>"Stale","Unknown" or "WsusIncomplete"=>"Unknown",_=>"Warning"};
+ public string Glyph=>Activity221?.Glyph??(Kind switch{"Success" or "WsusHealthy"=>"Success","Error" or "SyncError"=>"Error","Reboot"=>"Reboot","Working"=>"Working","Needed" or "ReportPending"=>"Info","Stale"=>"Stale","Unknown" or "WsusIncomplete"=>"Unknown",_=>"Warning"});
 }
 public static class ClientReadiness41 {
  public static string IPv4(string value){if(!IPAddress.TryParse(value,out var ip))return "";if(ip.IsIPv4MappedToIPv6)ip=ip.MapToIPv4();return ip.AddressFamily==AddressFamily.InterNetwork?ip.ToString():"";}
@@ -68,7 +69,6 @@ public partial class MainWindow {
   if(scan.Step!=null&&DateTimeOffset.TryParse(lastInstall,out var installed)&&DateTimeOffset.TryParse(scan.Step.Ended,out var scanned)&&scanned<installed)scan=default;
   bool active=operation.Target!=null;var proof=RebootViewFor40(row);
   var assessment=ClientReadiness41.Evaluate(cache?.Found==true?cache.Report:null,cache!=null&&!liveReports.Contains(row.Host),cache?.Found??false,proof,state,active,scan.Step!=null,scan.State?.UpdatesRemaining,scan.Step?.Ended??"",overviewErrors.GetValueOrDefault(row.Host,""),DateTimeOffset.UtcNow,ReportPresentation35.FreshHours,rebootSnapshots.GetValueOrDefault(row.Host)?.BootUtc??"");
-  if(!active&&backgroundUpdates.TryGetValue(row.Host,out var live)&&FreshActivity(live)&&live.InstallerBusy){assessment=new("Working","На клиенте выполняется операция",assessment.Title+"\n"+assessment.Details);active=true;}
   if(!active&&cache?.Found==true&&assessment.Kind is ("Success" or "WsusHealthy" or "Needed")&&
      (cache.LookupMissing53||cache.LookupError53.StartsWith("Клиент не найден при последнем чтении WSUS",StringComparison.Ordinal)))
    assessment=new("NoWsus","Клиент не найден при последнем чтении WSUS","Сохранённый отчёт: "+Display36.Date(cache.Report.LastReportedUtc));
@@ -93,8 +93,20 @@ public partial class MainWindow {
    bool expired=ReportWaitExpired61(pending61);
    assessment=new(expired?"Warning":"ReportPending",expired?"Отчёт WSUS задерживается · срок ожидания истёк":"Клиентская часть завершена · ожидается подтверждение WSUS", "Результат клиентской операции сохранён. Срок ожидания: "+Display36.Date(pending61.Until.ToString("o"))+".\n"+assessment.Details);
   }
+  if(!active)assessment=ApplyActivity221(row,assessment,state);
+  if(!active&&assessment.Kind=="Needed"&&assessment.Activity221==null&&
+     assessment.Title.StartsWith("Уточняется список обновлений клиента",StringComparison.Ordinal)){
+   var run=scenarios215.GetValueOrDefault(row.Host);
+   if(run!=null&&(run.Scope!=ScenarioScope215(row)||NeedsNewRun217(row,run)))run=null;
+   assessment=assessment with{Title=OfferReviewHeadline225(run,AutoInstallAllowed209())};
+  }
   return row.Target.AdDisabled?new("AdDisabled","Учётная запись компьютера отключена в AD",assessment.Title+"\n"+assessment.Details):assessment;
  }
+ static string OfferReviewHeadline225(ClientScenario215? run,bool automatic)=>
+  run?.Paused==true?"Проверка применимости приостановлена":
+  run is {Finished:true,Resolved217:false}?"Проверка применимости не завершена · требуется действие":
+  !automatic?"Требуется проверка применимости · автоматическая проверка выключена":
+  run?.RetriedTimeout225==true?"Повтор проверки применимости в очереди":"Ожидает проверки применимости";
  string CurrentReportText41(ComputerRow row){
   if(!reportCache.TryGetValue(row.Host,out var cache)||!CacheMatches(cache)||!cache.Found)
    return serverReports.GetValueOrDefault(row.Host,"Отчёт выбранного компьютера можно прочитать кнопкой «Отчёт WSUS».");

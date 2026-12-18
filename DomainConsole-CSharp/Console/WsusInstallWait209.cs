@@ -200,10 +200,10 @@ public partial class MainWindow {
    if(!DateTimeOffset.TryParse(snapshot.BootUtc,out var boot)||(!reviewOnly&&boot>reported)){
     Explain("нужен отчёт WSUS после последней загрузки");return null;
    }
-   if(!AutoInstallAllowed209()||History.Any(job=>job.InstallScope209!=null&&job.Targets.Any(ActiveTarget)))return null;
+   if(!AutoInstallAllowed209()||!HasScenarioSearchSlot223())return null;
    var reportKey=ApprovalReportKey210(cache);
    bool beforeWindow=policy.Windows(now,out var previous,out _)&&WsusInstallPolicy209.Missed(previous,watch.FirstSeen,reported,now);
-   bool mayInstall=!reviewOnly&&now-watch.LastAttempt>=TimeSpan.FromHours(24)&&(policy.ManualInstall||beforeWindow);
+   bool mayInstall=boot<=reported&&now-watch.LastAttempt>=TimeSpan.FromHours(24)&&(policy.ManualInstall||beforeWindow);
    bool needsReview=reviewOnly;
    if(!mayInstall&&!needsReview)return null;
    if(EffectiveUpdateViewFor210(row,cache,now) is {Offers.Count:0})return null;
@@ -244,7 +244,7 @@ public partial class MainWindow {
    progress?.Invoke("Проверяем занятость установщика Windows");
    var activity=await remote.LiveUpdates(target);
    if(!Current()||!AutoInstallAllowed209())return null;
-   backgroundUpdates[row.Host]=activity;
+   RememberActivity221(row.Host,target,activity);
    if(!FreshActivity(activity)||!DateTimeOffset.TryParse(activity.CollectedUtc,out var activityAt)||
       activityAt>DateTimeOffset.UtcNow||activity.Limitation.Length>0){
     Explain("нужна актуальная проверка фоновой активности");return null;
@@ -255,9 +255,11 @@ public partial class MainWindow {
    if(activity.InstallationEvidence.Length>0){
     Explain("обнаружены процессы обслуживания · ожидается проверка готовности");return null;
    }
+   if(!HasScenarioSearchSlot223())return null;
    target.Status="Queued";target.State=null!;target.Output="";
    string name=install?"Авто · установка доступных обновлений WSUS":"Авто · сверка доступных обновлений WSUS";
    var job=new RemoteJob{OutputChannel="WSUS",UpdateSource54="WSUS",ExclusiveMaintenance=true,
+    SearchTimeoutMinutes37=Math.Clamp(Store.Read("search-minutes37.json",20),1,30),WaitForInstaller208=true,
     Name=name,Targets=new(){target},
     Steps=new(){new(){Kind=install?"Updates":"UpdateScan",Name=name}},
     InstallScope209=new(){Server=identity.Server,StatusServer=identity.StatusServer,ClientId=identity.SusClientId,ReportServer=server+"|"+ssl,

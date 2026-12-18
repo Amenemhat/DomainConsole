@@ -6,7 +6,7 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 
 public partial class MainWindow {
- sealed record ReportRead201(bool Success,string Text);
+ sealed record ReportRead201(bool Success,string Text,DateTimeOffset? DeferredUntil=null);
  readonly Dictionary<string,TaskCompletionSource<ReportRead201>> reportReading=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,(string Text,string Tone)> manualReportFeedback201=new(StringComparer.OrdinalIgnoreCase);
  bool manualReportReading201;
@@ -36,10 +36,17 @@ public partial class MainWindow {
 
  async void Wsus_Click(object sender,RoutedEventArgs args)=>await Guard(async()=>{
   if(manualReportReading201){Notify("Ручное чтение отчётов WSUS уже выполняется.");return;}
-  var dialog=new TargetConfirmation(this,ComputerGrid.SelectedItem as ComputerRow,Selected(),"Чтение отчётов с сервера WSUS.",serverRead:true);
-  if(dialog.ShowDialog()!=true)return;
-  PromoteRecent(dialog.Result!.Select(row=>row.Host),true);
-  await ReadWsusReports201(dialog.Result!);
+  var current=ComputerGrid.SelectedItem as ComputerRow;
+  var marked=Selected();
+  var targets=TargetConfirmation.DirectTargets(current,marked);
+  if(targets==null){
+   var dialog=new TargetConfirmation(this,current,marked,"Чтение отчётов с сервера WSUS.",serverRead:true);
+   if(dialog.ShowDialog()!=true)return;
+   targets=dialog.Result!;
+  }
+  if(targets.Count==0)throw new InvalidOperationException("Выберите компьютер или отметьте цели.");
+  PromoteRecent(targets.Select(row=>row.Host),true);
+  await ReadWsusReports201(targets);
  });
 
  async Task ReadWsusReports201(IReadOnlyList<ComputerRow> rows,Func<WsusSettings,string,Task<string>>? read=null){
@@ -113,6 +120,8 @@ public partial class MainWindow {
     if(BlockReason()==null)await ExplainServerFailures(row,report);
    }
    return outcome;
+  }catch(PollWait42 wait) when(scenarioRead215&&wait.Kind is "Busy" or "ManualBusy" or "Repairing" or "Cooldown"){
+   return outcome=new(false,wait.Message,wait.Next);
   }catch(Exception ex){
    if(outcome.Success)throw;
    if(BlockReason() is {} cancelled)return outcome=new(false,cancelled);

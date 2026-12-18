@@ -87,7 +87,7 @@ public partial class MainWindow {
   CurrentProgressMotion.Visibility=Visibility.Collapsed;
   if(work!=null){
    var row=ExecutionRow(selected,true);bool error=row.Target.Status is "Failed" or "CompletedWithErrors" or "InterventionRequired";
-   if(error){OperationDetail38.Text=work.Text;OperationDetail38.Visibility=Visibility.Visible;}
+   if(error||!work.Reboot&&AssessClient41(selected).Activity221!=null){OperationDetail38.Text=work.Text;OperationDetail38.Visibility=Visibility.Visible;}
    else {
     CurrentStage.Text=work.Text;
     CurrentStage.Foreground=Theme.Tone(work.Reboot?"Reboot":work.Busy?"Info":"Warning");
@@ -125,7 +125,7 @@ public partial class MainWindow {
  readonly SemaphoreSlim preparationSlots60=new(3);
 
  async Task SubmitTargets60(RemoteJob template,List<ComputerRow> selected,List<ComputerRow> frozen,bool beginPlan,
-  Func<TargetRecord,Task<string>>? inspect=null,Func<string,Task>? dispatch=null){
+  Func<TargetRecord,Task<string>>? inspect=null,Func<string,Task>? dispatch=null,Action<RemoteJob>? accepted223=null){
   // Limit preparation across successive clicks as well as within a batch.
   var admitted=new List<(ComputerRow Selected,ComputerRow Frozen)>();
   foreach(var frozenRow in frozen){if(preparing60.ContainsKey(PreparationKey60(frozenRow.Host,template.OutputChannel))||History.Any(j=>j.OutputChannel==template.OutputChannel&&j.Steps.Count==template.Steps.Count&&j.Steps.Zip(template.Steps).All(p=>p.First.Kind==p.Second.Kind&&p.First.Code==p.Second.Code)&&j.Targets.Any(t=>t.Host.Equals(frozenRow.Host,StringComparison.OrdinalIgnoreCase)&&SubmissionCanStillRun(t,queue.Any(q=>q.Job.Id==j.Id&&q.Target.Host.Equals(t.Host,StringComparison.OrdinalIgnoreCase)))))){Notify(frozenRow.Name+": это действие уже принято или его исход уточняется. Проверьте результат в истории.");continue;}preparing60[PreparationKey60(frozenRow.Host,template.OutputChannel)]=(template.OutputChannel,"Подготовка · проверяем возможность запуска",DateTimeOffset.UtcNow);admitted.Add((selected.Single(r=>r.Host==frozenRow.Host),frozenRow));}
@@ -155,7 +155,10 @@ public partial class MainWindow {
      if(job.WaitForInstaller208)return (true,false,false);
      return await PrepareUpdateAction(new(){pair.Frozen},job.Steps,job.MicrosoftSource,preparationSlots60);
     }
-    if(await CompletePreparedSubmission47(job,new(){pair.Selected},new(){pair.Frozen},Prepare,beginPlan))await (dispatch??SendQueue)(job.Id);else FailedPreparation("Подготовка не подтверждена или действие отменено пользователем. Прежние задания продолжаются.");
+    if(await CompletePreparedSubmission47(job,new(){pair.Selected},new(){pair.Frozen},Prepare,beginPlan)){
+     accepted223?.Invoke(job);
+     await (dispatch??SendQueue)(job.Id);
+    }else FailedPreparation("Подготовка не подтверждена или действие отменено пользователем. Прежние задания продолжаются.");
    }catch(Exception ex){FailedPreparation(ex.Message);Notify(pair.Frozen.Name+": "+ShortConnectionError(ex.Message));}
    finally{preparing60.Remove(PreparationKey60(pair.Frozen.Host,template.OutputChannel));RefreshActivity();if(CurrentHost(pair.Frozen.Host))ShowCurrent();}
   }));

@@ -9,6 +9,11 @@ public sealed class TargetConfirmation:Window {
   var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);top.Children.Add(new TextBlock{Text=serverRead?"Для каких компьютеров прочитать отчёт?":"Где выполнить действие?",FontSize=20,FontWeight=FontWeights.SemiBold,Margin=new(0,0,0,12)});only.Content=current==null?"Текущий компьютер не выбран":"Только текущий: "+current.Name;only.GroupName="scope";only.IsEnabled=current!=null;only.IsChecked=current!=null;only.ToolTip="Остальные галочки не влияют на этот запуск.";all.Content="Все отмеченные: "+marked.Count;all.GroupName="scope";all.IsEnabled=marked.Count>0;all.IsChecked=current==null&&marked.Count>0;all.ToolTip=serverRead?"Прочитать отчёты компьютеров из списка ниже.":"Список ниже — точный набор целей. После принятия массового запуска галочки снимутся.";only.Checked+=(s,e)=>Refresh();all.Checked+=(s,e)=>Refresh();top.Children.Add(only);top.Children.Add(all);if(reportRecovery)top.Children.Add(backup);top.Children.Add(summary);targets.Height=100;targets.DisplayMemberPath="Name";top.Children.Add(targets);panel.Children.Add(top);
   panel.Children.Add(new TextBox{Text=preview,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,FontFamily=new("Consolas"),Margin=new(0,12,0,12)});Refresh();}
  void Refresh(){var rows=ResolveTargets(current,marked,all.IsChecked==true);targets.ItemsSource=rows;summary.Text="Целей: "+rows.Count+(serverRead?" · чтение с сервера WSUS":" · запуск от SYSTEM на целевых компьютерах")+(all.IsChecked==true&&marked.Any(r=>r.Target.AdDisabled)?"\nПропущено отключённых в AD: "+marked.Count(r=>r.Target.AdDisabled):!serverRead&&current?.Target.AdDisabled==true?"\nВнимание: учётная запись отключена в AD; выбран явный ручной запуск.":"");}
+ // A null result means the operator must choose between the current computer and the marked group.
+ internal static List<ComputerRow>? DirectTargets(ComputerRow? current,IReadOnlyList<ComputerRow> marked){
+  if(marked.Count>1)return null;
+  return ResolveTargets(marked.Count==1?marked[0]:current,marked,false);
+ }
  public static List<ComputerRow> ResolveTargets(ComputerRow? current,IEnumerable<ComputerRow> marked,bool batch)=>batch?marked.Where(r=>!r.Target.AdDisabled).DistinctBy(r=>r.Host,StringComparer.OrdinalIgnoreCase).ToList():current==null?new():new(){current};
 }
 

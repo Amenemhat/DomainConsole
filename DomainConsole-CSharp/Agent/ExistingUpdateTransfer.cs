@@ -78,6 +78,21 @@ $snapshot
    return (transfer.Urls ?? Array.Empty<string>()).Any(url => Uri.TryCreate(url, UriKind.Absolute, out var absolute) && urls.Contains(absolute.AbsoluteUri));
   }
 
+  static bool MatchingQueuedTransfer223(object candidate,string prefix,string wsusSource){
+   if(!Uri.TryCreate(wsusSource,UriKind.Absolute,out var server))return false;
+   var urls=new HashSet<string>(StringComparer.Ordinal);
+   AddDownloadUrls((dynamic)candidate,urls,0);
+   if(urls.Count==0)return false;
+   var matches=ReadUpdateTransfers(prefix)?.Where(transfer=>HasObservedUrl(transfer,urls)).Take(2).ToArray();
+   if(matches==null||matches.Length!=1)return false;
+   var match=matches[0];
+   return match.SystemOwned&&match.Files==1&&match.Bytes>=0&&(match.Total<=0||match.Bytes<match.Total)&&
+    match.State is ("Queued" or "Suspended" or "TransientError")&&
+    Guid.TryParse(match.Id,out var id)&&id!=Guid.Empty&&match.Urls?.Length==1&&
+    Uri.TryCreate(match.Urls[0],UriKind.Absolute,out var url)&&url.Scheme==server.Scheme&&url.Host==server.Host&&
+    url.Port==server.Port&&url.AbsolutePath.StartsWith("/Content/",StringComparison.OrdinalIgnoreCase);
+  }
+
   static object RefreshObservedUpdate(dynamic session, int source, Guid id, int revision, Stopwatch wait, TimeSpan limit) {
    dynamic search = session.CreateUpdateSearcher();
    search.ServerSelection = source;

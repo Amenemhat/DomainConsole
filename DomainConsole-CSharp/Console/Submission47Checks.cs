@@ -12,15 +12,17 @@ public partial class MainWindow {
       RoutineWsus208("Commands",new[]{native},false)||
       RoutineWsus208("WSUS",new[]{native},true)||
       RoutineWsus208("WSUS",new[]{native,new CommandStep{Kind="CacheCleanup"}},false))
-    throw new Exception("Routine WSUS launch bypassed the wrong confirmation.");
+    throw new Exception("Routine WSUS launch used the wrong preparation.");
   }
   var disabled=new ComputerRow(new TargetRecord{Host="disabled-208.invalid",AdDisabled=true});
-  if(ConfirmRoutineWsus208(rows[0],new[]{rows[0],disabled},false)||
-     !ConfirmRoutineWsus208(rows[0],new[]{rows[1]},false)||
-     !ConfirmRoutineWsus208(rows[0],Array.Empty<ComputerRow>(),true)||
-     !ConfirmRoutineWsus208(disabled,Array.Empty<ComputerRow>(),false)||
-     !ConfirmRoutineWsus208(null,rows,false))
-   throw new Exception("Routine WSUS launch changed the confirmed target or reboot scope.");
+  if(TargetConfirmation.DirectTargets(null,Array.Empty<ComputerRow>()) is not {Count:0}||
+     TargetConfirmation.DirectTargets(rows[0],Array.Empty<ComputerRow>())?.Single()!=rows[0]||
+     TargetConfirmation.DirectTargets(rows[0],new[]{rows[1]})?.Single()!=rows[1]||
+     TargetConfirmation.DirectTargets(null,new[]{rows[1]})?.Single()!=rows[1]||
+     TargetConfirmation.DirectTargets(rows[0],new[]{rows[1],rows[2]})!=null||
+     TargetConfirmation.DirectTargets(null,new[]{rows[1],rows[2]})!=null||
+     TargetConfirmation.ResolveTargets(rows[0],new[]{rows[1],disabled},true).Single()!=rows[1])
+   throw new Exception("Action target scope did not match the focused or marked computers.");
   var oldRow=ComputerGrid.SelectedItem;var oldTab=MainTabs.SelectedItem;
   var text=Editor.Text;int selectionStart=Editor.SelectionStart,selectionLength=Editor.SelectionLength;
   var recent=recentHosts.ToList();var work=workHosts.ToList();int oldLimit=recentLimit;bool expanded=RecentGroup.IsExpanded;var oldHistory=historyViewId;var microsoft=MicrosoftBox.IsChecked;var reboot=RebootBox.IsChecked;
@@ -56,7 +58,7 @@ public partial class MainWindow {
    var rejected=new RemoteJob{Steps=new(){new(){Kind="CMD",Code="echo rejected"}}};jobs.Add(rejected);
    if(await CompletePreparedSubmission47(rejected,new(){rows[0]},new(){new ComputerRow(ConnectionStore.Capture(rows[0].Target))},()=>Task.FromResult((false,false,false)),false)||History.Contains(rejected)||queue.Any(q=>q.Job.Id==rejected.Id))throw new Exception("Cancelled preparation still queued work");
    var restart=new RemoteJob{Manual56=true,OutputChannel="Commands",Steps=new(){new(){
-    Kind="PowerShell",TouchesUpdates=true,Code=RestartServicesScript(new[]{"BITS"},false)}}};
+    Kind="PowerShell",TouchesUpdates=true,Code=RestartBitsPreflight187+RestartServicesScript(new[]{"BITS"},false)}}};
    jobs.Add(restart);
    var restartTarget=new ComputerRow(ConnectionStore.Capture(rows[0].Target));
    if(!await CompletePreparedSubmission47(restart,new(){rows[0]},new(){restartTarget},

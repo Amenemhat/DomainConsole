@@ -4,10 +4,6 @@ public partial class MainWindow {
  static bool RoutineWsus208(string channel,IReadOnlyList<CommandStep> steps,bool microsoft)=>
   channel=="WSUS"&&!microsoft&&steps.Count==1&&steps[0].Kind is ("Updates" or "UpdateScan")&&string.IsNullOrWhiteSpace(steps[0].Code);
 
- static bool ConfirmRoutineWsus208(ComputerRow? focused,IEnumerable<ComputerRow> marked,bool autoReboot)=>
-  autoReboot||focused==null||focused.Target.AdDisabled||
-   marked.Any(row=>!row.Target.AdDisabled&&!row.Host.Equals(focused.Host,StringComparison.OrdinalIgnoreCase));
-
  async Task<bool> CompletePreparedSubmission47(RemoteJob job,List<ComputerRow> selected,List<ComputerRow> frozen,Func<Task<(bool Accepted,bool Force,bool Wait)>> prepare,bool beginPlan){
   var targets=frozen.Select(r=>Store.Clone(r.Target)).ToList();
   var decision=job.Manual56&&job.OutputChannel=="Commands"&&job.Steps.All(s=>s.Kind is "PowerShell" or "CMD")?(Accepted:true,Force:false,Wait:false):await prepare();if(!decision.Accepted)return false;

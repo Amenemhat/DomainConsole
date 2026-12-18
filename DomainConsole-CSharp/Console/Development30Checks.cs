@@ -36,7 +36,24 @@ public partial class MainWindow {
     AdvanceMaintenance(Probe,Ready,false).GetAwaiter().GetResult();if(!flow.Done||flow.Phase!="Обслуживание завершено")throw new Exception("Scenario loops after successful zero-remaining install");
     flow.Done=false;flow.Next=default;follow.Status="Failed";var count=History.Count;AdvanceMaintenance(Probe,Ready,false).GetAwaiter().GetResult();if(!flow.Done||flow.Phase!="Требуется действие"||History.Count!=count)throw new Exception("Failed scenario repeats installation");
    }finally{maintenancePlans.Clear();foreach(var entry in plansBefore)maintenancePlans[entry.Key]=entry.Value;History.Clear();foreach(var j in scenarioHistory)History.Add(j);queue.Clear();foreach(var q in scenarioQueue)queue.Enqueue(q);}
-   var scan=new MaintenancePlan{Host=row.Host};QueueMaintenanceJob(scan,new(){Host=row.Host});if(History.First(j=>j.Id==scan.JobId).Steps.Single().Kind!="UpdateScan")throw new Exception("Ordinary return scan installs updates");
+   var actual=DateTimeOffset.UtcNow;
+   maintenancePlans.Remove(row.Host);observedReturns.Remove(row.Host);
+   var previous=new RebootSnapshot{Required=true,BootUtc=actual.AddHours(-2).ToString("o"),CollectedUtc=actual.AddMinutes(-20).ToString("o")};
+   var observed=new RebootSnapshot{Required=false,BootUtc=actual.AddMinutes(-5).ToString("o"),CollectedUtc=actual.ToString("o")};
+   ObserveUnplannedReturn(row.Host,previous,observed);
+   if(maintenancePlans.GetValueOrDefault(row.Host) is not {ObservedReboot203:true,SearchAfterBoot49:true} scan)
+    throw new Exception("A reboot without a console command did not schedule post-boot verification");
+   ObserveUnplannedReturn(row.Host,previous,observed);
+   if(!ReferenceEquals(maintenancePlans[row.Host],scan))
+    throw new Exception("Repeated observation created a second post-boot plan");
+   QueueMaintenanceJob(scan,new(){Host=row.Host});
+   var scanJob=History.First(j=>j.Id==scan.JobId);
+   if(scanJob.Steps.Single().Kind!="UpdateScan"||scanJob.AutoInstall54||scanJob.AutoReboot)
+    throw new Exception("Passive reboot observation scheduled an operation other than one control search");
+   maintenancePlans.Remove(row.Host);observedReturns.Remove(row.Host);
+   ObserveUnplannedReturn(row.Host,new(){Required=true,CollectedUtc=actual.AddMinutes(-2).ToString("o")},observed);
+   if(maintenancePlans.GetValueOrDefault(row.Host) is not {RebootFlagsOnly203:true,ObservedReboot203:true})
+    throw new Exception("Cleared positive flags without a boot baseline did not schedule an accurately labelled check");
   }finally{row.Target.AdDisabled=disabled;History.Clear();foreach(var j in jobsBefore)History.Add(j);queue.Clear();foreach(var q in queueBefore)queue.Enqueue(q);if(proof==null)rebootSnapshots.Remove(row.Host);else rebootSnapshots[row.Host]=proof;if(cached!=null)reportCache[row.Host]=cached;if(diagnostic==null)statusDiagnostics.Remove(row.Host);else statusDiagnostics[row.Host]=diagnostic;if(limitation==null)statusLimitations.Remove(row.Host);else statusLimitations[row.Host]=limitation;if(plan==null)maintenancePlans.Remove(row.Host);else maintenancePlans[row.Host]=plan;observedReturns.Clear();foreach(var entry in returns)observedReturns[entry.Key]=entry.Value;Save();SaveMaintenance();Store.Write("reboot-snapshots.json",rebootSnapshots);Store.Write("status-diagnostics.json",statusDiagnostics);}
   // Actual PowerShell parsing is exercised by the Windows workflow; cleanup execution uses disposable fixture paths/services.
   File.WriteAllText(Path.Combine(Path.GetTempPath(),"cache-cleanup-30.ps1"),CacheScripts.Build("Download",false,false),new UTF8Encoding(true));

@@ -26,13 +26,19 @@ public sealed partial class RemoteService {
  public static bool SnapshotDue42(TargetRecord target)=>!snapshotWait42.TryGetValue(TransportBudget41.Key(target),out var wait)||DateTimeOffset.UtcNow>=wait.Next;
  string Read42(TargetRecord t,string script)=>"# DC-READ42\n"+Invoke(t,script);
  public async Task<string> SnapshotPart42(TargetRecord target,string part,CancellationToken token=default){
+  using var json=JsonDocument.Parse(await SnapshotBundle42(target,token));
+  return json.RootElement.GetProperty(part).GetRawText();
+ }
+ async Task<string> SnapshotBundle42(TargetRecord target,CancellationToken token){
   var key=TransportBudget41.Key(target);
-  if(collectorRepairs47.ContainsKey(key))throw new PollWait42("Repairing","Выполняется адресное восстановление сборщика",10);
-  if(snapshotCache42.TryGetValue(key,out var cached)&&DateTimeOffset.UtcNow<cached.Until){using var json=JsonDocument.Parse(cached.Json);return json.RootElement.GetProperty(part).GetRawText();}
+  // The repair task can finish before its cleanup continuation removes the entry.
+  if(collectorRepairs47.TryGetValue(key,out var repair)&&(!repair.IsValueCreated||!repair.Value.IsCompleted))
+   throw new PollWait42("Repairing","Выполняется адресное восстановление сборщика",10);
+  if(snapshotCache42.TryGetValue(key,out var cached)&&DateTimeOffset.UtcNow<cached.Until)return cached.Json;
   if(snapshotWait42.TryGetValue(key,out var waiting)&&DateTimeOffset.UtcNow<waiting.Next)throw waiting;
   var flight=snapshotFlights42.GetOrAdd(key,_=>new Lazy<Task<string>>(()=>Collect42(target,key),LazyThreadSafetyMode.ExecutionAndPublication));
   _ = flight.Value.ContinueWith(_=>snapshotFlights42.TryRemove(new KeyValuePair<string,Lazy<Task<string>>>(key,flight)),TaskScheduler.Default);
-  try{var bundle=await flight.Value.WaitAsync(token);using var json=JsonDocument.Parse(bundle);return json.RootElement.GetProperty(part).GetRawText();}
+  try{return await flight.Value.WaitAsync(token);}
   finally{if(flight.IsValueCreated&&flight.Value.IsCompleted)snapshotFlights42.TryRemove(new KeyValuePair<string,Lazy<Task<string>>>(key,flight));}
  }
  async Task<string> Collect42(TargetRecord target,string key,CancellationToken repairToken=default){

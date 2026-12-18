@@ -141,7 +141,7 @@ public partial class MainWindow
         var download = new DownloadSettings
         {
             AutomaticRecovery = AutomaticDownloadRecovery.IsChecked == true,
-            NoMovementMinutes = ReadSetting(DownloadWaitBox, "Время без движения BITS", 10, 180)
+            NoMovementMinutes = ReadSetting(DownloadWaitBox, "Время без движения BITS", 5, 180)
         };
         bool repairReports = AutomaticReportRepair.IsChecked == true;
         int theme = ThemeBox.SelectedIndex;

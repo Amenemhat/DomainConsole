@@ -29,14 +29,11 @@ public partial class MainWindow {
  });
  async void RestartBits187_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
   var row=Current();
-  if(row.Target.AdDisabled||bitsPending187.Contains(row.Host))return;
-  var endpoint=ConnectionStore.Capture(row.Target);
-  if(MessageBox.Show(this,"Перезапустить службу BITS на "+row.Name+"? Перед запуском консоль проверит, что в очереди только одна незавершённая загрузка Windows Update и нет установки или других передач. Полученные данные сохраняются.",
-     "Перезапуск службы BITS",MessageBoxButton.OKCancel,MessageBoxImage.Warning,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
-  if(!CurrentHost(row.Host)||!CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint))return;
+  if(row.Target.AdDisabled){Notify(row.Name+" · перезапуск BITS недоступен: компьютер отключён в AD.");return;}
+  if(bitsPending187.Contains(row.Host)){Notify(row.Name+" · уже выполняется восстановление загрузки BITS.");return;}
   MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;
   await Submit(new(){new(){Name="Перезапуск службы BITS",Kind="PowerShell",TouchesUpdates=true,
-   Code=RestartBitsPreflight187+RestartServicesScript(new[]{"BITS"},false)}},"Commands",true);
+   Code=RestartBitsPreflight187+RestartServicesScript(new[]{"BITS"},false)}},"Commands",focusOnly:true);
  });
  const string RestartBitsPreflight187="""
 $ErrorActionPreference='Stop'

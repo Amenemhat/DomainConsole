@@ -102,9 +102,16 @@ if($restartErrors.Count){throw ($restartErrors -join ' | ')}
   reportCache.GetValueOrDefault(row.Host) is {Found:true,LookupMissing53:false,LookupError53.Length:0} cached&&CacheMatches(cached)&&
   FreshScenarioReport217(cached.Report,target.State,client,now);
 
+ string ScenarioReportKey225(ComputerRow row)=>reportCache.TryGetValue(row.Host,out var cache)&&CacheMatches(cache)&&
+  cache.Found&&cache.LookupError53.Length==0?ApprovalReportKey210(cache)+"|"+cache.Report.LastSyncResult:"";
+
  bool NeedsNewRun217(ComputerRow row,ClientScenario215 run){
   if(!run.Finished||run.Resolved217||run.Completed217==default)return false;
   if(clientConnections.TryGetValue(row.Host,out var connection)&&connection.LastRestoredUtc>run.Completed217)return true;
+  var reportKey=ScenarioReportKey225(row);
+  if(reportKey.Length>0&&reportKey!=run.CompletedReport225&&
+     DateTimeOffset.TryParse(reportCache[row.Host].Report.LastReportedUtc,out var reportAt)&&reportAt>run.Completed217)
+   return true;
   return DateTimeOffset.TryParse(rebootSnapshots.GetValueOrDefault(row.Host)?.BootUtc,out var boot)&&boot>run.Completed217;
  }
 }
