@@ -31,7 +31,9 @@ public sealed partial class RemoteService {
  }
  async Task<string> SnapshotBundle42(TargetRecord target,CancellationToken token){
   var key=TransportBudget41.Key(target);
-  if(collectorRepairs47.ContainsKey(key))throw new PollWait42("Repairing","Выполняется адресное восстановление сборщика",10);
+  // The repair task can finish before its cleanup continuation removes the entry.
+  if(collectorRepairs47.TryGetValue(key,out var repair)&&(!repair.IsValueCreated||!repair.Value.IsCompleted))
+   throw new PollWait42("Repairing","Выполняется адресное восстановление сборщика",10);
   if(snapshotCache42.TryGetValue(key,out var cached)&&DateTimeOffset.UtcNow<cached.Until)return cached.Json;
   if(snapshotWait42.TryGetValue(key,out var waiting)&&DateTimeOffset.UtcNow<waiting.Next)throw waiting;
   var flight=snapshotFlights42.GetOrAdd(key,_=>new Lazy<Task<string>>(()=>Collect42(target,key),LazyThreadSafetyMode.ExecutionAndPublication));
