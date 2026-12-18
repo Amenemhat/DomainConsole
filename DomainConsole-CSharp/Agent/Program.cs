@@ -136,6 +136,7 @@ namespace DomainConsole.Agent {
    var details=new List<object>();int failures=0;
    var installScope=Job.InstallScope209;
    bool reportOnly=installScope is {RequestReport215:true,Updates.Count:0};
+   bool downloadOnly=scanOnly&&!Job.AutoInstall54&&reportOnly&&installScope.DownloadKeys223?.Count>0;
    var searchMatches=new List<int>();
    for(int position=0;position<(int)result.Updates.Count;position++){
     if(installScope==null||reportOnly)searchMatches.Add(position);
@@ -156,7 +157,7 @@ namespace DomainConsole.Agent {
    State.SearchCompleted217=true;State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;
    Log("Поиск завершён. Применимых обновлений: "+total);Save();
    if(Cancelled()){WriteJson(prefix+".updates.json",details);return 0;}
-   if(scanOnly&&(!Job.AutoInstall54||total==0)){
+   if(scanOnly&&(!Job.AutoInstall54&&!downloadOnly||total==0)){
     foreach(int position in searchMatches){
      dynamic candidate=result.Updates.Item(position);
      details.Add(new{Title=(string)candidate.Title,Downloaded=(bool)candidate.IsDownloaded});
@@ -168,13 +169,20 @@ namespace DomainConsole.Agent {
    for(int i=0;i<total;i++){
     if(Cancelled())break;
     dynamic update=result.Updates.Item(searchMatches[i]);
-    if(installScope!=null&&!installScope.CanInstall((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber))continue;
+    if(downloadOnly){
+     string key=WsusInstallScope209.UpdateKey((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber);
+     if(!installScope.DownloadKeys223.Contains(key,StringComparer.OrdinalIgnoreCase)||(bool)update.IsDownloaded)continue;
+    }else if(installScope!=null&&!installScope.CanInstall((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber))continue;
     State.UpdateIndex38=i+1;string updateStarted54=DateTime.UtcNow.ToString("o");
     var observation=Stopwatch.StartNew();
     bool installerWasBusy=false, downloadedHere=false;
     UpdateAttempt54 intent54=null;
     while(!Cancelled()){
-     update=ObserveExistingUpdate(session,(object)update,(int)search.ServerSelection,prefix,observation,installerWasBusy,!downloadedHere,source);
+     if(downloadOnly){
+      // Submit the same approved package to WUA. An observation loop alone
+      // cannot restart a queue whose progress already stopped.
+      if(InstallerBusy37()||!MatchingQueuedTransfer223((object)update,prefix,source))break;
+     }else update=ObserveExistingUpdate(session,(object)update,(int)search.ServerSelection,prefix,observation,installerWasBusy,!downloadedHere,source);
      if(Cancelled())break;
      string title=(string)update.Title;
      string id=(string)update.Identity.UpdateID;
@@ -189,12 +197,12 @@ namespace DomainConsole.Agent {
       break;
      }
      if((bool)update.InstallationBehavior.CanRequestUserInput){Log("Skipped interactive update: "+title);break;}
-     VerifyAutomaticInstall209(source);
+     VerifyAutomaticInstall209(source,downloadOnly);
      if(!(bool)update.EulaAccepted)update.AcceptEula();
      dynamic one=Com("Microsoft.Update.UpdateColl");
      one.Add(update);
      if(intent54==null){
-      intent54=new UpdateAttempt54{Id=id,Revision=revision,Title=title,Started54=updateStarted54,Phase54="Install"};
+      intent54=new UpdateAttempt54{Id=id,Revision=revision,Title=title,Started54=updateStarted54,Phase54=downloadOnly?"Download":"Install"};
       State.UpdateIntents54.Add(intent54);
      }
      if(!(bool)update.IsDownloaded&&!downloadedHere){
@@ -211,7 +219,7 @@ namespace DomainConsole.Agent {
       }
       downloadedHere=true;
      }
-     if(Cancelled()){
+     if(downloadOnly||Cancelled()){
       details.Add(new{Id=id,Revision=revision,Started54=updateStarted54,Ended54=DateTime.UtcNow.ToString("o"),Title=title,Download=2,HResult=0});
       break;
      }

@@ -14,6 +14,7 @@ namespace DomainConsole.Shared {
   public const string RegistryPath=@"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate";
   public static readonly string[] WeekKeys={"ScheduledInstallFirstWeek","ScheduledInstallSecondWeek","ScheduledInstallThirdWeek","ScheduledInstallFourthWeek"};
   public bool Disabled=>NoAutoUpdate.HasValue&&NoAutoUpdate!=0;
+  public bool AllowsBackgroundDownload223=>!Disabled&&(AUOptions==3||AUOptions==4);
   public bool ManualInstall=>!Disabled&&(AUOptions==2||AUOptions==3||AUOptions==7);
   public bool FixedSchedule=>!Disabled&&AUOptions==4&&Maintenance.GetValueOrDefault()==0&&
    Day>=0&&Day<=7&&Hour>=0&&Hour<=23&&WeekMask>=0&&WeekMask<=15;
@@ -60,6 +61,7 @@ namespace DomainConsole.Shared {
   public string ExpiresUtc {get;set;}="";
   public List<string> Updates {get;set;}=new List<string>();
   public List<string> InstallKeys210 {get;set;}=null!;
+  public List<string> DownloadKeys223 {get;set;}=new List<string>();
 
   public static string UpdateKey(string id,int revision)=>
    Guid.TryParse(id,out var parsed)&&parsed!=Guid.Empty&&revision>0?parsed.ToString("D")+":"+revision:"";
