@@ -41,6 +41,9 @@ public partial class MainWindow {
   bitsTimeout.State.StopStatus="";
   bitsTimeout.State.Results[0].Error="Результат штатного обновления не подтверждён: проверка кэша Windows Update не завершилась.";
   if(RepeatBitsObservation223(bitsTimeout))throw new Exception("An unrelated observation failure became repeatable");
+  if(!BitsPolicyBlocked219(new(){Code="0x8020003e"})||
+     BitsPolicyBlocked219(new(){Code="0x80072EE2"}))
+   throw new Exception("BITS policy hold was confused with a transfer or connection failure");
 
   var download=new TargetRecord{Status="Running",State=new(){ManagedSource54=true,UpdateOperationStarted=true,WaitPhase207=UpdateWaitPhase.Download}};
   var searching=new TargetRecord{Status="Running",State=new(){ManagedSource54=true,UpdateOperationStarted=true,Stage="Поиск обновлений"}};

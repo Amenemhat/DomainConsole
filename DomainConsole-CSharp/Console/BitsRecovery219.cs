@@ -24,6 +24,8 @@ public partial class MainWindow {
 
  static bool ObservedTransfer219(BackgroundDownload download)=>
   download.SystemOwned&&download.State is "Queued" or "Connecting" or "Transferring" or "TransientError";
+ internal static bool BitsPolicyBlocked219(BackgroundDownload download)=>
+  download.Code.Equals("0x8020003E",StringComparison.OrdinalIgnoreCase);
 
  void ObserveBitsHandoff219(ComputerRow row,LiveUpdateActivity? previous,LiveUpdateActivity live){
   if(!AutoInstallAllowed209()||!Store.Read("download-settings.json",new DownloadSettings()).AutomaticRecovery||
@@ -99,6 +101,10 @@ public partial class MainWindow {
    return;
   }
   var download=candidates[0];
+  if(BitsPolicyBlocked219(download)){
+   bitsPolls219[row.Host]=now.AddMinutes(5);
+   return;
+  }
   if(!Guid.TryParse(download.Id,out var id)||!bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||
      sample.Seen!=at||sample.Bytes!=download.Received||sample.Samples<3||at-sample.Changed<TimeSpan.FromMinutes(5)||
      installation||!live.InstallerRead221||!DateTimeOffset.TryParse(live.InstallerObservedUtc221,out var observed)||
@@ -122,7 +128,11 @@ public partial class MainWindow {
     bitsPending187.Remove(row.Host);
     if(current()){
      Store.Write(BitsRecoveryFile219,observedBits219);
-     Event31(row.Host,"bits219",download.Id+"|"+download.Received,"Авто · продолжение передачи BITS","Info",saved.Detail,scope:download.Id);
+     string evidence="Файл "+System.IO.Path.GetFileName(download.LocalName)+" · источник "+live.PolicySource+
+      " · без роста с "+ScenarioTime215(sample.Changed)+" · "+download.Code+" "+download.Error;
+     if(live.BitsPolicy219.Length>0)evidence+=" · политика BITS "+live.BitsPolicy219;
+     Event31(row.Host,"bits219",download.Id+"|"+download.Received,"Авто · продолжение передачи BITS","Info",
+      saved.Detail+"\n"+evidence,scope:download.Id);
     }
    }
    return;
@@ -169,6 +179,11 @@ public partial class MainWindow {
  }
 
  string BitsScenarioSummary219(ComputerRow row,DateTimeOffset now){
+  if(backgroundUpdates.GetValueOrDefault(row.Host) is {} live&&FreshBitsActivity187(live,now,out _)&&
+     live.Downloads.Any(BitsPolicyBlocked219)){
+   var due=bitsPolls219.GetValueOrDefault(row.Host);
+   return "Передача отложена политикой BITS"+(due>now?" · следующая проверка "+ScenarioTime215(due):"");
+  }
   var bits=observedBits219.GetValueOrDefault(row.Host);
   if(bits==null||bits.SearchQueued||bits.Scope!=ScenarioScope215(row))return "";
   var next=bitsPolls219.GetValueOrDefault(row.Host);
@@ -181,6 +196,7 @@ public partial class MainWindow {
   return "$ErrorActionPreference='Stop';$mutex=[Threading.Mutex]::new($false,"+gate+");$locked=$false\n"+
    "try{try{$locked=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$locked=$true}\n"+
    "if(!$locked){throw 'Операция BITS уже выполняется.'}\n"+RestartBitsPreflight187+
+   "if($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '8020003E'){throw 'Передача отложена политикой BITS.'}\n"+
    "if($job.JobId -ne [guid]'"+id.ToString("D")+"' -or [decimal]$job.BytesTransferred -ne "+
    download.Received.ToString(CultureInfo.InvariantCulture)+" -or $files[0].RemoteName -ne "+
    PowerShellBridge.Literal(download.RemoteName)+" -or $files[0].LocalName -ne "+PowerShellBridge.Literal(download.LocalName)+

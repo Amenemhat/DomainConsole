@@ -112,6 +112,10 @@ try {
         return
     }
     $modified=$job.ModificationTime.ToUniversalTime()
+    if ($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '8020003E') {
+        Reply 'BITS откладывает передачу по политике · 0x8020003E.'
+        return
+    }
     $reconnect=(!$request.Automatic -and $request.State -eq 'Transferring' -and $job.JobState -eq 'Transferring')
     $observedRetry=$request.Automatic -and $request.Observed219 -and $job.JobState -in 'Queued','TransientError','Transferring'
     if ($job.JobState -ne $request.State -or (!$reconnect -and !$observedRetry -and $job.JobState -notin 'Suspended','Queued') -or

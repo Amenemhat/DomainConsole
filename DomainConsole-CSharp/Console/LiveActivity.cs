@@ -1,7 +1,7 @@
 using System.Text.Json;
 using DomainConsole.Shared;
 namespace DomainConsole;
-public sealed class LiveUpdateActivity {public bool UseWsus {get;set;}public string PolicySource {get;set;}="";public string CollectedUtc {get;set;}="";public bool InstallerBusy {get;set;}public bool InstallerRead221 {get;set;}public string InstallerObservedUtc221 {get;set;}="";public List<ServicingProcess221> Servicing221 {get;set;}=new();public string BitsService221 {get;set;}="";public bool Busy {get;set;}public List<string> Jobs {get;set;}=new();public List<BackgroundDownload> Downloads {get;set;}=new();public string Limitation {get;set;}="";public string InstallationEvidence {get;set;}="";}
+public sealed class LiveUpdateActivity {public string BitsPolicy219 {get;set;}="";public bool UseWsus {get;set;}public string PolicySource {get;set;}="";public string CollectedUtc {get;set;}="";public bool InstallerBusy {get;set;}public bool InstallerRead221 {get;set;}public string InstallerObservedUtc221 {get;set;}="";public List<ServicingProcess221> Servicing221 {get;set;}=new();public string BitsService221 {get;set;}="";public bool Busy {get;set;}public List<string> Jobs {get;set;}=new();public List<BackgroundDownload> Downloads {get;set;}=new();public string Limitation {get;set;}="";public string InstallationEvidence {get;set;}="";}
 public sealed class BackgroundDownload {public bool SystemOwned {get;set;}public int Files {get;set;}public string Label=>System.IO.Path.GetFileName(LocalName)+" · "+State+" · "+Priority+" · "+Id;public string Id {get;set;}="";public string State {get;set;}="";public long Received {get;set;}public long? Total {get;set;}public string Priority {get;set;}="";public string CreatedUtc {get;set;}="";public string ModifiedUtc {get;set;}="";public string RemoteName {get;set;}="";public string LocalName {get;set;}="";public bool Accelerated {get;set;}public string Error {get;set;}="";public string Code {get;set;}="";}
 public sealed partial class RemoteService {
  const string InstallerProbe221="""
@@ -39,7 +39,11 @@ try {Import-Module BitsTransfer -ErrorAction Stop;foreach($b in @(Get-BitsTransf
 $busy=$installerBusy -or @($downloads|Where-Object {$_.State -in @('Connecting','Transferring','Queued','TransientError')}).Count -gt 0
 $policySource=[string](Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction SilentlyContinue).WUServer
 $useWsus=(Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -ErrorAction SilentlyContinue).UseWUServer
-@{PolicySource=$policySource;UseWsus=($useWsus -eq 1);CollectedUtc=[DateTime]::UtcNow.ToString('o');InstallerBusy=$installerBusy;InstallerRead221=$installerRead;InstallerObservedUtc221=$installerAt;Servicing221=@($servicing);BitsService221=$bitsState;Busy=$busy;Jobs=@($jobs);Downloads=@($downloads);Limitation=$limitation;InstallationEvidence=$evidence}|ConvertTo-Json -Depth 5 -Compress
+$bitsPolicy=Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\BITS' -ErrorAction SilentlyContinue
+$policyNotes=@('EnableBITSMaxBandwidth','MaxTransferRateOnSchedule','MaxTransferRateOffSchedule','MaxBandwidthValidFrom','MaxBandwidthValidTo'|ForEach-Object {
+ if($null -ne $bitsPolicy -and $bitsPolicy.PSObject.Properties[$_]){$_+'='+$bitsPolicy.PSObject.Properties[$_].Value}
+})
+@{PolicySource=$policySource;UseWsus=($useWsus -eq 1);CollectedUtc=[DateTime]::UtcNow.ToString('o');InstallerBusy=$installerBusy;InstallerRead221=$installerRead;InstallerObservedUtc221=$installerAt;Servicing221=@($servicing);BitsService221=$bitsState;Busy=$busy;Jobs=@($jobs);Downloads=@($downloads);Limitation=$limitation;InstallationEvidence=$evidence;BitsPolicy219=($policyNotes -join ', ')}|ConvertTo-Json -Depth 5 -Compress
 """;
  public Task<LiveUpdateActivity> LiveUpdates(TargetRecord target)=>LiveUpdates(target,CancellationToken.None);
  public async Task<LiveUpdateActivity> LiveUpdates(TargetRecord target,CancellationToken cancellation){using var read43=PollingControl43.Read();if(Local(target))RequireLocalAdmin();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellation);timeout.CancelAfter(TimeSpan.FromSeconds(95));
