@@ -116,6 +116,37 @@ public partial class MainWindow {
   target.State is {Deferred52:true}||target.Status=="InterventionRequired"&&
   target.State?.Error.StartsWith("Задание не отправлено за 5 минут.",StringComparison.Ordinal)==true;
 
+ static bool RepeatBitsObservation223(TargetRecord target)=>
+  target.Status=="InterventionRequired"&&target.State is {ManagedSource54:true,UpdateOperationStarted:true,RebootRequired:false} state&&
+  DateTimeOffset.TryParse(state.Ended,out _)&&state.RebootEvidence?.Required!=true&&state.ServiceRecoveryError47.Length==0&&
+  state.RestoreStatus is not ("Pending" or "InterventionRequired")&&
+  state.StopStatus is not ("AbortRequested" or "AwaitingSafePoint" or "ForceRequired")&&
+  state.Results.LastOrDefault() is {Kind:"UpdateScan" or "Updates",ExitCode:not 0} step&&
+  step.Error.StartsWith("Ожидание передачи BITS завершено.",StringComparison.Ordinal);
+
+ static bool ReopenBitsScenario223(ClientScenario215 run,TargetRecord target,DateTimeOffset now){
+  if(!run.Finished||run.Resolved217||run.Paused||
+     !run.Detail.StartsWith("Завершение прежней операции не подтверждено",StringComparison.Ordinal)||
+     !RepeatBitsObservation223(target)||!DateTimeOffset.TryParse(target.State?.Ended,out var ended)||ended>run.Completed217)return false;
+  if(ScenarioExpired215(run,now)){run.Started=now;run.RetrySince223=default;}
+  run.Completed217=default;run.Finished=false;run.Step=0;run.Next=now;
+  run.Detail="Наблюдение BITS завершено · запланирована повторная проверка";
+  return true;
+ }
+
+ static bool DownloadOwnsScenarioSlot223(TargetRecord target,bool fresh)=>fresh&&target.Status=="Running"&&
+  target.State is {ManagedSource54:true,UpdateOperationStarted:true} state&&
+  (state.WaitPhase207==UpdateWaitPhase.Download||state.Stage.StartsWith("Скачивание · ",StringComparison.Ordinal)||
+   state.ManagedBits187?.State=="Transferring");
+
+ static bool HasScenarioSearchSlot223(IEnumerable<(TargetRecord Target,bool Fresh)> active){
+  // One new search at a time, with up to two other jobs already downloading.
+  var admitted=active.Take(3).ToArray();
+  return admitted.Length<3&&admitted.All(item=>DownloadOwnsScenarioSlot223(item.Target,item.Fresh));
+ }
+ bool HasScenarioSearchSlot223()=>HasScenarioSearchSlot223(History.Where(job=>job.InstallScope209!=null)
+  .SelectMany(job=>job.Targets).Where(ActiveTarget).Select(target=>(target,StatusReceiptFresh(target))));
+
  static void UpgradeScenario223(ClientScenario215 run,DateTimeOffset now){
   if(run.Extended223)return;
   run.Extended223=true;
@@ -153,6 +184,10 @@ public partial class MainWindow {
     if(run is {Extended223:false}){UpgradeScenario223(run,now);upgraded=true;}
     if(run!=null&&(run.Scope!=ScenarioScope215(candidate)||NeedsNewRun217(candidate,run))){scenarios215.Remove(candidate.Host);SaveScenarios215();run=null;}
     var status=ScenarioKind215(candidate,now);
+    if(run is {Finished:true,Resolved217:false}&&
+       run.Detail.StartsWith("Завершение прежней операции не подтверждено",StringComparison.Ordinal)&&
+       HostJobs39(candidate.Host).FirstOrDefault(entry=>IsWsusJob(entry.Job)&&CurrentEndpoint(entry.Target)&&CurrentIdentity(entry.Target)).Target is {} last&&
+       ReopenBitsScenario223(run,last,now))upgraded=true;
     if(run!=null&&run.JobId.Length==0&&run.StepStarted!=default){
      var savedJob=HostJobs39(candidate.Host).FirstOrDefault(entry=>entry.Job.InstallScope209 is {RequestReport215:true} scope&&
       scope.ReportServer==OverviewServer+"|"+activeWsus.Ssl&&CurrentEndpoint(entry.Target)&&CurrentIdentity(entry.Target)&&
@@ -208,6 +243,11 @@ public partial class MainWindow {
               observed.State?.Results.Any(step=>step.Kind==RestartStep217&&step.ExitCode!=0)!=false){
       CompleteScenario215(candidate,run,"Групповой перезапуск не подтверждён · "+ScenarioJobError217(observed),false);
       continue;
+     }else if(RepeatBitsObservation223(observed)){
+      var steps=ScenarioRuleFor215(run.Kind).Steps;
+      run.Step=Math.Max(0,Array.FindIndex(steps,step=>step is ScenarioStep215.SearchAndReport or ScenarioStep215.EffectiveOffers));
+      run.ReportOnly217=false;run.RetrySearch=true;
+      DelayScenario215(candidate,run,now,"Наблюдение BITS завершено · повторим штатную проверку");
      }else if(observed.Status=="InterventionRequired"||observed.State is {Ended.Length:0}){
       CompleteScenario215(candidate,run,"Завершение прежней операции не подтверждено · "+ScenarioJobError217(observed),false);
       continue;
@@ -391,7 +431,7 @@ public partial class MainWindow {
   bool restart=!reportOnly&&ShouldRestart217(run);
   ScenarioResult215 Wait(string reason)=>new(false,reason,DeferredUntil:DateTimeOffset.UtcNow.AddMinutes(1));
   if(HoldsInstall209(row))return Wait("Поиск ждёт завершения обслуживания или перезагрузки");
-  if(History.Any(j=>j.InstallScope209!=null&&j.Targets.Any(ActiveTarget)))return Wait("Другой автоматический поиск уже выполняется");
+  if(!HasScenarioSearchSlot223())return Wait("Ожидание очереди автоматической проверки");
   var now=DateTimeOffset.UtcNow;
   var snapshot=rebootSnapshots.GetValueOrDefault(row.Host);
   if(!FreshPolicy209(snapshot,now)||snapshot?.Identity58?.Fresh(now)!=true)
@@ -411,7 +451,7 @@ public partial class MainWindow {
   if(!await IsClientWsus209(identity.Server,settings,token)||!await IsClientWsus209(identity.StatusServer,settings,token))
    return new(false,"Источник клиента отличается от выбранного WSUS",Stop:true);
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
-  if(History.Any(j=>j.InstallScope209!=null&&j.Targets.Any(ActiveTarget)))return Wait("Другой автоматический поиск уже выполняется");
+  if(!HasScenarioSearchSlot223())return Wait("Ожидание очереди автоматической проверки");
   var target=ConnectionStore.Capture(row.Target);
   if(!reportOnly&&RemoteService.SnapshotDue42(target)&&ActivityReadDue221(LastActivityRead221(row.Host),DateTimeOffset.UtcNow)){
    progress("Проверяем текущую загрузку и установщик Windows Update");
@@ -433,7 +473,7 @@ public partial class MainWindow {
      live.InstallerBusy||live.Busy||live.Jobs.Count>0||live.InstallationEvidence.Length>0))restart=false;
   var downloadKeys=!reportOnly&&!restart?await ScenarioDownloadKeys223(row,policy,id,settings,token):new List<string>();
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
-  if(History.Any(j=>j.InstallScope209!=null&&j.Targets.Any(ActiveTarget)))return Wait("Другой автоматический поиск уже выполняется");
+  if(!HasScenarioSearchSlot223())return Wait("Ожидание очереди автоматической проверки");
   target.Status="Queued";target.State=null!;target.Output="";
   string name=reportOnly?"Авто · повтор запроса отчёта WSUS":
    restart?"Авто · групповой перезапуск служб, поиск и отчёт WSUS":
@@ -445,6 +485,7 @@ public partial class MainWindow {
    Kind=reportOnly?ReportStep217:"UpdateScan"});
   var job=new RemoteJob{Name=name,OutputChannel="WSUS",UpdateSource54="WSUS",ExclusiveMaintenance=true,WaitForInstaller208=!restart,
    SearchTimeoutMinutes37=Math.Clamp(Store.Read("search-minutes37.json",20),1,30),
+   StallMinutes=Store.Read("stall-minutes.json",10),
    Targets=new(){target},Steps=steps,
    InstallScope209=new(){RequestReport215=true,ReportServer=OverviewServer+"|"+activeWsus.Ssl,Server=identity.Server,
     StatusServer=identity.StatusServer,ClientId=identity.SusClientId,PolicyKey=policy.Key,

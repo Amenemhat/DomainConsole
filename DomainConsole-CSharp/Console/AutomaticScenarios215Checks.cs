@@ -27,6 +27,28 @@ public partial class MainWindow {
   UpgradeScenario223(older,now);
   if(older.Finished||older.Started!=now||older.Next!=now||!older.Extended223)throw new Exception("Legacy retry exhaustion could not resume");
 
+  var bitsTimeout=new TargetRecord{Status="InterventionRequired",State=new(){Ended=now.ToString("o"),
+   ManagedSource54=true,UpdateOperationStarted=true,Results=new(){new(){Kind="UpdateScan",ExitCode=1,
+    Error="Ожидание передачи BITS завершено. Проверьте последнее состояние."}}}};
+  if(!RepeatBitsObservation223(bitsTimeout))throw new Exception("A settled BITS observation timeout abandoned automatic recovery");
+  var previouslyStopped=new ClientScenario215{Started=now.AddHours(-2),Completed217=now,Finished=true,Step=1,Kind="Error",
+   Detail="Завершение прежней операции не подтверждено · Ожидание передачи BITS завершено."};
+  if(!ReopenBitsScenario223(previouslyStopped,bitsTimeout,now.AddSeconds(1))||previouslyStopped.Finished||previouslyStopped.Step!=0||
+     previouslyStopped.Next!=now.AddSeconds(1)||ReopenBitsScenario223(previouslyStopped,bitsTimeout,now.AddSeconds(2)))
+   throw new Exception("Recovery did not reopen an existing BITS scenario exactly once");
+  bitsTimeout.State.StopStatus="AwaitingSafePoint";
+  if(RepeatBitsObservation223(bitsTimeout))throw new Exception("An unconfirmed WUA cancellation became repeatable");
+  bitsTimeout.State.StopStatus="";
+  bitsTimeout.State.Results[0].Error="Результат штатного обновления не подтверждён: проверка кэша Windows Update не завершилась.";
+  if(RepeatBitsObservation223(bitsTimeout))throw new Exception("An unrelated observation failure became repeatable");
+
+  var download=new TargetRecord{Status="Running",State=new(){ManagedSource54=true,UpdateOperationStarted=true,WaitPhase207=UpdateWaitPhase.Download}};
+  var searching=new TargetRecord{Status="Running",State=new(){ManagedSource54=true,UpdateOperationStarted=true,Stage="Поиск обновлений"}};
+  if(!HasScenarioSearchSlot223(new[]{(download,true),(download,true)})||
+     HasScenarioSearchSlot223(new[]{(download,true),(searching,true)})||HasScenarioSearchSlot223(new[]{(download,false)})||
+     HasScenarioSearchSlot223(new[]{(download,true),(download,true),(download,true)}))
+   throw new Exception("Slow downloads blocked the next host or removed the automatic concurrency limit");
+
   var discrepancy=ScenarioRuleFor215("Discrepancy").Steps;
   if(!discrepancy.SequenceEqual(new[]{ScenarioStep215.ServerReport,ScenarioStep215.ClientState,
     ScenarioStep215.EffectiveOffers,ScenarioStep215.ServerReport})||
