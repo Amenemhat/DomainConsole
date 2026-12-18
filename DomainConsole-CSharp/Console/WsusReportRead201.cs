@@ -6,7 +6,7 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 
 public partial class MainWindow {
- sealed record ReportRead201(bool Success,string Text);
+ sealed record ReportRead201(bool Success,string Text,DateTimeOffset? DeferredUntil=null);
  readonly Dictionary<string,TaskCompletionSource<ReportRead201>> reportReading=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,(string Text,string Tone)> manualReportFeedback201=new(StringComparer.OrdinalIgnoreCase);
  bool manualReportReading201;
@@ -113,6 +113,8 @@ public partial class MainWindow {
     if(BlockReason()==null)await ExplainServerFailures(row,report);
    }
    return outcome;
+  }catch(PollWait42 wait) when(scenarioRead215&&wait.Kind is "Busy" or "ManualBusy" or "Repairing" or "Cooldown"){
+   return outcome=new(false,wait.Message,wait.Next);
   }catch(Exception ex){
    if(outcome.Success)throw;
    if(BlockReason() is {} cancelled)return outcome=new(false,cancelled);

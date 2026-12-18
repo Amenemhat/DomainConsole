@@ -53,6 +53,11 @@ public partial class MainWindow {
       !manualReportFeedback201[second.Host].Text.Contains("WSUS unavailable fixture")||ToastText.Text!="Отчёты WSUS · прочитано: 1 из 2 · не прочитано: 1")
     throw new Exception("Batch results do not distinguish fresh confirmation from a failed read");
 
+   var busy=new PollWait42("Busy","Фоновое подключение уже выполняется",10);
+   var deferred=await FetchWsusReport(first,(_,_)=>Task.FromException<string>(busy),scenarioRead215:true);
+   if(deferred.Success||deferred.DeferredUntil!=busy.Next||reportCache[first.Host].LookupError53.Length!=0)
+    throw new Exception("A busy report transport changed a valid report into an error");
+
    await ReadWsusReports201(new[]{first},(_,_)=>Task.FromException<string>(new InvalidOperationException("WSUS access denied fixture")));
    if(WsusServerOutput.ReportTone!="Warning"||!WsusReportTitle.Text.Contains("WSUS access denied fixture")||
       reportCache[first.Host].Report.LastReportedUtc!=report.LastReportedUtc)

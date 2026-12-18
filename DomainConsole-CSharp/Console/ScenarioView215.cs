@@ -41,12 +41,14 @@ public partial class MainWindow {
   if(TransportBudget41.Paused)return "Сценарий на паузе · опрос выключен";
   if(!AutoServiceEnabled)return "Сценарий на паузе · «Авто» выключено";
   if(run!=null&&run.Scope==ScenarioScope215(row)&&
-     (run.Kind==kind||run.Finished&&ScenarioExpired215(run,now)&&run.Kind is not ("Success" or "WsusHealthy"))){
+     (run.Kind==kind||!run.Finished&&run.Next>now&&kind!="Working"||
+      run.Finished&&ScenarioExpired215(run,now)&&run.Kind is not ("Success" or "WsusHealthy"))){
    if(run.Finished)return run.Detail;
-   string position=run.Step>=rule.Steps.Length?"Проверяем итог":"Шаг "+(run.Step+1)+" из "+rule.Steps.Length;
-   if(run.Attempts>0)position+=" · повтор "+run.Attempts+" из "+ScenarioRetries215.Length;
+   int steps=ScenarioRuleFor215(run.Kind).Steps.Length;
+   string position=run.Step>=steps?"Проверяем итог":"Шаг "+(run.Step+1)+" из "+steps;
+   if(run.Attempts>0)position+=" · неудачных попыток: "+run.Attempts;
    return activeScenarioHost215==row.Host?position+" · "+run.Detail:
-    position+" · "+run.Detail+(run.Next>now?" · следующая попытка "+ScenarioTime215(run.Next):" · ожидает свободного места в очереди");
+    position+" · "+run.Detail+(run.Next>now?" · следующая проверка "+ScenarioTime215(run.Next):" · ожидает свободного места в очереди");
   }
   if(kind=="Needed"){
    string reason=InstallWaitText209(row,reportCache.GetValueOrDefault(row.Host),RebootViewFor40(row),now);
@@ -77,14 +79,17 @@ public partial class MainWindow {
   var kind=ScenarioKind215(row,DateTimeOffset.UtcNow);
   string steps=string.Join("\n",ScenarioRuleFor215(kind).Steps.Select((step,i)=>(i+1)+". "+ScenarioStepName215(step)));
   string detail=ScenarioSummary215(row);
-  if(run is { Operations:>0 }&&!run.Finished&&run.Scope==ScenarioScope215(row))
-   detail+="\nДействий: "+run.Operations+" из "+ScenarioOperationLimit215+" · срок до "+ScenarioTime215(run.Started+ScenarioLimit215);
+  if(run!=null&&!run.Finished&&run.Scope==ScenarioScope215(row))
+   detail+="\nВыполнено действий: "+run.Operations+" · срок до "+ScenarioTime215(run.Started+ScenarioLimit215);
   scenarioWindowSummary215.Text=row.OutcomeHint.Split('\n')[0]+"\n\n"+detail+(steps.Length>0?"\n\n"+steps:"");
   scenarioPause215.Content=run?.Paused==true?"Продолжить":"Приостановить";
-  scenarioRetry215.IsEnabled=AutoInstallAllowed209()&&run?.Paused!=true&&!ConnectionStore.Disconnected54(row.Host)&&
-   !row.Target.AdDisabled&&!HostJobs39(row.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target))&&
-   ScenarioRuleFor215(kind).Steps.Length>0;
+  scenarioRetry215.IsEnabled=CanCheckScenarioNow223(row);
  }
+
+ bool CanCheckScenarioNow223(ComputerRow row)=>!closing&&!App.RecoveryPending57&&!ConnectionStore.Disconnected54(row.Host)&&
+  !row.Target.AdDisabled&&!ManualPreparationPending(row.Host)&&!ForeignControl37(row.Host)&&!IdentityConflict58(row.Host)&&
+  HeaderRebootJob(row)==null&&RebootViewFor40(row).Required!=true&&
+  !HostJobs39(row.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target));
 
  void ScenarioDetails215_Click(object s,RoutedEventArgs e){
   if(ComputerGrid.SelectedItem is not ComputerRow currentRow)return;
@@ -113,12 +118,9 @@ public partial class MainWindow {
   scenarioRetry215=new Button{Content="Проверить сейчас"};
   scenarioRetry215.Click+=async(_,_)=>await Guard(async()=>{
    if(scenarioWindowRow215 is not {} row)return;
-   var run=scenarios215.GetValueOrDefault(row.Host);
-   if(run?.Paused==true||!AutoInstallAllowed209())return;
-   if(run?.Finished==true)scenarios215.Remove(row.Host);
-   else if(run!=null)run.Next=DateTimeOffset.UtcNow;
-   SaveScenarios215();PaintScenario215(row);
-   await AdvanceScenarios215(row);
+   if(!CanCheckScenarioNow223(row))return;
+   await WsusJob("UpdateScan",row);
+   PaintScenario215(row);
   });
   buttons.Children.Add(scenarioRetry215);
   scenarioWindowSummary215=new TextBlock{TextWrapping=TextWrapping.Wrap};
@@ -126,7 +128,7 @@ public partial class MainWindow {
   tabs.Items.Add(new TabItem{Header="Выбранный компьютер",Content=overview});
   var catalog=new StackPanel{Margin=new(12)};
   var cases=new[]{"Compare","Stale","SyncError","Warning","Unreachable","Reboot","IdentityConflict","Access","Needed","Working","AdDisabled","Success"};
-  catalog.Children.Add(new TextBlock{Text="Повторы шага через 2, 5 и 15 минут. На одну цепочку отводится до 12 действий и одного часа.",
+  catalog.Children.Add(new TextBlock{Text="Первые повторы через 5, 15 и 30 минут. Затем ежечасно до суток и раз в три часа до 72 часов. Ожидание очереди не расходует попытки.",
    TextWrapping=TextWrapping.Wrap,Margin=new(0,0,0,8)});
   foreach(var key in cases){
    var rule=ScenarioRuleFor215(key);

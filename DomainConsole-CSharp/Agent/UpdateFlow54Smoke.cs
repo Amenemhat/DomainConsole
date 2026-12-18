@@ -91,6 +91,19 @@ namespace DomainConsole.Agent {
         (mode=="background-disappeared"&&snapshots!=3)||(mode=="background-download"&&snapshots!=4))
       throw new Exception("Existing Windows Update operation was not reused: "+mode);
     }
+    var resumed=new Update54Fixture{Title="Approved fixture",Identity=new Identity54Fixture{UpdateID=Guid.NewGuid().ToString()}};
+    var owned=new ExistingUpdateTransfer{Id=Guid.NewGuid().ToString(),Urls=new[]{"http://wsus.invalid/Content/fixture.cab"},
+     Files=1,State="Queued",SystemOwned=true};
+    fixtureTransfers54=()=>new[]{owned};
+    if(!MatchingQueuedTransfer223(resumed,"resume-fixture","http://wsus.invalid"))throw new Exception("Native recovery missed the existing WSUS queue");
+    owned.State="Transferring";
+    if(MatchingQueuedTransfer223(resumed,"resume-fixture","http://wsus.invalid"))throw new Exception("Native recovery attempted to restart a moving transfer");
+    owned.State="Queued";owned.SystemOwned=false;
+    if(MatchingQueuedTransfer223(resumed,"resume-fixture","http://wsus.invalid"))throw new Exception("A foreign BITS job was eligible for recovery");
+    if(new WsusInstallPolicy209{AUOptions=2}.AllowsBackgroundDownload223||
+       new WsusInstallPolicy209{AUOptions=4,NoAutoUpdate=1}.AllowsBackgroundDownload223||
+       !new WsusInstallPolicy209{AUOptions=3}.AllowsBackgroundDownload223)
+     throw new Exception("Automatic recovery ignored download policies");
     Console.WriteLine("0.54: real update flow with isolated WUA fixture: scan-only, auto-install, partial download failure, reboot boundary, empty result, Internet source and retained package metadata passed.");
    }finally{fixturePolicy54=null;fixtureCom54=null;fixtureTransfers54=null;Job=originalJob;State=originalState;}
   }

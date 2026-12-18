@@ -5,19 +5,33 @@ namespace DomainConsole;
 public partial class MainWindow {
  static void VerifyAutomaticScenarios215(){
   var now=DateTimeOffset.UtcNow;
-  foreach(var (attempt,minutes) in new[]{(1,2),(2,5),(3,15)}){
-   if(RetryAt215(attempt,now)!=now.AddMinutes(minutes))
-    throw new Exception("WSUS scenario retry did not retain the correct deadline");
+  var deadline=now+ScenarioLimit215;
+  foreach(var (elapsed,next) in new[]{(0,5),(5,15),(15,30),(30,60),(60,120),(23*60,24*60),(24*60,27*60),(69*60,72*60)}){
+   if(RetryAt223(now,now.AddMinutes(elapsed),deadline,0)!=now.AddMinutes(next))
+    throw new Exception("WSUS scenario retry did not retain the 72-hour schedule");
   }
-  if(RetryAt215(4,now)!=null||ScenarioExpired215(new(){Started=now,Operations=11},now)||
-     !ScenarioExpired215(new(){Started=now,Operations=12},now)||
-     !ScenarioExpired215(new(){Started=now.AddHours(-1)},now))
-   throw new Exception("WSUS scenario escaped its retry or episode limit");
+  if(RetryAt223(now,now,deadline,31)!=now.AddMinutes(5).AddSeconds(31)||
+     ScenarioExpired215(new(){Started=now,Operations=200},now.AddHours(71))||
+     !ScenarioExpired215(new(){Started=now},deadline))
+   throw new Exception("WSUS retry spread or episode limit is wrong");
+  var postponed=new ClientScenario215{Started=now,Attempts=2,Operations=4};
+  var busy=new PollWait42("Busy","Фоновое подключение уже выполняется",10);
+  DeferScenario223(postponed,now,busy.Next,busy.Message);
+  if(!TransientScenarioWait223(busy)||postponed.Attempts!=2||postponed.Operations!=4||postponed.Next!=busy.Next||postponed.Detail!=busy.Message)
+   throw new Exception("Waiting for a busy WSUS connection consumed a check or concealed the next time");
+  var queued=new TargetRecord{Status="InterventionRequired",State=new(){Deferred52=true}};
+  if(!ScenarioWasDeferred223(queued)||ScenarioDidWork223(queued))throw new Exception("Installer admission was counted as a search");
+  queued.Status="Failed";queued.State.Deferred52=false;queued.State.UpdateOperationStarted=true;
+  if(ScenarioWasDeferred223(queued)||!ScenarioDidWork223(queued))throw new Exception("An actual failed search was counted as queue waiting");
+  var older=new ClientScenario215{Started=now.AddDays(-1),Finished=true,Detail="Попытки исчерпаны. Очередь занята"};
+  UpgradeScenario223(older,now);
+  if(older.Finished||older.Started!=now||older.Next!=now||!older.Extended223)throw new Exception("Legacy retry exhaustion could not resume");
 
   var discrepancy=ScenarioRuleFor215("Discrepancy").Steps;
   if(!discrepancy.SequenceEqual(new[]{ScenarioStep215.ServerReport,ScenarioStep215.ClientState,
     ScenarioStep215.EffectiveOffers,ScenarioStep215.ServerReport})||
      ScenarioRuleFor215("Reboot").Steps.Any(step=>step!=ScenarioStep215.ClientState)||
+     ScenarioRuleFor215("Error").Steps.First()!=ScenarioStep215.SearchAndReport||
      ScenarioRuleFor215("Needed").Steps.Length!=0||ScenarioRuleFor215("WsusHealthy").Steps.Length!=0)
    throw new Exception("A WSUS status was mapped to an unsafe or incomplete workflow");
 
@@ -69,12 +83,13 @@ public partial class MainWindow {
 
   var checkpoint=new ClientScenario215{Kind="Compare",Step=2,Attempts=1,Operations=3,
    Next=now.AddMinutes(2),Started=now,RetrySearch=true,StepStarted=now,JobId="run-215",
-   Restarted217=true,ReportOnly217=true,SearchJob217="search-217"};
+   Restarted217=true,ReportOnly217=true,SearchJob217="search-217",Extended223=true,RetrySince223=now.AddHours(-2)};
   var roundTrip=System.Text.Json.JsonSerializer.Deserialize<ClientScenario215>(
    System.Text.Json.JsonSerializer.Serialize(checkpoint,Store.Options),Store.Options);
   if(roundTrip==null||!roundTrip.RetrySearch||!roundTrip.Restarted217||!roundTrip.ReportOnly217||
      roundTrip.SearchJob217!=checkpoint.SearchJob217||roundTrip.JobId!=checkpoint.JobId||
-     roundTrip.StepStarted!=checkpoint.StepStarted||roundTrip.Next!=checkpoint.Next)
+     roundTrip.StepStarted!=checkpoint.StepStarted||roundTrip.Next!=checkpoint.Next||
+     !roundTrip.Extended223||roundTrip.RetrySince223!=checkpoint.RetrySince223)
    throw new Exception("A queued scenario or retry would be lost after restarting the console");
  }
 }
