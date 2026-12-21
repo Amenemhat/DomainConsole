@@ -36,7 +36,7 @@ public partial class MainWindow {
  // Save just the identity for rediscovery, never carry a stale no-growth timer across a gap.
  void TrackTransfer231(ComputerRow row,LiveUpdateActivity live){
   if(!AutoInstallAllowed209()||live.Limitation.Length!=0||!live.UseWsus||live.Downloads.Count==0||
-     !Store.Read("download-settings.json",new DownloadSettings()).AutomaticRecovery)return;
+     !downloadSettings231.AutomaticRecovery)return;
   var transfers=live.Downloads.Where(d=>ObservedTransfer219(d)&&WsusBits187(d,live)).Take(2).ToArray();
   if(transfers.Length!=1)return;
   var d=transfers[0];var scope=ScenarioScope215(row);
@@ -50,7 +50,7 @@ public partial class MainWindow {
  }
 
  void ObserveBitsHandoff219(ComputerRow row,LiveUpdateActivity? previous,LiveUpdateActivity live){
-  if(!AutoInstallAllowed209()||!Store.Read("download-settings.json",new DownloadSettings()).AutomaticRecovery||
+  if(!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery||
      previous==null||live.Limitation.Length!=0||
      !FreshBitsActivity187(live,DateTimeOffset.UtcNow,out var at)||
      !DateTimeOffset.TryParse(previous.CollectedUtc,out var before)||at<=before||at-before>TimeSpan.FromMinutes(3))return;
@@ -64,7 +64,7 @@ public partial class MainWindow {
  }
 
  async Task AdvanceObservedBits219(){
-  if(observingBits219||!AutoInstallAllowed209()||!Store.Read("download-settings.json",new DownloadSettings()).AutomaticRecovery)return;
+  if(observingBits219||!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery)return;
   var now=DateTimeOffset.UtcNow;
   var row=Computers.Where(candidate=>!candidate.Target.AdDisabled&&!LostObservation51(candidate.Host)&&
     !ConnectionStore.Disconnected54(candidate.Host)&&!bitsPending187.Contains(candidate.Host)&&
@@ -82,7 +82,7 @@ public partial class MainWindow {
      ForeignControl37(row.Host)||!RemoteService.SnapshotDue42(target))return;
   var token=PollingControl43.Token;
   string scope=ScenarioScope215(row);
-  bool Current()=>AutoInstallAllowed209()&&!token.IsCancellationRequested&&
+  bool Current()=>AutoInstallAllowed209()&&downloadSettings231.AutomaticRecovery&&scenarios215.GetValueOrDefault(row.Host)?.Paused!=true&&!token.IsCancellationRequested&&
    CurrentEndpoint(target)&&CurrentIdentity(target)&&ScenarioScope215(row)==scope;
   observingBits219=true;
   try{
@@ -139,7 +139,7 @@ public partial class MainWindow {
    bitsPolls219[row.Host]=now.AddMinutes(5);
    return;
   }
-  var stallThreshold=TimeSpan.FromMinutes(Math.Clamp(Store.Read("download-settings.json",new DownloadSettings()).NoMovementMinutes,5,180));
+  var stallThreshold=TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180));
   if(!Guid.TryParse(download.Id,out var id)||!bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||
      sample.Seen!=at||sample.Bytes!=download.Received||sample.Samples<3||at-sample.Changed<stallThreshold||
      installation||!live.InstallerRead221||!DateTimeOffset.TryParse(live.InstallerObservedUtc221,out var observed)||
@@ -245,7 +245,7 @@ public partial class MainWindow {
    string reason=ready.Allowed?bits.Detail:ready.Reason;
    if(ready.Allowed&&Guid.TryParse(tracked.Id,out var id)&&bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)&&sample.Seen==stamp){
     reason=sample.Speed>0?"Скачивание продолжается":"BITS · без роста "+Age(stamp-sample.Changed);
-    if(sample.Samples>=3&&stamp-sample.Changed>=TimeSpan.FromMinutes(Math.Clamp(Store.Read("download-settings.json",new DownloadSettings()).NoMovementMinutes,5,180)))
+    if(sample.Samples>=3&&stamp-sample.Changed>=TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180)))
      reason=bits.Detail.StartsWith("Проверяем движение")?"Передача остановилась · проверяем возможность возобновления":bits.Detail;
    }
    var due=bitsPolls219.GetValueOrDefault(row.Host);
@@ -264,7 +264,7 @@ public partial class MainWindow {
    "try{try{$locked=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$locked=$true}\n"+
    "if(!$locked){throw 'Операция BITS уже выполняется.'}\n"+RestartBitsPreflight187+
    "if($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '8020003E'){throw 'Передача отложена политикой BITS.'}\n"+
-   "if($job.JobId -ne [guid]'"+id.ToString("D")+"' -or [decimal]$job.BytesTransferred -ne "+
+   "if($job.JobState -eq 'Suspended' -or $job.JobState -ne "+PowerShellBridge.Literal(download.State)+" -or $job.JobId -ne [guid]'"+id.ToString("D")+"' -or [decimal]$job.BytesTransferred -ne "+
    download.Received.ToString(CultureInfo.InvariantCulture)+" -or $files[0].RemoteName -ne "+
    PowerShellBridge.Literal(download.RemoteName)+" -or $files[0].LocalName -ne "+PowerShellBridge.Literal(download.LocalName)+
    "){throw 'Передача BITS изменилась после проверки, перезапуск отложен.'}\n"+

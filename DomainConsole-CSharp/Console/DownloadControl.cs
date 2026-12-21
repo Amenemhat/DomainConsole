@@ -4,7 +4,20 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public sealed class DownloadSettings {public bool AutomaticRecovery {get;set;}=true;public int NoMovementMinutes {get;set;}=5;}
 public partial class MainWindow {
- public static string PriorityScript(string id,bool restore){if(!Guid.TryParse(id,out _))throw new ArgumentException("Неверный ID BITS");return "$ErrorActionPreference='Stop';$id=[guid]"+PowerShellBridge.Literal(id)+";$j=Get-BitsTransfer -AllUsers|Where-Object {$_.JobId -eq $id -and $_.DisplayName -eq 'WU Client Download' -and $_.OwnerAccount -match '(?i)(SYSTEM|СИСТЕМА)$'};if(!$j){throw 'Задание Windows Update уже отсутствует; обновите снимок'};$root=Join-Path $env:ProgramData 'DomainConsoleCSharp\\Controls';New-Item $root -ItemType Directory -Force|Out-Null;$path=Join-Path $root ('priority-'+$id+'.json');"+(restore?"if(!(Test-Path $path)){throw 'Исходный приоритет не сохранён'};$saved=Get-Content $path -Raw|ConvertFrom-Json;$j|Set-BitsTransfer -Priority $saved.Priority|Out-Null;Remove-Item $path -Force;'Исходный приоритет восстановлен: '+$saved.Priority":"if(!(Test-Path $path)){@{Id=[string]$id;Priority=[string]$j.Priority;ChangedUtc=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json|Set-Content $path -Encoding UTF8};$j|Set-BitsTransfer -Priority Foreground|Out-Null;'Ускоренный режим Foreground включён для выбранного задания. Ограничения сервера и сети сохраняются.'");}
+ DownloadSettings downloadSettings231=Store.Read("download-settings.json",new DownloadSettings());
+ public static string PriorityScript(string id,bool restore,string source,string remoteName,string localName){if(!Guid.TryParse(id,out _))throw new ArgumentException("Неверный ID BITS");var verify=restore?"":"""
+$policyKey='HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+$files=@($j.FileList)
+if ($j.JobState -notin 'Queued','Connecting','Transferring','TransientError' -or
+    $j.BytesTransferred -ge $j.BytesTotal -or $files.Count -ne 1 -or
+    $files[0].RemoteName -cne $expectedUrl -or $files[0].LocalName -ne $expectedFile -or
+    (Get-ItemProperty -LiteralPath (Join-Path $policyKey 'AU')).UseWUServer -ne 1 -or
+    (Get-ItemProperty -LiteralPath $policyKey).WUServer -ne $expectedSource) {
+    throw 'Пакет, источник или состояние загрузки изменились. Приоритет сохранён.'
+}
+
+""";
+ return "$ErrorActionPreference='Stop';$expectedSource="+PowerShellBridge.Literal(source)+";$expectedUrl="+PowerShellBridge.Literal(remoteName)+";$expectedFile="+PowerShellBridge.Literal(localName)+";$id=[guid]"+PowerShellBridge.Literal(id)+";$j=Get-BitsTransfer -AllUsers|Where-Object {$_.JobId -eq $id -and $_.DisplayName -eq 'WU Client Download' -and ([Security.Principal.NTAccount]::new($_.OwnerAccount).Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-18')};if(!$j){throw 'Задание Windows Update уже отсутствует; обновите снимок'};"+verify+"$root=Join-Path $env:ProgramData 'DomainConsoleCSharp\\Controls';New-Item $root -ItemType Directory -Force|Out-Null;$path=Join-Path $root ('priority-'+$id+'.json');"+(restore?"if(!(Test-Path $path)){throw 'Исходный приоритет не сохранён'};$saved=Get-Content $path -Raw|ConvertFrom-Json;$j|Set-BitsTransfer -Priority $saved.Priority|Out-Null;Remove-Item $path -Force;'Исходный приоритет восстановлен: '+$saved.Priority":"if(!(Test-Path $path)){@{Id=[string]$id;Priority=[string]$j.Priority;ChangedUtc=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json|Set-Content $path -Encoding UTF8};$j|Set-BitsTransfer -Priority Foreground|Out-Null;'Ускоренный режим Foreground включён для выбранного задания. Ограничения сервера и сети сохраняются.'");}
  async void DownloadPriority_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
   var row=Current();
   var endpoint=ConnectionStore.Capture(row.Target);
@@ -18,7 +31,7 @@ public partial class MainWindow {
 
   var panel=new StackPanel{Margin=new(16)};
   var list=new ComboBox{
-   ItemsSource=live.Downloads.Where(d=>d.Accelerated||d.State is "Queued" or "Connecting" or "Transferring").ToList(),
+   ItemsSource=live.Downloads.Where(d=>d.Accelerated||WsusBits187(d,live)&&d.State is "Queued" or "Connecting" or "Transferring" or "TransientError").ToList(),
    DisplayMemberPath="Label",SelectedIndex=0,Margin=new(0,8,0,8)
   };
   panel.Children.Add(new TextBlock{
@@ -36,9 +49,10 @@ public partial class MainWindow {
   }
   if(dialog.ShowDialog()!=true||list.SelectedItem is not BackgroundDownload download)return;
   if(!CurrentHost(row.Host)||!CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint))return;
+  if(!restore&&!WsusBits187(download,live))throw new InvalidOperationException("Источник выбранного задания WSUS не подтверждён.");
   MicrosoftBox.IsChecked=false;
   RebootBox.IsChecked=false;
   await Submit(new(){new(){Name=restore?"Возврат скорости BITS":"Ускорение BITS",
-   Kind="PowerShell",Code=PriorityScript(download.Id,restore)}},"Commands",focusOnly:true);
+   Kind="PowerShell",Code=PriorityScript(download.Id,restore,live.PolicySource,download.RemoteName,download.LocalName)}},"Commands",focusOnly:true);
  });
 }

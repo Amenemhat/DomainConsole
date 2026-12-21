@@ -590,12 +590,17 @@ jobs:
           $fixture=Join-Path $env:RUNNER_TEMP 'priority-fixture'
           $saved=$env:ProgramData;$env:ProgramData=$fixture
           $id=[guid]'00000000-0000-0000-0000-000000000023'
-          $chosen=[pscustomobject]@{JobId=$id;DisplayName='WU Client Download';OwnerAccount='NT AUTHORITY\SYSTEM';Priority='High'}
+          $chosen=[pscustomobject]@{JobId=$id;DisplayName='WU Client Download';OwnerAccount='NT AUTHORITY\SYSTEM';Priority='High';FileList=@([pscustomobject]@{RemoteName='http://wsus.fixture.invalid/Content/test.cab';LocalName='test.cab'});JobState='Queued';BytesTransferred=20;BytesTotal=100}
+          function Get-ItemProperty {param($LiteralPath) [pscustomobject]@{UseWUServer=1;WUServer='http://wsus.fixture.invalid'}}
           $other=[pscustomobject]@{JobId=[guid]::NewGuid();DisplayName='WU Client Download';OwnerAccount='NT AUTHORITY\SYSTEM';Priority='Normal'}
           function Get-BitsTransfer {param([switch]$AllUsers) @($chosen,$other)}
           function Set-BitsTransfer {param([Parameter(ValueFromPipeline=$true)]$BitsJob,$Priority) process{$BitsJob.Priority=$Priority}}
           try {
-            & ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke/priority-control.ps1'))))
+            $change=[ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke/priority-control.ps1')))
+            $chosen.JobState='Suspended'
+            try { & $change; throw 'Paused transfer accepted' } catch { if($_.Exception.Message -notmatch 'Приоритет сохранён'){throw} }
+            $chosen.JobState='Queued'
+            & $change
             if($chosen.Priority -ne 'Foreground' -or $other.Priority -ne 'Normal'){throw 'Priority changed an unrelated job'}
             & ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke/priority-restore.ps1'))))
             if($chosen.Priority -ne 'High' -or $other.Priority -ne 'Normal'){throw 'Original priority was not restored'}

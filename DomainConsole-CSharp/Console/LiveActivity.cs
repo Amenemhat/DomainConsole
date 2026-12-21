@@ -5,18 +5,18 @@ public sealed class LiveUpdateActivity {public bool ServicingActive231 {get;set;
 public sealed class BackgroundDownload {public bool SystemOwned {get;set;}public int Files {get;set;}public string Label=>System.IO.Path.GetFileName(LocalName)+" · "+State+" · "+Priority+" · "+Id;public string Id {get;set;}="";public string State {get;set;}="";public long Received {get;set;}public long? Total {get;set;}public string Priority {get;set;}="";public string CreatedUtc {get;set;}="";public string ModifiedUtc {get;set;}="";public string RemoteName {get;set;}="";public string LocalName {get;set;}="";public bool Accelerated {get;set;}public string Error {get;set;}="";public string Code {get;set;}="";}
 public sealed partial class RemoteService {
  const string InstallerProbe221=Readiness231.ServicingScript+"""
-$installerBusy=$false;$installerRead=$false;$install=@();$servicing=@();$limitation=''
+$installerBusy=$false;$installerRead=$false;$install=@();$servicing=@();$limitation='';$processNote=''
 try{$installerBusy=[bool](New-Object -ComObject Microsoft.Update.Installer).IsBusy;$installerRead=$true}catch{$limitation+='; WUA: '+$_.Exception.Message}
 try{
  $install=@(Get-CimInstance Win32_Process -Filter "Name='TiWorker.exe' OR Name='TrustedInstaller.exe' OR Name='MRT.exe'" -ErrorAction Stop)
  $servicing=@($install|Where-Object {$_.Name -in @('TiWorker.exe','TrustedInstaller.exe') -and $_.CreationDate -is [DateTime]}|ForEach-Object {
   @{Id=[int]$_.ProcessId;Started=$_.CreationDate.ToUniversalTime().ToString('o');CpuTicks=([long]$_.UserModeTime+[long]$_.KernelModeTime);IoBytes=([long]$_.ReadTransferCount+[long]$_.WriteTransferCount)}
  })
-}catch{$limitation+='; Процессы обслуживания: '+$_.Exception.Message}
+}catch{$processNote='Процессы обслуживания: '+$_.Exception.Message}
 $servicingActive231=$false;$servicingError231=''
 try{$servicingActive231=Test-DcServicing231}catch{$servicingError231=$_.Exception.Message}
 $installerAt=[DateTime]::UtcNow.ToString('o')
-$evidence=if($install.Count){'Работают процессы обслуживания: '+(($install|Select-Object -ExpandProperty Name) -join ', ')+'. Установка обновления не подтверждена; процент недоступен.'}else{''}
+$evidence=if($install.Count){'Работают процессы обслуживания: '+(($install|Select-Object -ExpandProperty Name) -join ', ')+'. Установка обновления не подтверждена; процент недоступен.'}else{$processNote}
 """;
  public const string LiveUpdateScript=InstallerProbe221+"\n"+"""
 $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'

@@ -34,6 +34,7 @@ function Resume-BitsTransfer {
     if(!$Asynchronous){throw 'synchronous Resume'}
     $script:calls+='Resume'
     if($script:case -eq 'denied'){throw 'access denied'}
+    if($script:case -eq 'finish'){$BitsJob.BytesTransferred=$BitsJob.BytesTotal;$BitsJob.JobState='Transferred'}
     if($script:case -eq 'growth'){$BitsJob.BytesTransferred+=5}
 }
 function Start-Sleep { param($Seconds) }
@@ -100,6 +101,7 @@ try {
     $request.Automatic=$true
     $request.ModifiedUtc=$at.ToString('o')
     $request.ManualJobAgeMinutes=0
+    $script:job.CreationTime=$at.AddHours(-92)
     $script:case='automatic'
     $script:reads=0
     $script:calls=@()
@@ -135,7 +137,17 @@ try {
     if (!$third.AwaitGrowth -or $third.Attempt -ne 3 -or $same.AwaitGrowth -or $script:calls.Count -ne 6) {
         throw "Failed to distinguish a new stall from a duplicate: $($third.Message)"
     }
-    Write-Output 'PASS three distinct BITS stalls and duplicate suppression, update revision and offset timestamps'
+    $script:job.BytesTransferred++
+    $request.Received=$script:job.BytesTransferred
+    $script:case='finish'
+    $literal="'"+($request | ConvertTo-Json -Depth 6 -Compress).Replace("'","''")+"'"
+    $autoScript=[ScriptBlock]::Create($raw.Replace("'{}'",$literal))
+    $done=& $autoScript | ConvertFrom-Json
+    $late=& $autoScript | ConvertFrom-Json
+    if ($done.Attempt -ne 4 -or $script:calls.Count -ne 8 -or $script:job.BytesTransferred -ne $script:job.BytesTotal -or $late.Attempt -ne 0) {
+        throw "Did not finish multi-day transfer or retried after completion: $($done.Message)"
+    }
+    Write-Output 'PASS four distinct BITS stalls to completion and duplicate suppression, update revision and offset timestamps'
 }finally{
     $env:ProgramData=$previousRoot
     if(Test-Path -LiteralPath $fixtureRoot){Remove-Item -LiteralPath $fixtureRoot -Recurse -Force}

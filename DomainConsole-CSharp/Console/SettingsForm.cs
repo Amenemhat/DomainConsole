@@ -214,6 +214,7 @@ public partial class MainWindow
 
         bool overviewChanged = overview.Automatic != overviewSettings.Automatic || overview.Hours != overviewSettings.Hours;
         bool wsusChanged = wsus.Host != activeWsus.Host || wsus.Port != activeWsus.Port || wsus.Ssl != activeWsus.Ssl;
+        downloadSettings231 = download;
         overviewSettings = overview;
         activeWsus = wsus;
         ReportPresentation35.ApplyFreshHours(reportHours);

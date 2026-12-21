@@ -118,7 +118,7 @@ try {
     }
     $reconnect=(!$request.Automatic -and $request.State -eq 'Transferring' -and $job.JobState -eq 'Transferring')
     $observedRetry=$request.Automatic -and $request.Observed219 -and $job.JobState -in 'Queued','TransientError','Transferring'
-    if ($job.JobState -ne $request.State -or (!$reconnect -and !$observedRetry -and $job.JobState -notin 'Suspended','Queued') -or
+    if ($job.JobState -ne $request.State -or (!$reconnect -and !$observedRetry -and $job.JobState -notin 'Suspended','Queued','TransientError') -or
         [decimal]$job.BytesTransferred -lt [decimal]$request.Received -or [decimal]$job.BytesTotal -ne [decimal]$request.Total -or
         [decimal]$job.BytesTransferred -ge [decimal]$job.BytesTotal -or
         (!$reconnect -and ([decimal]$job.BytesTransferred -ne [decimal]$request.Received -or

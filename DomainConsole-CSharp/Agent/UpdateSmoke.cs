@@ -56,6 +56,17 @@ namespace DomainConsole.Agent {
     if(!State.SearchSettled230||State.NextObservation230.Length>0||State.StopStatus.Length>0)
      throw new Exception("Confirmed WUA timeout not reconciled");
    }finally{searchDeadline37=default(DateTime);}
+   var item=new ExistingUpdateTransfer{SystemOwned=true,Files=1,Id=Guid.NewGuid().ToString("N"),State="Queued",Bytes=42};
+   var checkpoints=Directory.CreateDirectory(Path.Combine(Folder,"BitsResume"));
+   var checkpoint=Path.Combine(checkpoints.FullName,item.Id+".attempt");
+   File.WriteAllText(checkpoint,"42,3");
+   var stamp=File.GetLastWriteTimeUtc(checkpoint);
+   if(StalledAfterResume231(item,Folder,stamp.AddSeconds(179))||!StalledAfterResume231(item,Folder,stamp.AddSeconds(180)))
+    throw new Exception("Recovery did not honor the three-minute observation interval.");
+   item.Bytes++;
+   if(StalledAfterResume231(item,Folder,stamp.AddMinutes(4)))throw new Exception("Growth triggered a service check.");
+   File.Delete(checkpoint);
+   Console.WriteLine("PASS 231: observed BITS recovery deadline and byte growth");
    Console.WriteLine("PASS 230: delayed WUA cancellation, exclusive ownership, observation and settlement");
   }
   static void ScopedDownloadStallSmoke223(){
