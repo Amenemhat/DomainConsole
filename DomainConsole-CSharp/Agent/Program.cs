@@ -374,6 +374,7 @@ namespace DomainConsole.Agent {
           if(bitsTimeout237){
            // The observer owns no Windows transfer. Persist its terminal checkpoint
            // before any further diagnostic calls, even if the notification log is busy.
+           State.WaitPhase207=UpdateWaitPhase.None;State.Progress=null;
            State.StopStatus="ObserverClosed237";
            State.Stage="Наблюдение BITS завершено по таймауту";
            State.ActivityMessage=ex.Message;
@@ -402,7 +403,7 @@ namespace DomainConsole.Agent {
         State.Ended=DateTime.UtcNow.ToString("o");if(State.Status=="Cancelled"){State.StopStatus="Stopped";State.StopMessage="Задание остановлено администратором";}Save();
 
         if(bitsTimeout237){
-         WriteJson("status.json",State);
+         lock(Gate){WriteJson("status.json",State);}
          try{Log(State.Error);}catch(IOException){}
         }
         if(Job.AutoReboot&&State.RebootRequired&&(State.Status=="Completed"||State.Status=="AwaitingReboot")&&State.RestoreStatus!="InterventionRequired"){

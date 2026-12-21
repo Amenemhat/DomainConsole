@@ -20,6 +20,11 @@ public partial class MainWindow {
   return stoppingJobs.Contains(key)?"Останавливаем "+job.Name+" · ждём ответ клиента.":null;
  }
 
+ void PauseForStop238(string host,string id){
+  if(scenarios215.TryGetValue(host,out var run)&&(run.JobId==id||run.PendingJob237==id||run.SearchJob217==id)){
+   run.Paused=true;run.Detail="Остановка запрошена вручную · автоматическое продолжение приостановлено";SaveScenarios215();
+  }
+ }
  async Task StopTarget195(RemoteJob job,TargetRecord target){
   if(!ActiveTarget(target)){Notify("Это задание уже завершено или его запуск не подтверждён.");return;}
   string key=StopKey195(job.Id,target.Host);
@@ -32,6 +37,7 @@ public partial class MainWindow {
   if(!ActiveTarget(target)){Notify("Задание уже завершилось.");return;}
   if(!stoppingJobs.Add(key))return;
   if(target.Status=="Sending")cancelDuring237.Add(key);
+  if(IsWsusJob(job))PauseForStop238(target.Host,job.Id);
   bool commandNow=!IsWsusJob(job)&&dialog.Mode is ("now" or "force");
   try{
    if(dialog.Mode=="force"&&stop.Wua){await ForceWsus(row);return;}

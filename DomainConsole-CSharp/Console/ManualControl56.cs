@@ -14,7 +14,7 @@ public sealed partial class RemoteService {
   return check;
  }
  public static string ControlScript56(bool repair=false)=>Resource42("control56.ps1").Replace("@@REPAIR@@",repair?"$true":"$false");
- public async Task<string> InspectControl56(TargetRecord target,bool repair=false){using var manual=PollingControl43.Manual56("control");using var timeout=new CancellationTokenSource(Limits234.Seconds("controlTime"));return await PowerShellBridge.Execute(Invoke(ConnectionStore.Capture(target),ControlScript56(repair)),timeout.Token);}
+ public async Task<string> InspectControl56(TargetRecord target,bool repair=false){using var manual=PollingControl43.Manual56("control");using var timeout=new CancellationTokenSource(Limits234.Seconds("controlTime"));return await PowerShellBridge.Execute(Invoke(ConnectionStore.Capture(target),repair?GuardControlScript37(ControlScript56(true)):ControlScript56(false)),timeout.Token);}
 }
 public partial class MainWindow {
  async void ManualResult56_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
@@ -66,6 +66,7 @@ public partial class MainWindow {
     var job=History.FirstOrDefault(j=>j.Id==id);
     var prior=job?.Targets.FirstOrDefault(t=>t.Host.Equals(target.Host,StringComparison.OrdinalIgnoreCase));
     if(prior?.Status=="Sending")cancelDuring237.Add(key);
+    PauseForStop238(target.Host,id);
     var result=job!=null&&prior!=null&&CurrentEndpoint(prior)&&CurrentIdentity(prior)?
      await RequestStop195(job,prior,mode,remote.Cancel):await remote.Cancel(target,id,mode);
     if(!CurrentEndpoint(target)||!CurrentIdentity(target))return;

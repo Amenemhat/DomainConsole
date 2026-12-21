@@ -42,6 +42,12 @@ try {
  Check237 Stopping
  if(!$live.Value){throw 'Stopped before grace interval'}
  $grace=0
+ $record.LastMovementUtc='2026-01-02T03:04:05Z'
+ $record|ConvertTo-Json|Set-Content $statusFile -Encoding UTF8
+ Check237 Held
+ if(!$live.Value){throw 'Changing transfer was terminated'}
+ $record.Remove('LastMovementUtc')
+ $record|ConvertTo-Json|Set-Content $statusFile -Encoding UTF8
  Check237 Released
  $saved=Get-Content $statusFile -Raw -Encoding UTF8|ConvertFrom-Json
  if(!$saved.Ended -or $saved.Error -ne $record.Error -or $live.Value -or (Get-Content $control -Raw|ConvertFrom-Json).JobIds[0] -ne $other){throw 'Lost evidence or wrong reservation removed'}

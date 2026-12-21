@@ -506,7 +506,7 @@ async Task SendOne(RemoteJob job,TargetRecord target,RebootAdmission? admission=
   if(explicitTarget223==null&&SelectedUpdateSource54()=="WSUS")ReadWsus();
   MicrosoftBox.IsChecked=false;
   if(kind=="UpdateScan"&&explicitTarget223==null)RebootBox.IsChecked=false;
-  await Submit(new(){new(){Name=kind=="UpdateScan"?"WSUS · проверка и запрос отчёта":"WSUS · установка и запрос отчёта",Kind=kind}},"WSUS",explicitTarget223:explicitTarget223);
+  await Submit(new(){new(){Name=kind=="UpdateScan"?"WSUS · проверка и запрос отчёта":explicitTarget223!=null?"Windows Update · установка по политике ПК и запрос отчёта":"WSUS · установка и запрос отчёта",Kind=kind}},"WSUS",explicitTarget223:explicitTarget223);
   ShowCurrent();
  }
  async void WsusScan_Click(object s,RoutedEventArgs e)=>await Guard(async()=>await WsusJob("UpdateScan"));

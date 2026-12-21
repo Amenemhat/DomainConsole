@@ -106,7 +106,13 @@ if(!$owned.Count -and (!$task -or $task.State -ne 'Running')){
 
  $closed=@{Id=$id;Status='Cancelled';Stage='Отмена неработающего задания';Ended=[DateTime]::UtcNow.ToString('o');Updated=[DateTime]::UtcNow.ToString('o');DiagnosticStatus='NotRequested';Error='';Results=@()}
  if($state){foreach($key in @($closed.Keys|Where-Object {$_ -ne 'Results' -and $_ -ne 'Error'})){$state|Add-Member NoteProperty $key $closed[$key] -Force};$closed=$state}
- if(Test-Path (Join-Path $p 'job.json')){[IO.File]::WriteAllText($statePath,($closed|ConvertTo-Json -Depth 6),(New-Object Text.UTF8Encoding($false)))}
+ if(Test-Path (Join-Path $p 'job.json')){
+  $tmp=$statePath+'.'+[guid]::NewGuid()+'.tmp'
+  try{
+   [IO.File]::WriteAllText($tmp,($closed|ConvertTo-Json -Depth 90),(New-Object Text.UTF8Encoding($false)))
+   if($state){[IO.File]::Replace($tmp,$statePath,($tmp+'.bak'))}else{[IO.File]::Move($tmp,$statePath)}
+  }finally{if(Test-Path $tmp){Remove-Item $tmp -Force}}
+ }
  if($task){Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction Stop}
  Dc-Reply 'Неработающее задание отменено. История сохранена; автоматический повтор не запускается.' 'Cancelled';return
 }
@@ -134,6 +140,7 @@ if($mode -eq 'download'){
 }
 if($mode -in @('executor','download')){
  $job=Get-Content -LiteralPath (Join-Path $p 'job.json') -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json
+ if($job.Id -ne $id -or $state.Id -ne $id){throw 'Неверный ID исполнителя'}
  if(!$state.HasUpdateSteps -or $state.Step -lt 1 -or $state.Step -gt @($job.Steps).Count -or $job.Steps[$state.Step-1].Kind -notin @('Updates','UpdateScan') -or $state.RestoreStatus -eq 'Pending'){throw 'Принудительное завершение здесь разрешено только собственному исполнителю поиска/обновлений вне восстановления политик. Для команды используйте её отдельную остановку.'}
 
  $stopFile=Join-Path $p 'stop-now.flag'
@@ -145,7 +152,7 @@ if($mode -in @('executor','download')){
  if($candidate.Count -ne 1){throw 'Принадлежность процесса заданию не подтверждена.'}
  $process=Get-Process -Id $state.ExecutorPid37 -ErrorAction Stop
  $null=$process.Handle
- if([Math]::Abs(($process.StartTime.ToUniversalTime()-[DateTime]::Parse($state.ExecutorStarted37).ToUniversalTime()).TotalSeconds) -gt 1){throw 'PID уже принадлежит другому запуску; завершение запрещено.'}
+ if($process.StartTime.ToUniversalTime().Ticks -ne ([datetimeoffset]$state.ExecutorStarted37).UtcTicks){throw 'PID уже принадлежит другому запуску; завершение запрещено.'}
  if($mode -eq 'executor'){
   $latest=Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
   if(($latest.Ended -and $latest.Status -notin @('Failed','InterventionRequired','CompletedWithErrors')) -or
@@ -164,7 +171,17 @@ if($mode -in @('executor','download')){
   $state=$latest
  }
  Disable-ScheduledTask -InputObject $task -ErrorAction Stop|Out-Null
- try{$process.Kill()}catch{
+ try{
+  $verify=Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
+  if($verify.Id -ne $id -or $verify.Status -ne $state.Status -or $verify.Ended -ne $state.Ended -or
+     $verify.Step -ne $state.Step -or $verify.Stage -ne $state.Stage -or $verify.WaitPhase207 -in @(2,'Install') -or
+     $verify.DiagnosticStatus -in @('Pending','Running','LegacyRunning') -or $verify.ServiceRecoveryError47 -or
+     $verify.RestoreStatus -in @('Pending','InterventionRequired') -or $verify.RebootRequired -or
+     $verify.ExecutorPid37 -ne $state.ExecutorPid37 -or $verify.ExecutorStarted37 -ne $state.ExecutorStarted37){
+   throw 'Состояние изменилось во время запроса. Завершение отменено.'
+  }
+  $process.Kill()
+ }catch{
   if(!$process.HasExited){if($task.Settings.Enabled){Enable-ScheduledTask -InputObject $task|Out-Null};throw}
   $finished=Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
   if($finished.Ended){Dc-Reply 'Исполнитель завершился после запроса остановки.' ([string]$finished.Status);return}

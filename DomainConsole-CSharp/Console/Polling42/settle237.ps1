@@ -28,7 +28,7 @@ function Agents237 {
 function TimedOut237($s) {
  $s -and !$s.Ended -and $s.Status -eq 'InterventionRequired' -and $s.HasUpdateSteps -and
  $s.Error -like 'Ожидание передачи BITS завершено*' -and
- $s.Stage -like 'Скачивание*BITS*' -and $s.Step -ge 1 -and $s.Step -le @($job.Steps).Count -and
+ $s.WaitPhase207 -notin @(2,'Install') -and $s.Stage -like 'Скачивание*BITS*' -and $s.Step -ge 1 -and $s.Step -le @($job.Steps).Count -and
  $job.Steps[$s.Step-1].Kind -in @('UpdateScan','Updates') -and !$s.ServiceRecoveryError47 -and
  $s.RestoreStatus -notin @('Pending','InterventionRequired') -and
  $s.DiagnosticStatus -notin @('Running','Pending','LegacyRunning') -and
@@ -95,9 +95,19 @@ try{
    $null=$ex.Handle
    if($ex.ProcessName -ne 'DomainConsole.Agent' -or $ex.Path -ne $a.ExecutablePath -or
       $ex.StartTime.ToUniversalTime().Ticks -ne ([datetimeoffset]$s.ExecutorStarted37).UtcTicks){throw 'Изменился процесс агента'}
+   $marker=Join-Path $p 'observer-stop237.json'
+   if(Test-Path -LiteralPath $marker){
+    $first=Read237 $marker
+    if($first.Id -ne $id -or $first.Started -ne $s.ExecutorStarted37 -or $first.Movement -ne $s.LastMovementUtc -or
+       $first.Stage -ne $s.Stage -or $first.Step -ne $s.Step){
+     Reply237 'Held' 'Исполнитель или передача изменились со времени запроса остановки';return
+    }
+   }else{
+    Write237 $marker @{Id=$id;Stage=$s.Stage;Step=$s.Step;Started=$s.ExecutorStarted37;Movement=$s.LastMovementUtc}
+   }
    $stop=Join-Path $p 'stop-now.flag'
    if(!(Test-Path -LiteralPath $stop)){New-Item $stop -ItemType File -ErrorAction Stop|Out-Null}
-   $remaining=[math]::Ceiling($grace-([datetime]::UtcNow-(Get-Item -LiteralPath $stop).CreationTimeUtc).TotalSeconds)
+   $remaining=[math]::Ceiling($grace-([datetime]::UtcNow-(Get-Item -LiteralPath $marker).CreationTimeUtc).TotalSeconds)
    if($remaining -gt 0){Reply237 'Stopping' "Останавливаем зависшее наблюдение BITS. Повторная сверка через $remaining с" $remaining;return}
    $last=Read237 $status
    if(!(TimedOut237 $last) -or $last.Id -ne $id -or $last.Step -ne $s.Step -or $last.ExecutorPid37 -ne $a.ProcessId -or
@@ -105,17 +115,25 @@ try{
     Reply237 'Held' 'Состояние изменилось, требуется свежий результат';return
    }
    # Only the failed observer. Never terminate BITS, WUA, CBS, or the installer.
+   if($last.WaitPhase207 -in @(2,'Install') -or $last.Stage -ne $s.Stage -or $last.Error -ne $s.Error){
+    Reply237 'Held' 'Изменилось состояние операции Windows Update';return
+   }
    $ex.Kill()
    if(!$ex.WaitForExit(5000)){throw 'Выход агента пока не подтверждён'}
    $s=Read237 $status
    if(!(TimedOut237 $s) -or $s.Id -ne $id){Reply237 'Held' 'Результат изменился, повторите сверку';return}
   }
   if(@(Agents237).Count){throw 'Задание всё ещё имеет исполнителя'}
+  if(@(Get-ScheduledTask -TaskPath '\' -ErrorAction Stop|Where-Object{$_.TaskName -eq $name -and $_.State -in @('Running','Queued','Unknown')}).Count){
+   Reply237 'Stopping' 'Планировщик подтверждает выход исполнителя' 3;return
+  }
   $interrupted=$true
   $stamp=[datetime]::UtcNow.ToString('o')
   foreach($field in @('Ended','StageEnded','Updated')){$s|Add-Member NoteProperty $field $stamp -Force}
   $s|Add-Member NoteProperty StopStatus 'ObserverClosed237' -Force
   $s|Add-Member NoteProperty StopMessage 'Исполнитель наблюдения завершён. Состояние Windows Update требует проверки.' -Force
+  $s|Add-Member NoteProperty WaitPhase207 0 -Force
+  $s|Add-Member NoteProperty Progress $null -Force
   $s.Stage='Наблюдение BITS завершено по таймауту'
   Write237 $status $s
  }elseif((!$manualRepair -and $s.Error -notlike 'Ожидание передачи BITS завершено*' -and $s.Error -notlike 'Регистрация прервана*') -or !$s.Ended -or $s.Status -notin @('Completed','CompletedWithErrors','Failed','Cancelled','InterventionRequired','VerifiedAfterReboot') -or

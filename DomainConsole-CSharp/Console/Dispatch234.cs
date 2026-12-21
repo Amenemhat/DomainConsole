@@ -44,10 +44,10 @@ public partial class MainWindow {
   bool starting=t.Status is "Sending" or "Submitted" or "Queued";
   return lane switch{
    "search"=>job.Steps.Any(s=>s.Kind is "UpdateScan" or "Updates")&&UsesSearch234(t,fresh),
-   "download"=>starting&&(job.InstallScope209.DownloadKeys223.Count>0||job.InstallScope209.InstallKeys210.Count>0)||
+   "download"=>starting&&(job.InstallScope209.DownloadKeys223?.Count>0||job.InstallScope209.InstallKeys210?.Count>0)||
     fresh&&t.Status=="Running"&&(t.State?.WaitPhase207==UpdateWaitPhase.Download||t.State?.ManagedBits187?.State=="Transferring"||t.State?.Stage.StartsWith("Скачивание · ")==true),
    "install"=>job.Steps.Any(s=>s.Kind=="Updates")&&fresh&&t.Status=="Running"&&
-    (t.State?.WaitPhase207==UpdateWaitPhase.Install||t.State?.Stage.StartsWith("Установка · ")==true),
+    (t.State?.WaitPhase207==UpdateWaitPhase.Install||t.State?.Stage.StartsWith("Установка",StringComparison.Ordinal)==true),
    _=>false
   };
  });
