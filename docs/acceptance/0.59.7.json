@@ -1,0 +1,824 @@
+{
+  "schema": 1,
+  "version": "0.59.7",
+  "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+  "run_id": 50876949634,
+  "sha256": "37e6552627230b0ef13f4399f36281e15f1cbb3a3a40224ec3651444268c2da3",
+  "registry_sha256": "6d4b58f2437f47972116a9e2a39f74f5f1014526bd8bf683604b6f097a8b482c",
+  "batch_plan_sha256": "022760bb2d5605fabdd7f30c72aed77d046a1a826ac701bff36e44bf4dececba",
+  "reviewer": "Codex",
+  "reviewed_at": "2026-12-21T19:29:18.575427+00:00",
+  "issues": [
+    {
+      "issue": 236,
+      "current_requirement": "[Ошибка] 0.59.6 · Вся консоль подвисает на несколько секунд, включая кнопки и выбор ПК, даже при выключенном опросе",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "236.236.1",
+          "requirement": "Снять замеры до и после на одинаковых данных. Раздельно показать задержку обработки нажатия и выбора ПК, длительность и число полных пересчётов, сохранений и обновлений дерева, паузы потока интерфейса. Записать максимумы и 95-й процентиль.",
+          "scenario": "Сравнить одинаковый набор записей с 0.59.6 и измерить обработку ввода через диспетчер WPF",
+          "expected": "Снять замеры до и после на одинаковых данных. Раздельно показать задержку обработки нажатия и выбора ПК, длительность и число полных пересчётов, сохранений и обновлений дерева, паузы потока интерфейса. Записать максимумы и 95-й процентиль.",
+          "actual": "В 0.59.6 в 100 циклах получено 2079 мс на 450 ПК, 1006 заданиях и 10000 событиях. Для этого же набора в текущем прогоне получено 100 refresh cycles; elapsed ms=1762; retained managed bytes delta=-880; test ceiling=16777216; no retained unbounded growth observed. Это разные одноразовые Windows-машины. В 0.59.6 нет сопоставимых измерений очереди ввода. Computers=450; jobs=1006; persisted events=10000\nRefreshOutcomes ms: 11.87, 9.52, 9.75, 26.84, 12.73\nUnchanged row property notifications=0\nDisk reads during repeated refresh=0\nGrouping cache reused=True\nInput dispatcher serviced=True\nTimer stress (mock I/O), polling=True, refreshes=6, writes=0, input p95/max ms=22.63/27.00, selection p95/max ms=10.78/12.89\nTimer stress (mock I/O), polling=False, refreshes=6, writes=0, input p95/max ms=4.00/25.98, selection p95/max ms=11.19/11.70",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Release39Checks.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "236.236.2",
+          "requirement": "Убрать повторные полные проходы за один цикл, объединять близкие обновления и пересчитывать изменившиеся строки. Вынести тяжёлые вычисления и запись на диск из потока интерфейса с сохранением порядка и надёжности записи. Не сохранять заново неизменившиеся данные.",
+          "scenario": "Пакет одновременных уведомлений WPF при заполненной истории",
+          "expected": "Убрать повторные полные проходы за один цикл, объединять близкие обновления и пересчитывать изменившиеся строки. Вынести тяжёлые вычисления и запись на диск из потока интерфейса с сохранением порядка и надёжности записи. Не сохранять заново неизменившиеся данные.",
+          "actual": "Одновременные запросы объединены таймером. Срезы сериализации истории и отчётов уступают диспетчеру, очередь записи использует отделённые байты, снимки сверяются по SHA-256. В тесте без изменений нет записей.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Responsive236.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "236.236.3",
+          "requirement": "Для видимой полосы работает только нужная анимация. Скрытые и завершённые операции её не поддерживают.",
+          "scenario": "Переключать видимость, режим движения и завершение операций",
+          "expected": "Для видимой полосы работает только нужная анимация. Скрытые и завершённые операции её не поддерживают.",
+          "actual": "Условия fast и slow взаимно исключаются. У скрытого индикатора и при отключённой неопределённой анимации раскадровки снимаются. Проверены отображение и видимость в карточке и строках.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/App.xaml · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "236.236.4",
+          "requirement": "На Windows проверить не менее 400 ПК с заполненной историей и работающими таймерами, с опросом и без него, при одновременных завершениях и при медленном клиенте. Проверить также несколько минут после запуска. Нет повторяющихся многосекундных зависаний, нажатия и выбор обрабатываются без ожидания фонового цикла. Одних тестов с отключёнными таймерами недостаточно.",
+          "scenario": "Проверить окно с 450 ПК, опросом в двух режимах и контрольными событиями ввода",
+          "expected": "На Windows проверить не менее 400 ПК с заполненной историей и работающими таймерами, с опросом и без него, при одновременных завершениях и при медленном клиенте. Проверить также несколько минут после запуска. Нет повторяющихся многосекундных зависаний, нажатия и выбор обрабатываются без ожидания фонового цикла. Одних тестов с отключёнными таймерами недостаточно.",
+          "actual": "Таймеры WPF с подставными сетевыми ответами. Timer stress (mock I/O), polling=True, refreshes=6, writes=0, input p95/max ms=22.63/27.00, selection p95/max ms=10.78/12.89 Timer stress (mock I/O), polling=False, refreshes=6, writes=0, input p95/max ms=4.00/25.98, selection p95/max ms=11.19/11.70",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Release39Checks.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "236.236.5",
+          "requirement": "Сохранить настройки параллельности, приоритет ручных команд и независимую работу других ПК. Исключить лишние запросы к клиентам. Снижение лимитов и отключение автоматики не считать исправлением.",
+          "scenario": "Оставить один из 401 сборщика без ответа, а три чтения планов незавершёнными",
+          "expected": "Сохранить настройки параллельности, приоритет ручных команд и независимую работу других ПК. Исключить лишние запросы к клиентам. Снижение лимитов и отключение автоматики не считать исправлением.",
+          "actual": "401 simulated collectors · 400 finished in 1 ms while 1 remained blocked.\nThree pending plan reads. Fourth due to queue 4 ms, selected fifth to queue 4 ms, selected to simulated deployment 4 ms, sends=1, master paused.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/DispatchChecks234.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "236.236.6",
+          "requirement": "Вычислять конечное состояние строки до одного SetActivity. Для неизменной строки в повторном цикле получить ноль уведомлений о прогрессе и ноль перезапусков полосы.",
+          "scenario": "Проверить повторный цикл на неизменной строке и отсутствие двойного SetActivity",
+          "expected": "Вычислять конечное состояние строки до одного SetActivity. Для неизменной строки в повторном цикле получить ноль уведомлений о прогрессе и ноль перезапусков полосы.",
+          "actual": "Итог выбирается до единственного SetActivity. В контрольном проходе 0 уведомлений об изменении свойств неизменных строк, повторных чтений событий с диска 0.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Navigation.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "236.236.7",
+          "requirement": "В пустой цикл не перезаписывать файлы и не пересчитывать парк из каждой подсистемы. Сравнить времена и счётчики при простое, массовой отправке и одновременных ответах. Сохранить своевременное обновление реально изменившихся возрастов и статусов.",
+          "scenario": "Повторять уведомления при неизменных данных и включённых таймерах",
+          "expected": "В пустой цикл не перезаписывать файлы и не пересчитывать парк из каждой подсистемы. Сравнить времена и счётчики при простое, массовой отправке и одновременных ответах. Сохранить своевременное обновление реально изменившихся возрастов и статусов.",
+          "actual": "Таймеры WPF с подставными сетевыми ответами. Timer stress (mock I/O), polling=True, refreshes=6, writes=0, input p95/max ms=22.63/27.00, selection p95/max ms=10.78/12.89 Timer stress (mock I/O), polling=False, refreshes=6, writes=0, input p95/max ms=4.00/25.98, selection p95/max ms=11.19/11.70",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Responsive236.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        }
+      ]
+    },
+    {
+      "issue": 237,
+      "current_requirement": "[Ошибка] WSUS · После таймаута BITS задание остаётся в InterventionRequired без Ended и блокирует ручной поиск",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "237.237.1",
+          "requirement": "При таймауте сохранить исходную ошибку, время и итог этапа. Снять признак активного скачивания без свежего подтверждения. Отделить время записи статуса, последнего наблюдения BITS, реального прироста байтов и завершения задания. Не показывать «Причина не получена», если Error уже получена.",
+          "scenario": "Разобрать таймаут передачи и сохранённый результат",
+          "expected": "При таймауте сохранить исходную ошибку, время и итог этапа. Снять признак активного скачивания без свежего подтверждения. Отделить время записи статуса, последнего наблюдения BITS, реального прироста байтов и завершения задания. Не показывать «Причина не получена», если Error уже получена.",
+          "actual": "На ветке таймаута агент фиксирует Error, результат этапа и окончание, сбрасывает фазу и процент. Для старого состояния сверка сохраняет причину и отдельно записывает завершение. Сохранённое движение байтов не заменяется временем выхода.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Agent/Program.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.237.2",
+          "requirement": "Ограничить по времени завершение и сбор диагностики, обеспечить выход собственного исполнителя и фиксацию Ended при подтверждённом завершении. Не объявлять исход самой установки успешным без подтверждения. Проверить обработку зависшего процесса и уже исчезнувшего исполнителя с неполным статусом, в том числе после повторного запуска консоли.",
+          "scenario": "Исполнитель не вышел после таймаута или уже отсутствует",
+          "expected": "Ограничить по времени завершение и сбор диагностики, обеспечить выход собственного исполнителя и фиксацию Ended при подтверждённом завершении. Не объявлять исход самой установки успешным без подтверждения. Проверить обработку зависшего процесса и уже исчезнувшего исполнителя с неполным статусом, в том числе после повторного запуска консоли.",
+          "actual": "Сценарий завершается без повторного сбора RebootEvidence, сверка ограничена по времени. Идентификатор, PID, путь, начало и фаза проверены перед остановкой изолированной модели процесса.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Polling42/settle237.ps1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.237.3",
+          "requirement": "При подтверждённом завершении, в том числе с ошибкой, автоматически освободить устаревшую резервацию. Если операция ещё активна или исход неизвестен, показать конкретную причину и доступные ручные действия. Не снимать защиту действующей установки по одному таймауту. Не удалять чужие передачи BITS, не создавать второй агент для той же работы.",
+          "scenario": "Сравнить свой, чужой и изменившийся процесс, сохранить соседнее задание",
+          "expected": "При подтверждённом завершении, в том числе с ошибкой, автоматически освободить устаревшую резервацию. Если операция ещё активна или исход неизвестен, показать конкретную причину и доступные ручные действия. Не снимать защиту действующей установки по одному таймауту. Не удалять чужие передачи BITS, не создавать второй агент для той же работы.",
+          "actual": "Для своего завершённого наблюдения получено Released, при повторе Gone. Чужой владелец, другая фаза, движение байтов и другой план сохранили защиту.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Polling42/settle237.ps1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.237.4",
+          "requirement": "Ручной поиск после устранения конфликта отправляется сразу. Не терять принятый запрос молча, показывать результат отправки и возможность немедленного повтора. Сценарий продолжает работу с актуального состояния. Остальные ПК работают независимо.",
+          "scenario": "Проследить active_plan, отмену и повтор ручного поиска",
+          "expected": "Ручной поиск после устранения конфликта отправляется сразу. Не терять принятый запрос молча, показывать результат отправки и возможность немедленного повтора. Сценарий продолжает работу с актуального состояния. Остальные ПК работают независимо.",
+          "actual": "После отказа новое развёртывание разрешено один раз только для прежнего подтверждённого ID и Released/Gone при актуальной цели. Неопределённая передача исключена. В инъекции потери ответа повторного запуска не произошло.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:27:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Recovery237.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.237.5",
+          "requirement": "Применять доступные в настройках таймауты и интервалы, дать ручной обход устранимых ожиданий. Не допускать бесконечных повторов или запуска дополнительных агентов при каждом опросе.",
+          "scenario": "Сменить сроки выхода, чтений и ожидания остановки, повторно открыть настройки",
+          "expected": "Применять доступные в настройках таймауты и интервалы, дать ручной обход устранимых ожиданий. Не допускать бесконечных повторов или запуска дополнительных агентов при каждом опросе.",
+          "actual": "PASS 92 defaults, bounds, reset and 40 zero values\nPASS 20 optional concurrency settings: immediate release, FIFO, disable while queued, batch 401\nPASS 92 non-default values in fresh process",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/DispatchSettings234.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.237.6",
+          "requirement": "Повторить на Windows с прежним и текущим исполнителем, с реально растущей передачей, при её застое, при занятом установщике и при ошибке чтения статуса. Проверить отсутствие ложной остановки Windows Update и возможность следующего запуска.",
+          "scenario": "Воспроизвести старую запись без Ended, изменившуюся передачу и защищённую установку. Сопоставить с новым агентом",
+          "expected": "Повторить на Windows с прежним и текущим исполнителем, с реально растущей передачей, при её застое, при занятом установщике и при ошибке чтения статуса. Проверить отсутствие ложной остановки Windows Update и возможность следующего запуска.",
+          "actual": "На Windows сценарий сверки использовал тестовую запись старого формата и подставной процесс. Изменение LastMovementUtc и этап установки сохранили процесс. Отдельно проверены выход реального тестового EXE, активность WinRM, обработка BITS и путь таймаута WUA. Производственная загрузка не прерывалась.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:46:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Polling42/settle237.ps1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.237.7",
+          "requirement": "Проверить приём позднего результата из окна управления, из обычного опроса и после перезапуска, в том числе если уже есть LaunchRejected. Не требовать ручного редактирования данных клиента.",
+          "scenario": "Получить результат позже остановки сценария с более новым отказом запуска",
+          "expected": "Проверить приём позднего результата из окна управления, из обычного опроса и после перезапуска, в том числе если уже есть LaunchRejected. Не требовать ручного редактирования данных клиента.",
+          "actual": "Совпавший ID возобновил сценарий один раз. Для другого ID возобновления нет. Отказ запуска не вытеснил исходную операцию из опроса. Повторный запуск приложения проверен отдельно.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/AutomaticScenarios215Checks.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.237.8",
+          "requirement": "После устранения проблемы снять удержание связанных очередей, проверить свежую активность, вернуть ранее принятую проверку к исполнению один раз либо объяснить, что требует нового подтверждения. Ручная отмена не должна превращаться в автозапуск установки.",
+          "scenario": "Повторно обработать результат после освобождения или ручной отмены",
+          "expected": "После устранения проблемы снять удержание связанных очередей, проверить свежую активность, вернуть ранее принятую проверку к исполнению один раз либо объяснить, что требует нового подтверждения. Ручная отмена не должна превращаться в автозапуск установки.",
+          "actual": "В проверке позднего результата повторный вход отклонён. Ручная остановка ставит связанный сценарий на паузу и запрещает повтор передачи. Команда с неопределённым исходом не воспроизводится.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Recovery237.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.219.9",
+          "requirement": "Проверить окончание до, во время и после завершения сценария. Связать подтверждение с исходным ID задания, планом и текущим клиентом, использовать код причины. Для подтверждённого таймаута того же задания после выхода исполнителя возобновить наблюдение ровно один раз со свежего чтения.",
+          "scenario": "Сравнить завершение до остановки, в тот же момент и позже",
+          "expected": "Проверить окончание до, во время и после завершения сценария. Связать подтверждение с исходным ID задания, планом и текущим клиентом, использовать код причины. Для подтверждённого таймаута того же задания после выхода исполнителя возобновить наблюдение ровно один раз со свежего чтения.",
+          "actual": "Состояние с Ended и знакомым идентификатором возобновляет наблюдение. Для безымянной старой привязки действует проверка времени, для другого ID продолжения нет.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/AutomaticScenarios215.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.219.10",
+          "requirement": "Не запускать повторную установку по времени или одной строке журнала. Ручная остановка, смена цели, неизвестный исход установки, занятый установщик и незавершённое восстановление не дают разрешения на автоматическую установку. Предоставить понятную причину и ручную проверку сейчас.",
+          "scenario": "Проверить StopStatus, флаги восстановления, перезагрузку и смену цели",
+          "expected": "Не запускать повторную установку по времени или одной строке журнала. Ручная остановка, смена цели, неизвестный исход установки, занятый установщик и незавершённое восстановление не дают разрешения на автоматическую установку. Предоставить понятную причину и ручную проверку сейчас.",
+          "actual": "Проверены запреты ручной остановки и неподтверждённой отмены. Пропущенная проверка назначения, неизвестное состояние перезагрузки или смена клиента не разрешили установку в тесте допуска.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/AutomaticScenarios215.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.219.11",
+          "requirement": "Отдельно проверить старый агент без полного Results, ошибку в Error и немедленный отказ следующего запуска. Не требовать обязательного совпадения русской фразы для отображения причины.",
+          "scenario": "Передать старый формат без Results и с ошибкой в Error",
+          "expected": "Отдельно проверить старый агент без полного Results, ошибку в Error и немедленный отказ следующего запуска. Не требовать обязательного совпадения русской фразы для отображения причины.",
+          "actual": "Сверка зафиксировала ObserverClosed237 и первоначальную ошибку. На извлечённой логике сценария такой поздний результат принят однократно, Forced не принят.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Recovery237.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.223.12",
+          "requirement": "Разделить время ожидания свободной очереди, активного обслуживания Windows и повторяющейся неисправности конкретного ПК. Не расходовать попытки из-за очереди. У длительной клиентской проблемы должен быть собственный настраиваемый срок эскалации, без принудительного завершения действующей установки. Сохранить время первого сбоя и фактическую длительность ожидания.",
+          "scenario": "Сравнить резерв места в очереди и отказ конкретного ПК",
+          "expected": "Разделить время ожидания свободной очереди, активного обслуживания Windows и повторяющейся неисправности конкретного ПК. Не расходовать попытки из-за очереди. У длительной клиентской проблемы должен быть собственный настраиваемый срок эскалации, без принудительного завершения действующей установки. Сохранить время первого сбоя и фактическую длительность ожидания.",
+          "actual": "Работа с ускоренными часами подтвердила, что срок клиента истекает, а ожидание ресурса исключено из учёта. Разброс повторов вычисляется из имени без случайной соли.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/AutomaticScenarios215.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.223.13",
+          "requirement": "По достижении срока перейти к объяснимому состоянию «Требуется действие», дать сверку состояния, ручной повтор и управление заданием. Снять повторяющиеся подключения при неизменной причине. Для очереди показывать позицию и возможность ручного обхода.",
+          "scenario": "Проверить истёкший допуск и обращение к незавершённому заданию",
+          "expected": "По достижении срока перейти к объяснимому состоянию «Требуется действие», дать сверку состояния, ручной повтор и управление заданием. Снять повторяющиеся подключения при неизменной причине. Для очереди показывать позицию и возможность ручного обхода.",
+          "actual": "Срок отказа приводит к требованию действия. Ручной путь проверяет незавершённое задание до открытия нового сценария. Для ручной паузы сохранено отдельное продолжение.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Immediate234.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "237.223.14",
+          "requirement": "С ускоренными часами пройти границы 5/15/30 минут и 24/72 часов. Проверить перезапуск, постоянный отказ допуска, длительную занятость клиента, ручную паузу и освобождение ресурса. Проверить неизменность расписания при новом процессе, так как ScenarioSpread223 вычисляет разброс через GetHashCode строки, значение которого между запусками не гарантировано.",
+          "scenario": "Переставлять часы между слотами и проверять верхний предел эпизода",
+          "expected": "С ускоренными часами пройти границы 5/15/30 минут и 24/72 часов. Проверить перезапуск, постоянный отказ допуска, длительную занятость клиента, ручную паузу и освобождение ресурса. Проверить неизменность расписания при новом процессе, так как ScenarioSpread223 вычисляет разброс через GetHashCode строки, значение которого между запусками не гарантировано.",
+          "actual": "На логике из выпуска с нулевым разбросом проверены границы 0→5→15→30→60 минут, 1439→1440→1620 и 4319→4320. На 72 часах дальнейшего сдвига нет.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/AutomaticScenarios215Checks.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        }
+      ]
+    },
+    {
+      "issue": 238,
+      "current_requirement": "[Ошибка] 0.59.6 · В «Заданиях и блокировках» пропали «Остановить выбранное» и «Завершить исполнитель…»",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "238.238.1",
+          "requirement": "Вернуть в видимую панель «Остановить выбранное» и «Завершить исполнитель…». Все четыре действия доступны при штатном и минимальном размере окна, с масштабированием Windows. Проверить фактическое присутствие в дереве элементов и нажатие каждой кнопки.",
+          "scenario": "Проверить окно управления заданиями, выбор ID и доступность кнопок",
+          "expected": "Вернуть в видимую панель «Остановить выбранное» и «Завершить исполнитель…». Все четыре действия доступны при штатном и минимальном размере окна, с масштабированием Windows. Проверить фактическое присутствие в дереве элементов и нажатие каждой кнопки.",
+          "actual": "В визуальном дереве ровно четыре видимых и доступных кнопки для выбранного ID. Снимки ui-manual56-0, 1, 2 проверены отдельно.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/ManualControl56.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.2",
+          "requirement": "Направлять остановку немедленно по независимому каналу управления, в том числе при зависшем чтении и отключённом опросе. Управлять строго выбранным заданием. Проверить смену выделения в ходе запроса, поздние ответы, повторное нажатие и отсутствие дублирования.",
+          "scenario": "Отправить отмену во время занятого чтения и при выключенном опросе",
+          "expected": "Направлять остановку немедленно по независимому каналу управления, в том числе при зависшем чтении и отключённом опросе. Управлять строго выбранным заданием. Проверить смену выделения в ходе запроса, поздние ответы, повторное нажатие и отсутствие дублирования.",
+          "actual": "Остановка использует отдельный канал stop195 по ID, чтение не блокирует обработчик отмены. Windows проверила независимый канал управления и остановку при занятой очереди.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:29:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/ManualControl56.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.3",
+          "requirement": "Различать штатную остановку, завершение своего зависшего исполнителя и снятие оставшейся резервации. CanRelease=False само по себе не отключает штатную остановку. Для принудительного действия показать последствия, запросить подтверждение, перепроверить принадлежность процесса выбранному заданию, PID и время запуска. Не завершать системный установщик, службы или чужой процесс.",
+          "scenario": "Развести штатный запрос, завершение процесса и снятие резерва",
+          "expected": "Различать штатную остановку, завершение своего зависшего исполнителя и снятие оставшейся резервации. CanRelease=False само по себе не отключает штатную остановку. Для принудительного действия показать последствия, запросить подтверждение, перепроверить принадлежность процесса выбранному заданию, PID и время запуска. Не завершать системный установщик, службы или чужой процесс.",
+          "actual": "Проверены задержка до эскалации, отклонение устаревшего PID, изоляция чужого процесса, отказ при установке и принудительное завершение своего исполнителя. Возможность снятия резерва отделена от возможности отмены.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Services.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.4",
+          "requirement": "Сразу показывать принятие запроса и подтверждённый итог либо причину отказа. Если действие пока недоступно, объяснить точную причину, доступную альтернативу и срок повтора, когда он известен. Оставить ручной обход устранимых ожиданий и настройки сроков без скрытых пауз.",
+          "scenario": "Проверить ответ при повторном нажатии и ошибке последующего чтения",
+          "expected": "Сразу показывать принятие запроса и подтверждённый итог либо причину отказа. Если действие пока недоступно, объяснить точную причину, доступную альтернативу и срок повтора, когда он известен. Оставить ручной обход устранимых ожиданий и настройки сроков без скрытых пауз.",
+          "actual": "Выбранный ID защищён от повторной отправки. Отдельно отображаются запрос остановки, ответ клиента и ошибка чтения. Поколение запроса не позволяет старому ответу заменить новый.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/ManualControl56.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.5",
+          "requirement": "В окне и карточке показать блокирующее задание и его владельца, исходную ошибку, время начала и завершения либо «завершение не подтверждено», состояние задачи, подтверждённую активность исполнителя и причину сохранения резервации. Отделить служебные обновления от движения BITS. После отмены чтения обозначать давность данных и предлагать прочитать их сразу.",
+          "scenario": "Сравнить карточку и поля сведений о задании",
+          "expected": "В окне и карточке показать блокирующее задание и его владельца, исходную ошибку, время начала и завершения либо «завершение не подтверждено», состояние задачи, подтверждённую активность исполнителя и причину сохранения резервации. Отделить служебные обновления от движения BITS. После отмены чтения обозначать давность данных и предлагать прочитать их сразу.",
+          "actual": "Сценарий чтения передаёт ошибку, состояние остановки, владельца, время начала и завершения, этап доставки, задачи и процессы. Окно отличает отсутствие подтверждения от успешного завершения.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Polling42/control56.ps1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.6",
+          "requirement": "Из сообщения об отказе запуска дать прямой переход к управлению конкретным заданием и повтору проверки после устранения причины. Согласовать состояние кнопок в WSUS, командах, истории и диалоге. После подтверждённой остановки обновить все представления и убрать зависшую анимацию.",
+          "scenario": "Проверить отказ запуска в узком окне и повторное открытие управления",
+          "expected": "Из сообщения об отказе запуска дать прямой переход к управлению конкретным заданием и повтору проверки после устранения причины. Согласовать состояние кнопок в WSUS, командах, истории и диалоге. После подтверждённой остановки обновить все представления и убрать зависшую анимацию.",
+          "actual": "Указано действие при отказе. Панель WSUS содержит вход в управление и повтор проверки. При наличии отклонённого ID окно предварительно выбирает блокирующее задание.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Release38.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.7",
+          "requirement": "На Windows проверить случай #237, ошибку уже завершившегося задания, занятую установку, отсутствие процесса, повторно использованный PID, несколько заданий и зависшее подключение. Не показывать успешную остановку без подтверждения.",
+          "scenario": "Проверить доступ к остановке и изоляцию на Windows",
+          "expected": "На Windows проверить случай #237, ошибку уже завершившегося задания, занятую установку, отсутствие процесса, повторно использованный PID, несколько заданий и зависшее подключение. Не показывать успешную остановку без подтверждения.",
+          "actual": "В трёх темах доступны четыре действия. Тесты процесса и резерва отдельно прошли контроль времён запуска, занятой установки, отсутствия результата, повторного запроса и соседнего задания.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Manual56Checks.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.8",
+          "requirement": "Сейчас при операции executor после первой проверки владельца и статуса нет заключительной сверки этапа, аналогичной отдельному пути download. Перед завершением ещё раз прочитать состояние, владельца, план, конкретный процесс и этап. Если агент уже вышел, началась установка или восстановление, прекратить принудительное действие и показать фактическое состояние. При неудаче после отключения задачи восстановить исходное состояние её запуска, если это по-прежнему та же задача.",
+          "scenario": "Сменить этап между запросом и завершением процесса",
+          "expected": "Сейчас при операции executor после первой проверки владельца и статуса нет заключительной сверки этапа, аналогичной отдельному пути download. Перед завершением ещё раз прочитать состояние, владельца, план, конкретный процесс и этап. Если агент уже вышел, началась установка или восстановление, прекратить принудительное действие и показать фактическое состояние. При неудаче после отключения задачи восстановить исходное состояние её запуска, если это по-прежнему та же задача.",
+          "actual": "Процесс не завершён на установке в Windows. В дополнительной инъекции при смене этапа во время отключения задачи восстановлено её включение без завершения процесса.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Services.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.9",
+          "requirement": "В пути executor прежний Error заменяется общей фразой, status.json перезаписывается напрямую. Сохранить первопричину и результаты шагов, отдельно записать причину остановки. Заменять файл атомарно с проверяемой резервной копией. Проверить конкурирующее чтение и ошибку записи после выхода процесса.",
+          "scenario": "Сохранить Error, Results и подтверждение остановки",
+          "expected": "В пути executor прежний Error заменяется общей фразой, status.json перезаписывается напрямую. Сохранить первопричину и результаты шагов, отдельно записать причину остановки. Заменять файл атомарно с проверяемой резервной копией. Проверить конкурирующее чтение и ошибку записи после выхода процесса.",
+          "actual": "Проверено сохранение исходной ошибки и частичного результата. Новый JSON заменяет исходный файл атомарно с резервной копией.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Services.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.10",
+          "requirement": "Если заданию записали Ended, но его исполнитель всё ещё жив и блокирует JobFinished37, простой ответ «Задание уже завершено» недостаточен. Разделить итог операции, факт завершения процесса и незаконченные действия диагностики.",
+          "scenario": "Задать Ended при живом исполнителе с ошибкой",
+          "expected": "Если заданию записали Ended, но его исполнитель всё ещё жив и блокирует JobFinished37, простой ответ «Задание уже завершено» недостаточен. Разделить итог операции, факт завершения процесса и незаконченные действия диагностики.",
+          "actual": "В изолированной проверке обработчика отмены со сведениями о живом процессе сохранён исходный Ended и получен Forced. Автоматический путь не трогает живое задание только по наличию Ended.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Services.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.11",
+          "requirement": "Для SubmissionUnknown в карточке WSUS кнопка выключена, хотя ActiveTarget относит запись к активным. Дать сверку и запрос остановки конкретного задания при неизвестной доставке. Не подтверждать остановку до проверки. Результат поздней доставки обработать через общий путь RequestStop195.",
+          "scenario": "Сопоставить SubmissionUnknown, кнопку WSUS и диагностику",
+          "expected": "Для SubmissionUnknown в карточке WSUS кнопка выключена, хотя ActiveTarget относит запись к активным. Дать сверку и запрос остановки конкретного задания при неизвестной доставке. Не подтверждать остановку до проверки. Результат поздней доставки обработать через общий путь RequestStop195.",
+          "actual": "Кнопка доступна при неопределённой отправке. Чтение и адресная отмена не отправляют новую установку. Потеря ответа Start проверена отдельно.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Navigation.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.238.12",
+          "requirement": "Срок до принудительной проверки сейчас жёстко равен 120 с и отличается от stopTime. Отдельно показывать и настраивать срок штатной отмены. Давать немедленную повторную сверку с подтверждением. Не обходить проверку принадлежности процесса.",
+          "scenario": "Проверить срок остановки до и после изменения",
+          "expected": "Срок до принудительной проверки сейчас жёстко равен 120 с и отличается от stopTime. Отдельно показывать и настраивать срок штатной отмены. Давать немедленную повторную сверку с подтверждением. Не обходить проверку принадлежности процесса.",
+          "actual": "На Windows исключена преждевременная эскалация при стандартных 120 секундах. Срок читается из stopGrace независимо от таймаута доставки отмены.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/DispatchSettings234.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.208.13",
+          "requirement": "До запуска показать фактическую цель, источник и характер действия. Если это продолжение конкретной установки WSUS, сохранить проверенный источник и область пакетов. Если это самостоятельная новая установка по политике, прямо назвать её так и не обещать продолжение конкретной передачи.",
+          "scenario": "Сопоставить подпись, выбор ПК и режим источника",
+          "expected": "До запуска показать фактическую цель, источник и характер действия. Если это продолжение конкретной установки WSUS, сохранить проверенный источник и область пакетов. Если это самостоятельная новая установка по политике, прямо назвать её так и не обещать продолжение конкретной передачи.",
+          "actual": "Отдельная кнопка установки по политике ПК явно указывает источник. Путь explicitTarget223 передаёт только выбранный компьютер с режимом Policy и без автоматического выбора перезагрузки.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Immediate234.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.208.14",
+          "requirement": "Согласовать подписи в карточке, контекстном меню, окне сценария, очереди и истории. Для предусмотренной владельцем обычной проверки по политике клиента в #223 сохранить выбор политики. Не добавлять второй модальный запрос при однозначной цели.",
+          "scenario": "Сверить надпись действия и имя создаваемого задания",
+          "expected": "Согласовать подписи в карточке, контекстном меню, окне сценария, очереди и истории. Для предусмотренной владельцем обычной проверки по политике клиента в #223 сохранить выбор политики. Не добавлять второй модальный запрос при однозначной цели.",
+          "actual": "Путь установки по политике подписан одинаково в общей панели действий и имени задания истории. Основная карточка отправляет выбранный источник. Подсказка к проверке указывает возможность установки.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/MainWindow.xaml.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "238.208.15",
+          "requirement": "Проверить разные источники в основной карточке и на ПК, режим без настроенного WSUS, разные отмеченные ПК и явную цель, выключенный «Авто», запрет внешнего источника. Записать выбранный и фактический источник в историю.",
+          "scenario": "Сопоставить выбранную строку, отмеченные строки и источник задания",
+          "expected": "Проверить разные источники в основной карточке и на ПК, режим без настроенного WSUS, разные отмеченные ПК и явную цель, выключенный «Авто», запрет внешнего источника. Записать выбранный и фактический источник в историю.",
+          "actual": "Проверены выбор приоритетной цели и отдельный контроль применимости источника. Ветка явной цели не подменяет её отмеченными строками и не требует настроенного адреса WSUS для режима Policy.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Submission47.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        }
+      ]
+    },
+    {
+      "issue": 239,
+      "current_requirement": "[Ошибка] 0.59.6 · Сбой между допуском и запуском может оставить клиента заблокированным до перезагрузки",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "239.239.1",
+          "requirement": "Разделить резервирование, регистрацию, запрос запуска и подтверждение старта. Показывать последний подтверждённый этап и точную ошибку.",
+          "scenario": "Различить допуск, регистрацию, передачу запроса и появление статуса",
+          "expected": "Разделить резервирование, регистрацию, запрос запуска и подтверждение старта. Показывать последний подтверждённый этап и точную ошибку.",
+          "actual": "Этап ошибки указывается при регистрации, подготовке или запуске. Чтение сверяет наличие задачи, маркер отправки и статус. Реальный локальный запуск SYSTEM прошёл отдельно.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:24:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Services.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "239.239.2",
+          "requirement": "После доказанного отказа до запуска сверить владельца, план, состояние задачи, процесс и результат под координацией клиента. Освобождать только собственную незапущенную запись. Не удалять артефакты активного задания.",
+          "scenario": "Вызвать доказанный отказ регистрации и оставить чужую запись",
+          "expected": "После доказанного отказа до запуска сверить владельца, план, состояние задачи, процесс и результат под координацией клиента. Освобождать только собственную незапущенную запись. Не удалять артефакты активного задания.",
+          "actual": "Отказ до старта завершил запись и вызвал возврат резерва. При чужом плане и занятом delivery.lock состояние не изменено. Отдельный ID в контрольном файле сохранился.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Polling42/settle237.ps1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "239.239.3",
+          "requirement": "При неопределённом исходе дать немедленную сверку и безопасный повтор без перезагрузки. Срок повторной проверки доступен в настройках. Не запускать повторно уже принятый шаг.",
+          "scenario": "Потерять ответ Start и проверить зарегистрированную незапущенную задачу",
+          "expected": "При неопределённом исходе дать немедленную сверку и безопасный повтор без перезагрузки. Срок повторной проверки доступен в настройках. Не запускать повторно уже принятый шаг.",
+          "actual": "В инъекции передачи зарегистрирован один запрос запуска. Повтор остановлен по submitted.flag. Ручная сверка требует подтверждения отсутствия запуска до и после отключения конкретной задачи.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Polling42/settle237.ps1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "239.239.4",
+          "requirement": "На всех точках отказа проверить отсутствие дубликатов, возможность следующей команды и независимость остальных ПК. Зафиксировать результаты до и после исправления.",
+          "scenario": "Проверить процесс, отсутствие статуса и повтор после отказа",
+          "expected": "На всех точках отказа проверить отсутствие дубликатов, возможность следующей команды и независимость остальных ПК. Зафиксировать результаты до и после исправления.",
+          "actual": "Пройдено с живым процессом, без процесса, с удержанием передачи, иной консолью и изменённым планом. Подтверждённое освобождение идемпотентно. Тесты остальных клиентов выполнялись независимо.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:21:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Polling42/settle237.ps1 · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:19:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        }
+      ]
+    },
+    {
+      "issue": 240,
+      "current_requirement": "[Ошибка] 0.59.6 · Консоль приписывает агенту старую версию и теряет наблюдение за незавершённым результатом",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "240.240.1",
+          "requirement": "Разделить итог шага, состояние исполнителя и диагностику. Отображать «Есть ошибка, выход исполнителя не подтверждён», точный Error, время и доступные действия. Показывать версию только по проверенному признаку.",
+          "scenario": "Передать InterventionRequired без Ended при живом процессе и NotRequested",
+          "expected": "Разделить итог шага, состояние исполнителя и диагностику. Отображать «Есть ошибка, выход исполнителя не подтверждён», точный Error, время и доступные действия. Показывать версию только по проверенному признаку.",
+          "actual": "Диагностика осталась NotRequested. Ошибка и неподтверждённый выход показаны отдельно. Вывод о версии агента не создаётся по этим данным.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/DispatchChecks234.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "240.240.2",
+          "requirement": "После ошибки отсчитывать срок наблюдения за завершением от соответствующего перехода. Сделать срок настраиваемым, не продолжать бесконечный опрос и сохранять «Прочитать сейчас» и остановку для конкретного задания.",
+          "scenario": "Передать задание старше суток и дождаться Ended",
+          "expected": "После ошибки отсчитывать срок наблюдения за завершением от соответствующего перехода. Сделать срок настраиваемым, не продолжать бесконечный опрос и сохранять «Прочитать сейчас» и остановку для конкретного задания.",
+          "actual": "Проверка началась при появлении неподтверждённого результата независимо от возраста задания. После заполнения Ended запись исключена из активного опроса. Предел наблюдения задаёт exitWatch.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Recovery237.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "240.240.3",
+          "requirement": "Новая запись или отклонённая попытка не должна скрывать незавершённое задание. Проверить две операции одного канала, поздний итог, перезапуск консоли и случай действительно старого агента. Не подменять отсутствие данных об исполнителе фиктивным завершением.",
+          "scenario": "Создать более новую запись LaunchRejected и проверить выдачу опроса",
+          "expected": "Новая запись или отклонённая попытка не должна скрывать незавершённое задание. Проверить две операции одного канала, поздний итог, перезапуск консоли и случай действительно старого агента. Не подменять отсутствие данных об исполнителе фиктивным завершением.",
+          "actual": "Поздний результат сохранился в выборке, отклонённая операция не вызвала отдельного запуска. Выбор опроса не ограничивает незавершённые результаты первым элементом канала.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/MainWindow.xaml.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        }
+      ]
+    },
+    {
+      "issue": 241,
+      "current_requirement": "[Ошибка] 0.59.6 · Неподходящие клиенты в начале очереди BITS могут исключить из наблюдения остальные ПК",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "241.241.1",
+          "requirement": "Проверять доступность до расходования места или добирать следующую подходящую цель в том же проходе. Ограничить число проходов по списку и не создавать сетевой запрос ради проверки очереди.",
+          "scenario": "Поставить неподходящие цели перед доступными и ограничить размер пакета",
+          "expected": "Проверять доступность до расходования места или добирать следующую подходящую цель в том же проходе. Ограничить число проходов по списку и не создавать сетевой запрос ради проверки очереди.",
+          "actual": "TakeEligible241 сначала фильтрует доступность, затем берёт свободные места. В контрольном наборе доступная цель попала в первый пакет.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/BitsRecovery219.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "241.241.2",
+          "requirement": "Для пропущенного клиента показывать конкретное основание, срок и доступную ручную проверку. Не расходовать попытку восстановления и не обходить проверку владельца.",
+          "scenario": "Проверить ранний выход до опроса для другой консоли и недоступного сборщика",
+          "expected": "Для пропущенного клиента показывать конкретное основание, срок и доступную ручную проверку. Не расходовать попытку восстановления и не обходить проверку владельца.",
+          "actual": "Основание и следующий срок сохраняются до нового отбора. Код проверки не вызывает обработчик восстановления и не расходует его попытку. Ручной опрос доступен отдельно.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/BitsRecovery219.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "241.241.3",
+          "requirement": "С лимитами 1, 10 и без ограничения проверить, что готовые клиенты обслуживаются сразу, после снятия препятствия первый ПК возвращается в работу. Исключить дубль наблюдения и повторное возобновление одной передачи на одних данных.",
+          "scenario": "Проверить 10 пропусков в начале списка при лимитах 1, 10 и 0",
+          "expected": "С лимитами 1, 10 и без ограничения проверить, что готовые клиенты обслуживаются сразу, после снятия препятствия первый ПК возвращается в работу. Исключить дубль наблюдения и повторное возобновление одной передачи на одних данных.",
+          "actual": "Для 20 целей выбраны соответственно 1, 10 и 10 доступных. При нуле ограничение размера снято, пропуски не заняли места.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/DispatchChecks234.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "241.234.4",
+          "requirement": "Dispatch234.Used234 относит к установке любое активное Updates в Queued, Sending, Submitted и при свежем Running. На этапе поиска или ожидания BITS такой клиент уже занимает место установки. В то же время при старте скачивания учитываются только DownloadKeys223, а ReviewInstallation209 создаёт задание с InstallKeys210 без DownloadKeys223. Разделить резервирование старта и фактическую занятость по подтверждённым этапам. При лимитах 1/1/1 проверить каждую смену этапа и отсутствие двойного учёта. Очередь BITS не равна передаче.",
+          "scenario": "Проверить состояние до запуска, поиск, передачу и установку на данных Updates",
+          "expected": "Dispatch234.Used234 относит к установке любое активное Updates в Queued, Sending, Submitted и при свежем Running. На этапе поиска или ожидания BITS такой клиент уже занимает место установки. В то же время при старте скачивания учитываются только DownloadKeys223, а ReviewInstallation209 создаёт задание с InstallKeys210 без DownloadKeys223. Разделить резервирование старта и фактическую занятость по подтверждённым этапам. При лимитах 1/1/1 проверить каждую смену этапа и отсутствие двойного учёта. Очередь BITS не равна передаче.",
+          "actual": "Изолированный тест использовал методы выпуска. До старта применён InstallKeys210, во время поиска занято 0 мест установки, фазы Download и Install не заняли поисковый слот.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Dispatch234.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "241.234.5",
+          "requirement": "В WsusInstallWait209.ReviewInstallation209 после чтения политики проверка !HasScenarioSearchSlot223 возвращает null без записи причины. Блок finally ставит следующий срок через reviewTime, обычно 300 с. ResourceReleased234 не видит такую цель. Общий путь постановки в ожидание нужен и при раннем занятии места. Занять поиск между двумя ответами, освободить через секунду и проверить запуск без пятиминутной паузы.",
+          "scenario": "Занять последнее место поиска до завершения чтения политики",
+          "expected": "В WsusInstallWait209.ReviewInstallation209 после чтения политики проверка !HasScenarioSearchSlot223 возвращает null без записи причины. Блок finally ставит следующий срок через reviewTime, обычно 300 с. ResourceReleased234 не видит такую цель. Общий путь постановки в ожидание нужен и при раннем занятии места. Занять поиск между двумя ответами, освободить через секунду и проверить запуск без пятиминутной паузы.",
+          "actual": "Обе ветви отказа поиска записывают причину и очередь search. Освобождение удаляет срок отложенной проверки. При подтверждении свободного места в finally ставится немедленное продолжение.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/WsusInstallWait209.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "241.234.6",
+          "requirement": "В ProbeSafety41.TransportBudget41.Run отсчёт manualWait проверяется только после неудачи открытия файлового замка. Ожидание WaitAsync очереди или общего лимита до этого ограничено другим токеном. При total=1 и зависшем фоне проверить обычное ручное нажатие, «Выполнить сейчас», отмену и остановку. Ограничить срок от самого нажатия, обеспечить приоритет и показывать место фактического ожидания.",
+          "scenario": "Проверить ожидание ручного доступа и немедленный запуск при насыщении",
+          "expected": "В ProbeSafety41.TransportBudget41.Run отсчёт manualWait проверяется только после неудачи открытия файлового замка. Ожидание WaitAsync очереди или общего лимита до этого ограничено другим токеном. При total=1 и зависшем фоне проверить обычное ручное нажатие, «Выполнить сейчас», отмену и остановку. Ограничить срок от самого нажатия, обеспечить приоритет и показывать место фактического ожидания.",
+          "actual": "Один срок распространяется на получение обоих лимитов и файловую блокировку. Для 0 есть однократная попытка без ожидания. При заполненной общей ёмкости прошёл запрос с приоритетом.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/ProbeSafety41.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "241.234.7",
+          "requirement": "MainWindow.Poll при force=true обходит повторный polling.Add и меняет владельца наблюдения. Второе чтение может обесценить первый успешный ответ. Для совместимого чтения одного задания с тем же адресом и профилем использовать общий результат. Проверить совпадение фонового и ручного запросов, отмену одного подписчика, повторный клик и медленный ответ.",
+          "scenario": "Повторить ручное чтение поверх зависшего фонового и дать запоздалый ответ",
+          "expected": "MainWindow.Poll при force=true обходит повторный polling.Add и меняет владельца наблюдения. Второе чтение может обесценить первый успешный ответ. Для совместимого чтения одного задания с тем же адресом и профилем использовать общий результат. Проверить совпадение фонового и ручного запросов, отмену одного подписчика, повторный клик и медленный ответ.",
+          "actual": "Ручной результат сохранился после позднего фонового. Совпадающие ручные чтения используют одну задачу с ключом ID, подключения и каталога. Тест смены подключения сохранил прежние данные.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/MainWindow.xaml.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "241.234.8",
+          "requirement": "В Polling42.JobPollObserved42 быстрый режим для текущей команды задаёт 5 с, отдельные состояния получают 120 с. Остальные интервалы 10/20/30 перезаписываются значением poll. Запуск из основного таймера с периодом 10 с сам по себе не обеспечивает опрос каждые 1–5 с. В MainWindow.Poll также осталась отдельная минутная пауза после ошибки связи. Согласовать сроки с настройками, отображать эффективный срок и использовать ближайшую дату запуска. Проверить значения 1, 5, 15 и 120 с.",
+          "scenario": "Сверить интервалы текущей команды, позднего результата и чтения связи",
+          "expected": "В Polling42.JobPollObserved42 быстрый режим для текущей команды задаёт 5 с, отдельные состояния получают 120 с. Остальные интервалы 10/20/30 перезаписываются значением poll. Запуск из основного таймера с периодом 10 с сам по себе не обеспечивает опрос каждые 1–5 с. В MainWindow.Poll также осталась отдельная минутная пауза после ошибки связи. Согласовать сроки с настройками, отображать эффективный срок и использовать ближайшую дату запуска. Проверить значения 1, 5, 15 и 120 с.",
+          "actual": "Поля activePoll, latePoll и linkRetry проходят проверку границ и восстановления. Значения используются непосредственно при выборе следующего срока.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Polling42.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "241.234.9",
+          "requirement": "В AutomaticRecovery30.NewEpisode сохраняется суточный интервал для нового эпизода восстановления отчётности даже при более свежем отчёте. Это отдельное ограничение отчётности. В Agent/UpdateOperation.SearchWithRetry зашито шесть попыток при 0x80244010 с паузами 60/120/300/300/300 с. Вынести интервалы и число повторов в настройки, показывать причину и разовый ручной повтор без автоматического запуска очистки или установки.",
+          "scenario": "Проверить новый эпизод отчётности и задержки WUA при 0x80244010",
+          "expected": "В AutomaticRecovery30.NewEpisode сохраняется суточный интервал для нового эпизода восстановления отчётности даже при более свежем отчёте. Это отдельное ограничение отчётности. В Agent/UpdateOperation.SearchWithRetry зашито шесть попыток при 0x80244010 с паузами 60/120/300/300/300 с. Вынести интервалы и число повторов в настройки, показывать причину и разовый ручной повтор без автоматического запуска очистки или установки.",
+          "actual": "Срок эпизода читается из reportEpisode. Повторы и интервалы поиска передаются агенту в задании. Тест WUA проверяет отмену повторов и предел числа попыток.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:25:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/AutomaticRecovery30.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "241.234.10",
+          "requirement": "В DispatchSettings234 единая подсказка о нуле неоднозначна. Для параллельности 0 означает отсутствие лимита, для repairs и reportAttempts отключает автоматические попытки, для reviewTime и planTime допускает следующий проход без интервала, а для части настроек запрещён. Указать смысл нуля рядом с каждым полем, исключить частые повторные запуски на одних данных. Режимы работы проверить после перезапуска.",
+          "scenario": "Сохранить нулевые значения по типам полей и проверить повторный запуск",
+          "expected": "В DispatchSettings234 единая подсказка о нуле неоднозначна. Для параллельности 0 означает отсутствие лимита, для repairs и reportAttempts отключает автоматические попытки, для reviewTime и planTime допускает следующий проход без интервала, а для части настроек запрещён. Указать смысл нуля рядом с каждым полем, исключить частые повторные запуски на одних данных. Режимы работы проверить после перезапуска.",
+          "actual": "PASS 92 defaults, bounds, reset and 40 zero values\nPASS 20 optional concurrency settings: immediate release, FIFO, disable while queued, batch 401\nPASS 92 non-default values in fresh process",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/DispatchSettings234.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        }
+      ]
+    },
+    {
+      "issue": 242,
+      "current_requirement": "[Ошибка] 0.59.6 · После смены WSUS могут остаться отчёт прежнего сервера и старый срок обзора",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "242.242.1",
+          "requirement": "Включить протокол, адрес, порт и идентичность клиента в ключ данных. Сбросить или разделить тексты, состояния, обратную связь и сроки по источнику. Старые отчёты оставлять только как явно подписанную историю.",
+          "scenario": "Сменить только SSL при одинаковом адресе, затем адрес клиента",
+          "expected": "Включить протокол, адрес, порт и идентичность клиента в ключ данных. Сбросить или разделить тексты, состояния, обратную связь и сроки по источнику. Старые отчёты оставлять только как явно подписанную историю.",
+          "actual": "Проверка отклонила чужой SSL. Сверка кэша учитывает сервер и ключ клиентского подключения. При переключении очищаются серверные тексты, обратная связь, ошибки, итоги и повторы.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/StatusOverview.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "242.242.2",
+          "requirement": "При включённом автоматическом обзоре запросить новый источник после смены настроек без ожидания прошлого периода. При выключенной автоматике предложить ручное чтение с нового сервера. Не начинать установку.",
+          "scenario": "Сохранить другой сервер при отложенном автоматическом обзоре",
+          "expected": "При включённом автоматическом обзоре запросить новый источник после смены настроек без ожидания прошлого периода. При выключенной автоматике предложить ручное чтение с нового сервера. Не начинать установку.",
+          "actual": "Проверка пути сохранения показала замену старого срока на текущее время плюс три секунды и запись в overview-next43.json. Отключённый автоматический обзор не запускает сбор.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/SettingsForm.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "242.242.3",
+          "requirement": "Запоздавший ответ, отмена и finally старого обзора не меняют данные, сроки или очередь нового. Сверить карточку, дерево, счётчики, историю, сценарии и сохранённый кэш после перезапуска.",
+          "scenario": "Отменить предыдущий обзор и получить поздние данные",
+          "expected": "Запоздавший ответ, отмена и finally старого обзора не меняют данные, сроки или очередь нового. Сверить карточку, дерево, счётчики, историю, сценарии и сохранённый кэш после перезапуска.",
+          "actual": "Смена поколения отсекает старый ответ и обновление сроков из finally. Проверены отбрасывание устаревших ответов и повторное открытие приложения. Смена источника воспроизведена на данных тестов.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/StatusOverview.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "242.201.4",
+          "requirement": "В WsusReportRead201.ReadReportGroup234 все строки сразу занимают очередь Capacity234.For(\"reports\"). Одиночное ручное чтение попадает в ту же FIFO, а проверка reportFlights234 выполняется только после допуска. При одном месте и длинной группе запрос может дождаться всей группы, затем повторно прочитать уже полученный отчёт. Объединять совместимые чтения до очереди, повышать приоритет ожидающей строки и давать приоритет новому ручному запросу, сохраняя лимит нагрузки WSUS.",
+          "scenario": "Оставить занятой групповую очередь из 20 целей при лимите 1",
+          "expected": "В WsusReportRead201.ReadReportGroup234 все строки сразу занимают очередь Capacity234.For(\"reports\"). Одиночное ручное чтение попадает в ту же FIFO, а проверка reportFlights234 выполняется только после допуска. При одном месте и длинной группе запрос может дождаться всей группы, затем повторно прочитать уже полученный отчёт. Объединять совместимые чтения до очереди, повышать приоритет ожидающей строки и давать приоритет новому ручному запросу, сохраняя лимит нагрузки WSUS.",
+          "actual": "Ручной одиночный запрос выполнился до разблокирования первой операции группы. Остальные цели не занимали весь список ожидающих лимита.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/DispatchChecks234.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "242.201.5",
+          "requirement": "Ожидающие WaitAsync сейчас не получают токен отмены группы. В RetryFailedReports234 уже поставленные в очередь элементы должны перепроверять не только сервер и наличие записи, но и актуальность автоматического режима и конкретного цикла. Проверить паузу, смену WSUS и повторное включение без массового возобновления старой очереди.",
+          "scenario": "Отменить группу во время её первой операции",
+          "expected": "Ожидающие WaitAsync сейчас не получают токен отмены группы. В RetryFailedReports234 уже поставленные в очередь элементы должны перепроверять не только сервер и наличие записи, но и актуальность автоматического режима и конкретного цикла. Проверить паузу, смену WSUS и повторное включение без массового возобновления старой очереди.",
+          "actual": "После отмены группы следующий запрос не начался. Токен передаётся ожиданию лимита, повторные чтения проверяют активность обзора, поколение и режим.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/WsusReportRead201.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "242.201.6",
+          "requirement": "В FetchWsusReport присоединение возвращает running.Task до повторной проверки контекста присоединившегося запроса. При остановке фонового чтения явный ручной запрос должен иметь возможность получить результат независимо. Проверить смену учётных данных и новое поколение подключения в ходе чтения.",
+          "scenario": "Сменить контекст во время общего чтения отчёта",
+          "expected": "В FetchWsusReport присоединение возвращает running.Task до повторной проверки контекста присоединившегося запроса. При остановке фонового чтения явный ручной запрос должен иметь возможность получить результат независимо. Проверить смену учётных данных и новое поколение подключения в ходе чтения.",
+          "actual": "Проверены отклонение устаревшего ответа и ключ подключения. При присоединении BlockReason проверяется после ожидания, отменённый фоновый ответ не заменяет ручное чтение.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/WsusReportRead201.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "242.201.7",
+          "requirement": "manualReportFeedback201 сохраняется по имени ПК и обновляется ручным чтением. Более свежий успешный обзор не сбрасывает предыдущую ручную ошибку, а после смены источника может остаться прежнее сообщение. Привязать обратную связь к источнику, клиенту, моменту чтения и идентификатору запроса. При более свежем результате обновлять подпись. Историю сохранить отдельно. Проверить обе последовательности успех/ошибка и ошибка/успех, а также поздний ответ старого сервера.",
+          "scenario": "Сопоставить ранее сохранённую ошибку ручного чтения и свежий отчёт",
+          "expected": "manualReportFeedback201 сохраняется по имени ПК и обновляется ручным чтением. Более свежий успешный обзор не сбрасывает предыдущую ручную ошибку, а после смены источника может остаться прежнее сообщение. Привязать обратную связь к источнику, клиенту, моменту чтения и идентификатору запроса. При более свежем результате обновлять подпись. Историю сохранить отдельно. Проверить обе последовательности успех/ошибка и ошибка/успех, а также поздний ответ старого сервера.",
+          "actual": "SaveReportCache очищает manualReportFeedback201 после принятия свежего отчёта. Смена сервера опустошает словарь целиком. Ошибки и давность отчёта отображаются раздельно.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/Navigation.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/artifacts/17472035697",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        }
+      ]
+    },
+    {
+      "issue": 243,
+      "current_requirement": "[Ошибка] 0.59.6 · Завершённые задания InterventionRequired выпадают из архива и сроков хранения клиента",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "243.243.1",
+          "requirement": "Разделить подтверждение выхода исполнителя, необходимость ручного решения, архивирование и право на удаление. Архивировать подтверждённые результаты с исходной ошибкой. Не удалять единственное диагностическое свидетельство по признаку Ended.",
+          "scenario": "Подготовить старые InterventionRequired с подтверждением архива и без него",
+          "expected": "Разделить подтверждение выхода исполнителя, необходимость ручного решения, архивирование и право на удаление. Архивировать подтверждённые результаты с исходной ошибкой. Не удалять единственное диагностическое свидетельство по признаку Ended.",
+          "actual": "Проверены удаление просроченной архивной записи, сохранение незабранного результата, защита диагностики и восстановления. Срок определяется только при корректном Ended.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:30:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Agent/ClientCleanup.cs",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "243.243.2",
+          "requirement": "Показать причину сохранения защищённых записей и их объём. Согласовать локальные и клиентские сроки. Защитить незавершённые операции, требуемое восстановление и неподтверждённое завершение. Не освобождать владельца по одному возрасту каталога.",
+          "scenario": "Проверить основания удержания и локальные индексы",
+          "expected": "Показать причину сохранения защищённых записей и их объём. Согласовать локальные и клиентские сроки. Защитить незавершённые операции, требуемое восстановление и неподтверждённое завершение. Не освобождать владельца по одному возрасту каталога.",
+          "actual": "В отчёте очистки для защищённого результата записываются ID и размер файла статуса в байтах. Сроки и квитанция сверяются отдельно. Неархивированное вмешательство защищено от локального удаления.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:30:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Console/OutputRetention58.cs",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        },
+        {
+          "condition_id": "243.243.3",
+          "requirement": "Проверить архив и восстановление, отсутствие раннего удаления и бесконтрольного роста. Заменить повторный линейный поиск индексом с проверкой ключей и актуальности. Измерить длительность на большой истории в Windows.",
+          "scenario": "Проверить сохранность журнала, повреждение архива, восстановление и повторный поиск по истории",
+          "expected": "Проверить архив и восстановление, отсутствие раннего удаления и бесконтрольного роста. Заменить повторный линейный поиск индексом с проверкой ключей и актуальности. Измерить длительность на большой истории в Windows.",
+          "actual": "Проверки архивов и восстановления прошли, а при работе с историей поиск владельца результата выполняется по предварительно построенному индексу. Клиентский тест проверяет хеш состояния и просроченную копию.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:6:1 · https://github.com/Amenemhat/DomainConsole/blob/be3fd6e5a4faa2f2a2ced51ad39ab537efba7410/DomainConsole-CSharp/Agent/ClientCleanup.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:30:1",
+          "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+          "result": "passed"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "single-instance",
+      "expected": "Проверить допуск только одного исполнителя для одной операции",
+      "actual": "Проверены исключительный допуск, привязка процесса к владельцу и отсутствие повторного запуска после сохранения контрольной точки. Повторный запуск приложения проверен отдельно.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:26:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    },
+    {
+      "id": "two-consoles",
+      "expected": "Исключить выполнение несовместимых операций двух консолей",
+      "actual": "Проверен отказ чужому владельцу и сохранность независимого задания. Отдельно проверена адресная отмена при активном соседнем процессе.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:26:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    },
+    {
+      "id": "reboot-mid-operation",
+      "expected": "Смоделировать потерю исполнителя и новую загрузку Windows",
+      "actual": "После прерывания восстановлено состояние без воспроизведения команд. На фиктивной загрузке разрешено освобождение лишь прежней неактивной задачи. Реальные рабочие клиенты не перезагружались.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:17:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    },
+    {
+      "id": "collector-remove-enable-recover",
+      "expected": "Проверить сборщик в локальном режиме SYSTEM, снятие и восстановление",
+      "actual": "Проверены развертывание, выдача данных и журналов, ограниченное восстановление и отсутствие дублирования при совместных чтениях.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:24:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    },
+    {
+      "id": "offline-and-reconnect",
+      "expected": "Воспроизвести исчезновение связи и смену адреса во время чтения",
+      "actual": "Запоздавший ответ не подменил данные нового подключения. Для активного задания учитывается давность подтверждения, для ролей WSUS и WinRM состояния разделены.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    },
+    {
+      "id": "polling-master-off",
+      "expected": "Запустить приложение с сохранённым выключенным опросом",
+      "actual": "Фоновые чтения при выключенном опросе не стартовали. Ручная операция прошла по выделенному каналу, старая фоновая операция не заменила её результат.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:23:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    },
+    {
+      "id": "status-evidence-consistency",
+      "expected": "Сопоставить результаты WSUS, задания, требования перезагрузки и возраст данных",
+      "actual": "Проверены привязка отчёта, частичные ошибки обзора, отбрасывание устаревших данных и отдельный контроль состояний перезагрузки и исполнителя.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:52:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    },
+    {
+      "id": "ui-all-modes-themes-sizes",
+      "expected": "Проверить отрисованное приложение в четырёх режимах, трёх темах и двух размерах",
+      "actual": "Проверены 24 снимка ui-release39 и отдельные снимки окна заданий и настроек. Возвращены обе кнопки остановки, панель доступна при компактной ширине.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    },
+    {
+      "id": "selection-scroll-preservation",
+      "expected": "Обновить представления при выборе строки, прокрутке и переключении режима",
+      "actual": "Прошли проверки WPF выделения, сохранения прокрутки, истории, обновления дерева и доступа к командам. Проверен отклик в серии переключений компьютеров.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:13:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    },
+    {
+      "id": "full-command-output",
+      "expected": "Проверить журналы, длинный и частичный вывод при отмене",
+      "actual": "Проверены разделение потоков, возврат к истории, коды завершения и сохранение частичного вывода при остановке. На одноразовой Windows прочитан прогресс SFC и DISM.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:34:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    },
+    {
+      "id": "cache-reset-failure-and-restoration",
+      "expected": "Воспроизвести отказ очистки и восстановления с сохранением данных",
+      "actual": "Проверены откат и защита резервных копий, запрет действий при занятой установке, сохранение исходных состояний служб в изолированных тестах.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876949634/job/157038227885#step:48:1",
+      "commit": "be3fd6e5a4faa2f2a2ced51ad39ab537efba7410",
+      "result": "passed"
+    }
+  ],
+  "close_issues": [],
+  "source_tree": "a7923122c80d30e364abb1de0c4a28fa2748d949",
+  "wsus_tree": "a7923122c80d30e364abb1de0c4a28fa2748d949",
+  "wsus_commit": "c1329814d13b1271985320b0758b443131515b13",
+  "wsus_run": "https://github.com/Amenemhat/DomainConsole/actions/runs/50876854736",
+  "wsus_report_utc": "2026-12-21T19:12:51.5070000Z",
+  "wsus_test": "Одноразовый Windows Server с ролью WSUS. Проверены достижение предела WUA, восстановление четырёх служб с сохранением типа запуска, повторный поиск и свежий отчёт клиента.",
+  "scope": "Стендовая приёмка компактного выпуска 0.59.7 для Windows x64. Включает автоматические тесты Windows и .NET, визуальную проверку WPF, изолированные подстановки отказов и анализ путей в указанном дереве. Старый клиент воспроизведён по полям сохранённого состояния. Нагрузка сети, длительная работа с реальным доменом и исходное зависшее задание в сети владельца не проверялись. Все Issues открыты для обратной связи.",
+  "ui": {
+    "artifact": 17472035697,
+    "sha256": "c8201f55c96acf8a5373f2614aa957f977f77f8dfe51646e405c6c78f927e603",
+    "performance": "Computers=450; jobs=1006; persisted events=10000\nRefreshOutcomes ms: 11.87, 9.52, 9.75, 26.84, 12.73\nUnchanged row property notifications=0\nDisk reads during repeated refresh=0\nGrouping cache reused=True\nInput dispatcher serviced=True\nTimer stress (mock I/O), polling=True, refreshes=6, writes=0, input p95/max ms=22.63/27.00, selection p95/max ms=10.78/12.89\nTimer stress (mock I/O), polling=False, refreshes=6, writes=0, input p95/max ms=4.00/25.98, selection p95/max ms=11.19/11.70",
+    "memory": "100 refresh cycles; elapsed ms=1762; retained managed bytes delta=-880; test ceiling=16777216; no retained unbounded growth observed",
+    "dispatch": "401 simulated collectors · 400 finished in 1 ms while 1 remained blocked.\nThree pending plan reads. Fourth due to queue 4 ms, selected fifth to queue 4 ms, selected to simulated deployment 4 ms, sends=1, master paused.",
+    "baseline": "https://github.com/Amenemhat/DomainConsole/actions/runs/50826287794/artifacts/17450060490"
+  },
+  "portable": {
+    "artifact": 17471922187,
+    "bytes": 1646290,
+    "sha256": "37e6552627230b0ef13f4399f36281e15f1cbb3a3a40224ec3651444268c2da3",
+    "names": [
+      "Agent/DomainConsole.Agent.exe",
+      "DomainConsole.exe",
+      "DomainConsole.pdb",
+      "README-source.txt"
+    ]
+  },
+  "supplement": {
+    "agent": "DomainConsole.Agent, Version=0.59.7.0, Culture=neutral, PublicKeyToken=null · 5DEAC136A5035412D041DD286B11DFFDDB0840487CA400449294BEF9EA7E32DF\nPASS 8 scope combinations x 5 checks\nPASS 1/30/60/120 min retained and independent admission/installer timers\nPASS 4 policy modes with enabled and disabled updates",
+    "policy": "PASS expired assignment · Нужно обновить назначение WSUS перед продолжением. Скачанные данные сохранены.\nPASS renewed assignment, same client and package with report · allowed\nPASS client id changed · Регистрация клиента WSUS изменилась после проверки.\nPASS source changed · Источник Windows Update изменился перед автоустановкой.\nPASS policy disabled · Политика Windows Update изменилась после проверки.\nPASS reboot required · Автоустановка отложена: требуется перезагрузка или её флаги не подтверждены.\nPASS unknown reboot · Автоустановка отложена: требуется перезагрузка или её флаги не подтверждены.\nPASS empty install list · Некорректный режим задания или список назначений WSUS.\nPASS review only · allowed\nPASS download only · allowed\nPASS download promoted to install · Политика Windows не разрешает восстановление фоновой загрузки.\nPASS unsolicited reboot · Некорректный режим задания или список назначений WSUS.",
+    "params": "PASS 92 defaults, bounds, reset and 40 zero values\nPASS 20 optional concurrency settings: immediate release, FIFO, disable while queued, batch 401\nPASS 92 non-default values in fresh process",
+    "injections": "PASS registered, unknown, live, foreign plan, held delivery and never started\nScoped observer stop, protected install, original error, foreign ownership and delivery rollback passed.\nPASS stop-now, grace, installer race recovery, ended-but-live executor, preserve original cause and results\nPASS registration rollback, no replay after unconfirmed Start, one registration, one start\n0 min -> 5\n5 min -> 15\n15 min -> 30\n30 min -> 60\n1439 min -> 1440\n1440 min -> 1620\n4319 min -> 4320\n4320 min -> 4320\nPASS late observer, manual stop, scenario limits and isolated lanes",
+    "endpoint": "Before: match=200 median=22.5267ms p95=29.0686ms max=29.5610ms alloc=10187194 bytes per 401\nCurrentEndpoint: match=200 median=0.0195ms p95=0.0252ms max=0.0321ms alloc=58 bytes per 401",
+    "method": "Для проверки адресов взяты исходные методы CurrentEndpoint из 0.59.6 и 0.59.7, 401 запись с 4 КиБ вывода и разными профилями, 30 прогонов после разогрева на .NET 10. Измеряется только метод. Дополнительные сценарии выполняют методы из исходников и блоки PowerShell с изолированным каталогом, фиктивными ответами планировщика, Win32_Process и имитацией потери ответа Start."
+  }
+}
