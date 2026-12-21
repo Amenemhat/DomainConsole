@@ -74,7 +74,8 @@ public partial class MainWindow {
     return i==0?held.Task:Task.CompletedTask;
    });
    if(visits.Count!=401||batch.Finished!=400||running.IsCompleted)throw new Exception("A blocked collector stalled another target");
-   Console.WriteLine($"401 collector targets, 400 independent completions in {elapsed.ElapsedMilliseconds} ms");
+   File.WriteAllText(Path.Combine(Path.GetTempPath(),"ui-dispatch-234.txt"),
+    $"401 simulated collectors · 400 finished in {elapsed.ElapsedMilliseconds} ms while 1 remained blocked.\n");
    held.SetResult();await running;
    var key=WsusInstallScope209.UpdateKey(Guid.NewGuid().ToString(),2);
    var scope=new WsusInstallScope209{Updates=new(){key},InstallKeys210=new(){key},RequestReport215=true};
@@ -87,5 +88,56 @@ public partial class MainWindow {
    if(SelectReadySubmission(new[]{(job,other),(job,target)},"",_=>true).Target!=target)
     throw new Exception("Manual choice escaped the selected endpoint");
   }finally{Theme.Apply(theme,false);Store.Write(Limits234.FileName,original);Limits234.Apply(original);}
+ }
+
+ // Use the real plan selector and queue, with isolated snapshot and delivery callbacks.
+ async Task VerifyIndependentPlans234(){
+  var clients=Enumerable.Range(1,5).Select(i=>new ComputerRow(new TargetRecord{Host=$"plan-{i}.fixture.invalid",Name=$"Plan {i}"})).ToArray();
+  var hold=new TaskCompletionSource<RebootSnapshot?>(TaskCreationOptions.RunContinuationsAsynchronously);
+  var started=System.Diagnostics.Stopwatch.StartNew();
+  var seen=new HashSet<string>();
+  var healthy=new RebootSnapshot{Required=false,BootUtc=DateTimeOffset.UtcNow.AddDays(-1).ToString("o"),CollectedUtc=DateTimeOffset.UtcNow.ToString("o")};
+  Task<RebootSnapshot?> Read(ComputerRow client){
+   if(!seen.Add(client.Host))throw new Exception("Plan was admitted twice");
+   return client==clients[3]||client==clients[4]?Task.FromResult<RebootSnapshot?>(healthy):hold.Task;
+  }
+  maintenancePlans.Clear();History.Clear();queue.Clear();
+  try{
+   foreach(var client in clients){
+    Computers.Add(client);
+    var target=ConnectionStore.Capture(client.Target);target.Status="Completed";
+    target.State=new(){Status="Completed",Ended=DateTimeOffset.UtcNow.AddHours(-1).ToString("o"),UpdatesRemaining=1};
+    var job=new RemoteJob{OutputChannel="WSUS",Targets=new(){target},Steps=new(){new(){Kind="Updates"}}};
+    History.Add(job);BeginMaintenance(job);
+    maintenancePlans[client.Host].Next=client==clients[4]?DateTimeOffset.UtcNow.AddHours(1):default;
+   }
+   started.Restart();
+   var pending=AdvanceMaintenance(Read,_=>Task.FromResult(ReadyFixture231()),false);
+   try{
+    if(pending.IsCompleted||queue.Count!=1||queue.Peek().Target.Host!=clients[3].Host||seen.Count!=4)
+     throw new Exception("Three delayed plan reads blocked an unrelated scheduled action");
+    var scheduled=started.ElapsedMilliseconds;
+    var selected=maintenancePlans[clients[4].Host];
+    PollingControl43.Pause();
+    try{
+     using var manual=PollingControl43.Manual56("now-selected");
+     started.Restart();
+     await AdvanceMaintenance(Read,_=>Task.FromResult(ReadyFixture231()),false,runNow234:selected);
+     if(!TransportBudget41.Paused||queue.Count!=2||queue.Last().Target.Host!=selected.Host||!queue.Last().Job.Immediate234)
+      throw new Exception("One-off plan ignored its target or changed master pause");
+     var accepted=started.ElapsedMilliseconds;
+     var now=queue.Last();
+     queue.Clear();
+     int sends=0;long sent=0;
+     await SendOne(now.Job,now.Target,deploy:(_,_)=>{sends++;sent=started.ElapsedMilliseconds;return Task.CompletedTask;});
+     if(sends!=1||now.Target.Status!="Submitted"||hold.Task.IsCompleted)throw new Exception("One-off plan did not dispatch independently");
+     File.AppendAllText(Path.Combine(Path.GetTempPath(),"ui-dispatch-234.txt"),
+      $"Three pending plan reads. Fourth due to queue {scheduled} ms, selected fifth to queue {accepted} ms, selected to simulated deployment {sent} ms, sends={sends}, master paused.\n");
+    }finally{PollingControl43.Resume();}
+   }finally{hold.TrySetResult(null);await pending;}
+  }finally{
+   maintenancePlans.Clear();History.Clear();queue.Clear();
+   foreach(var client in clients)Computers.Remove(client);
+  }
  }
 }

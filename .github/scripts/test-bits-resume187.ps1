@@ -28,11 +28,16 @@ function Get-BitsTransfer {
 function Suspend-BitsTransfer {
     param($BitsJob,[switch]$Confirm)
     $script:calls+='Suspend'
+    if($script:case -eq 'own-pause'){$BitsJob.JobState='Suspended'}
 }
 function Resume-BitsTransfer {
     param($BitsJob,[switch]$Asynchronous,[switch]$Confirm)
     if(!$Asynchronous){throw 'synchronous Resume'}
     $script:calls+='Resume'
+    if($script:case -eq 'own-pause'){
+        if($script:calls.Count -eq 2){throw 'temporary resume failure'}
+        $BitsJob.JobState='Queued'
+    }
     if($script:case -eq 'denied'){throw 'access denied'}
     if($script:case -eq 'finish'){$BitsJob.BytesTransferred=$BitsJob.BytesTotal;$BitsJob.JobState='Transferred'}
     if($script:case -eq 'growth'){$BitsJob.BytesTransferred+=5}
@@ -41,13 +46,14 @@ function Start-Sleep { param($Seconds) }
 
 $id=[guid]::NewGuid()
 $at=[datetime]::UtcNow
-foreach($name in 'paused','queued','moving','active-reconnect','foreign','duplicate','busy','bytes-changed','missing','denied','growth','disappear','read-fails','manual-old','manual-young','manual-time-changed'){
+foreach($name in 'own-pause','now-transient','paused','queued','moving','active-reconnect','foreign','duplicate','busy','bytes-changed','missing','denied','growth','disappear','read-fails','manual-old','manual-young','manual-time-changed'){
     $script:case=$name
     $request=Get-Content -LiteralPath $Fixture -Raw -Encoding UTF8 | ConvertFrom-Json
     $request.Id=$id.ToString()
     $modified=if($name -in 'manual-old','manual-time-changed'){$at.AddMinutes(-12)}else{$at}
     $request.ModifiedUtc=$modified.ToString('o')
     if($name -like 'manual-*'){$request.ManualJobAgeMinutes=10}
+    if($name -eq 'now-transient'){$request.State='TransientError'}
     if($name -eq 'paused'){$request.State='Suspended'}
     if($name -eq 'active-reconnect'){$request.State='Transferring'}
     $state=if($name -eq 'moving'){'Transferring'}else{$request.State}
@@ -67,11 +73,13 @@ foreach($name in 'paused','queued','moving','active-reconnect','foreign','duplic
     $result=& ([ScriptBlock]::Create($raw.Replace("'{}'",$literal))) | ConvertFrom-Json
     $expected=switch($name) {
         'paused' {'Resume'}
+        'now-transient' {'Resume'}
+        'own-pause' {'Suspend,Resume,Resume'}
         {$_ -in 'queued','active-reconnect','denied','growth','disappear','read-fails','manual-old'} {'Suspend,Resume'}
         default {''}
     }
     if(($script:calls -join ',') -ne $expected){throw "Wrong BITS actions for ${name}: $($script:calls -join ',') · $($result.Message)"}
-    if(($name -in 'queued','active-reconnect','paused','read-fails','manual-old') -ne [bool]$result.AwaitGrowth){throw "Wrong continuation state for ${name}"}
+    if(($name -in 'own-pause','now-transient','queued','active-reconnect','paused','read-fails','manual-old') -ne [bool]$result.AwaitGrowth){throw "Wrong continuation state for ${name}"}
     if($name -eq 'disappear' -and $result.Message -notmatch 'больше не видно.+Windows Update'){throw 'Missing job was not diagnosed separately'}
     if($name -eq 'growth' -and $result.Message -notmatch '5 новых байт'){throw 'Byte growth was not confirmed'}
     if($name -eq 'denied' -and $result.Message -notmatch 'access denied'){throw 'Resume failure was hidden'}

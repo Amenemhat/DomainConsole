@@ -78,7 +78,16 @@ public partial class MainWindow {
    if(run?.Paused==true){Notify("Сценарий приостановлен вручную. Нажмите «Продолжить» в сценариях.");return;}
    using var lane=PollingControl43.Manual56("now-scenario");
    Event31(row.Host,"override234",now.ToString("o"),"Выполнить сейчас · принята одна операция","Info",ScenarioSummary215(row));
-   if(CurrentReportWait61(row.Host)!=null){await ReadWsusReports201(new[]{row});return;}
+   if(CurrentReportWait61(row.Host) is {} report&&(!ReportWaitExpired61(report)||run?.ReportOnly217==true)){
+    await ReadWsusReports201(new[]{row});return;
+   }
+   if(maintenancePlans.TryGetValue(row.Host,out var plan)&&!plan.Done){
+    if(plans234.Contains(row.Host)){Notify(row.Name+" · "+plan.Phase+" · "+plan.Detail);return;}
+    if(LostObservation51(row.Host)&&!await CheckConnectionObserved47(row)){Notify("Клиент пока недоступен");return;}
+    CheckTarget234(row);
+    await AdvanceMaintenance(runNow234:plan);
+    Notify(row.Name+" · "+plan.Phase+" · "+plan.Detail);return;
+   }
    if(ForeignControl37(row.Host)){await ProbeNow234(row);if(ForeignControl37(row.Host)){Notify("Проверьте владельца в управлении заданиями.");return;}}
    CheckTarget234(row);
    if(run!=null&&run.Scope!=ScenarioScope215(row)){scenarios215.Remove(row.Host);run=null;}

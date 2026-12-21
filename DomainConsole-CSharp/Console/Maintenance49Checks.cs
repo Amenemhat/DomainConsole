@@ -17,6 +17,7 @@ public partial class MainWindow {
    var changed=Store.Clone(candidate);changed.Services.Add("wuauserv");bool rejected=false;
    try{ForcedServiceSteps36(new[]{candidate,changed});}catch(InvalidOperationException){rejected=true;}
    if(!rejected)throw new Exception("Conflicting process snapshots were silently merged");
+   await VerifyIndependentPlans234();
    foreach(bool boot230 in new[]{false,true}){
     maintenancePlans.Clear();History.Clear();queue.Clear();
     var target=ConnectionStore.Capture(row.Target);target.Status="Failed";

@@ -60,7 +60,7 @@ public sealed partial class RemoteService {
   using var manual56=job.Manual56||target.Priority234?PollingControl43.Manual56(job.Immediate234||target.Priority234?"now-"+job.Id:job.IndependentControl?"control":"manual"):null;
   ConnectionStore.EnsureCurrent54(target);
   using var deployTimeout=new CancellationTokenSource(Limits234.Seconds("send"));target=ConnectionStore.Capture(target);StampConsole37(job);job=ClientJob(target,job);
-  job.WaitBudgetSeconds52=Limits234.Get("admission");
+  job.WaitBudgetSeconds52=Limits234.Get("admission");job.InstallerSeconds234=Limits234.Get("installer");
   job.AbortSeconds234=Limits234.Get("abort"); job.RecheckSeconds234=Limits234.Get("recheck");
   job.TransferHours234=Limits234.Get("transfer");job.PackageMinutes234=Limits234.Get("native");
   job.EffectMinutes234=Limits234.Get("effect");job.SampleSeconds234=Limits234.Get("sample");

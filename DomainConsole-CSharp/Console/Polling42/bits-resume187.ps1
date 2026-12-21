@@ -179,6 +179,7 @@ try {
         } | Select-Object -First 16 | Remove-Item -ErrorAction SilentlyContinue
     }
 
+    $compensated234=$false
     $paused234=$false
     $before=[decimal]$job.BytesTransferred
     $changedAt=[DateTime]::UtcNow
@@ -193,23 +194,25 @@ try {
                 $own234=Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object JobId -eq $id
                 if ($own234 -and $own234.JobState -eq 'Suspended' -and (Same-Transfer $own234) -and $own234.BytesTransferred -eq $before) {
                     Resume-BitsTransfer -BitsJob $own234 -Asynchronous -Confirm:$false -ErrorAction Stop | Out-Null
-                    Reply 'После ошибки восстановлена передача, приостановленная консолью. Проверяем рост байтов.' $true
-                    return
+                    $compensated234=$true
                 }
             } catch { $reason234+=' · Не удалось снять паузу консоли. Доступно ручное продолжение.' }
         }
-        Reply ('BITS не подтвердил запрос продолжения · '+$reason234)
-        return
+        if (!$compensated234) {
+            Reply ('BITS не подтвердил запрос продолжения · '+$reason234)
+            return
+        }
     }
     if ($request.Automatic) {
         $attemptNumber=$nextNumber
         $temp231=Join-Path $controls ([guid]::NewGuid().ToString('N')+'.tmp')
         try {
-            [IO.File]::WriteAllText($temp231,([string]$job.BytesTransferred+','+$attemptNumber),[Text.Encoding]::ASCII)
+            [IO.File]::WriteAllText($temp231,([string]$before+','+$attemptNumber),[Text.Encoding]::ASCII)
             if ([IO.File]::Exists($marker)) { [IO.File]::Replace($temp231,$marker,($temp231+'.bak')); [IO.File]::Delete($temp231+'.bak') }
             else { [IO.File]::Move($temp231,$marker) }
         } finally { if ([IO.File]::Exists($temp231)) { [IO.File]::Delete($temp231) } }
     }
+    if ($compensated234) { Reply 'После ошибки восстановлена передача, приостановленная консолью. Проверяем рост байтов.' $true; return }
     Start-Sleep -Seconds 3
     try { $after=@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object JobId -eq $id) }
     catch { Reply ('Запрос принят. Повторное чтение BITS не удалось · '+$_.Exception.Message) $true; return }
