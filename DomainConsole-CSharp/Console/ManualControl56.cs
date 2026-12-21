@@ -14,7 +14,7 @@ public sealed partial class RemoteService {
   return check;
  }
  public static string ControlScript56(bool repair=false)=>Resource42("control56.ps1").Replace("@@REPAIR@@",repair?"$true":"$false");
- public async Task<string> InspectControl56(TargetRecord target,bool repair=false){using var manual=PollingControl43.Manual56("control");using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(45));return await PowerShellBridge.Execute(Invoke(ConnectionStore.Capture(target),ControlScript56(repair)),timeout.Token);}
+ public async Task<string> InspectControl56(TargetRecord target,bool repair=false){using var manual=PollingControl43.Manual56("control");using var timeout=new CancellationTokenSource(Limits234.Seconds("controlTime"));return await PowerShellBridge.Execute(Invoke(ConnectionStore.Capture(target),ControlScript56(repair)),timeout.Token);}
 }
 public partial class MainWindow {
  async void ManualResult56_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
@@ -33,7 +33,7 @@ public partial class MainWindow {
   var choose=new ComboBox{Margin=new(0,0,0,8)};DockPanel.SetDock(choose,Dock.Top);panel.Children.Add(choose);
   var log=new LogViewer{ShellMode="Report",Text="Чтение записей клиента…"};panel.Children.Add(log);
   var refresh=new Button{Content="Прочитать сейчас"};var release=new Button{Content="Проверить и снять зависшие блокировки"};var stop=new Button{Content="Остановить выбранное"};var force=new Button{Content="Завершить исполнитель…"};
-  foreach(var button in new[]{refresh,release,stop,force})buttons.Children.Add(button);
+  foreach(var button in new[]{refresh,release})buttons.Children.Add(button);
   bool busy=false;
   async Task Read(bool repair=false){using var manual56=PollingControl43.Manual56("control");var raw=await (inspect56!=null?inspect56(repair):remote.InspectControl56(target,repair));if(!window.IsVisible||!CurrentEndpoint(target))return;using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;var previous=choose.SelectedItem as string;choose.Items.Clear();var lines=new List<string>{root.GetProperty("Message").GetString()??""};
    if(root.TryGetProperty("Owner",out var owner))lines.Add("Владелец: "+owner.GetString());
@@ -43,10 +43,10 @@ public partial class MainWindow {
    if(repair)ApplyReconciled60(row.Host,root);
    if(repair)Event31(row.Host,"orphan-repair56",DateTime.UtcNow.ToString("o"),root.GetProperty("Message").GetString()??"Проверка резерваций","Info",log.Text);
   }
-  async Task Run(Func<Task> action){if(busy)return;busy=true;foreach(var b in new[]{refresh,release,stop,force})b.IsEnabled=false;try{await action();}catch(Exception ex){log.Text="Действие не подтверждено\n"+ex.Message;}finally{busy=false;foreach(var b in new[]{refresh,release,stop,force})b.IsEnabled=true;}}
+  async Task Run(Func<Task> action){if(busy)return;busy=true;foreach(var b in new[]{refresh,release})b.IsEnabled=false;try{await action();}catch(Exception ex){log.Text="Действие не подтверждено\n"+ex.Message;}finally{busy=false;foreach(var b in new[]{refresh,release})b.IsEnabled=true;}}
   refresh.Click+=async(s,a)=>await Run(()=>Read());release.Click+=async(s,a)=>await Run(()=>Read(true));
   async Task Cancel(string mode){if(choose.SelectedItem is not string id)return;if(mode=="executor"&&MessageBox.Show(window,"Принудительно завершить исполнитель задания "+id+"? Результат прерванной операции может остаться неизвестным.","Завершение исполнителя",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;var result=await remote.Cancel(target,id,mode);if(result.Status=="Cancelled")CompleteLocalCancellation(row.Host,id,result.Message);await Read();log.Text=result.Message+"\n\n"+log.Text;}
-  stop.Click+=async(s,a)=>await Run(()=>Cancel("now"));force.Click+=async(s,a)=>await Run(()=>Cancel("executor"));
+  stop.Click+=async(s,a)=>await Guard(()=>Cancel("now"));force.Click+=async(s,a)=>await Guard(()=>Cancel("executor"));
   window.Show();await Run(()=>Read());return window;
  }
 }

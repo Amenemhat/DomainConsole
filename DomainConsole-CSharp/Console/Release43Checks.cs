@@ -33,7 +33,7 @@ public partial class MainWindow {
   }finally{if(!paused)PollingControl43.Resume();}
  }
  static async Task VerifyCollectorBatch48(){
-  var batch=new CollectorBatch48();var entered=new TaskCompletionSource();var finish=new TaskCompletionSource();var visited=new List<int>();
+  var batch=new CollectorBatch48(1);var entered=new TaskCompletionSource();var finish=new TaskCompletionSource();var visited=new List<int>();
   var pending=batch.Run(new[]{1,2,3},()=>true,async n=>{visited.Add(n);entered.SetResult();await finish.Task;});
   await entered.Task;batch.Stop();if(pending.IsCompleted)throw new Exception("Cancellation abandoned admitted cleanup");finish.SetResult();await pending;
   if(!visited.SequenceEqual(new[]{1})||batch.Started!=1||batch.Finished!=1)throw new Exception("Cancelled cleanup admitted another endpoint");

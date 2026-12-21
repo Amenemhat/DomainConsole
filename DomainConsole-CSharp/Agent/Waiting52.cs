@@ -6,8 +6,8 @@ using DomainConsole.Shared;
 namespace DomainConsole.Agent {
  internal static partial class Program {
   // Only admission/readiness waiting is bounded here. This never kills an installer.
-  static bool DeferWait52(TimeSpan elapsed,string reason){
-   if(elapsed.TotalSeconds<Math.Max(1,Math.Min(300,Job.WaitBudgetSeconds52)))return false;
+  static bool DeferWait52(TimeSpan elapsed,string reason,int? budget=null){
+   if(elapsed.TotalSeconds<Math.Max(1,Math.Min(10000,budget??Job.WaitBudgetSeconds52)))return false;
    State.Deferred52=true;State.Status="InterventionRequired";State.Stage="Ожидание отложено; исполнитель завершён";
    State.ActivityMessage=reason+" превысило предел. Контрольная точка сохранена; действующая установка не остановлена.";
    State.Error=State.ActivityMessage;State.Ended=DateTime.UtcNow.ToString("o");Save();WriteJson("status.json",State);Log(State.ActivityMessage);return true;
@@ -17,7 +17,7 @@ namespace DomainConsole.Agent {
    bool waiting=false;
    while(true){
     if(Cancelled()){State.Status="Cancelled";return false;}
-    if(waiting&&DeferWait52(elapsed.Elapsed,"Ожидание установщика Windows Update"))return false;
+    if(waiting&&DeferWait52(elapsed.Elapsed,"Ожидание установщика Windows Update",Job.InstallerSeconds234>0?Job.InstallerSeconds234:Job.WaitBudgetSeconds52))return false;
     if(!InstallerBusy37())return true;
     if(!waiting){
      Stage("Ожидание установщика Windows Update");

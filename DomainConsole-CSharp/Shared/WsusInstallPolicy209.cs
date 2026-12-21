@@ -66,6 +66,9 @@ namespace DomainConsole.Shared {
   public static string UpdateKey(string id,int revision)=>
    Guid.TryParse(id,out var parsed)&&parsed!=Guid.Empty&&revision>0?parsed.ToString("D")+":"+revision:"";
   public bool Includes(string id,int revision)=>Updates.Contains(UpdateKey(id,revision),StringComparer.OrdinalIgnoreCase);
+  public bool ValidAction234(bool reviewOnly)=>reviewOnly?RequestReport215||Updates.Count>0:
+   Updates.Count>0&&(InstallKeys210==null?!RequestReport215:InstallKeys210.Count>0&&InstallKeys210.All(k=>Updates.Contains(k,StringComparer.OrdinalIgnoreCase)))&&
+   (DownloadKeys223==null||DownloadKeys223.Count==0);
   public bool CanInstall(string id,int revision)=>Includes(id,revision)&&
    (InstallKeys210==null||InstallKeys210.Contains(UpdateKey(id,revision),StringComparer.OrdinalIgnoreCase));
   public static bool SameUri(string a,string b)=>

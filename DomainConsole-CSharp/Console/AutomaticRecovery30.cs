@@ -16,7 +16,7 @@ public static class ReportRecoveryPolicy30 {
 }
 public partial class MainWindow {
  readonly Dictionary<string,ReportRecovery30> reportRecoveries=new(Store.Read("automatic-report-recovery.json",new Dictionary<string,ReportRecovery30>()),StringComparer.OrdinalIgnoreCase);
- bool advancingReportRecovery;
+
  bool AutomaticReportRecoveryEnabled=>Store.Read("automatic-report-recovery-enabled.json",true);
  void SaveReportRecoveries()=>Store.Write("automatic-report-recovery.json",reportRecoveries);
  RemoteJob? RecoveryTrigger(ComputerRow row)=>History.FirstOrDefault(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(row.Host,StringComparison.OrdinalIgnoreCase)));
@@ -29,34 +29,40 @@ public partial class MainWindow {
  }
  async Task AdvanceReportRecovery(Func<TargetRecord,Task<WsusReport>>? reportProbe=null,Func<TargetRecord,Task<ClientReportProbe>>? queueProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true){
  if(App.RecoveryPending57)return;
-  if(TransportBudget41.Paused||advancingReportRecovery||closing)return;advancingReportRecovery=true;var generation47=PollingControl43.Token;var ssl47=activeWsus.Ssl;var serverTarget47=ConnectionStore.Capture(new TargetRecord{Host=activeWsus.Host.Trim()});
+  if(TransportBudget41.Paused||closing)return;var generation47=PollingControl43.Token;var ssl47=activeWsus.Ssl;var serverTarget47=ConnectionStore.Capture(new TargetRecord{Host=activeWsus.Host.Trim()});
   reportProbe??=async _=>{var settings=ReadWsus();return JsonSerializer.Deserialize<WsusReport>(await remote.Wsus(settings.Host,settings.Port,settings.Ssl,ConnectionStore.WsusName(_.Host)),Store.Options)??throw new Exception("Пустой отчёт WSUS");};queueProbe??=remote.ReadReportQueue;activityProbe??=remote.LiveUpdates;
-  try{foreach(var entry in reportRecoveries.Where(e=>!e.Value.Done&&e.Value.Next<=DateTimeOffset.UtcNow).Take(1).ToList()){
-   var host=entry.Key;var p=entry.Value;bool Current47()=>!LostObservation51(host)&&!closing&&!TransportBudget41.Paused&&!generation47.IsCancellationRequested&&(AutomaticReportRecoveryEnabled||p.JobId.Length>0)&&CurrentEndpoint(p.Target)&&CurrentIdentity(p.Target)&&p.Server==OverviewServer&&ssl47==activeWsus.Ssl&&CurrentEndpoint(serverTarget47)&&reportRecoveries.TryGetValue(host,out var current47)&&ReferenceEquals(current47,p)&&!p.Done;p.Next=DateTimeOffset.UtcNow.AddMinutes(1);
-   var existing=History.FirstOrDefault(j=>j.Id==p.JobId);if(existing!=null){var result=existing.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));if(result!=null&&ActiveTarget(result)){p.Phase="Восстановление отчётности выполняется";continue;}if(result!=null&&TerminalSuccess(result)){
-    if(!Current47())continue;
-    try{var verified=await queueProbe(p.Target);if(!Current47())continue;var server=await reportProbe(p.Target);if(!Current47())continue;RememberQueue52(p.Target,server,verified);if(!CompleteQueue52(verified))throw new InvalidOperationException("Очередь прочитана не полностью");p.Done=true;p.Phase=Criteria45.Newer(server.LastReportedUtc,result.State?.Started??p.CreatedUtc)?"Свежий отчёт получен":"Очередь проверена; ожидается новый отчёт";p.Detail=QueueHint52(verified)+". Поиск и запрос отчёта выполнены; сервер подтверждает получение отдельно.";}
-    catch(Exception ex){if(!Current47())continue;p.VerificationAttempts52++;p.Done=p.VerificationAttempts52>=3;p.Phase=p.Done?"Требуется действие":"Проверка очереди после восстановления";p.Detail="Результат перепроверки не получен: "+ShortConnectionError(ex.Message)+". Очистка повторно не запускается.";}
-   }else{p.Done=true;p.Phase="Требуется действие";p.Detail="Автоматический повтор не выполняется. Проверьте результат задания восстановления.";}continue;}
-   if(!AutomaticReportRecoveryEnabled){p.Done=true;p.Phase="Автоматическое восстановление отключено";continue;}
+  try{await Task.WhenAll(reportRecoveries.Where(e=>!e.Value.Done&&e.Value.Next<=DateTimeOffset.UtcNow).OrderBy(e=>e.Value.Next).Where(e=>!repairReports234.Contains(e.Key)).Take(Math.Max(0,Limits234.Batch("repairReports",reportRecoveries.Count)-repairReports234.Count)).ToArray().Select(async entry=>{
+   if(!repairReports234.Add(entry.Key))return;
+   try{
+   var host=entry.Key;var p=entry.Value;bool Current47()=>!LostObservation51(host)&&!closing&&!TransportBudget41.Paused&&!generation47.IsCancellationRequested&&(AutomaticReportRecoveryEnabled||p.JobId.Length>0)&&CurrentEndpoint(p.Target)&&CurrentIdentity(p.Target)&&p.Server==OverviewServer&&ssl47==activeWsus.Ssl&&CurrentEndpoint(serverTarget47)&&reportRecoveries.TryGetValue(host,out var current47)&&ReferenceEquals(current47,p)&&!p.Done;p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("retry");
+   var existing=History.FirstOrDefault(j=>j.Id==p.JobId);if(existing!=null){var result=existing.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));if(result!=null&&ActiveTarget(result)){p.Phase="Восстановление отчётности выполняется";return;}if(result!=null&&TerminalSuccess(result)){
+    if(!Current47())return;
+    try{var verified=await queueProbe(p.Target);if(!Current47())return;var server=await reportProbe(p.Target);if(!Current47())return;RememberQueue52(p.Target,server,verified);if(!CompleteQueue52(verified))throw new InvalidOperationException("Очередь прочитана не полностью");p.Done=true;p.Phase=Criteria45.Newer(server.LastReportedUtc,result.State?.Started??p.CreatedUtc)?"Свежий отчёт получен":"Очередь проверена; ожидается новый отчёт";p.Detail=QueueHint52(verified)+". Поиск и запрос отчёта выполнены; сервер подтверждает получение отдельно.";}
+    catch(Exception ex){if(!Current47())return;p.VerificationAttempts52++;p.Done=p.VerificationAttempts52>=3;p.Phase=p.Done?"Требуется действие":"Проверка очереди после восстановления";p.Detail="Результат перепроверки не получен: "+ShortConnectionError(ex.Message)+". Очистка повторно не запускается.";}
+   }else{p.Done=true;p.Phase="Требуется действие";p.Detail="Автоматический повтор не выполняется. Проверьте результат задания восстановления.";}return;}
+   if(!AutomaticReportRecoveryEnabled){p.Done=true;p.Phase="Автоматическое восстановление отключено";return;}
    var row=Computers.FirstOrDefault(r=>r.Host.Equals(host,StringComparison.OrdinalIgnoreCase));var trigger=History.FirstOrDefault(j=>j.Id==p.TriggerId);
    if(ReportDeferredForReboot203(trigger?.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase))?.State)){
-    p.Done=true;p.Phase="Проверка отчётности отложена до контрольного поиска";p.Detail="Исходное задание требует перезагрузки.";continue;
+    p.Done=true;p.Phase="Проверка отчётности отложена до контрольного поиска";p.Detail="Исходное задание требует перезагрузки.";return;
    }
-   if(!CanTriggerReportRecovery(trigger,host)){p.Done=true;p.Phase="Требуется действие";p.Detail="Исходное задание больше не подтверждает разрешённую цель; автоматическая очистка отменена.";continue;}if(row==null||row.Target.AdDisabled||!CurrentEndpoint(p.Target)||!CurrentIdentity(p.Target)||p.Server!=OverviewServer){p.Done=true;p.Phase="Требуется действие";p.Detail="Изменились цель, её доступность в AD или настройки WSUS; автоматическая очистка отменена.";continue;}
-   if(!DateTimeOffset.TryParse(p.CreatedUtc,out var created)||DateTimeOffset.UtcNow-created>TimeSpan.FromHours(2)){p.Done=true;p.Phase="Требуется действие";p.Detail="Восстановление не удалось безопасно начать за 2 часа. Проверьте активные операции и выполните вручную при необходимости.";continue;}
-   if(History.Any(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t)))){p.Detail="Ожидается завершение других заданий WSUS; установка не прерывается.";continue;}
-   if(LostObservation51(host)){p.Detail="Связь потеряна; диагностика отчётности отложена до проверки доступности.";continue;}
+   if(!CanTriggerReportRecovery(trigger,host)){p.Done=true;p.Phase="Требуется действие";p.Detail="Исходное задание больше не подтверждает разрешённую цель; автоматическая очистка отменена.";return;}if(row==null||row.Target.AdDisabled||!CurrentEndpoint(p.Target)||!CurrentIdentity(p.Target)||p.Server!=OverviewServer){p.Done=true;p.Phase="Требуется действие";p.Detail="Изменились цель, её доступность в AD или настройки WSUS; автоматическая очистка отменена.";return;}
+   if(!DateTimeOffset.TryParse(p.CreatedUtc,out var created)||DateTimeOffset.UtcNow-created>Limits234.Hours("reportHours")){p.Done=true;p.Phase="Требуется действие";p.Detail="Восстановление не удалось безопасно начать за 2 часа. Проверьте активные операции и выполните вручную при необходимости.";return;}
+   if(History.Any(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t)))){p.Detail="Ожидается завершение других заданий WSUS; установка не прерывается.";return;}
+   if(LostObservation51(host)){p.Detail="Связь потеряна; диагностика отчётности отложена до проверки доступности.";return;}
    try{
-    var report=await reportProbe(p.Target);if(!Current47())continue;var client=await queueProbe(p.Target);if(!Current47())continue;RememberQueue52(p.Target,report,client);if(!ReportRecoveryPolicy30.Recommended(client,report,ReportAgeHours(),DateTimeOffset.UtcNow)){p.Done=true;p.Phase=client.QueueError.Length>0?"Требуется действие":"Автоматическая очистка не запущена";p.Detail="Повторная проверка не подтвердила старый отчёт и накопившуюся старую очередь одновременно. Данные клиента не изменялись.";continue;}
-    if(!client.WUServer.TrimEnd('/').Equals(p.PolicySource.TrimEnd('/'),StringComparison.OrdinalIgnoreCase)||!client.WUStatusServer.TrimEnd('/').Equals(p.ReportingSource.TrimEnd('/'),StringComparison.OrdinalIgnoreCase)){p.Done=true;p.Phase="Требуется действие";p.Detail="Политика источника или адрес отчётности изменились; автоматическая очистка отменена.";continue;}
-    if(RebootReason(row).Length>0||HeaderRebootJob(row)!=null){p.Detail="Сначала требуется запланированная/подтверждённая перезагрузка; очередь пока не изменяется.";continue;}
-    var live=await activityProbe(p.Target);if(!Current47())continue;var admission=Admission231.Check(Action231.Maintenance,live,DateTimeOffset.UtcNow);
-    if(!admission.Allowed){p.Next=DateTimeOffset.UtcNow.AddSeconds(30);p.Detail=admission.Reason+" · проверка "+ScenarioTime215(p.Next);continue;}
-    if(TransportBudget41.Paused||closing||!AutomaticReportRecoveryEnabled||!CurrentEndpoint(p.Target)||!CurrentIdentity(p.Target)||p.Server!=OverviewServer||History.Any(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t))))continue;
+    var report=await reportProbe(p.Target);if(!Current47())return;var client=await queueProbe(p.Target);if(!Current47())return;RememberQueue52(p.Target,report,client);if(!ReportRecoveryPolicy30.Recommended(client,report,ReportAgeHours(),DateTimeOffset.UtcNow)){p.Done=true;p.Phase=client.QueueError.Length>0?"Требуется действие":"Автоматическая очистка не запущена";p.Detail="Повторная проверка не подтвердила старый отчёт и накопившуюся старую очередь одновременно. Данные клиента не изменялись.";return;}
+    if(!client.WUServer.TrimEnd('/').Equals(p.PolicySource.TrimEnd('/'),StringComparison.OrdinalIgnoreCase)||!client.WUStatusServer.TrimEnd('/').Equals(p.ReportingSource.TrimEnd('/'),StringComparison.OrdinalIgnoreCase)){p.Done=true;p.Phase="Требуется действие";p.Detail="Политика источника или адрес отчётности изменились; автоматическая очистка отменена.";return;}
+    if(RebootReason(row).Length>0||HeaderRebootJob(row)!=null){p.Detail="Сначала требуется запланированная/подтверждённая перезагрузка; очередь пока не изменяется.";return;}
+    var live=await activityProbe(p.Target);if(!Current47())return;var admission=Admission231.Check(Action231.Maintenance,live,DateTimeOffset.UtcNow);
+    if(!admission.Allowed){p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("installerPoll");p.Detail=admission.Reason+" · проверка "+ScenarioTime215(p.Next);return;}
+    if(TransportBudget41.Paused||closing||!AutomaticReportRecoveryEnabled||!CurrentEndpoint(p.Target)||!CurrentIdentity(p.Target)||p.Server!=OverviewServer||History.Any(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t))))return;
     QueueReportRecovery(p);
-   }catch(Exception ex){if(!Current47())continue;p.Detail="Повторная диагностика пока недоступна: "+ShortConnectionError(ex.Message)+". Очистка не запускалась.";}
-  }}finally{SaveReportRecoveries();advancingReportRecovery=false;RefreshAttentionButton();if(ComputerGrid.SelectedItem is ComputerRow r&&reportRecoveries.ContainsKey(r.Host))ShowCurrent();if(dispatch)await SendQueue();}
+   }catch(Exception ex){if(!Current47())return;p.Detail="Повторная диагностика пока недоступна: "+ShortConnectionError(ex.Message)+". Очистка не запускалась.";}
+   }finally{
+   repairReports234.Remove(entry.Key);
+   if(dispatch&&!closing&&!TransportBudget41.Paused&&queue.Count>0)await SendQueue();
+  }
+ }));}finally{SaveReportRecoveries();RefreshAttentionButton();if(ComputerGrid.SelectedItem is ComputerRow r&&reportRecoveries.ContainsKey(r.Host))ShowCurrent();if(dispatch)await SendQueue();}
  }
  void QueueReportRecovery(ReportRecovery30 p){if(p.JobId.Length==0){p.JobId=Guid.NewGuid().ToString();SaveReportRecoveries();}var job=History.FirstOrDefault(j=>j.Id==p.JobId);
   if(job==null){var target=Store.Clone(p.Target);target.Status="Queued";target.State=null;target.Output="";job=new(){Id=p.JobId,Name="Автоматическое восстановление отчётности",OutputChannel="WSUS",ExclusiveMaintenance=true,ContinueOnError=false,Targets=new(){target},Steps=new(){new(){Name="Проверка и очистка старой очереди отчётности",Kind="CacheCleanup",Code=AutomaticQueueRecoveryCode(ReportAgeHours(),p.PolicySource,p.ReportingSource)},QueueVerifyStep52(),new(){Name="WSUS · поиск и запрос отчёта после восстановления",Kind="UpdateScan"}}};PrepareReportContinuation52(job,p.Target.Host);History.Insert(0,job);Save();}

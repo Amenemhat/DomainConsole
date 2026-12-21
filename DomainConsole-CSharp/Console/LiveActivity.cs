@@ -48,7 +48,7 @@ $policyNotes=@('EnableBITSMaxBandwidth','MaxTransferRateOnSchedule','MaxTransfer
 @{PolicySource=$policySource;UseWsus=($useWsus -eq 1);CollectedUtc=[DateTime]::UtcNow.ToString('o');InstallerBusy=$installerBusy;InstallerRead221=$installerRead;InstallerObservedUtc221=$installerAt;Servicing221=@($servicing);ServicingActive231=$servicingActive231;ServicingError231=$servicingError231;BitsService221=$bitsState;Busy=$busy;Jobs=@($jobs);Downloads=@($downloads);Limitation=$limitation;InstallationEvidence=$evidence;BitsPolicy219=($policyNotes -join ', ')}|ConvertTo-Json -Depth 5 -Compress
 """;
  public Task<LiveUpdateActivity> LiveUpdates(TargetRecord target)=>LiveUpdates(target,CancellationToken.None);
- public async Task<LiveUpdateActivity> LiveUpdates(TargetRecord target,CancellationToken cancellation){using var read43=PollingControl43.Read();if(Local(target))RequireLocalAdmin();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellation);timeout.CancelAfter(TimeSpan.FromSeconds(95));
+ public async Task<LiveUpdateActivity> LiveUpdates(TargetRecord target,CancellationToken cancellation){using var read43=PollingControl43.Read();if(Local(target))RequireLocalAdmin();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellation);timeout.CancelAfter(Limits234.Seconds("snapshot")+TimeSpan.FromSeconds(5));
   return ParseData34<LiveUpdateActivity>(await SnapshotPart42(target,"Activity",timeout.Token),"фоновая активность");}
  public Task<LiveUpdateActivity> ReadManualUpdateActivity(TargetRecord target)=>ReadManualUpdateActivity(target,CancellationToken.None);
  public async Task<LiveUpdateActivity> ReadManualUpdateActivity(TargetRecord target,CancellationToken cancellation){
@@ -112,10 +112,10 @@ public partial class MainWindow {
     }
    }
    if(!Current())return;
-   if(live==null){ForgetBits(row.Host);return;}
+   if(live==null)return;
    if(AcceptActivity221(row,target,live)&&live.InstallerObservedUtc221.Length>0)ConnectionSucceeded(row.Host,now);
   }catch(OperationCanceledException) when(!Current()){}
-  catch(Exception ex){if(Current()){ForgetBits(row.Host);ReadFailed34(row.Host,"фоновая активность",ex);}}
+  catch(Exception ex){if(Current()){ReadFailed34(row.Host,"фоновая активность",ex);}}
   finally{backgroundReading=null;Display();}
  }
  internal static bool ActivityReadDue221(DateTimeOffset last,DateTimeOffset now)=>last==default||now-last>=TimeSpan.FromSeconds(50);

@@ -65,8 +65,9 @@ public partial class MainWindow {
     throw new Exception("A failed read hides the cause or replaces the prior report");
 
    PollingControl43.Pause();
-   await ReadWsusReports201(new[]{first},(_,_)=>throw new Exception("Paused report reading entered the transport"));
-   if(!WsusReportTitle.Text.Contains("опрос выключен"))throw new Exception("Paused manual reading does not show its result");
+   bool readWhilePaused=false;
+   await ReadWsusReports201(new[]{first},(_,_)=>{readWhilePaused=true;return Task.FromResult(JsonSerializer.Serialize(report));});
+   if(!readWhilePaused||!TransportBudget41.Paused||!WsusReportTitle.Text.Contains("прочитан"))throw new Exception("Explicit read must work without resuming automation");
   }finally{
    if(paused)PollingControl43.Pause();else PollingControl43.Resume();
    activeWsus=originalWsus;

@@ -76,10 +76,10 @@ public partial class MainWindow {
     survey.VerifyRegistration=true;survey.Hosts=RepairGroupFor(selected.Host).Select(a=>a.Host).Prepend(selected.Host).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
    }
    Store.Write("identity-survey.json",survey);refreshSurvey?.Invoke();
-   for(int i=0;i<survey.Hosts.Count;i++){
-    stop.Token.ThrowIfCancellationRequested();string host=survey.Hosts[i];if(survey.Results.ContainsKey(host))continue;
+   async Task Inspect(int i){
+    stop.Token.ThrowIfCancellationRequested();string host=survey.Hosts[i];if(survey.Results.ContainsKey(host))return;
     var row=Computers.FirstOrDefault(r=>r.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
-    if(row==null||row.Target.AdDisabled){survey.Results[host]="Пропущен · отсутствует или отключён в AD";continue;}
+    if(row==null||row.Target.AdDisabled){survey.Results[host]="Пропущен · отсутствует или отключён в AD";return;}
     var target=ConnectionStore.Capture(row.Target);var began=DateTimeOffset.UtcNow;survey.ScopeMessage="Читаем "+host;refreshSurvey?.Invoke();
     try{
      if(!ConnectionStore.CanConnect(target))throw new InvalidOperationException("Проверьте адрес и учётные данные");
@@ -107,6 +107,13 @@ public partial class MainWindow {
     if(i==0&&!domain&&!survey.VerifyRegistration)foreach(var peer in IdentityCandidates(selected,false).ToList())if(!survey.Hosts.Contains(peer,StringComparer.OrdinalIgnoreCase))survey.Hosts.Add(peer);
     Store.Write("identity-survey.json",survey);refreshSurvey?.Invoke();
    }
+   int first=!domain&&!survey.VerifyRegistration&&survey.Hosts.Count>0?1:0;
+   if(first==1)await Inspect(0);
+   var pool=Capacity234.For("group");
+   await Task.WhenAll(Enumerable.Range(first,survey.Hosts.Count-first).Select(async i=>{
+    await pool.WaitAsync(stop.Token);
+    try{await Inspect(i);}finally{pool.Release();}
+   }));
    // Compare the new IDs only after the participant reads, so a peer's older cached ID cannot decide the result.
    var repairHosts=identityRepairs58.Values.Where(a=>a.Phase!="Подтверждено").Select(a=>a.Host).ToHashSet(StringComparer.OrdinalIgnoreCase);
    foreach(var host in survey.Hosts.Where(repairHosts.Contains)){

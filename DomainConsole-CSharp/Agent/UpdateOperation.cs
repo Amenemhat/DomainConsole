@@ -96,7 +96,7 @@ namespace DomainConsole.Agent {
   static void WaitUpdate(dynamic operation,string phase,TimeSpan? fixtureStall223=null,
                          TimeSpan? abortGrace230=null,Func<string> probe230=null){
    var nextObservation=DateTime.MinValue;
-   var grace230=abortGrace230??TimeSpan.FromSeconds(45);
+   var grace230=abortGrace230??TimeSpan.FromSeconds(Math.Max(1,Job.AbortSeconds234));
    TimeSpan? scopedStall=phase=="Скачивание"&&Job.InstallScope209 is {RequestReport215:true,DownloadKeys223.Count:>0}?
     fixtureStall223??TimeSpan.FromMinutes(Math.Max(1,Math.Min(120,Job.StallMinutes))):(TimeSpan?)null;
    bool downloadTimedOut=false;
@@ -118,7 +118,7 @@ namespace DomainConsole.Agent {
        State.Recommendation="";State.RecommendationAction="";
        try{State.ActivityMessage=(probe230??ProbeSearch230)();}
        catch(Exception ex){State.ActivityMessage="Состояние клиента не подтверждено · "+ex.Message;}
-       nextObservation=DateTime.UtcNow.AddSeconds(30);
+       nextObservation=DateTime.UtcNow.AddSeconds(Math.Max(1,Job.RecheckSeconds234));
        State.NextObservation230=nextObservation.ToString("o");
        Save();
       }

@@ -17,7 +17,7 @@ public sealed partial class RemoteService {
  public static string RepairScript48()=>Resource42("repair48.ps1").Replace("@@REMOVE@@",RemoveCollectorScript43("Remove",true)).Replace("@@ENABLE@@",RemoveCollectorScript43("Enable",true)).Replace("@@GET@@",SnapshotScript42(internalRepair:true)).Replace("@@READ@@",SnapshotScript42("Read",internalRepair:true));
  async Task<string> RepairCore47(TargetRecord target,string key){
   using var read=PollingControl43.Read();
-  using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token);deadline.CancelAfter(TimeSpan.FromSeconds(150));
+  using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token);deadline.CancelAfter(Limits234.Seconds("repairTime"));
   try{
   if(snapshotCancellation47.TryGetValue(key,out var oldCancel)){try{oldCancel.Cancel();}catch(ObjectDisposedException){}}
   if(snapshotFlights42.TryGetValue(key,out var old)&&old.IsValueCreated){try{await old.Value.WaitAsync(TimeSpan.FromSeconds(15),deadline.Token);}catch(TimeoutException){throw new IOException("Прежнее подключение ещё не завершено. Второй сборщик не запущен; повторите после освобождения подключения.");}catch(OperationCanceledException) when(!deadline.IsCancellationRequested){}catch(PollWait42){}catch(Exception) when(old.Value.IsCompleted&&!deadline.IsCancellationRequested){} }
@@ -35,7 +35,7 @@ public sealed partial class RemoteService {
   using var parsed=JsonDocument.Parse(bundle);
   if(!parsed.RootElement.GetProperty("Healthy").GetBoolean()||!parsed.RootElement.GetProperty("Complete").GetBoolean())throw new IOException("Сборщик установлен, но полный свежий результат не получен.");
   var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();
-  snapshotWait42.TryRemove(key,out _);snapshotCache42[key]=(bundle,stamp.AddSeconds(45));networkFailures42.TryRemove(key,out _);
+  snapshotWait42.TryRemove(key,out _);snapshotCache42[key]=(bundle,stamp+Limits234.Seconds("cache"));networkFailures42.TryRemove(key,out _);
   return "Сборщик восстановлен · свежий снимок получен: "+Display36.Date(parsed.RootElement.GetProperty("CollectedUtc").GetString()??"");
   }catch(Exception ex){snapshotCache42.TryRemove(key,out _);snapshotWait42[key]=new PollWait42("RepairFailed","Восстановление не подтверждено: "+MainWindow.ShortConnectionError(ex.Message),0);throw;}
  }
@@ -49,8 +49,9 @@ public partial class MainWindow {
   await refresh();if(!Current())return false;
   publish(result);return true;
  }
- async void CollectorRepair47_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
-  using var manual56=PollingControl43.Manual56("control");var row=Current();if(PollingControl43.BackgroundPaused56){Notify("Для восстановления включите опрос.");return;}
+ async void CollectorRepair47_Click(object sender,RoutedEventArgs e)=>await Guard(()=>RepairNow234(Current()));
+ async Task RepairNow234(ComputerRow row){
+  using var manual56=PollingControl43.Manual56("control");if(PollingControl43.BackgroundPaused56){Notify("Для восстановления включите опрос.");return;}
   var target=ConnectionStore.Capture(row.Target);var generation=PollingControl43.Token;var started=DateTimeOffset.UtcNow;
   if(!repairingCollectors47.Add(row.Host))return;
   try{RefreshCollector44(row.Host);Event31(row.Host,"collector-repair47",DateTimeOffset.UtcNow.ToString("o"),"Восстановление сборщика","Info","Останавливается только собственный сборщик. Установки обновлений продолжаются.");
@@ -58,12 +59,12 @@ public partial class MainWindow {
     // The previous UI read may still be unwinding after the remote repair
     // cancelled its collector. Do not join that obsolete null result and publish success.
     if(statusReads.TryGetValue(row.Host,out var previous51))await previous51.WaitAsync(TimeSpan.FromSeconds(15),generation);
-    AllowStatusRetry53(row.Host);
+    repairs234.Remove(row.Host);AllowStatusRetry53(row.Host);
     var snapshot51=await ReadClientStatus(row,force:true);
     if(snapshot51==null)throw new IOException("Сборщик восстановлен на клиенте, но свежий снимок не применён в консоли. Требуется повторная проверка состояния.");
     ReadSucceeded34(row.Host,"фоновая активность");
    },result=>{Event31(row.Host,"collector-repair47",DateTimeOffset.UtcNow.ToString("o"),"Сборщик восстановлен","Success",result);if(CurrentHost(row.Host))Notify(result);});
   }catch(Exception ex){if(closing||generation.IsCancellationRequested||!CurrentEndpoint(target)||!CurrentIdentity(target))return;if(ex.Message.Contains("Этап WinRM/аутентификации",StringComparison.OrdinalIgnoreCase))ConnectionFailed(row.Host,ex.Message,started);Event31(row.Host,"collector-repair47",DateTimeOffset.UtcNow.ToString("o"),"Восстановление сборщика не подтверждено","Warning",ShortConnectionError(ex.Message));throw;}
   finally{repairingCollectors47.Remove(row.Host);if(CurrentHost(row.Host)){RefreshCollector44(row.Host);ShowCurrent();}}
- });
+ }
 }

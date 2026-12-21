@@ -7,6 +7,8 @@ public enum ScenarioStep215 { ServerReport, ClientState, EffectiveOffers, Search
 public sealed class ClientScenario215 {
  public string Scope {get;set;}="";
  public string Kind {get;set;}="";
+ public string WaitingLane234 {get;set;}="";
+ public DateTimeOffset WaitingSince234 {get;set;}
  public int Step {get;set;}
  public int Attempts {get;set;}
  public int Operations {get;set;}
@@ -32,12 +34,9 @@ public sealed class ClientScenario215 {
 
 public partial class MainWindow {
  const string ScenarioFile215="wsus-scenarios.json";
- static readonly TimeSpan ScenarioLimit215=TimeSpan.FromHours(72);
+ static TimeSpan ScenarioLimit215=>Limits234.Hours("recovery");
  readonly Dictionary<string,ClientScenario215> scenarios215=new(
   Store.Read(ScenarioFile215,new Dictionary<string,ClientScenario215>()),StringComparer.OrdinalIgnoreCase);
- bool scenarioReading215;
- DateTimeOffset nextScenario215;
- string activeScenarioHost215="";
  sealed record ScenarioRule215(string Name,string Explanation,params ScenarioStep215[] Steps);
  sealed record ScenarioResult215(bool Advance,string Detail="",RemoteJob? Job=null,bool Stop=false,DateTimeOffset? DeferredUntil=null);
 
@@ -91,24 +90,26 @@ public partial class MainWindow {
  string ScenarioScope215(ComputerRow row)=>
   OverviewServer+"|"+activeWsus.Ssl+"|"+Identity40.EndpointKey(row.Target);
  void SaveScenarios215()=>Store.Write(ScenarioFile215,scenarios215);
- static bool ScenarioExpired215(ClientScenario215 run,DateTimeOffset now)=>now>=run.Started+ScenarioLimit215;
+ static bool ScenarioExpired215(ClientScenario215 run,DateTimeOffset now)=>(run.WaitingSince234==default?now:run.WaitingSince234)>=run.Started+ScenarioLimit215;
  static DateTimeOffset RetryAt223(DateTimeOffset first,DateTimeOffset now,DateTimeOffset deadline,int spreadSeconds){
   // Use scheduled wall-clock slots. Skip missed slots after sleep or restart.
-  foreach(int minute in new[]{5,15,30}){
+  foreach(int minute in new[]{Limits234.Get("first"),Limits234.Get("second"),Limits234.Get("third")}){
    var due=first.AddMinutes(minute).AddSeconds(spreadSeconds);
    if(due>now)return due<deadline?due:deadline;
   }
-  double hours=Math.Max(0,(now-first).TotalHours);
-  int nextHour=hours<24?Math.Max(1,(int)Math.Floor(hours)):24+3*((int)Math.Floor(hours-24)/3);
-  var next=first.AddHours(nextHour).AddSeconds(spreadSeconds);
-  if(next<=now)next=first.AddHours(nextHour+(nextHour<24?1:3)).AddSeconds(spreadSeconds);
+  var origin=first.AddSeconds(spreadSeconds);
+  var late=now>=origin.AddDays(1);
+  var interval=Limits234.Minutes(late?"late":"hourly");
+  if(late)origin=origin.AddDays(1);
+  var next=origin+interval*(Math.Floor((now-origin)/interval)+1);
+  if(!late&&next>origin.AddDays(1))next=origin.AddDays(1);
   return next<deadline?next:deadline;
  }
- static int ScenarioSpread223(string host)=>(int)(StringComparer.OrdinalIgnoreCase.GetHashCode(host)&0x7fffffff)%60;
+ static int ScenarioSpread223(string host)=>(int)(StringComparer.OrdinalIgnoreCase.GetHashCode(host)&0x7fffffff)%Math.Max(1,Limits234.Get("spread"));
  static void DeferScenario223(ClientScenario215 run,DateTimeOffset now,DateTimeOffset next,string reason){
-  var deadline=run.Started+ScenarioLimit215;
-  if(next<=now)next=now.AddSeconds(15);
-  run.Next=next<deadline?next:deadline;
+  if(run.WaitingSince234==default)run.WaitingSince234=now;
+  if(next<=now)next=now.AddSeconds(Math.Max(1,Limits234.Get("busy")));
+  run.Next=next;
   run.Detail=reason;
  }
  static bool ScenarioDidWork223(TargetRecord target)=>
@@ -117,7 +118,7 @@ public partial class MainWindow {
     state.SchemaVersion<28&&result.Kind=="UpdateScan"));
  static bool ScenarioWasDeferred223(TargetRecord target)=>target.Status=="LaunchRejected"||
   target.State is {Deferred52:true}||target.Status=="InterventionRequired"&&
-  target.State?.Error.StartsWith("Задание не отправлено за 5 минут.",StringComparison.Ordinal)==true;
+  target.State?.Error.StartsWith("Задание не отправлено за ",StringComparison.Ordinal)==true;
 
  static bool RepeatBitsObservation223(TargetRecord target)=>
   target.Status=="InterventionRequired"&&target.State is {ManagedSource54:true,UpdateOperationStarted:true,RebootRequired:false} state&&
@@ -143,12 +144,9 @@ public partial class MainWindow {
    state.ManagedBits187?.State=="Transferring");
 
  static bool HasScenarioSearchSlot223(IEnumerable<(TargetRecord Target,bool Fresh)> active){
-  // One new search at a time, with up to two other jobs already downloading.
-  var admitted=active.Take(3).ToArray();
-  return admitted.Length<3&&admitted.All(item=>DownloadOwnsScenarioSlot223(item.Target,item.Fresh));
+  return Limits234.Free("search",active.Count(x=>UsesSearch234(x.Target,x.Fresh)));
  }
- bool HasScenarioSearchSlot223()=>HasScenarioSearchSlot223(History.Where(job=>job.InstallScope209!=null)
-  .SelectMany(job=>job.Targets).Where(ActiveTarget).Select(target=>(target,StatusReceiptFresh(target))));
+ bool HasScenarioSearchSlot223()=>Free234("search");
 
  static void UpgradeScenario223(ClientScenario215 run,DateTimeOffset now){
   if(run.Extended223)return;
@@ -172,17 +170,18 @@ public partial class MainWindow {
 
  async Task AdvanceScenarios215(ComputerRow? preferred=null){
   var now=DateTimeOffset.UtcNow;
-  if(scenarioReading215||!AutoInstallAllowed209()||preferred==null&&now<nextScenario215)return;
-  nextScenario215=now.AddSeconds(5);
-  ComputerRow? row=null;
-  string kind="";
+  if(preferred==null&&!AutoInstallAllowed209())return;
+  var batch=new List<(ComputerRow Row,string Kind)>();
+  var available=preferred!=null?1:Math.Max(0,Limits234.Batch("steps",Computers.Count)-steps234.Count);
+  if(available==0)return;
   var beforeIndex=refreshJobs39;refreshJobs39??=IndexJobs39(History);
   bool upgraded=false;
   try{
    var candidates=preferred!=null?Computers.Where(row=>ReferenceEquals(row,preferred)):
-    Computers.OrderBy(row=>scenarios215.GetValueOrDefault(row.Host)?.Next??DateTimeOffset.MinValue);
+    Computers.OrderBy(row=>scenarios215.GetValueOrDefault(row.Host) is {WaitingLane234.Length:>0} waiting&&waiting.Next<=now?0:1)
+      .ThenBy(row=>scenarios215.GetValueOrDefault(row.Host) is {WaitingLane234.Length:>0} run?run.WaitingSince234:scenarios215.GetValueOrDefault(row.Host)?.Next??DateTimeOffset.MinValue);
    foreach(var candidate in candidates){
-    if(candidate.Target.AdDisabled||ConnectionStore.Disconnected54(candidate.Host))continue;
+    if(immediate234.Contains(candidate.Host)||steps234.Contains(candidate.Host)||reviews234.Contains(candidate.Host)||bits234.Contains(candidate.Host)||candidate.Target.AdDisabled||ConnectionStore.Disconnected54(candidate.Host))continue;
     var run=scenarios215.GetValueOrDefault(candidate.Host);
     if(run?.Paused==true)continue;
     if(run is {Extended223:false}){UpgradeScenario223(run,now);upgraded=true;}
@@ -201,7 +200,10 @@ public partial class MainWindow {
     if(run!=null&&run.JobId.Length>0){
      var (job,observed)=HostJobs39(candidate.Host).FirstOrDefault(x=>x.Job.Id==run.JobId);
      if(observed==null){CompleteScenario215(candidate,run,"Сохранённое задание не найдено. Проверьте историю клиента.",false);continue;}
-     if(ActiveTarget(observed))continue;
+     if(ActiveTarget(observed)){
+      if(ScenarioExpired215(run,now))CompleteScenario215(candidate,run,"Срок наблюдения истёк · проверьте результат задания",false);
+      continue;
+     }
      if(reportWaiting.GetValueOrDefault(candidate.Host) is {} stopped&&stopped.Id==job.Id&&stopped.Stopped||
         observed.Status=="Cancelled"){
       run.JobId="";run.StepStarted=default;run.Paused=true;run.Detail="Проверка остановлена";
@@ -212,9 +214,13 @@ public partial class MainWindow {
      if(pending!=null&&!ReportWaitExpired61(pending))continue;
      status=ScenarioKind215(candidate,now);
      run.JobId="";run.StepStarted=default;
+     if(observed.State?.RefreshScope234==true){
+      run.Kind="Needed";run.Step=0;run.Next=now;run.RetrySearch=false;run.ReportOnly217=false;
+      run.Detail="Обновляем назначения WSUS перед продолжением";SaveScenarios215();continue;
+     }
      if(ScenarioWasDeferred223(observed)){
       run.RetrySearch=true;
-      DeferScenario223(run,now,now.AddMinutes(1),ScenarioJobError217(observed));
+      DeferScenario223(run,now,now+Limits234.Seconds("retry"),ScenarioJobError217(observed));
       SaveScenarios215();continue;
      }
      run.Restarted217|=observed.State?.Results.Any(step=>step.Kind==RestartStep217)==true;
@@ -242,7 +248,7 @@ public partial class MainWindow {
       run.Next=now;
      }else if(run.SearchJob217.Length>0&&observed.State?.ReportRequested==true){
       run.ReportOnly217=true;run.RetrySearch=true;
-      DelayScenario215(candidate,run,now,"Поиск завершён · ожидается свежий отчёт WSUS");
+      DeferScenario223(run,now,now+Limits234.Seconds("reportPoll"),"Поиск завершён · ожидается свежий отчёт WSUS");
      }else if(job.Steps.Any(step=>step.Kind==RestartStep217)&&
               observed.State?.Results.Any(step=>step.Kind==RestartStep217&&step.ExitCode!=0)!=false){
       CompleteScenario215(candidate,run,"Групповой перезапуск не подтверждён · "+ScenarioJobError217(observed),false);
@@ -274,7 +280,7 @@ public partial class MainWindow {
     if(run is {RetrySearch:true}&&status is ("Error" or "SyncError" or "Warning" or "Stale" or "Compare" or "Discrepancy" or "Needed"))
      status=run.Kind;
     if(run!=null&&ScenarioExpired215(run,now)&&run.Kind is not ("Success" or "WsusHealthy")){
-     if(!run.Finished)CompleteScenario215(candidate,run,"Истёк срок 72 часа · "+run.Detail,false);
+     if(!run.Finished)CompleteScenario215(candidate,run,"Истёк срок сценария · "+run.Detail,false);
      continue;
     }
     if(CurrentReportWait61(candidate.Host) is {} wait&&!ReportWaitExpired61(wait))continue;
@@ -287,14 +293,13 @@ public partial class MainWindow {
        !clientConnections.ContainsKey(candidate.Host))continue;
     if(ScenarioRuleFor215(status).Steps.Length==0)continue;
     if(run!=null&&(run.Next>now&&!run.Finished||run.Kind==status&&run.Finished))continue;
-    row=candidate;kind=status;break;
+    batch.Add((candidate,status));if(batch.Count>=available)break;
    }
   }finally{
    refreshJobs39=beforeIndex;
    if(upgraded)SaveScenarios215();
   }
-  if(row==null)return;
-  await AdvanceClientScenario215(row,kind,now);
+  await Task.WhenAll(batch.Select(pair=>AdvanceClientScenario215(pair.Row,pair.Kind,now)));
  }
 
  async Task AdvanceClientScenario215(ComputerRow row,string kind,DateTimeOffset now){
@@ -316,19 +321,31 @@ public partial class MainWindow {
   var step=rule.Steps[run.Step];
   run.StepStarted=DateTimeOffset.UtcNow;run.Detail=ScenarioStepName215(step)+" · выполняется";
   SaveScenarios215();
-  scenarioReading215=true;activeScenarioHost215=row.Host;
+  if(!steps234.Add(row.Host))return;
+  bool manual=immediate234.Contains(row.Host);
+  run.WaitingLane234="";
   var generation=PollingControl43.Token;
-  bool Current()=>AutoInstallAllowed209()&&!run.Paused&&!generation.IsCancellationRequested&&Computers.Contains(row)&&
+  bool Current()=>(manual?!closing:AutoInstallAllowed209())&&!run.Paused&&!generation.IsCancellationRequested&&Computers.Contains(row)&&
    !row.Target.AdDisabled&&!ConnectionStore.Disconnected54(row.Host)&&
    ScenarioScope215(row)==run.Scope&&ReferenceEquals(run,scenarios215.GetValueOrDefault(row.Host));
   void Progress(string message){if(Current()){run.Detail=message;PaintScenario215(row);}}
-  PaintScenario215(row);
   try{
+   PaintScenario215(row);
+   if(step!=ScenarioStep215.ServerReport&&!manual&&!await RepairIfNeeded234(row)){
+    CompleteScenario215(row,run,"Сборщик требует восстановления · доступно ручное восстановление",false);return;
+   }
+   if(!Current())return;
    var result=await PerformScenarioStep215(row,run,step,Current,Progress,generation);
+   if(result.DeferredUntil==null&&run.WaitingSince234!=default){
+    var elapsed=DateTimeOffset.UtcNow-run.WaitingSince234;
+    if(elapsed>TimeSpan.Zero){run.Started+=elapsed;if(run.RetrySince223!=default)run.RetrySince223+=elapsed;}
+    run.WaitingSince234=default;
+   }
    if(result.Job!=null&&Current()){
+    if(manual){result.Job.Immediate234=true;result.Job.Manual56=true;}
     run.JobId=result.Job.Id;run.Detail=result.Detail;
     SaveScenarios215();
-    await SendQueue();
+    await SendQueue(manual?result.Job.Id:"");
     return;
    }
    if(!Current()||run.Finished)return;
@@ -350,7 +367,8 @@ public partial class MainWindow {
     SaveScenarios215();
    }
   }finally{
-   activeScenarioHost215="";scenarioReading215=false;
+   steps234.Remove(row.Host);
+   Wake234();
    RefreshOutcomes();if(IsCurrent(row))ShowCurrent();PaintScenario215(row);
   }
  }
@@ -400,7 +418,7 @@ public partial class MainWindow {
    if(LostObservation51(row.Host)&&!await CheckConnectionObserved47(row))
     return new(false,"Связь с клиентом не подтверждена");
    if(!current())return new(false);
-   var observation=await ReadClientStatus(row,token);
+   var observation=await ReadClientStatus(row,token,force:immediate234.Contains(row.Host));
    if(observation==null&&RemoteService.SnapshotWait42(ConnectionStore.Capture(row.Target)) is {} wait&&TransientScenarioWait223(wait))
     return new(false,wait.Message,DeferredUntil:wait.Next);
    if(observation?.Required==null||!observation.ControlRead37)
@@ -432,9 +450,10 @@ public partial class MainWindow {
   if(step==ScenarioStep215.EffectiveOffers&&reportCache.TryGetValue(row.Host,out var cache)&&
      CanReviewInstall209(row,cache,DateTimeOffset.UtcNow)){
    string detail="Сверка отложена: выполняется другое задание или получены новые данные";
-   var job=await ReviewInstallation209(row,cache,DateTimeOffset.UtcNow,message=>{detail=message;progress(message);},current);
+   var job=await ReviewInstallation209(row,cache,DateTimeOffset.UtcNow,true,message=>{detail=message;progress(message);},current);
    if(job!=null||EffectiveUpdateViewFor210(row,cache,DateTimeOffset.UtcNow)!=null)return new(true,detail,job);
    if(!current())return new(false);
+   if(run.WaitingLane234.Length>0)return new(false,detail,DeferredUntil:DateTimeOffset.UtcNow+Limits234.Seconds("retry"));
    return await SearchAndReport215(row,run,current,progress,token);
   }
   return await SearchAndReport215(row,run,current,progress,token);
@@ -443,9 +462,12 @@ public partial class MainWindow {
  async Task<ScenarioResult215> SearchAndReport215(ComputerRow row,ClientScenario215 run,Func<bool> current,Action<string> progress,CancellationToken token){
   bool reportOnly=run.ReportOnly217;
   bool restart=!reportOnly&&ShouldRestart217(run);
-  ScenarioResult215 Wait(string reason)=>new(false,reason,DeferredUntil:DateTimeOffset.UtcNow.AddMinutes(1));
+  ScenarioResult215 Wait(string reason,string lane=""){
+   run.WaitingLane234=lane;
+   return new(false,reason,DeferredUntil:DateTimeOffset.UtcNow+Limits234.Seconds("retry"));
+  }
   if(HoldsInstall209(row))return Wait("Поиск ждёт завершения обслуживания или перезагрузки");
-  if(!HasScenarioSearchSlot223())return Wait("Ожидание очереди автоматической проверки");
+  if(!reportOnly&&!HasScenarioSearchSlot223())return Wait("Поиск Windows Update · заняты все места","search");
   var now=DateTimeOffset.UtcNow;
   var snapshot=rebootSnapshots.GetValueOrDefault(row.Host);
   if(!FreshPolicy209(snapshot,now)||snapshot?.Identity58?.Fresh(now)!=true)
@@ -465,13 +487,13 @@ public partial class MainWindow {
   if(!await IsClientWsus209(identity.Server,settings,token)||!await IsClientWsus209(identity.StatusServer,settings,token))
    return new(false,"Источник клиента отличается от выбранного WSUS",Stop:true);
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
-  if(!HasScenarioSearchSlot223())return Wait("Ожидание очереди автоматической проверки");
+  if(!reportOnly&&!HasScenarioSearchSlot223())return Wait("Поиск Windows Update · заняты все места","search");
   var target=ConnectionStore.Capture(row.Target);
   if(!reportOnly&&RemoteService.SnapshotDue42(target)&&ActivityReadDue221(LastActivityRead221(row.Host),DateTimeOffset.UtcNow)){
    progress("Проверяем текущую загрузку и установщик Windows Update");
    try{
     using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
-    deadline.CancelAfter(TimeSpan.FromSeconds(18));
+    deadline.CancelAfter(Limits234.Seconds("activity"));
     var snapshotActivity=await remote.LiveUpdates(target,deadline.Token);
     if(current())AcceptActivity221(row,target,snapshotActivity);
    }catch(Exception ex) when(!App.IsRenderFailure(ex)&&!token.IsCancellationRequested){
@@ -490,7 +512,8 @@ public partial class MainWindow {
      !Admission231.Check(Action231.Maintenance,live,DateTimeOffset.UtcNow).Allowed))restart=false;
   var downloadKeys=!reportOnly&&!restart?await ScenarioDownloadKeys223(row,policy,id,settings,token):new List<string>();
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
-  if(!HasScenarioSearchSlot223())return Wait("Ожидание очереди автоматической проверки");
+  if(!reportOnly&&!HasScenarioSearchSlot223())return Wait("Поиск Windows Update · заняты все места","search");
+  if(downloadKeys.Count>0&&!Free234("download"))return Wait("Заняты места скачивания","download");
   target.Status="Queued";target.State=null!;target.Output="";
   string name=reportOnly?"Авто · повтор запроса отчёта WSUS":
    restart?"Авто · групповой перезапуск служб, поиск и отчёт WSUS":
@@ -501,12 +524,12 @@ public partial class MainWindow {
   steps.Add(new(){Name=reportOnly?"Повтор запроса отчёта WSUS":"Поиск Windows и запрос отчёта WSUS",
    Kind=reportOnly?ReportStep217:"UpdateScan"});
   var job=new RemoteJob{Name=name,OutputChannel="WSUS",UpdateSource54="WSUS",ExclusiveMaintenance=true,WaitForInstaller208=!restart,
-   SearchTimeoutMinutes37=Math.Clamp(Store.Read("search-minutes37.json",20),1,30),
+   SearchTimeoutMinutes37=Math.Clamp(Store.Read("search-minutes37.json",20),1,120),
    StallMinutes=Store.Read("stall-minutes.json",10),
    Targets=new(){target},Steps=steps,
    InstallScope209=new(){RequestReport215=true,ReportServer=OverviewServer+"|"+activeWsus.Ssl,Server=identity.Server,
     StatusServer=identity.StatusServer,ClientId=identity.SusClientId,PolicyKey=policy.Key,
-    ExpiresUtc=DateTimeOffset.UtcNow.AddMinutes(40).ToString("o"),InstallKeys210=new(),DownloadKeys223=downloadKeys}};
+    ExpiresUtc=(DateTimeOffset.UtcNow+Limits234.Minutes("scopeSearch")).ToString("o"),InstallKeys210=new(),DownloadKeys223=downloadKeys}};
   History.Insert(0,job);queue.Enqueue((job,target));Save();
   Event31(row.Host,"scenario-search215",job.Id,"Запланирован контрольный поиск WSUS","Info",name,scope:job.Id);
   return new(true,name,job);

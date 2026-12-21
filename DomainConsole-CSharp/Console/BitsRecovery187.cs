@@ -15,7 +15,7 @@ public sealed partial class RemoteService {
 
  public async Task<LiveUpdateActivity> ReadBitsActivity187(TargetRecord target){
   using var lane=PollingControl43.Manual56("control");
-  using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(65));
+  using var timeout=new CancellationTokenSource(Limits234.Seconds("bitsRead"));
   if(Local(target))RequireLocalAdmin();
   var json=await PowerShellBridge.Execute(Invoke(target,BitsActivitySystemScript187()),timeout.Token);
   return ParseData34<LiveUpdateActivity>(json,"проверка BITS и установщика Windows Update");
@@ -25,7 +25,7 @@ public sealed partial class RemoteService {
   ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes,bool observed219=false) {
   using var lane=automatic?null:PollingControl43.Manual56("control");
   using var read=automatic?PollingControl43.Read():null;
-  using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(65));
+  using var timeout=new CancellationTokenSource(Limits234.Seconds("bitsRead"));
   if(Local(target))RequireLocalAdmin();
   var input=JsonSerializer.Serialize(new {
    download.Id,download.State,download.Received,download.Total,download.RemoteName,download.LocalName,
@@ -37,7 +37,7 @@ public sealed partial class RemoteService {
 }
 
 public partial class MainWindow {
- sealed record BitsSample187(string Endpoint,string State,string Url,string File,long Bytes,DateTimeOffset Seen,DateTimeOffset Changed,int Samples,double Speed);
+ sealed record BitsSample187(string Endpoint,string State,string Url,string File,long Bytes,DateTimeOffset Seen,DateTimeOffset Changed,int Samples,double Speed,bool Gap234=false);
  sealed record BitsReceipt187(string Id,string Endpoint,long Bytes,string Text,bool Accepted);
  sealed record BitsAutoRequest187(Guid Id,string Endpoint,long Bytes,int Count,DateTimeOffset Sent,bool Final=false);
  readonly Dictionary<(string Host,Guid Id),BitsSample187> bits187=new();
@@ -55,7 +55,6 @@ public partial class MainWindow {
   var now=received??DateTimeOffset.UtcNow;
   var identity=Identity40.EndpointKey(endpoint);
   if(!DateTimeOffset.TryParse(live.CollectedUtc,out var at)||at>now||now-at>TimeSpan.FromSeconds(90)||live.Limitation.Length!=0){
-   ForgetBits(host);
    return;
   }
   var present=new HashSet<Guid>();
@@ -65,10 +64,12 @@ public partial class MainWindow {
    var old=bits187.GetValueOrDefault(key);
    if(old!=null&&old.Endpoint==identity&&at<=old.Seen)continue;
    bool follows=old!=null&&old.Endpoint==identity&&old.Url==download.RemoteName
-    &&old.File==download.LocalName&&old.State!="Suspended"&&download.State!="Suspended"&&at-old.Seen<=TimeSpan.FromSeconds(90)&&download.Received>=old.Bytes;
+    &&old.File==download.LocalName&&old.State!="Suspended"&&download.State!="Suspended"&&download.Received>=old.Bytes;
    var changed=follows&&download.Received==old!.Bytes?old.Changed:at;
    var speed=follows?(download.Received-old!.Bytes)/Math.Max(1,(at-old.Seen).TotalSeconds):0;
-   bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows?old!.Samples+1:1,speed);
+   bool gap=follows&&at-old!.Seen>Limits234.Seconds("gap");
+   if(gap)bitsPolls219[host]=now+TimeSpan.FromSeconds(Math.Min(Limits234.Get("sample"),Limits234.Get("gap")));
+   bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows&&download.Received==old!.Bytes?old.Samples+1:1,speed,gap);
   }
   foreach(var key in bits187.Keys.Where(k=>k.Host==host.ToUpperInvariant()&&!present.Contains(k.Id)).ToArray())bits187.Remove(key);
   if(!bitsReceipts187.TryGetValue(host,out var receipt)||receipt.Endpoint!=identity||!receipt.Accepted)return;
@@ -116,11 +117,11 @@ public partial class MainWindow {
   if(manual&&download.State=="Transferring")return "";
   if(download.State=="Suspended")return "";
   if(download.State!="Queued"&&!(manual&&download.State=="TransientError"))return "Состояние передачи изменилось · BITS "+download.State+".";
-  if(manual&&QueuedByBitsClock187(download,at,minutes))return "";
+  if(manual)return "";
   var sample=bits187.GetValueOrDefault(BitsKey187(endpoint.Host,id));
   if(sample==null||sample.Endpoint!=Identity40.EndpointKey(endpoint)||sample.Seen!=at||sample.Bytes!=download.Received)
    return "Для передачи в очереди пока нет последовательных замеров по тому же GUID.";
-  if(sample.Samples>=3&&at-sample.Changed>=TimeSpan.FromMinutes(minutes))return "";
+  if(!sample.Gap234&&sample.Samples>=Limits234.Get("samples")&&at-sample.Changed>=TimeSpan.FromMinutes(minutes))return "";
   return "BITS в очереди · без роста байтов подтверждено "+Age(at-sample.Changed)+" из "+minutes+
    " мин. Передача сохранена. Замеры продолжатся в обычном опросе.";
  }
@@ -128,7 +129,8 @@ public partial class MainWindow {
   BitsResumeBlock187(endpoint,download,live,minutes,now,manual).Length==0;
 
  async Task MaybeRecoverJobDownload187(ComputerRow row,TargetRecord endpoint){
-  if(closing||TransportBudget41.Paused||!AutoServiceEnabled||!ConnectionFresh(row.Host)||
+  if(closing||TransportBudget41.Paused||!AutoServiceEnabled||!ConnectionFresh(row.Host))return;
+  if(
      !CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint)){ResetJobBits187(row.Host);return;}
   var settings=downloadSettings231;
   if(!settings.AutomaticRecovery||scenarios215.GetValueOrDefault(row.Host)?.Paused==true){ResetJobBits187(row.Host);return;}
@@ -137,7 +139,7 @@ public partial class MainWindow {
   if(row.Target.Status!="Running"||row.Target.State?.ManagedSource54!=true||proof==null||proof.State!="Queued"||
      !Guid.TryParse(proof.Id,out var id)||!Guid.TryParse(proof.UpdateId,out _)||proof.Revision<1
      ||!DateTimeOffset.TryParse(proof.ObservedUtc,out var at)||at>now||now-at>=TimeSpan.FromSeconds(90)){
-   ResetJobBits187(row.Host);return;
+   return;
   }
   var download=new BackgroundDownload{Id=proof.Id,State=proof.State,Received=proof.Bytes,Total=proof.Total,
    RemoteName=proof.Url,LocalName=proof.LocalName,ModifiedUtc=proof.ModifiedUtc,SystemOwned=proof.SystemOwned,Files=1};
@@ -148,11 +150,11 @@ public partial class MainWindow {
   var old=prior.Sample;
   bool same=prior.Id==id&&old!=null&&old.Endpoint==key&&old.File==proof.LocalName&&old.Url==proof.Url;
   if(same&&at<=old!.Seen)return;
-  bool unchanged=same&&at-old!.Seen<=TimeSpan.FromSeconds(90)&&old.Bytes==proof.Bytes;
-  var sample=new BitsSample187(key,proof.State,proof.Url,proof.LocalName,proof.Bytes,at,unchanged?old!.Changed:at,unchanged?old!.Samples+1:1,0);
+  bool unchanged=same&&old!.Bytes==proof.Bytes;
+  var sample=new BitsSample187(key,proof.State,proof.Url,proof.LocalName,proof.Bytes,at,unchanged?old!.Changed:at,unchanged?old!.Samples+1:1,0,unchanged&&at-old!.Seen>Limits234.Seconds("gap"));
   bitsJobSamples187[row.Host]=(id,sample);
   var stopped=TimeSpan.FromMinutes(Math.Clamp(settings.NoMovementMinutes,5,180));
-  if(bitsPending187.Contains(row.Host)||sample.Samples<3||at-sample.Changed<stopped)return;
+  if(bitsPending187.Contains(row.Host)||sample.Gap234||sample.Samples<Limits234.Get("samples")||at-sample.Changed<stopped)return;
   bitsAutoRequests187.TryGetValue(row.Host,out var sent);
   if(sent?.Id!=id||sent.Endpoint!=key)sent=null;
   if(sent!=null&&sent.Bytes>=proof.Bytes){
@@ -167,8 +169,9 @@ public partial class MainWindow {
   await ApplyBits187(row,endpoint,download,live,proof,row.JobId,true);
  }
 
- async void ContinueBits187_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
-  var row=Current();
+ async void ContinueBits187_Click(object sender,RoutedEventArgs e)=>await Guard(()=>ContinueBitsNow234(Current()));
+ async Task ContinueBitsNow234(ComputerRow row){
+  using var manual234=PollingControl43.Manual56("bits");
   if(!bitsPending187.Add(row.Host))return;
   var endpoint=ConnectionStore.Capture(row.Target);
   var live=backgroundUpdates.GetValueOrDefault(row.Host);
@@ -235,8 +238,7 @@ public partial class MainWindow {
     return;
    }
    var proof=ExecutionRow(row,true).Target.State?.ManagedBits187;
-   var manualJobAgeMinutes=DateTimeOffset.TryParse(latest.CollectedUtc,out var collected)&&
-    QueuedByBitsClock187(matching,collected,minimum)?minimum:0;
+   const int manualJobAgeMinutes=0;
    await ApplyBits187(row,endpoint,matching,latest,proof?.Id==matching.Id?proof:null,"",false,manualJobAgeMinutes);
   }catch(Exception error){
    RecordBitsReceipt187(row,endpoint,selectedId,0,"Продолжение не запущено · "+ShortConnectionError(error.Message),"Warning");
@@ -246,7 +248,7 @@ public partial class MainWindow {
    if(ReferenceEquals(bitsReceipts187.GetValueOrDefault(row.Host),pending))bitsReceipts187.Remove(row.Host);
    if(IsCurrent(row))UpdateWsusStage();
   }
- });
+ }
 
  void RecordBitsReceipt187(ComputerRow row,TargetRecord endpoint,string id,long bytes,string text,string kind,bool awaitGrowth=false,bool notify=true){
   if(CurrentEndpoint(endpoint))
@@ -281,7 +283,7 @@ public partial class MainWindow {
     if(AutoInstallAllowed209()&&CurrentIdentity(endpoint)&&row.JobId==operation){
      var sent=DateTimeOffset.UtcNow;
      observedBits219[row.Host]=new(){Id=download.Id,Scope=ScenarioScope215(row),Bytes=download.Received,
-      Started=sent,VerifyAfter=sent.AddMinutes(3),Detail=text};
+      Started=sent,VerifyAfter=sent+Limits234.Minutes("effect"),Detail=text};
      Store.Write(BitsRecoveryFile219,observedBits219);
     }
    }

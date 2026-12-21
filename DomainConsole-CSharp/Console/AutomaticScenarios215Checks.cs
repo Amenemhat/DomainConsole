@@ -51,10 +51,13 @@ public partial class MainWindow {
 
   var download=new TargetRecord{Status="Running",State=new(){ManagedSource54=true,UpdateOperationStarted=true,WaitPhase207=UpdateWaitPhase.Download}};
   var searching=new TargetRecord{Status="Running",State=new(){ManagedSource54=true,UpdateOperationStarted=true,Stage="Поиск обновлений"}};
-  if(!HasScenarioSearchSlot223(new[]{(download,true),(download,true)})||
-     HasScenarioSearchSlot223(new[]{(download,true),(searching,true)})||HasScenarioSearchSlot223(new[]{(download,false)})||
-     HasScenarioSearchSlot223(new[]{(download,true),(download,true),(download,true)}))
-   throw new Exception("Slow downloads blocked the next host or removed the automatic concurrency limit");
+  var installing=new TargetRecord{Status="Running",State=new(){WaitPhase207=UpdateWaitPhase.Install}};
+  var fleet=Enumerable.Repeat((download,true),397).Append((installing,true)).Append((searching,false))
+   .Append((new TargetRecord{Status="SubmissionUnknown"},true))
+   .Append((new TargetRecord{Status="Running",State=new(){StopStatus="Unconfirmed230"}},true)).ToList();
+  if(!HasScenarioSearchSlot223(fleet)||!HasScenarioSearchSlot223(fleet.Concat(Enumerable.Repeat((searching,true),4)))||
+     HasScenarioSearchSlot223(fleet.Concat(Enumerable.Repeat((searching,true),5))))
+   throw new Exception("Search reservations were not isolated from 401 unrelated targets");
 
   var discrepancy=ScenarioRuleFor215("Discrepancy").Steps;
   if(!discrepancy.SequenceEqual(new[]{ScenarioStep215.ServerReport,ScenarioStep215.ClientState,

@@ -23,6 +23,15 @@ public partial class MainWindow {
   bool Eligible()=>CanResumeBits187(endpoint,download,live,10,now);
   bool ManualEligible()=>CanResumeBits187(endpoint,download,live,10,now,manual:true);
   try{
+   Sample(now.AddMinutes(-15));
+   Sample(now.AddMinutes(-14));
+   Sample(now.AddMinutes(-4));
+   if(CanResumeBits187(endpoint,download,live,10,now.AddMinutes(-4)))throw new Exception("A gap alone authorized resume");
+   Sample(now.AddMinutes(-2));
+   if(CanResumeBits187(endpoint,download,live,10,now.AddMinutes(-2)))throw new Exception("Two gaps proved movement incorrectly");
+   Sample(now.AddMinutes(-1));
+   if(!CanResumeBits187(endpoint,download,live,10,now.AddMinutes(-1)))throw new Exception("Fresh pair after outage lost the known byte baseline");
+   ForgetBits(host);
    Sample(now.AddMinutes(-10));
    if(Eligible())throw new Exception("A single queued sample was treated as a stalled download.");
    for(int n=9;n>=1;n--)Sample(now.AddMinutes(-n));
@@ -65,7 +74,7 @@ public partial class MainWindow {
    live.InstallerBusy=false;
    foreach(var invalid in new[]{"",now.AddMinutes(1).ToString("o"),now.AddHours(-5).ToString("o"),now.AddSeconds(-599).ToString("o")}){
     download.ModifiedUtc=invalid;
-    if(ManualEligible())throw new Exception("Manual Queued recovery accepted a missing, invalid or recent modification time.");
+    if(!ManualEligible()||Eligible())throw new Exception("Explicit resume must bypass the age delay without weakening automatic recovery.");
    }
    download.ModifiedUtc=now.AddMinutes(-10).ToString("o");
    if(!ManualEligible())throw new Exception("Manual Queued recovery ignored exactly ten minutes on the BITS clock.");

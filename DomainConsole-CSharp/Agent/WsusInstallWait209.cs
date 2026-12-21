@@ -10,9 +10,12 @@ namespace DomainConsole.Agent {
    var scope=Job.InstallScope209;
    if(scope==null)return;
    if(Job.UpdateSource54!="WSUS"||Job.AutoReboot||Job.AllowUpdateConflict||
-      (scope.RequestReport215?!reviewOnly:scope.Updates.Count==0)||
-      !DateTimeOffset.TryParse(scope.ExpiresUtc,out var expires)||expires<=DateTimeOffset.UtcNow)
-    throw new InvalidOperationException("Срок или условия автоустановки WSUS больше не действуют.");
+      !scope.ValidAction234(reviewOnly))
+    throw new InvalidOperationException("Некорректный режим задания или список назначений WSUS.");
+   if(!DateTimeOffset.TryParse(scope.ExpiresUtc,out var expires)||expires<=DateTimeOffset.UtcNow){
+    State.RefreshScope234=true;
+    throw new InvalidOperationException("Нужно обновить назначение WSUS перед продолжением. Скачанные данные сохранены.");
+   }
 
    string reporting,installedId;
    WsusInstallPolicy209 policy;

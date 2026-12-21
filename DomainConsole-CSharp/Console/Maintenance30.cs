@@ -14,14 +14,15 @@ public sealed class MaintenancePlan {public string UpdateSource54 {get;set;}="Po
  public string Host {get;set;}="";public string Identity {get;set;}="";public string JobId {get;set;}="";public string Phase {get;set;}="";public string BootUtc {get;set;}="";public string StartedUtc {get;set;}=DateTime.UtcNow.ToString("o");public string NextJobId {get;set;}="";public bool Install {get;set;}public bool Done {get;set;}public int Cycles {get;set;}public DateTimeOffset Next {get;set;}public DateTimeOffset ReadyAfter {get;set;}public string Detail {get;set;}="";
 }
 public partial class MainWindow {
+ static string CycleText234(int n)=>n+" "+((n%100 is >=11 and <=14)?"циклов":(n%10) switch {1=>"цикл",2 or 3 or 4=>"цикла",_=>"циклов"});
  readonly Dictionary<string,MaintenancePlan> maintenancePlans=new(Store.Read("maintenance-plans.json",new Dictionary<string,MaintenancePlan>()),StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,string> observedReturns=new(Store.Read("observed-return-scans.json",new Dictionary<string,string>()),StringComparer.OrdinalIgnoreCase);
- bool advancingMaintenance;
+
  static bool ActiveTarget(TargetRecord t)=>t.Status is "Queued" or "Sending" or "Submitted" or "Running" or "SubmissionUnknown";
  static bool TerminalSuccess(TargetRecord t)=>t.Status is "Completed" or "VerifiedAfterReboot" or "AwaitingReboot" or "RebootScheduled" or "RebootObserved";
  static string MaintenanceEventSignature51(MaintenancePlan plan)=>plan.Phase+"|cycle="+plan.Cycles+"|boot="+plan.BootUtc+(plan.Phase=="Требуется действие"?"|"+plan.Detail:"");
  void SaveMaintenance()=>Store.Write("maintenance-plans.json",maintenancePlans);
- void BeginMaintenance(RemoteJob job){if(job.PlanId37.Length==0)job.PlanId37=job.Id;foreach(var t in job.Targets){if(maintenancePlans.TryGetValue(t.Host,out var existing44)&&(existing44.PlanId37==job.PlanId37||existing44.JobId==job.Id))continue;maintenancePlans[t.Host]=new(){UpdateSource54=job.UpdateSource54,StartedUtc=job.Created,DeadlineUtc44=DateTimeOffset.Parse(job.Created).AddDays(2).ToString("o"),PlanId37=job.PlanId37,Host=t.Host,Identity=t.ConnectionIdentity,JobId=job.Id,Install=true,Phase="Выполняется полное обслуживание",Cycles=job.Steps.Any(s=>s.Kind=="Updates")?1:0};}SaveMaintenance();}
+ void BeginMaintenance(RemoteJob job){if(job.PlanId37.Length==0)job.PlanId37=job.Id;foreach(var t in job.Targets){if(maintenancePlans.TryGetValue(t.Host,out var existing44)&&(existing44.PlanId37==job.PlanId37||existing44.JobId==job.Id))continue;maintenancePlans[t.Host]=new(){UpdateSource54=job.UpdateSource54,StartedUtc=job.Created,DeadlineUtc44=(DateTimeOffset.Parse(job.Created)+Limits234.Hours("planHours")).ToString("o"),PlanId37=job.PlanId37,Host=t.Host,Identity=t.ConnectionIdentity,JobId=job.Id,Install=true,Phase="Выполняется полное обслуживание",Cycles=job.Steps.Any(s=>s.Kind=="Updates")?1:0};}SaveMaintenance();}
  // A positive indication from the previous boot is history, never a fresh request to restart again.
  void ObserveUnplannedReturn(string host,RebootSnapshot? old,RebootSnapshot next){
   if(!DateTimeOffset.TryParse(next.BootUtc,out var boot)||!DateTimeOffset.TryParse(next.CollectedUtc,out var collected)||
@@ -45,96 +46,112 @@ public partial class MainWindow {
    ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800)),Next=DateTimeOffset.UtcNow};
   SaveMaintenance();observedReturns[host]=next.BootUtc;Store.Write("observed-return-scans.json",observedReturns);
  }
- async Task AdvanceMaintenance(Func<ComputerRow,Task<RebootSnapshot?>>? statusProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true,Func<TargetRecord,string,Task<bool>>? releaseProbe47=null,Func<TargetRecord,Task<string>>? resetProbe53=null){if(App.RecoveryPending57||TransportBudget41.Paused||advancingMaintenance||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:true);activityProbe??=remote.LiveUpdates;advancingMaintenance=true;MaintenancePlan? probing51=null;var generation49=PollingControl43.Token;try{
-  foreach(var p in maintenancePlans.Values.Where(p=>!p.Done&&p.Next<=DateTimeOffset.UtcNow).Take(3).ToList()){
-   probing51=p;NormalizePlan44(p);
+ async Task AdvanceMaintenance(Func<ComputerRow,Task<RebootSnapshot?>>? statusProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true,Func<TargetRecord,string,Task<bool>>? releaseProbe47=null,Func<TargetRecord,Task<string>>? resetProbe53=null,MaintenancePlan? runNow234=null){
+  bool manual=runNow234!=null;
+  if(App.RecoveryPending57||TransportBudget41.Paused&&!manual||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:true);activityProbe??=remote.LiveUpdates;var generation49=PollingControl43.Token;try{
+  var due=maintenancePlans.Values.Where(p=>!p.Done&&(manual?ReferenceEquals(p,runNow234):p.Next<=DateTimeOffset.UtcNow))
+   .OrderBy(p=>p.Next).Where(p=>!plans234.Contains(p.Host)).Take(manual?1:Math.Max(0,Limits234.Batch("plans",maintenancePlans.Count)-plans234.Count)).ToArray();
+  await Task.WhenAll(due.Select(async p=>{
+   if(!plans234.Add(p.Host))return;
+   try{
+   var probing51=p;
+   p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("planTime");
+   try{
+   NormalizePlan44(p);
    if(p.RecoveryJob230.Length>0&&p.JobId==p.RecoveryJob230){
     var control=History.FirstOrDefault(j=>j.Id==p.JobId)?.Targets.FirstOrDefault(t=>t.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase));
     if(control==null){p.Done=true;p.Phase="Контрольный поиск не найден";p.Detail="Проверьте историю заданий";}
     else if(!ActiveTarget(control)&&control.State!=null)ReconcilePlan44(p.Host,p.JobId,new(){State=control.State});
-    continue;
+    return;
    }
    if(p.PostBootFallbackJobId.Length>0&&p.JobId==p.PostBootFallbackJobId){
     var fallback=History.FirstOrDefault(j=>j.Id==p.JobId)?.Targets.FirstOrDefault(t=>t.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase));
     if(fallback==null||!ActiveTarget(fallback))FinishPostBootSearch(p,fallback?.Status);
-    continue;
+    return;
    }
-   p.Next=DateTimeOffset.UtcNow.AddMinutes(1);if(!AutoServiceEnabled&&p.Install){p.Done=true;p.Phase="Автоматическое продолжение выключено";continue;}var row=Computers.FirstOrDefault(r=>r.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase));
-   if(row==null||row.Target.AdDisabled){p.Done=true;p.Phase="Требуется действие";p.Detail=row==null?"Компьютер отсутствует в рабочем списке":"Учётная запись отключена в AD";continue;}
-   if(ForeignControl37(p.Host)){p.Done=true;p.Phase="Требуется действие";p.Detail="Управление передано другой консоли; автоматическое продолжение прекращено";continue;}
-   var captured=ConnectionStore.Capture(row.Target);bool Current49()=>!closing&&!TransportBudget41.Paused&&!generation49.IsCancellationRequested&&!p.Done&&!(PostBootReadinessDeadline(p) is { } deadline&&deadline<=DateTimeOffset.UtcNow)&&(!p.Install||AutoServiceEnabled)&&!row.Target.AdDisabled&&CurrentEndpoint(captured)&&CurrentIdentity(captured)&&maintenancePlans.TryGetValue(p.Host,out var current49)&&ReferenceEquals(current49,p);if(captured.ConnectionIdentity!=p.Identity){p.Done=true;p.Phase="Требуется действие";p.Detail="Идентичность подключения изменилась; проверьте цель перед продолжением";continue;}
-   if(PostBootReadinessDeadline(p) is { } dueReady&&dueReady<=DateTimeOffset.UtcNow){ExpirePlans44();continue;}
-   if(PlanExpired44(p,DateTimeOffset.UtcNow)){p.Done=true;p.Phase="Требуется действие";p.Detail="Срок автоматического продолжения истёк (2 суток)";continue;}
-   if(LostObservation51(p.Host)){p.Detail="Связь потеряна; ожидается отдельная проверка доступности. Клиентское задание не остановлено.";continue;}
+   if(!manual&&!AutoServiceEnabled&&p.Install){p.Done=true;p.Phase="Автоматическое продолжение выключено";return;}var row=Computers.FirstOrDefault(r=>r.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase));
+   if(row==null||row.Target.AdDisabled){p.Done=true;p.Phase="Требуется действие";p.Detail=row==null?"Компьютер отсутствует в рабочем списке":"Учётная запись отключена в AD";return;}
+   if(ForeignControl37(p.Host)){p.Done=true;p.Phase="Требуется действие";p.Detail="Управление передано другой консоли; автоматическое продолжение прекращено";return;}
+   var captured=ConnectionStore.Capture(row.Target);bool Current49()=>!closing&&(manual||!TransportBudget41.Paused)&&!generation49.IsCancellationRequested&&!p.Done&&!(PostBootReadinessDeadline(p) is { } deadline&&deadline<=DateTimeOffset.UtcNow)&&(manual||!p.Install||AutoServiceEnabled)&&!row.Target.AdDisabled&&CurrentEndpoint(captured)&&CurrentIdentity(captured)&&maintenancePlans.TryGetValue(p.Host,out var current49)&&ReferenceEquals(current49,p);if(captured.ConnectionIdentity!=p.Identity){p.Done=true;p.Phase="Требуется действие";p.Detail="Идентичность подключения изменилась; проверьте цель перед продолжением";return;}
+   if(PostBootReadinessDeadline(p) is { } dueReady&&dueReady<=DateTimeOffset.UtcNow){ExpirePlans44();return;}
+   if(PlanExpired44(p,DateTimeOffset.UtcNow)){p.Done=true;p.Phase="Требуется действие";p.Detail="Срок автоматического продолжения истёк";return;}
+   if(LostObservation51(p.Host)){p.Detail="Связь потеряна; ожидается отдельная проверка доступности. Клиентское задание не остановлено.";return;}
    var job=History.FirstOrDefault(j=>j.Id==p.JobId);var target=job?.Targets.FirstOrDefault(t=>t.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase));
-   if(reportRecoveries.TryGetValue(p.Host,out var report52)&&!report52.Done&&report52.JobId!=p.JobId){p.Detail="Ожидается восстановление и проверка отчётности";continue;}
+   if(reportRecoveries.TryGetValue(p.Host,out var report52)&&!report52.Done&&report52.JobId!=p.JobId){p.Detail="Ожидается восстановление и проверка отчётности";return;}
    if((p.SearchAfterBoot49||p.Phase=="Ожидается перезагрузка")&&RecoverableCollector53(RemoteService.SnapshotWait42(captured))){
-    if(p.PollRecoveryAttempted53){p.Detail="Автоматическое восстановление сборщика уже выполнено; новый снимок не получен. Доступна диагностика и восстановление в шапке.";continue;}
-    if(!repairingCollectors47.Add(p.Host)){p.Detail="Восстановление сборщика уже выполняется; повтор не создан";continue;}
+    if(p.PollRecoveryAttempted53){p.Detail="Автоматическое восстановление сборщика уже выполнено; новый снимок не получен. Доступна диагностика и восстановление в шапке.";return;}
+    if(!repairingCollectors47.Add(p.Host)){p.Detail="Восстановление сборщика уже выполняется; повтор не создан";return;}
     p.PollRecoveryAttempted53=true;SaveMaintenance();
-    try{var recovered53=await RecoverCollectorStatus53(captured,resetProbe53);if(!Current49())continue;AllowStatusRetry53(p.Host);if(recovered53!=null){ReadSucceeded34(p.Host,"флаги и аптайм");ApplyClientSnapshot(p.Host,recovered53);p.Detail="Сборщик восстановлен; свежий статус получен";p.Next=DateTimeOffset.UtcNow;}else{p.Detail="Остановка сборщика подтверждена; ожидается свежая проверка после паузы";p.Next=DateTimeOffset.UtcNow.AddMinutes(2);}}
-    catch(Exception ex){if(!Current49())continue;p.Detail="Автоматическое восстановление опроса не подтверждено: "+ShortConnectionError(ex.Message);}
+    try{var recovered53=await RecoverCollectorStatus53(captured,resetProbe53);if(!Current49())return;AllowStatusRetry53(p.Host);if(recovered53!=null){ReadSucceeded34(p.Host,"флаги и аптайм");ApplyClientSnapshot(p.Host,recovered53);p.Detail="Сборщик восстановлен; свежий статус получен";p.Next=DateTimeOffset.UtcNow;}else{p.Detail="Остановка сборщика подтверждена; ожидается свежая проверка после паузы";p.Next=DateTimeOffset.UtcNow.AddMinutes(2);}}
+    catch(Exception ex){if(!Current49())return;p.Detail="Автоматическое восстановление опроса не подтверждено: "+ShortConnectionError(ex.Message);}
     finally{repairingCollectors47.Remove(p.Host);}
-    continue;
+    return;
    }
    if(target!=null&&ActiveTarget(target)){
     if(target.State?.StopStatus=="Unconfirmed230"){
      p.Phase="Отмена WUA не подтверждена";p.Detail=AbortSummary230(target.State,DateTimeOffset.UtcNow);
-     p.Next=DateTimeOffset.UtcNow.AddSeconds(30);
+     p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("installerPoll");
     }else p.Phase="Выполняется обслуживание";
-    continue;
+    return;
    }
-   if(target!=null&&!TerminalSuccess(target)&&!p.RecoveryCheck47&&!(p.RecoverySearch230&&target.State?.SearchSettled230==true&&target.Status=="Failed")){if(target.Status is "ConnectionFailed" or "Unavailable" or "AccessDenied" or "SubmissionUnknown"){p.Detail="Связь/передача не подтверждена; требуется проверка результата, повторный запуск не выполняется";continue;}p.Done=true;p.Phase=target.Status=="Cancelled"?"Обслуживание остановлено":"Требуется действие";p.Detail="Автоматическое продолжение прекращено: "+ComputerRow.StatusText(target.Status)+". См. результат задания.";continue;}
+   if(target!=null&&!TerminalSuccess(target)&&!p.RecoveryCheck47&&!(p.RecoverySearch230&&target.State?.SearchSettled230==true&&target.Status=="Failed")){if(target.Status is "ConnectionFailed" or "Unavailable" or "AccessDenied" or "SubmissionUnknown"){p.Detail="Связь/передача не подтверждена; требуется проверка результата, повторный запуск не выполняется";return;}p.Done=true;p.Phase=target.Status=="Cancelled"?"Обслуживание остановлено":"Требуется действие";p.Detail="Автоматическое продолжение прекращено: "+ComputerRow.StatusText(target.Status)+". См. результат задания.";return;}
    if(p.Phase=="Ожидается перезагрузка"){
-    var snapshot=await statusProbe(row).WaitAsync(TimeSpan.FromSeconds(105));if(!Current49())continue;if(snapshot==null){p.Detail="Клиент пока не ответил; повторный опрос запланирован";continue;}
+    var snapshot=await statusProbe(row).WaitAsync(Limits234.Seconds("repairTime"));if(!Current49())return;if(snapshot==null){p.Detail="Клиент пока не ответил; повторный опрос запланирован";return;}
     bool postInstallBoot=RequiresPostInstallBoot203(target?.State);
     string bootBoundary=postInstallBoot?target!.State!.Ended:p.BootUtc;
-    if(!RebootSnapshotPolicy.NewBoot(new(){BootUtc=bootBoundary},snapshot)){if(!postInstallBoot&&snapshot.Required==false&&(!rebootWatches.TryGetValue(p.Host,out var scheduledWatch32)||scheduledWatch32.Done)&&HeaderRebootJob(row)==null){p.Phase="Флаги перезагрузки сняты";p.Detail="Свежий опрос не подтвердил требование перезагрузки; обслуживание продолжается";p.Next=DateTimeOffset.UtcNow;}else p.Detail="Перезагрузите компьютер в согласованное время; продолжение сохранено";continue;}
-    p.BootUtc=snapshot.BootUtc;p.SearchAfterBoot49=true;p.Phase="После перезагрузки: ожидание готовности";p.ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800));p.Detail="";continue;
+    if(!RebootSnapshotPolicy.NewBoot(new(){BootUtc=bootBoundary},snapshot)){if(!postInstallBoot&&snapshot.Required==false&&(!rebootWatches.TryGetValue(p.Host,out var scheduledWatch32)||scheduledWatch32.Done)&&HeaderRebootJob(row)==null){p.Phase="Флаги перезагрузки сняты";p.Detail="Свежий опрос не подтвердил требование перезагрузки; обслуживание продолжается";p.Next=DateTimeOffset.UtcNow;}else p.Detail="Перезагрузите компьютер в согласованное время; продолжение сохранено";return;}
+    p.BootUtc=snapshot.BootUtc;p.SearchAfterBoot49=true;p.Phase="После перезагрузки: ожидание готовности";p.ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800));p.Detail="";return;
    }
-   if(DateTimeOffset.UtcNow<p.ReadyAfter)continue;
+   if(!manual&&DateTimeOffset.UtcNow<p.ReadyAfter)return;
    if(p.RecoveryCheck47&&p.JobId.Length>0){
     // Reconcile and release the dead executor on the client before starting a new plan.
     // No force-stop and no automatic replay of the interrupted installation.
-    try{var released49=await releaseProbe47(captured,p.PlanId37);if(!Current49())continue;if(!released49){p.Detail="Прежний исполнитель или восстановление ещё не завершены; новый запуск не создан";continue;}}
-    catch(Exception ex){if(!Current49())continue;p.Detail="Завершение прежнего задания не подтверждено: "+ShortConnectionError(ex.Message);continue;}
+    try{var released49=await releaseProbe47(captured,p.PlanId37);if(!Current49())return;if(!released49){p.Detail="Прежний исполнитель или восстановление ещё не завершены; новый запуск не создан";return;}}
+    catch(Exception ex){if(!Current49())return;p.Detail="Завершение прежнего задания не подтверждено: "+ShortConnectionError(ex.Message);return;}
     p.PlanId37="";p.JobId="";p.Released37=false;target=null;p.Phase="После прерывания: проверка готовности";SaveMaintenance();
    }
 
    // Current operation may have completed with a reboot requirement. Observe once and wait for a new boot.
    if(target!=null&&p.Phase!="После перезагрузки: ожидание готовности"){
-    var snapshot=await statusProbe(row).WaitAsync(TimeSpan.FromSeconds(105));if(!Current49())continue;if(snapshot==null){p.Detail="Не удалось обновить статус клиента; будет повторный опрос";continue;}
-    if(DateTimeOffset.TryParse(snapshot.BootUtc,out var completedBoot)&&DateTimeOffset.TryParse(target.State?.Ended,out var completedAt)&&completedBoot>completedAt&&p.BootUtc!=snapshot.BootUtc){p.BootUtc=snapshot.BootUtc;p.SearchAfterBoot49=true;p.Phase="После перезагрузки: ожидание готовности";p.ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800));p.Detail="";continue;}
+    var snapshot=await statusProbe(row).WaitAsync(Limits234.Seconds("repairTime"));if(!Current49())return;if(snapshot==null){p.Detail="Не удалось обновить статус клиента; будет повторный опрос";return;}
+    if(DateTimeOffset.TryParse(snapshot.BootUtc,out var completedBoot)&&DateTimeOffset.TryParse(target.State?.Ended,out var completedAt)&&completedBoot>completedAt&&p.BootUtc!=snapshot.BootUtc){p.BootUtc=snapshot.BootUtc;p.SearchAfterBoot49=true;p.Phase="После перезагрузки: ожидание готовности";p.ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800));p.Detail="";return;}
     if(snapshot.Required==true){
-     p.Phase="Ожидается перезагрузка";p.BootUtc=snapshot.BootUtc;p.Detail="Перезагрузите в согласованное время. После возврата обслуживание продолжится автоматически.";continue;
+     p.Phase="Ожидается перезагрузка";p.BootUtc=snapshot.BootUtc;p.Detail="Перезагрузите в согласованное время. После возврата обслуживание продолжится автоматически.";return;
     }
-    if(snapshot.Required==null){p.Phase="Ожидается проверка готовности";p.Detail="Флаги пока не уточнены; повторная проверка запланирована. Новая установка не запускается.";continue;}
+    if(snapshot.Required==null){p.Phase="Ожидается проверка готовности";p.Detail="Флаги пока не уточнены; повторная проверка запланирована. Новая установка не запускается.";return;}
     if(p.RecoverySearch230){p.SearchAfterBoot49=true;p.Phase="Контрольный поиск после отмены WUA";}
     else if(p.RecheckAfterConnection52){p.SearchAfterBoot49=true;p.Phase="После восстановления связи: контрольный поиск";}
-    else if(!p.Install||target.State?.UpdatesRemaining==0){p.Done=true;p.Phase="Обслуживание завершено";p.Detail="Результат сохранён; получение отчёта WSUS отслеживается отдельно.";continue;}
+    else if(!p.Install||target.State?.UpdatesRemaining==0){p.Done=true;p.Phase="Обслуживание завершено";p.Detail="Результат сохранён; получение отчёта WSUS отслеживается отдельно.";return;}
    }
-   if(History.Any(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t)))){p.Detail="Ожидается завершение другого задания WSUS";continue;}
+   if(History.Any(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t)))){p.Detail="Ожидается завершение другого задания WSUS";return;}
    if((p.Install||p.ObservedReboot203)&&(p.Phase=="После перезагрузки: ожидание готовности"||p.RecoveryCheck47)){
-    var fresh=await statusProbe(row).WaitAsync(TimeSpan.FromSeconds(105));if(!Current49())continue;if(fresh==null){p.Detail="Ожидается свежий снимок клиента";continue;}
-    if(!DateTimeOffset.TryParse(fresh.BootUtc,out var freshBoot47)||!DateTimeOffset.TryParse(fresh.CollectedUtc,out var freshAt47)||freshAt47<freshBoot47||(DateTimeOffset.TryParse(p.BootUtc,out var expectedBoot47)&&freshBoot47<expectedBoot47)){p.Detail="Снимок не подтверждает текущую загрузку Windows; продолжение ожидает свежие данные";continue;}
+    var fresh=await statusProbe(row).WaitAsync(Limits234.Seconds("repairTime"));if(!Current49())return;if(fresh==null){p.Detail="Ожидается свежий снимок клиента";return;}
+    if(!DateTimeOffset.TryParse(fresh.BootUtc,out var freshBoot47)||!DateTimeOffset.TryParse(fresh.CollectedUtc,out var freshAt47)||freshAt47<freshBoot47||(DateTimeOffset.TryParse(p.BootUtc,out var expectedBoot47)&&freshBoot47<expectedBoot47)){p.Detail="Снимок не подтверждает текущую загрузку Windows; продолжение ожидает свежие данные";return;}
     if((p.ObservedReboot203||p.RecoverySearch230)&&fresh.Required!=false){
      p.BootFlagsCleared203=false;
      p.Detail=fresh.Required==true?"После запуска Windows снова требуется перезагрузка":"После запуска Windows флаги ещё не подтверждены";
      if(fresh.Required==true){p.Phase="Ожидается перезагрузка";p.BootUtc=fresh.BootUtc;p.Next=DateTimeOffset.UtcNow.AddMinutes(5);}
-     continue;
+     return;
     }
     if(p.ObservedReboot203)p.BootFlagsCleared203=true;
-    if(fresh.Required!=false&&!p.SearchAfterBoot49&&!p.RecoveryCheck47){p.Phase=fresh.Required==true?"Ожидается перезагрузка":"Требуется действие";p.Done=fresh.Required==null;p.BootUtc=fresh.BootUtc;p.Detail=fresh.Required==true?"После загрузки подтверждено новое требование перезагрузки; источники в журнале":"Не удалось уточнить флаги; установка автоматически не продолжается";continue;}
+    if(fresh.Required!=false&&!p.SearchAfterBoot49&&!p.RecoveryCheck47){p.Phase=fresh.Required==true?"Ожидается перезагрузка":"Требуется действие";p.Done=fresh.Required==null;p.BootUtc=fresh.BootUtc;p.Detail=fresh.Required==true?"После загрузки подтверждено новое требование перезагрузки; источники в журнале":"Не удалось уточнить флаги; установка автоматически не продолжается";return;}
    }
    if(p.RecoverySearch230)p.SearchAfterBoot49=true;
-   if(p.Cycles>=3&&!p.RecoveryCheck47&&!p.SearchAfterBoot49){p.Done=true;p.Phase="Требуется действие";p.Detail="Достигнут предел: 3 цикла. Проверьте оставшиеся обновления; автоматический повтор остановлен.";continue;}
-   try{var live=await activityProbe(captured).WaitAsync(TimeSpan.FromSeconds(105));if(!Current49())continue;var admission=Admission231.Check(p.SearchAfterBoot49||p.RecoveryCheck47?Action231.Search:Action231.Install,live,DateTimeOffset.UtcNow);
-    if(!admission.Allowed){p.Next=DateTimeOffset.UtcNow.AddSeconds(30);p.Detail=admission.Reason+" · проверка "+ScenarioTime215(p.Next);continue;}}
-   catch(Exception ex){if(!Current49())continue;p.Detail="Проверка готовности не удалась: "+ShortConnectionError(ex.Message);continue;}
-   if(!Current49())continue;QueueMaintenanceJob(p,captured);
+   if(Limits234.Get("cycles")>0&&p.Cycles>=Limits234.Get("cycles")&&!p.RecoveryCheck47&&!p.SearchAfterBoot49){p.Done=true;p.Phase="Требуется действие";p.Detail="Достигнут предел · "+CycleText234(Limits234.Get("cycles"))+". Проверьте оставшиеся обновления. Доступно ручное продолжение.";return;}
+   try{var live=await activityProbe(captured).WaitAsync(Limits234.Seconds("repairTime"));if(!Current49())return;var admission=Admission231.Check(p.SearchAfterBoot49||p.RecoveryCheck47?Action231.Search:Action231.Install,live,DateTimeOffset.UtcNow);
+    if(!admission.Allowed){p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("installerPoll");p.Detail=admission.Reason+" · проверка "+ScenarioTime215(p.Next);return;}}
+   catch(Exception ex){if(!Current49())return;p.Detail="Проверка готовности не удалась: "+ShortConnectionError(ex.Message);return;}
+   if(!Current49())return;QueueMaintenanceJob(p,captured,manual);
+   }catch(TimeoutException){
+    if(!probing51.Done){probing51.Detail="Проверка затянулась. Клиентское задание сохранено.";probing51.Next=DateTimeOffset.UtcNow+Limits234.Seconds("retry");}
+   }
+   }finally{
+   plans234.Remove(p.Host);
+   if(dispatch&&!closing&&(manual||!TransportBudget41.Paused)&&queue.Count>0)await SendQueue(manual?p.JobId:"");
   }
- }catch(TimeoutException){if(probing51 is {Done:false,PostBootFallbackJobId.Length:0}){probing51.Detail="Проверка состояния затянулась; клиентские задания не остановлены. Повторная проверка через 2 минуты.";probing51.Next=DateTimeOffset.UtcNow.AddMinutes(2);}}finally{foreach(var entry in maintenancePlans.Values)Event31(entry.Host,"maintenance",MaintenanceEventSignature51(entry),entry.Phase=="Обслуживание завершено"?"Клиентская часть обслуживания завершена":entry.Phase,entry.Phase=="Требуется действие"?"Warning":"Info",entry.Detail,scope:entry.PlanId37.Length>0?entry.PlanId37:entry.StartedUtc);SaveMaintenance();advancingMaintenance=false;RefreshAttentionButton();if(ComputerGrid.SelectedItem is ComputerRow selected&&maintenancePlans.ContainsKey(selected.Host))ShowCurrent();if(dispatch&&!TransportBudget41.Paused){await ReleaseFinishedPlans37();await SendQueue();}}}
- void QueueMaintenanceJob(MaintenancePlan p,TargetRecord captured){
+ }));
+ }finally{foreach(var entry in maintenancePlans.Values)Event31(entry.Host,"maintenance",MaintenanceEventSignature51(entry),entry.Phase=="Обслуживание завершено"?"Клиентская часть обслуживания завершена":entry.Phase,entry.Phase=="Требуется действие"?"Warning":"Info",entry.Detail,scope:entry.PlanId37.Length>0?entry.PlanId37:entry.StartedUtc);SaveMaintenance();RefreshAttentionButton();if(ComputerGrid.SelectedItem is ComputerRow selected&&maintenancePlans.ContainsKey(selected.Host))ShowCurrent();if(dispatch&&!TransportBudget41.Paused){await ReleaseFinishedPlans37();await SendQueue();}}}
+ void QueueMaintenanceJob(MaintenancePlan p,TargetRecord captured,bool manual=false){
   // Persist the id before creating history/queue: recovery reuses the same job, never repeats deployment with a new id.
   if(p.NextJobId.Length==0){p.NextJobId=Guid.NewGuid().ToString();SaveMaintenance();}
   if(p.PlanId37.Length==0)p.PlanId37=p.JobId.Length>0?p.JobId:p.NextJobId;
@@ -143,6 +160,7 @@ public partial class MainWindow {
   bool install47=!fallback&&p.Install&&!p.RecoveryCheck47&&!p.SearchAfterBoot49;
   if(job!=null&&(job.Steps.Count!=1||job.Steps[0].Kind!=(install47?"Updates":"UpdateScan")||fallback&&(job.AutoInstall54||job.AutoReboot))){p.Done=true;p.Phase="Требуется действие";p.Detail="Сохранённый следующий шаг не соответствует текущей контрольной точке. Он не перезапущен; проверьте результат прежнего задания перед новым обслуживанием.";SaveMaintenance();return;}
   if(job==null){var t=Store.Clone(captured);t.Status="Queued";t.State=null;t.Output="";job=new(){UpdateSource54=p.UpdateSource54,WaitForInstaller208=p.RecoverySearch230,AutoInstall54=p.Install&&!fallback&&!p.ObservedReboot203&&!p.RecoverySearch230,PlanId37=p.PlanId37,SearchTimeoutMinutes37=Store.Read("search-minutes37.json",20),AutomaticChild31=true,Id=p.NextJobId,Name=p.RebootFlagsOnly203?"Контрольный поиск после проверки флагов":fallback||p.ObservedReboot203?"Контрольный поиск после перезагрузки":install47?"Полное обслуживание · продолжение":"Проверка результата · поиск и отчёт",OutputChannel="WSUS",Steps=new(){new(){Kind=install47?"Updates":"UpdateScan",Name=install47?"WSUS · установка и запрос отчёта":"WSUS · проверка и запрос отчёта"}},Targets=new(){t}};History.Insert(0,job);Save();}
+  if(manual){job.Manual56=true;job.Immediate234=true;}
   if(p.JobId!=job.Id&&install47)p.Cycles++;if(p.RecoverySearch230)p.RecoveryJob230=job.Id;p.JobId=job.Id;p.RecoveryCheck47=false;p.SearchAfterBoot49=false;p.RecheckAfterConnection52=false;p.NextJobId="";p.ReadyAfter=default;p.Phase=fallback?"Контрольный поиск после перезагрузки":"Выполняется обслуживание";p.Detail="";SaveMaintenance();
   foreach(var t in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null))if(!queue.Any(q=>q.Job.Id==job.Id&&q.Target.Host==t.Host))queue.Enqueue((job,t));
  }
@@ -177,7 +195,7 @@ public partial class MainWindow {
     if(readinessDeadline.HasValue||p.PostBootFallbackJobId.Length>0){
      FinishPlan44(p.Host,false,"Срок плана обслуживания истёк.",quiet:true);
     }else{
-     FinishPlan44(p.Host,false,"Срок автоматического продолжения истёк (2 суток). Работающие клиентские задания не остановлены.");
+     FinishPlan44(p.Host,false,"Срок автоматического продолжения истёк. Работающие клиентские задания не остановлены.");
     }
     changed=true;
    }else if(readinessDeadline is { } deadline&&deadline<=now){
@@ -195,7 +213,7 @@ public partial class MainWindow {
   var detail=rebootShown&&plan.Detail.StartsWith("Связь восстановлена; проверяем ",StringComparison.Ordinal)?"":plan.Detail;
   string metadata="План начат: "+Display36.Date(plan.StartedUtc,true)+" · задание: "+plan.JobId+
    "\nРежим: "+(plan.Install?"полное обслуживание":"только поиск и отчёт")+
-   (plan.Cycles>0?"; циклов: "+plan.Cycles+" / 3":"");
+   (plan.Cycles>0?"; циклов: "+plan.Cycles+" / "+Limits234.Get("cycles"):"");
   string overview=rebootShown?"":"\n\n## План обслуживания\n"+plan.Phase+(detail.Length>0?"\n"+detail:"");
   return overview+"\n\n## Технические подробности · план обслуживания\n"+
    (rebootShown&&detail.Length>0?detail+"\n":"")+metadata;

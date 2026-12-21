@@ -171,13 +171,6 @@ try {
             Reply 'Автоматическая попытка уже была. Рост после неё не подтверждён.'
             return
         }
-        $attemptNumber=$nextNumber
-        $temp231=Join-Path $controls ([guid]::NewGuid().ToString('N')+'.tmp')
-        try {
-            [IO.File]::WriteAllText($temp231,([string]$job.BytesTransferred+','+$attemptNumber),[Text.Encoding]::ASCII)
-            if ([IO.File]::Exists($marker)) { [IO.File]::Replace($temp231,$marker,($temp231+'.bak')); [IO.File]::Delete($temp231+'.bak') }
-            else { [IO.File]::Move($temp231,$marker) }
-        } finally { if ([IO.File]::Exists($temp231)) { [IO.File]::Delete($temp231) } }
         $active=@($transfers | ForEach-Object { $_.JobId.ToString('N') })
         Get-ChildItem -LiteralPath $controls -File | Where-Object {
             $_.Extension -in '.attempt','.retry' -and
@@ -186,15 +179,40 @@ try {
         } | Select-Object -First 16 | Remove-Item -ErrorAction SilentlyContinue
     }
 
+    $compensated234=$false
+    $paused234=$false
     $before=[decimal]$job.BytesTransferred
     $changedAt=[DateTime]::UtcNow
     try {
-        if ($job.JobState -in 'Queued','Transferring') { Suspend-BitsTransfer -BitsJob $job -Confirm:$false -ErrorAction Stop | Out-Null }
+        if ($job.JobState -in 'Queued','Transferring') { Suspend-BitsTransfer -BitsJob $job -Confirm:$false -ErrorAction Stop | Out-Null; $paused234=$true }
         Resume-BitsTransfer -BitsJob $job -Asynchronous -Confirm:$false -ErrorAction Stop | Out-Null
     } catch {
-        Reply ('BITS не подтвердил запрос продолжения · '+$_.Exception.Message)
-        return
+        $reason234=$_.Exception.Message
+        # A pause made by this request belongs to us only while we hold the GUID mutex.
+        if ($paused234) {
+            try {
+                $own234=Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object JobId -eq $id
+                if ($own234 -and $own234.JobState -eq 'Suspended' -and (Same-Transfer $own234) -and $own234.BytesTransferred -eq $before) {
+                    Resume-BitsTransfer -BitsJob $own234 -Asynchronous -Confirm:$false -ErrorAction Stop | Out-Null
+                    $compensated234=$true
+                }
+            } catch { $reason234+=' · Не удалось снять паузу консоли. Доступно ручное продолжение.' }
+        }
+        if (!$compensated234) {
+            Reply ('BITS не подтвердил запрос продолжения · '+$reason234)
+            return
+        }
     }
+    if ($request.Automatic) {
+        $attemptNumber=$nextNumber
+        $temp231=Join-Path $controls ([guid]::NewGuid().ToString('N')+'.tmp')
+        try {
+            [IO.File]::WriteAllText($temp231,([string]$before+','+$attemptNumber),[Text.Encoding]::ASCII)
+            if ([IO.File]::Exists($marker)) { [IO.File]::Replace($temp231,$marker,($temp231+'.bak')); [IO.File]::Delete($temp231+'.bak') }
+            else { [IO.File]::Move($temp231,$marker) }
+        } finally { if ([IO.File]::Exists($temp231)) { [IO.File]::Delete($temp231) } }
+    }
+    if ($compensated234) { Reply 'После ошибки восстановлена передача, приостановленная консолью. Проверяем рост байтов.' $true; return }
     Start-Sleep -Seconds 3
     try { $after=@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object JobId -eq $id) }
     catch { Reply ('Запрос принят. Повторное чтение BITS не удалось · '+$_.Exception.Message) $true; return }
