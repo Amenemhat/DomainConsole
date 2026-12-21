@@ -37,10 +37,10 @@ public partial class MainWindow {
    Task<RebootSnapshot?> Snapshot(ComputerRow _)=>Task.FromResult<RebootSnapshot?>(new(){Required=false,BootUtc=now.AddDays(-1).ToString("o"),CollectedUtc=DateTimeOffset.UtcNow.ToString("o")});
    ResumeConnection52(row.Host,now.AddMinutes(-2),now);if(plan.RecheckAfterConnection52)throw new Exception("Short disconnection forced a new scan");
    ResumeConnection52(row.Host,now.AddMinutes(-30),now);if(!plan.RecheckAfterConnection52)throw new Exception("Long disconnection reused old applicability");
-   await AdvanceMaintenance(Snapshot,_=>Task.FromResult(new LiveUpdateActivity()),false);
+   await AdvanceMaintenance(Snapshot,_=>Task.FromResult(ReadyFixture231()),false);
    if(queue.Count!=1||queue.Peek().Job.Steps.Single().Kind!="UpdateScan"||plan.Cycles!=0)throw new Exception("Return duplicated installation instead of rechecking");
    var fresh=queue.Dequeue().Job;fresh.Targets[0].Status="Completed";fresh.Targets[0].State=new(){Status="Completed",Ended=DateTimeOffset.UtcNow.ToString("o"),UpdatesRemaining=1};plan.Next=default;
-   await AdvanceMaintenance(Snapshot,_=>Task.FromResult(new LiveUpdateActivity()),false);
+   await AdvanceMaintenance(Snapshot,_=>Task.FromResult(ReadyFixture231()),false);
    if(queue.Count!=1||queue.Peek().Job.Steps.Single().Kind!="Updates"||plan.Cycles!=1)throw new Exception("Successful recheck did not continue installation once");
    plan.Next=default;await AdvanceMaintenance(Snapshot,_=>throw new Exception("Duplicate installation probe"),false);if(queue.Count!=1)throw new Exception("Repeated poll duplicated installation");
    queue.Clear();plan.Done=true;plan.Phase="Обслуживание остановлено пользователем";ResumeConnection52(row.Host,now.AddHours(-1),now);if(!plan.Done)throw new Exception("Connection revived a stopped plan");

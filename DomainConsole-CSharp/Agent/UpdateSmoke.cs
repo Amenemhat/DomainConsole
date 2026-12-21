@@ -41,6 +41,23 @@ namespace DomainConsole.Agent {
    if(!run.Wait(5000)||search.Starts!=2||search.Calls!=2||checks!=2||waits!=1||search.Last.Cleanups!=1)
     throw new Exception("Registration did not perform one safe retry");
   }
+  static void UnconfirmedSearchSmoke230(){
+   var operation=new FakeOperation();
+   searchDeadline37=DateTime.UtcNow.AddSeconds(-1);
+   var run=Task.Run(()=>WaitUpdate(operation,"Поиск",null,TimeSpan.Zero,()=>"Требуется перезагрузка"));
+   try{
+    if(!SpinWait.SpinUntil(()=>State.NextObservation230.Length>0,5000)||!operation.Aborted||
+       State.StopStatus!="Unconfirmed230"||run.IsCompleted||State.SearchSettled230||
+       State.Progress.HasValue||!State.ActivityMessage.Contains("перезагрузка"))
+     throw new Exception("Unconfirmed abort lost ownership or presented active progress");
+   }finally{operation.completed=true;}
+   try{run.GetAwaiter().GetResult();throw new Exception("Timeout missing");}
+   catch(SearchTimeout37){
+    if(!State.SearchSettled230||State.NextObservation230.Length>0||State.StopStatus.Length>0)
+     throw new Exception("Confirmed WUA timeout not reconciled");
+   }finally{searchDeadline37=default(DateTime);}
+   Console.WriteLine("PASS 230: delayed WUA cancellation, exclusive ownership, observation and settlement");
+  }
   static void ScopedDownloadStallSmoke223(){
    var original=Job.InstallScope209;
    Job.InstallScope209=new WsusInstallScope209{RequestReport215=true};
@@ -64,7 +81,7 @@ namespace DomainConsole.Agent {
    Stage("Status sharing fixture");var path=FilePath("status.json");string original=File.ReadAllText(path);using(var reader=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)){State.Stage="locked write";Save();if(!statusWritePending||File.ReadAllText(path)!=original)throw new Exception("Locked status aborted or destroyed prior state");}nextStatusWrite=DateTime.MinValue;Save();if(statusWritePending||!File.ReadAllText(path).Contains("locked write"))throw new Exception("Status recovery lost pending state");
    var delays=(int[])SearchRetrySeconds.Clone();try{SearchRetrySeconds[0]=3;var waitingSearch=new FakeSearcher{Failures=99};var waitingTask=Task.Run(()=>SearchWithRetry(waitingSearch));var ready=System.Diagnostics.Stopwatch.StartNew();while(waitingSearch.Calls==0&&!waitingTask.IsCompleted&&ready.ElapsedMilliseconds<5000)Thread.Sleep(20);if(waitingSearch.Calls==0)throw new Exception("Search fixture did not enter operation");File.WriteAllText(FilePath("cancel.flag"),"");try{if(!waitingTask.Wait(5000))throw new Exception("Retry countdown ignored cancellation");throw new Exception("Retry cancellation falsely succeeded");}catch(AggregateException ex){if(!(ex.GetBaseException() is OperationCanceledException)||waitingSearch.Calls!=1)throw;}finally{File.Delete(FilePath("cancel.flag"));}for(int i=0;i<SearchRetrySeconds.Length;i++)SearchRetrySeconds[i]=0;var search=new FakeSearcher();SearchWithRetry(search);if(search.Calls!=3||search.Last.Cleanups!=1)throw new Exception("Search retry or COM cleanup failed");search=new FakeSearcher{Failures=99};try{SearchWithRetry(search);throw new Exception("Search retry limit missing");}catch(COMException){if(search.Calls!=6)throw new Exception("Expected initial plus five retries");}File.WriteAllText(FilePath("cancel.flag"),"");try{SearchWithRetry(new FakeSearcher());throw new Exception("Search cancellation missing");}catch(OperationCanceledException){}finally{File.Delete(FilePath("cancel.flag"));}}finally{Array.Copy(delays,SearchRetrySeconds,delays.Length);}
    Stage("Transfer retry fixture");fake=new FakeOperation();fake.Progress.PercentComplete=103;fake.Progress.TotalBytesDownloaded="1100";fake.Progress.TotalBytesToDownload="1000";var overflow=Task.Run(()=>WaitUpdate(fake,"Скачивание"));Thread.Sleep(1200);fake.completed=true;if(!overflow.Wait(5000)||State.Progress.HasValue||!State.TransferText.Contains("уточняется"))throw new Exception("Inconsistent WUA transfer displayed as completion");
-   ScopedDownloadStallSmoke223();SearchTimeoutSmoke37();RegistrationSearchSmoke157();UpdateFlow54Smoke();
+   ScopedDownloadStallSmoke223();SearchTimeoutSmoke37();State.SearchSettled230=false;UnconfirmedSearchSmoke230();RegistrationSearchSmoke157();UpdateFlow54Smoke();
    Console.WriteLine("Status lock recovery, six-attempt search limit, cancellation and transfer overflow verified.");Console.WriteLine("WUA callbacks, download progress, cancellation acknowledgement and execution lanes verified");return 0;}
  }
 }

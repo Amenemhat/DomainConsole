@@ -2,7 +2,8 @@
 $ErrorActionPreference='Stop'
 $raw=[IO.File]::ReadAllText($Template)
 function Import-Module {}
-function Get-CimInstance { param($ClassName,$Filter) }
+function Get-CimInstance { param($ClassName,$Filter) if ($ClassName -eq 'Win32_Process') { [pscustomobject]@{Name='TiWorker.exe'} } }
+$env:windir=Join-Path $env:TEMP ('bits-fixture-'+[guid]::NewGuid().ToString('N'))
 function Get-ItemProperty {
     param($LiteralPath)
     @{UseWUServer=1;WUServer='http://wsus.fixture.invalid:8530'}
@@ -122,10 +123,19 @@ try {
     $retry=& $autoScript | ConvertFrom-Json
     $last=& $autoScript | ConvertFrom-Json
     if(!$retry.AwaitGrowth -or $retry.Attempt -ne 2 -or $last.AwaitGrowth -or
-       $last.Message -notmatch 'Две автоматические попытки исчерпаны' -or ($script:calls -join ',') -ne 'Suspend,Resume,Suspend,Resume'){
+       $last.Message -notmatch 'уже была' -or ($script:calls -join ',') -ne 'Suspend,Resume,Suspend,Resume'){
         throw "The second attempt or the persisted limit was incorrect. $($retry.Message) / $($last.Message)"
     }
-    Write-Output 'PASS two bounded BITS attempts, update revision and offset timestamps'
+    $script:job.BytesTransferred+=3
+    $request.Received=$script:job.BytesTransferred
+    $literal="'"+($request | ConvertTo-Json -Depth 6 -Compress).Replace("'","''")+"'"
+    $autoScript=[ScriptBlock]::Create($raw.Replace("'{}'",$literal))
+    $third=& $autoScript | ConvertFrom-Json
+    $same=& $autoScript | ConvertFrom-Json
+    if (!$third.AwaitGrowth -or $third.Attempt -ne 3 -or $same.AwaitGrowth -or $script:calls.Count -ne 6) {
+        throw "Failed to distinguish a new stall from a duplicate: $($third.Message)"
+    }
+    Write-Output 'PASS three distinct BITS stalls and duplicate suppression, update revision and offset timestamps'
 }finally{
     $env:ProgramData=$previousRoot
     if(Test-Path -LiteralPath $fixtureRoot){Remove-Item -LiteralPath $fixtureRoot -Recurse -Force}

@@ -17,6 +17,28 @@ public partial class MainWindow {
    var changed=Store.Clone(candidate);changed.Services.Add("wuauserv");bool rejected=false;
    try{ForcedServiceSteps36(new[]{candidate,changed});}catch(InvalidOperationException){rejected=true;}
    if(!rejected)throw new Exception("Conflicting process snapshots were silently merged");
+   foreach(bool boot230 in new[]{false,true}){
+    maintenancePlans.Clear();History.Clear();queue.Clear();
+    var target=ConnectionStore.Capture(row.Target);target.Status="Failed";
+    target.State=new(){Status="Failed",Ended=DateTimeOffset.UtcNow.AddMinutes(-2).ToString("o"),
+     SearchSettled230=true,RebootEvidence=new(){Required=boot230}};
+    var job=new RemoteJob{OutputChannel="WSUS",Targets=new(){target},Steps=new(){new(){Kind="UpdateScan"}}};
+    History.Add(job);BeginMaintenance(job);
+    var result=new PollResult{State=target.State,BootUtc=DateTimeOffset.UtcNow.AddDays(-1).ToString("o")};
+    ReconcilePlan44(row.Host,job.Id,result);
+    var plan=Store.Clone(maintenancePlans[row.Host]);maintenancePlans[row.Host]=plan;
+    Task<RebootSnapshot?> Snapshot230(ComputerRow _)=>Task.FromResult<RebootSnapshot?>(new(){
+     BootUtc=boot230?DateTimeOffset.UtcNow.AddMinutes(-1).ToString("o"):result.BootUtc,
+     Required=false,CollectedUtc=DateTimeOffset.UtcNow.ToString("o")});
+    for(int pass=0;pass<4;pass++){
+     plan.Next=default;plan.ReadyAfter=default;
+     await AdvanceMaintenance(Snapshot230,_=>Task.FromResult(ReadyFixture231()),false);
+     ReconcilePlan44(row.Host,job.Id,result);
+    }
+    if(queue.Count!=1||queue.Peek().Job.AutoInstall54||queue.Peek().Job.AutoReboot||
+       queue.Peek().Job.Steps.Single().Kind!="UpdateScan"||queue.Peek().Job.Id!=plan.RecoveryJob230)
+     throw new Exception("Expected exactly one safe control scan after WUA settlement or boot");
+   }
    foreach(bool? required in new bool?[]{true,false,null}){
     maintenancePlans.Clear();History.Clear();queue.Clear();
     var target=ConnectionStore.Capture(row.Target);target.Status="Completed";target.State=new(){Status="Completed",Ended=DateTimeOffset.UtcNow.AddHours(-1).ToString("o"),UpdatesRemaining=1};
@@ -24,13 +46,13 @@ public partial class MainWindow {
     var plan=maintenancePlans[row.Host];plan.Cycles=required==false?3:1;plan.Phase="Ожидается перезагрузка";plan.BootUtc=DateTimeOffset.UtcNow.AddDays(-1).ToString("o");
     var boot=DateTimeOffset.UtcNow.AddMinutes(-10).ToString("o");
     Task<RebootSnapshot?> Snapshot(ComputerRow _)=>Task.FromResult<RebootSnapshot?>(new(){Required=required,BootUtc=boot,CollectedUtc=DateTimeOffset.UtcNow.ToString("o")});
-    await AdvanceMaintenance(Snapshot,_=>Task.FromResult(new LiveUpdateActivity()),false);
+    await AdvanceMaintenance(Snapshot,_=>Task.FromResult(ReadyFixture231()),false);
     if(!plan.SearchAfterBoot49||queue.Count!=0)throw new Exception("New boot bypassed readiness/search checkpoint");
     // Simulate restart with the actual serialized continuation intent.
     plan=Store.Clone(plan);maintenancePlans[row.Host]=plan;plan.ReadyAfter=default;plan.Next=default;
     await AdvanceMaintenance(Snapshot,_=>Task.FromResult(new LiveUpdateActivity{InstallerBusy=true}),false);
     if(queue.Count!=0||!plan.SearchAfterBoot49||plan.Done)throw new Exception("Busy WUA consumed post-boot checkpoint");
-    plan.Next=default;await AdvanceMaintenance(Snapshot,_=>Task.FromResult(new LiveUpdateActivity()),false);
+    plan.Next=default;await AdvanceMaintenance(Snapshot,_=>Task.FromResult(ReadyFixture231()),false);
     if(queue.Count!=1||queue.Peek().Job.Steps.Single().Kind!="UpdateScan"||plan.SearchAfterBoot49||plan.Cycles!=(required==false?3:1))throw new Exception("Post-boot recovery did not perform one diagnostic search for true/false/unknown flags");
     plan.Next=default;await AdvanceMaintenance(Snapshot,_=>throw new Exception("Duplicate readiness call"),false);
     if(queue.Count!=1)throw new Exception("Post-boot search duplicated");
@@ -106,7 +128,7 @@ public partial class MainWindow {
      if(change=="disabled")watch49.Scan=false;
      if(change=="replaced")rebootWatches[row.Host]=new(){Scan=true};
      if(change=="generation"){PollingControl43.Pause();PollingControl43.Resume();}
-     ready49.SetResult(new());await pending49;
+     ready49.SetResult(ReadyFixture231());await pending49;
      if(queue.Count!=(change=="none"?1:0))throw new Exception("Obsolete reboot readiness dispatched follow-up: "+change);
     }
    }finally{rebootWatches.Clear();foreach(var w in preservedWatches49)rebootWatches[w.Key]=w.Value;Store.Write("reboot-watches.json",rebootWatches);}
@@ -121,7 +143,7 @@ public partial class MainWindow {
     if(change=="endpoint")ConnectionStore.Profiles[row.Host]=new(){Address="192.0.2.49",AuthMode="Current"};
     if(change=="generation"){PollingControl43.Pause();PollingControl43.Resume();}
     if(change=="plan")maintenancePlans[row.Host]=Store.Clone(plan);
-    gate.SetResult(new());await pending;
+    gate.SetResult(ReadyFixture231());await pending;
     if(queue.Count!=(change=="none"?1:0))throw new Exception("Obsolete maintenance response queued work: "+change);
    }
   }finally{

@@ -480,11 +480,14 @@ public partial class MainWindow {
   }
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
   var activity=AssessClient41(row).Activity221;
-  if(activity?.Busy==true)return Wait(activity.Title);
+  if(!reportOnly&&activity?.Busy==true&&activity.Glyph!="Working")return Wait(activity.Title);
+  if(!reportOnly&&backgroundUpdates.TryGetValue(row.Host,out var probe231)&&FreshActivity(probe231)&&
+     (probe231.ServicingActive231||probe231.Jobs.Count>0))
+   return Wait(probe231.ServicingActive231?"CBS выполняет обслуживание Windows":"Выполняется другое задание Windows Update");
   // Service recovery needs a complete idle snapshot. A native search can
   // proceed while BITS is queued, using the agent's installer gate.
-  if(restart&&(LastActivityRead221(row.Host)==default||!backgroundUpdates.TryGetValue(row.Host,out var live)||!FreshActivity(live)||live.Limitation.Length>0||
-     live.InstallerBusy||live.Busy||live.Jobs.Count>0||live.InstallationEvidence.Length>0))restart=false;
+  if(restart&&(LastActivityRead221(row.Host)==default||!backgroundUpdates.TryGetValue(row.Host,out var live)||
+     !Admission231.Check(Action231.Maintenance,live,DateTimeOffset.UtcNow).Allowed))restart=false;
   var downloadKeys=!reportOnly&&!restart?await ScenarioDownloadKeys223(row,policy,id,settings,token):new List<string>();
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
   if(!HasScenarioSearchSlot223())return Wait("Ожидание очереди автоматической проверки");

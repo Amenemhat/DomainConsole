@@ -35,7 +35,7 @@ public partial class MainWindow {
   await Submit(new(){new(){Name="Перезапуск службы BITS",Kind="PowerShell",TouchesUpdates=true,
    Code=RestartBitsPreflight187+RestartServicesScript(new[]{"BITS"},false)}},"Commands",focusOnly:true);
  });
- const string RestartBitsPreflight187="""
+ const string RestartBitsPreflight187=Readiness231.ServicingScript+"""
 $ErrorActionPreference='Stop'
 $key='HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 $policy=[uri](Get-ItemProperty -LiteralPath $key).WUServer
@@ -53,8 +53,11 @@ if($job.DisplayName -ne 'WU Client Download' -or $files.Count -ne 1 -or $job.Job
 $file=[uri]$files[0].RemoteName
 if(!$file.IsAbsoluteUri -or $file.Scheme -ne $policy.Scheme -or $file.Host -ne $policy.Host -or $file.Port -ne $policy.Port -or
    !$file.AbsolutePath.StartsWith('/Content/',[StringComparison]::OrdinalIgnoreCase)){throw 'Перезапуск отложен: файл не относится к настроенному WSUS.'}
-if((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or
-   @(Get-CimInstance Win32_Process -Filter "Name='TiWorker.exe' OR Name='TrustedInstaller.exe' OR Name='MRT.exe'" -ErrorAction Stop).Count){
+if ((New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired -or
+    (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')){
+ throw 'Перезапуск BITS отложен до перезагрузки Windows.'
+}
+if((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or (Test-DcServicing231)){
  throw 'Перезапуск отложен: обнаружена установка или обслуживание Windows.'
 }
 

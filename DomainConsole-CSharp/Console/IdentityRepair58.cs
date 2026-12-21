@@ -204,8 +204,9 @@ public partial class MainWindow {
     if(!manual){
      try{
       var live=await remote.LiveUpdates(frozen.Target);
-      if(live.Busy||live.Jobs.Count>0||live.Limitation.Length>0||live.InstallationEvidence.Length>0){
-       var reason=live.Limitation.Length>0?live.Limitation:live.InstallationEvidence.Length>0?live.InstallationEvidence:live.Jobs.Count>0?"активное задание клиента":"Windows Update занят";
+      var admission=Admission231.Check(Action231.ResetIdentity,live,DateTimeOffset.UtcNow);
+      if(!admission.Allowed){
+       var reason=admission.Reason;
        Defer("Ожидается завершение обслуживания или уточнение состояния · "+reason);continue;
       }
      }catch(OperationCanceledException) when(stop.IsCancellationRequested){break;}
@@ -230,7 +231,7 @@ public partial class MainWindow {
 public sealed partial class RemoteService {
  public static string IdentityRepairScript58(ClientIdentity58 identity)=>
   "$dcExpectedId58="+PowerShellBridge.Literal(identity.SusClientId)+";$dcExpectedMachine58="+PowerShellBridge.Literal(identity.Machine)+";$dcExpectedInstallation58="+PowerShellBridge.Literal(IdentityPolicy58.Installation(identity)==Guid.Empty?"":identity.InstallationId)+";$dcExpectedName58="+PowerShellBridge.Literal(identity.Name)+";$dcExpectedServer58="+PowerShellBridge.Literal(identity.Server)+";$dcExpectedStatusServer58="+PowerShellBridge.Literal(identity.StatusServer)+";$dcExpectedAdapterMac58="+PowerShellBridge.Literal(IdentityPolicy58.HasAdapterEvidence(identity)?identity.AdapterMac.ToUpperInvariant():"")+";\n"+IdentityAdapterProbe58+"\n"+IdentityRepairBody58;
- public const string IdentityRepairBody58="""
+ public const string IdentityRepairBody58=Readiness231.ServicingScript+"""
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.ServiceProcess
 $mutex58=New-Object Threading.Mutex($false,'Global\DomainConsole.WsusIdentity58')
@@ -265,9 +266,9 @@ try {
    $installerBusy58=[bool]$installer58.IsBusy
    Import-Module BitsTransfer -ErrorAction Stop
    $downloads58=@(Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object {
-    $_.DisplayName -eq 'WU Client Download' -and $_.JobState -in @('Connecting','Transferring','Queued','TransientError')
+    $_.DisplayName -eq 'WU Client Download' -and $_.JobState -in @('Connecting','Transferring','Queued','TransientError','Suspended')
    })
-   $installers58=@(Get-CimInstance Win32_Process -Filter "Name='TiWorker.exe' OR Name='MRT.exe'" -ErrorAction Stop)
+   $servicing58=Test-DcServicing231
   }catch{throw ('DC_IDENTITY_NOT_STARTED|Не удалось подтвердить готовность Windows Update на клиенте: '+$_.Exception.Message)}
   if($installerBusy58){throw 'DC_IDENTITY_NOT_STARTED|Установщик Windows Update сообщает активную установку или удаление обновления'}
   if($downloads58.Count){
@@ -275,7 +276,7 @@ try {
    $detail58=([string]$sample58.JobState)+' · '+$sample58.BytesTransferred+' из '+$sample58.BytesTotal+' байт'
    throw ('DC_IDENTITY_NOT_STARTED|Обнаружена загрузка BITS · '+$detail58)
   }
-  if($installers58.Count){throw ('DC_IDENTITY_NOT_STARTED|Работают процессы обслуживания Windows: '+(($installers58|Select-Object -ExpandProperty Name) -join ', '))}
+  if($servicing58){throw 'DC_IDENTITY_NOT_STARTED|CBS выполняет обслуживание Windows'}
  }
  function Stop-IdentityService58 {
   Stop-Service wuauserv -ErrorAction Stop

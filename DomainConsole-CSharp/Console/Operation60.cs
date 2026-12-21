@@ -50,6 +50,7 @@ public partial class MainWindow {
   if(live.Target!=null){
    var row=new ComputerRow(live.Target,live.Job.Id);var state=live.Target.State;
     if(ObservationGap60(live.Job,live.Target,now) is { } gap)return wsus?gap:gap with{Busy=false};
+   if(wsus&&state?.StopStatus=="Unconfirmed230")return new(AbortSummary230(state,now),false);
    string stage=row.Target.Status=="Queued"?"Ожидает отправки":row.Target.Status=="Sending"?"Передаём задание":row.Target.Status=="SubmissionUnknown"?"Проверяем передачу задания":StatusReceiptFresh(live.Target)?state?.Stage??"Ожидаем результат":"Получаем результат задания · последнее состояние устарело";
    if(state==null&&live.Job.PlanId37.Length>0){
     var predecessor=(indexed??HostJobs39(selected.Host)).FirstOrDefault(x=>x.Job.Id!=live.Job.Id&&x.Job.PlanId37==live.Job.PlanId37&&
@@ -81,6 +82,12 @@ public partial class MainWindow {
    return new(TransportBudget41.Paused?"Наблюдение за обслуживанием приостановлено":waiting?plan.Phase:"Обслуживание · "+plan.Phase, !waiting&&!TransportBudget41.Paused&&!LostObservation51(selected.Host));
   }
   return null;
+ }
+ static string AbortSummary230(RemoteState state,DateTimeOffset now){
+  var next=DateTimeOffset.TryParse(state.NextObservation230,out var due)&&due>now?
+   " · проверка "+ScenarioTime215(due):" · ожидается свежий снимок";
+  return "Отмена WUA не подтверждена · "+state.ActivityMessage+
+   " · ответ "+Display36.Date(state.Updated)+next;
  }
  void RenderWork60(ComputerRow selected){
   var work=WorkState60(selected,true);

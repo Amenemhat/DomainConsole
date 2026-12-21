@@ -245,16 +245,8 @@ public partial class MainWindow {
    var activity=await remote.LiveUpdates(target);
    if(!Current()||!AutoInstallAllowed209())return null;
    RememberActivity221(row.Host,target,activity);
-   if(!FreshActivity(activity)||!DateTimeOffset.TryParse(activity.CollectedUtc,out var activityAt)||
-      activityAt>DateTimeOffset.UtcNow||activity.Limitation.Length>0){
-    Explain("нужна актуальная проверка фоновой активности");return null;
-   }
-   if(activity.Busy||activity.Jobs.Count>0){
-    Explain("Windows или другое задание уже обслуживает клиент");return null;
-   }
-   if(activity.InstallationEvidence.Length>0){
-    Explain("обнаружены процессы обслуживания · ожидается проверка готовности");return null;
-   }
+   var admission=Admission231.Check(install?Action231.Install:Action231.Search,activity,DateTimeOffset.UtcNow);
+   if(!admission.Allowed){Explain(admission.Reason);return null;}
    if(!HasScenarioSearchSlot223())return null;
    target.Status="Queued";target.State=null!;target.Output="";
    string name=install?"Авто · установка доступных обновлений WSUS":"Авто · сверка доступных обновлений WSUS";

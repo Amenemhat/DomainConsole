@@ -10,13 +10,13 @@ public partial class MainWindow {
  internal static string AutomaticRestartScript217()=>
   "$names=@("+string.Join(",",RecoveryServices217.Select(PowerShellBridge.Literal))+");"+RestartGroup217;
 
- internal const string RestartGroup217="""
+ internal const string RestartGroup217=Readiness231.ServicingScript+"""
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.ServiceProcess
 if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy) { throw 'Windows сейчас устанавливает обновления.' }
 $rebootKeys=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired','HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')
 if (@($rebootKeys|Where-Object {Test-Path -LiteralPath $_}).Count) { throw 'Требуется перезагрузка Windows.' }
-if (@(Get-Process TiWorker,TrustedInstaller,MRT -ErrorAction SilentlyContinue).Count) { throw 'Обслуживание Windows ещё не завершено.' }
+if (Test-DcServicing231) { throw 'Обслуживание Windows ещё не завершено.' }
 Import-Module BitsTransfer -ErrorAction Stop
 if (@(Get-BitsTransfer -AllUsers|Where-Object {$_.JobState -in 'Connecting','Transferring'}).Count) { throw 'BITS сейчас передаёт данные.' }
 $controllers=@{}

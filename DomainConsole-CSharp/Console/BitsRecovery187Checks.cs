@@ -5,6 +5,7 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
  void VerifyBitsRecovery187(){
+  CheckAdmission231();
   const string host="bits-resume.fixture.invalid";
   var endpoint=ConnectionStore.Capture(new TargetRecord{Host=host});
   var now=DateTimeOffset.UtcNow;
@@ -15,6 +16,7 @@ public partial class MainWindow {
   };
   var live=new LiveUpdateActivity{UseWsus=true,PolicySource="http://wsus.fixture.invalid:8530",Downloads=new(){download}};
   void Sample(DateTimeOffset at){
+   live.InstallerRead221=true;live.InstallerObservedUtc221=at.ToString("o");live.InstallationEvidence="TiWorker.exe";
    live.CollectedUtc=at.ToString("o");
    RememberBits(host,endpoint,live,at);
   }
@@ -54,6 +56,9 @@ public partial class MainWindow {
    if(Eligible())throw new Exception("A connection break retained the stall timer.");
    download.CreatedUtc=now.AddHours(-4).ToString("o");
    download.ModifiedUtc=now.AddMinutes(-12).ToString("o");
+   download.CreatedUtc=now.AddDays(-4).ToString("o");
+   if(!OldTransfer231(download,now)||Eligible())throw new Exception("Age should prioritize sampling but cannot prove a stall");
+   download.CreatedUtc=now.AddHours(-4).ToString("o");
    if(!ManualEligible()||Eligible())throw new Exception("Old native Queued evidence must admit only the manual action after a gap.");
    live.InstallerBusy=true;
    if(ManualEligible())throw new Exception("Old native Queued evidence bypassed the installer guard.");
