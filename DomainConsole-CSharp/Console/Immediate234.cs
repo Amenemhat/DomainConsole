@@ -23,6 +23,10 @@ public partial class MainWindow {
   }
   Add("Выполнить сейчас",Now234,NowHint234);
   Add("Опросить сейчас",ProbeNow234);
+  Add("Отменить фоновое чтение",row=>{
+   TransportBudget41.CancelBackground56(ConnectionStore.Capture(row.Target));
+   Notify(row.Name+" · запрошена отмена фонового чтения. Работа агента продолжается.");return Task.CompletedTask;
+  });
   Add("Прочитать отчёт сейчас",row=>ReadWsusReports201(new[]{row}),"Только чтение с сервера WSUS");
   Add("Восстановить сборщик сейчас",RepairNow234);
   Add("Продолжить скачивание сейчас",ContinueBitsNow234);
@@ -33,7 +37,7 @@ public partial class MainWindow {
    throw new InvalidOperationException("Проверьте выбранный ПК, состояние в AD и ручное отключение подключения.");
  }
  async Task ProbeNow234(ComputerRow row){
-  using var lane=PollingControl43.Manual56("probe-now");
+  using var lane=PollingControl43.Manual56("now-probe");
   var status=await ReadClientStatus(row,force:true);
   Notify(row.Name+" · "+(status==null?readOutcome45.GetValueOrDefault(row.Host,"Нет подтверждения клиента"):"Получено состояние клиента"));
  }
@@ -71,8 +75,8 @@ public partial class MainWindow {
   try{
    var now=DateTimeOffset.UtcNow;
    var run=scenarios215.GetValueOrDefault(row.Host);
-   if(run?.Paused==true){Notify("Сценарий приостановлен вручную. Нажмите «Возобновить» в сценариях.");return;}
-   using var lane=PollingControl43.Manual56("scenario-now");
+   if(run?.Paused==true){Notify("Сценарий приостановлен вручную. Нажмите «Продолжить» в сценариях.");return;}
+   using var lane=PollingControl43.Manual56("now-scenario");
    Event31(row.Host,"override234",now.ToString("o"),"Выполнить сейчас · принята одна операция","Info",ScenarioSummary215(row));
    if(CurrentReportWait61(row.Host)!=null){await ReadWsusReports201(new[]{row});return;}
    if(ForeignControl37(row.Host)){await ProbeNow234(row);if(ForeignControl37(row.Host)){Notify("Проверьте владельца в управлении заданиями.");return;}}

@@ -94,6 +94,14 @@ public partial class MainWindow {
   var kind=ScenarioKind215(row,DateTimeOffset.UtcNow);
   string steps=string.Join("\n",ScenarioRuleFor215(kind).Steps.Select((step,i)=>(i+1)+". "+ScenarioStepName215(step)));
   string detail=ScenarioSummary215(row);
+  var active=HostJobs39(row.Host).FirstOrDefault(entry=>IsWsusJob(entry.Job)&&ActiveTarget(entry.Target));
+  if(active.Job!=null)detail+="\n"+active.Job.Name+" · "+Display36.Date(active.Job.Created)+" · "+ComputerRow.StatusText(active.Target.Status);
+  detail+="\nСрок поиска Windows Update · "+(active.Job?.SearchTimeoutMinutes37??Math.Clamp(Store.Read("search-minutes37.json",20),1,120))+" мин";
+  if(run is {WaitingLane234.Length:>0}){
+   var waiting=scenarios215.Values.Where(r=>!r.Paused&&!r.Finished&&r.WaitingLane234==run.WaitingLane234)
+    .OrderBy(r=>r.WaitingSince234).ToList();
+   if(waiting.Contains(run)&&!Free234(run.WaitingLane234))detail+="\nПозиция "+(waiting.IndexOf(run)+1)+" из "+waiting.Count+" · повтор "+ScenarioTime215(run.Next);
+  }
   if(run!=null&&!run.Finished&&run.Scope==ScenarioScope215(row))
    detail+="\nВыполнено действий: "+run.Operations+" · срок до "+ScenarioTime215(run.Started+ScenarioLimit215);
   scenarioWindowSummary215.Text=row.OutcomeHint.Split('\n')[0]+"\n\n"+detail+(steps.Length>0?"\n\n"+steps:"");
@@ -127,7 +135,7 @@ public partial class MainWindow {
    run.Paused=!run.Paused;
    if(run.Paused)CancelQueuedScenario215(row.Host);
    else if(!run.Finished)run.Next=DateTimeOffset.UtcNow;
-   SaveScenarios215();PaintScenario215(row);
+   SaveScenarios215();PaintScenario215(row);if(!run.Paused)Wake234();
   };
   buttons.Children.Add(scenarioPause215);
   AddActions234(buttons,()=>scenarioWindowRow215);

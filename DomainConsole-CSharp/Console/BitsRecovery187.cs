@@ -15,7 +15,7 @@ public sealed partial class RemoteService {
 
  public async Task<LiveUpdateActivity> ReadBitsActivity187(TargetRecord target){
   using var lane=PollingControl43.Manual56("control");
-  using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(65));
+  using var timeout=new CancellationTokenSource(Limits234.Seconds("bitsRead"));
   if(Local(target))RequireLocalAdmin();
   var json=await PowerShellBridge.Execute(Invoke(target,BitsActivitySystemScript187()),timeout.Token);
   return ParseData34<LiveUpdateActivity>(json,"проверка BITS и установщика Windows Update");
@@ -25,7 +25,7 @@ public sealed partial class RemoteService {
   ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes,bool observed219=false) {
   using var lane=automatic?null:PollingControl43.Manual56("control");
   using var read=automatic?PollingControl43.Read():null;
-  using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(65));
+  using var timeout=new CancellationTokenSource(Limits234.Seconds("bitsRead"));
   if(Local(target))RequireLocalAdmin();
   var input=JsonSerializer.Serialize(new {
    download.Id,download.State,download.Received,download.Total,download.RemoteName,download.LocalName,
@@ -67,7 +67,7 @@ public partial class MainWindow {
     &&old.File==download.LocalName&&old.State!="Suspended"&&download.State!="Suspended"&&download.Received>=old.Bytes;
    var changed=follows&&download.Received==old!.Bytes?old.Changed:at;
    var speed=follows?(download.Received-old!.Bytes)/Math.Max(1,(at-old.Seen).TotalSeconds):0;
-   bool gap=follows&&at-old!.Seen>Limits234.Seconds("gap")&&!old.Gap234;
+   bool gap=follows&&at-old!.Seen>Limits234.Seconds("gap");
    if(gap)bitsPolls219[host]=now+TimeSpan.FromSeconds(Math.Min(Limits234.Get("sample"),Limits234.Get("gap")));
    bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows&&download.Received==old!.Bytes?old.Samples+1:1,speed,gap);
   }
@@ -129,7 +129,8 @@ public partial class MainWindow {
   BitsResumeBlock187(endpoint,download,live,minutes,now,manual).Length==0;
 
  async Task MaybeRecoverJobDownload187(ComputerRow row,TargetRecord endpoint){
-  if(closing||TransportBudget41.Paused||!AutoServiceEnabled||!ConnectionFresh(row.Host)||
+  if(closing||TransportBudget41.Paused||!AutoServiceEnabled||!ConnectionFresh(row.Host))return;
+  if(
      !CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint)){ResetJobBits187(row.Host);return;}
   var settings=downloadSettings231;
   if(!settings.AutomaticRecovery||scenarios215.GetValueOrDefault(row.Host)?.Paused==true){ResetJobBits187(row.Host);return;}
@@ -138,7 +139,7 @@ public partial class MainWindow {
   if(row.Target.Status!="Running"||row.Target.State?.ManagedSource54!=true||proof==null||proof.State!="Queued"||
      !Guid.TryParse(proof.Id,out var id)||!Guid.TryParse(proof.UpdateId,out _)||proof.Revision<1
      ||!DateTimeOffset.TryParse(proof.ObservedUtc,out var at)||at>now||now-at>=TimeSpan.FromSeconds(90)){
-   ResetJobBits187(row.Host);return;
+   return;
   }
   var download=new BackgroundDownload{Id=proof.Id,State=proof.State,Received=proof.Bytes,Total=proof.Total,
    RemoteName=proof.Url,LocalName=proof.LocalName,ModifiedUtc=proof.ModifiedUtc,SystemOwned=proof.SystemOwned,Files=1};
@@ -150,7 +151,7 @@ public partial class MainWindow {
   bool same=prior.Id==id&&old!=null&&old.Endpoint==key&&old.File==proof.LocalName&&old.Url==proof.Url;
   if(same&&at<=old!.Seen)return;
   bool unchanged=same&&old!.Bytes==proof.Bytes;
-  var sample=new BitsSample187(key,proof.State,proof.Url,proof.LocalName,proof.Bytes,at,unchanged?old!.Changed:at,unchanged?old!.Samples+1:1,0,unchanged&&at-old!.Seen>Limits234.Seconds("gap")&&!old.Gap234);
+  var sample=new BitsSample187(key,proof.State,proof.Url,proof.LocalName,proof.Bytes,at,unchanged?old!.Changed:at,unchanged?old!.Samples+1:1,0,unchanged&&at-old!.Seen>Limits234.Seconds("gap"));
   bitsJobSamples187[row.Host]=(id,sample);
   var stopped=TimeSpan.FromMinutes(Math.Clamp(settings.NoMovementMinutes,5,180));
   if(bitsPending187.Contains(row.Host)||sample.Gap234||sample.Samples<Limits234.Get("samples")||at-sample.Changed<stopped)return;

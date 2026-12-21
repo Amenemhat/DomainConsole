@@ -112,10 +112,10 @@ public partial class MainWindow {
     }
    }
    if(!Current())return;
-   if(live==null){ForgetBits(row.Host);return;}
+   if(live==null)return;
    if(AcceptActivity221(row,target,live)&&live.InstallerObservedUtc221.Length>0)ConnectionSucceeded(row.Host,now);
   }catch(OperationCanceledException) when(!Current()){}
-  catch(Exception ex){if(Current()){ForgetBits(row.Host);ReadFailed34(row.Host,"фоновая активность",ex);}}
+  catch(Exception ex){if(Current()){ReadFailed34(row.Host,"фоновая активность",ex);}}
   finally{backgroundReading=null;Display();}
  }
  internal static bool ActivityReadDue221(DateTimeOffset last,DateTimeOffset now)=>last==default||now-last>=TimeSpan.FromSeconds(50);

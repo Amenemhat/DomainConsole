@@ -31,7 +31,7 @@ public partial class MainWindow {
    .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(key=>key,StringComparer.OrdinalIgnoreCase).ToList();
  }
  static bool FreshPolicy209(RebootSnapshot? snapshot,DateTimeOffset now)=>snapshot?.UpdatePolicy209!=null&&
-  DateTimeOffset.TryParse(snapshot.CollectedUtc,out var at)&&at<=now&&now-at<TimeSpan.FromMinutes(30);
+  DateTimeOffset.TryParse(snapshot.CollectedUtc,out var at)&&at<=now&&now-at<Limits234.Minutes("policy");
  static string WindowText209(DateTimeOffset window)=>Display36.Date(window.ToString("o"));
 
  string InstallWaitText209(ComputerRow row,CachedWsusReport? cache,RebootView40 reboot,DateTimeOffset now,RemoteState? state=null,IReadOnlyList<InstalledUpdate45>? verifiedOffers=null){
@@ -148,7 +148,7 @@ public partial class MainWindow {
   bool manual=immediate234.Contains(row.Host);
   bool Enabled()=>manual?!closing:AutoInstallAllowed209();
   if(!Enabled()||!CanReviewInstall209(row,cache,now)||HoldsInstall209(row)||!reviews234.Add(row.Host))return null;
-  installReadLimits209.Remove(row.Host);
+  waitingInstall234.Remove(row.Host);installReadLimits209.Remove(row.Host);
   void Explain(string reason){
    installReadLimits209[row.Host]=(cache,reason);
    progress?.Invoke(reason);
@@ -177,7 +177,7 @@ public partial class MainWindow {
    if(LostObservation51(row.Host)){
     Explain("Проверяем доступность клиента");
     await CheckConnectionObserved47(row);
-    if(!reviewOnly)nextInstallRead209[row.Host]=now.AddMinutes(5);
+
     return null;
    }
    var snapshot=rebootSnapshots.GetValueOrDefault(row.Host);
@@ -242,10 +242,15 @@ public partial class MainWindow {
    AcceptActivity221(row,target,activity);
    var admission=Admission231.Check(install?Action231.Install:Action231.Search,activity,DateTimeOffset.UtcNow);
    if(!admission.Allowed){Explain(admission.Reason);return null;}
-   if(!HasScenarioSearchSlot223())return null;
+   if(!HasScenarioSearchSlot223()){
+    if(requestReport&&scenarios215.TryGetValue(row.Host,out var waitingSearch))waitingSearch.WaitingLane234="search";
+    else waitingInstall234[row.Host]="search";
+    Explain("Заняты места поиска Windows Update");return null;
+   }
    if(install&&(!Free234("install")||!Free234("download"))){
     string lane=!Free234("install")?"install":"download";
     if(requestReport&&scenarios215.TryGetValue(row.Host,out var waiting))waiting.WaitingLane234=lane;
+    else waitingInstall234[row.Host]=lane;
     Explain(lane=="install"?"Все места установки заняты":"Все места скачивания заняты");return null;
    }
    target.Status="Queued";target.State=null!;target.Output="";

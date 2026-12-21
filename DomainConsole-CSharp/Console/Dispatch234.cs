@@ -5,11 +5,17 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 
 public partial class MainWindow {
+ readonly Dictionary<string,string> waitingInstall234=new(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> steps234=new(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> reviews234=new(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> bits234=new(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> immediate234=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,int> repairs234=new(StringComparer.OrdinalIgnoreCase);
+ readonly HashSet<string> plans234=new(StringComparer.OrdinalIgnoreCase);
+ readonly HashSet<string> repairReports234=new(StringComparer.OrdinalIgnoreCase);
+ readonly HashSet<string> boots234=new(StringComparer.OrdinalIgnoreCase);
+ readonly HashSet<string> links234=new(StringComparer.OrdinalIgnoreCase);
+ readonly HashSet<string> waitingReports234=new(StringComparer.OrdinalIgnoreCase);
  bool waking234,dispatching234;
  DateTimeOffset lastDispatch234;
  static bool UsesSearch234(TargetRecord target,bool fresh){
@@ -27,6 +33,7 @@ public partial class MainWindow {
     if(!ActiveTarget(target)||target.Status=="SubmissionUnknown"||
      LostObservation51(target.Host)||ObservationStopped51(new(target,job.Id))||
      target.State?.StopStatus=="Unconfirmed230")continue;
+    if(target.Status is "Submitted" or "Sending"&&DateTimeOffset.TryParse(job.Created,out var at)&&now-at>Limits234.Seconds("send")+Limits234.Seconds("admission"))continue;
     yield return (job,target);
    }
   }
@@ -45,6 +52,8 @@ public partial class MainWindow {
  });
  bool Free234(string lane)=>PollingControl43.IsManual56||Limits234.Free(lane,Used234(lane));
  string Usage234(string key)=>key switch{
+  "plans"=>plans234.Count.ToString(),"repairReports"=>repairReports234.Count.ToString(),
+  "boots"=>boots234.Count.ToString(),"links"=>links234.Count.ToString(),
   "steps"=>steps234.Count.ToString(),"review"=>reviews234.Count.ToString(),"bits"=>bits234.Count.ToString(),
   "install" or "download" or "search"=>Used234(key).ToString(),_=>Capacity234.Usage(key)
  };
@@ -75,8 +84,13 @@ public partial class MainWindow {
   }finally{dispatching234=false;}
  }
  void ResourceReleased234(){
+  foreach(var pair in waitingInstall234.ToArray()){
+   if(!Limits234.Free(pair.Value,Used234(pair.Value)))continue;
+   waitingInstall234.Remove(pair.Key);
+   nextInstallRead209.Remove(pair.Key);
+  }
   foreach(var run in scenarios215.Values.Where(r=>r.WaitingLane234.Length>0&&!r.Paused&&!r.Finished)){
-   if(Free234(run.WaitingLane234))run.Next=DateTimeOffset.UtcNow;
+   if(Limits234.Free(run.WaitingLane234,Used234(run.WaitingLane234)))run.Next=DateTimeOffset.UtcNow;
   }
   Wake234();
  }

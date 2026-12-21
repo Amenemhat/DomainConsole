@@ -59,14 +59,14 @@ public partial class MainWindow {
   if(ended.Length!=1)return;
   if(observedBits219.GetValueOrDefault(row.Host) is {} prior&&prior.Id==ended[0].Id&&prior.SearchQueued)return;
   observedBits219[row.Host]=new(){Id=ended[0].Id,Bytes=ended[0].Received,Scope=ScenarioScope215(row),
-   Started=at,VerifyAfter=at.AddMinutes(2),Detail="Передача больше не активна · проверяем запуск установки"};
+   Started=at,VerifyAfter=at+Limits234.Minutes("handoff"),Detail="Передача больше не активна · проверяем запуск установки"};
   Store.Write(BitsRecoveryFile219,observedBits219);
  }
 
  async Task AdvanceObservedBits219(){
   if(!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery)return;
   var now=DateTimeOffset.UtcNow;
-  var rows=Computers.Where(candidate=>!bits234.Contains(candidate.Host)&&!steps234.Contains(candidate.Host)&&!reviews234.Contains(candidate.Host)&&!candidate.Target.AdDisabled&&!LostObservation51(candidate.Host)&&
+  var rows=Computers.Where(candidate=>!immediate234.Contains(candidate.Host)&&!bits234.Contains(candidate.Host)&&!steps234.Contains(candidate.Host)&&!reviews234.Contains(candidate.Host)&&!candidate.Target.AdDisabled&&!LostObservation51(candidate.Host)&&
     !ConnectionStore.Disconnected54(candidate.Host)&&!bitsPending187.Contains(candidate.Host)&&
     scenarios215.GetValueOrDefault(candidate.Host)?.Paused!=true&&
     bitsPolls219.GetValueOrDefault(candidate.Host)<=now&&
@@ -116,10 +116,10 @@ public partial class MainWindow {
   if(saved?.Scope!=scope)saved=null;
   if(saved!=null&&live.Downloads.Any(d=>d.Id==saved.Id&&d.State=="Suspended")){
    saved.TrackingOnly231=true;saved.Detail="Загрузка приостановлена · проверьте причину паузы";
-   bitsPolls219[row.Host]=now.AddMinutes(5);return;
+   bitsPolls219[row.Host]=now+Limits234.Minutes("suspended");return;
   }
   if(saved is {TrackingOnly231:true}&&live.Downloads.All(d=>d.Id!=saved.Id||d.State=="Transferred")){
-   saved.TrackingOnly231=false;saved.Started=now;saved.VerifyAfter=now.AddMinutes(2);
+   saved.TrackingOnly231=false;saved.Started=now;saved.VerifyAfter=now+Limits234.Minutes("handoff");
    saved.Detail="Передача больше не активна · проверяем запуск установки";
    Store.Write(BitsRecoveryFile219,observedBits219);
   }
@@ -140,7 +140,7 @@ public partial class MainWindow {
   }
   var download=candidates[0];
   if(BitsPolicyBlocked219(download)){
-   bitsPolls219[row.Host]=now.AddMinutes(5);
+   bitsPolls219[row.Host]=now+Limits234.Minutes("suspended");
    return;
   }
   var stallThreshold=TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180));

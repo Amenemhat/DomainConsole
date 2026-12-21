@@ -23,6 +23,15 @@ public partial class MainWindow {
   bool Eligible()=>CanResumeBits187(endpoint,download,live,10,now);
   bool ManualEligible()=>CanResumeBits187(endpoint,download,live,10,now,manual:true);
   try{
+   Sample(now.AddMinutes(-15));
+   Sample(now.AddMinutes(-14));
+   Sample(now.AddMinutes(-4));
+   if(CanResumeBits187(endpoint,download,live,10,now.AddMinutes(-4)))throw new Exception("A gap alone authorized resume");
+   Sample(now.AddMinutes(-2));
+   if(CanResumeBits187(endpoint,download,live,10,now.AddMinutes(-2)))throw new Exception("Two gaps proved movement incorrectly");
+   Sample(now.AddMinutes(-1));
+   if(!CanResumeBits187(endpoint,download,live,10,now.AddMinutes(-1)))throw new Exception("Fresh pair after outage lost the known byte baseline");
+   ForgetBits(host);
    Sample(now.AddMinutes(-10));
    if(Eligible())throw new Exception("A single queued sample was treated as a stalled download.");
    for(int n=9;n>=1;n--)Sample(now.AddMinutes(-n));

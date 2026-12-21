@@ -178,7 +178,8 @@ public partial class MainWindow {
   bool upgraded=false;
   try{
    var candidates=preferred!=null?Computers.Where(row=>ReferenceEquals(row,preferred)):
-    Computers.OrderBy(row=>scenarios215.GetValueOrDefault(row.Host)?.Next??DateTimeOffset.MinValue);
+    Computers.OrderBy(row=>scenarios215.GetValueOrDefault(row.Host) is {WaitingLane234.Length:>0} waiting&&waiting.Next<=now?0:1)
+      .ThenBy(row=>scenarios215.GetValueOrDefault(row.Host) is {WaitingLane234.Length:>0} run?run.WaitingSince234:scenarios215.GetValueOrDefault(row.Host)?.Next??DateTimeOffset.MinValue);
    foreach(var candidate in candidates){
     if(immediate234.Contains(candidate.Host)||steps234.Contains(candidate.Host)||reviews234.Contains(candidate.Host)||bits234.Contains(candidate.Host)||candidate.Target.AdDisabled||ConnectionStore.Disconnected54(candidate.Host))continue;
     var run=scenarios215.GetValueOrDefault(candidate.Host);
@@ -219,7 +220,7 @@ public partial class MainWindow {
      }
      if(ScenarioWasDeferred223(observed)){
       run.RetrySearch=true;
-      DeferScenario223(run,now,now.AddMinutes(1),ScenarioJobError217(observed));
+      DeferScenario223(run,now,now+Limits234.Seconds("retry"),ScenarioJobError217(observed));
       SaveScenarios215();continue;
      }
      run.Restarted217|=observed.State?.Results.Any(step=>step.Kind==RestartStep217)==true;

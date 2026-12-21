@@ -14,7 +14,7 @@ public partial class MainWindow {
   if(target.State?.StopStatus=="ForceRequired")return target.State.StopMessage;
   string key=StopKey195(job.Id,target.Host);
   if(commandStops195.TryGetValue(key,out var request)){
-   return now-request.At<TimeSpan.FromSeconds(30)?request.Text:
+   return now-request.At<Limits234.Seconds("stopTime")?request.Text:
     "Остановка "+job.Name+" · завершение пока не подтверждено. Можно проверить результат в истории.";
   }
   return stoppingJobs.Contains(key)?"Останавливаем "+job.Name+" · ждём ответ клиента.":null;

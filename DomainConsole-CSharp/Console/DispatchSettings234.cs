@@ -10,6 +10,7 @@ internal static class Limits234 {
  internal const string FileName="dispatch-234.json";
  internal record Field(string Group,string Key,string Caption,int Initial,int Min=0,int Max=10000);
  internal static readonly Field[] Fields=[
+  new("Подключения","total","Общий лимит обычных подключений",0),
   new("Подключения","background","Фоновые подключения",10),
   new("Подключения","endpoint","Независимые фоновые подключения к ПК",1,1),
   new("Подключения","manual","Ручные подключения",4),
@@ -32,7 +33,13 @@ internal static class Limits234 {
   new("Автоматика","repairReports","Восстановление отчётов",5),
   new("Автоматика","batch","ПК в одном запросе WSUS",10,1),
   new("Таймауты · секунды","connect","Проверка связи",30,1),
+  new("Таймауты · секунды","wsusRead","Чтение отчёта WSUS",30,1),
+  new("Таймауты · секунды","bitsRead","Управление BITS",65,1),
+  new("Повторы и сроки","policy","Актуальность политики, мин",30,1),
+  new("Повторы и сроки","handoff","Контроль установки после BITS, мин",2),
+  new("Повторы и сроки","suspended","Проверка паузы BITS, мин",5),
   new("Таймауты · секунды","read","Чтение результата",20,1),
+  new("Таймауты · секунды","probe","Один запрос сборщика",30,1),
   new("Таймауты · секунды","snapshot","Получение снимка",90,1),
   new("Таймауты · секунды","activity","Чтение активности",18,1),
   new("Таймауты · секунды","send","Передача задания",90,1),
@@ -126,6 +133,9 @@ internal sealed class Capacity234(string key) {
 }
 public partial class MainWindow {
  void DispatchSettings234_Click(object sender,RoutedEventArgs e){
+  ShowSettings234();
+ }
+ void ShowSettings234(Action<Window,Dictionary<string,TextBox>>? inspect=null){
   var dialog=new Window{Owner=this,Title="Очереди и ожидания",Width=680,Height=690,MinWidth=500,MinHeight=360,WindowStartupLocation=WindowStartupLocation.CenterOwner};
   dialog.SetResourceReference(BackgroundProperty,"PanelSurface");
   dialog.SetResourceReference(ForegroundProperty,"TextPrimary");
@@ -167,9 +177,10 @@ public partial class MainWindow {
     next.Add(f.Key,value);
    }
    if(next["first"]>=next["second"]||next["second"]>=next["third"]){MessageBox.Show(dialog,"Укажите первые три срока в возрастающем порядке.");return;}
-   try{Store.Write(Limits234.FileName,next);Limits234.Apply(next);dialog.DialogResult=true;Wake234();}
+   try{Store.Write(Limits234.FileName,next);Limits234.Apply(next);dialog.DialogResult=true;ResourceReleased234();}
    catch(Exception ex){MessageBox.Show(dialog,ex.Message);}
   };
+  if(inspect!=null)dialog.ContentRendered+=(_,_)=>inspect(dialog,inputs);
   dialog.ShowDialog();
  }
 }

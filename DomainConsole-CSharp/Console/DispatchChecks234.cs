@@ -1,11 +1,52 @@
+using System.Windows.Media;
 using DomainConsole.Shared;
+using System.Windows;
+using System.Windows.Controls;
+using System.IO;
+using System.Windows.Media.Imaging;
 
 namespace DomainConsole;
 
 public partial class MainWindow {
  async Task VerifyDispatch234(){
   var original=Limits234.Fields.ToDictionary(f=>f.Key,f=>Limits234.Get(f.Key));
+  int theme=Theme.Current;
   try{
+   foreach(int color in new[]{0,1,2}){
+    Theme.Apply(color,false);
+    Exception? failure=null;
+    ShowSettings234((window,inputs)=>{
+     try{
+      if(inputs.Count!=original.Count||inputs.Any(pair=>pair.Value.Text!=original[pair.Key].ToString()))throw new Exception("Settings mismatch");
+      var view=(FrameworkElement)window.Content;
+      foreach(int width in new[]{510,800}){
+       window.Width=width;window.UpdateLayout();
+       Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ContextIdle);
+       var shot=new RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth),(int)Math.Ceiling(view.ActualHeight),96,96,PixelFormats.Pbgra32);
+       shot.Render(view);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(shot));
+       using var snapshot=File.Create(Path.Combine(Path.GetTempPath(),$"ui-dispatch-{color}-{width}.png"));png.Save(snapshot);
+      }
+      inputs["search"].Text=color==0?"0":"7";
+      Visual33<Button>(window).Single(b=>b.Content as string=="Сохранить").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+     }catch(Exception ex){failure=ex;window.Close();}
+    });
+    if(failure!=null)throw failure;
+    var restored=Store.Read(Limits234.FileName,new Dictionary<string,int>());
+    if(restored.Count!=original.Count||restored["search"]!=(color==0?0:7)||Limits234.Get("search")!=restored["search"])throw new Exception("Limits not applied or persisted");
+    Store.Write(Limits234.FileName,original);Limits234.Apply(original);
+   }
+   Limits234.Apply(new(original){["manual"]=1,["total"]=1});
+   var code="# DC-ENDPOINT41:"+TransportBudget41.Key(new TargetRecord{Host="full.fixture.invalid"});
+   var release=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+   using(var manual=PollingControl43.Manual56()){
+    var blocked=TransportBudget41.Run(code,CancellationToken.None,_=>release.Task);
+    try{
+     using var now=PollingControl43.Manual56("now-selected");
+     using var timeout=new CancellationTokenSource(2000);
+     if(await TransportBudget41.Run(code,timeout.Token,_=>Task.FromResult("sent"))!="sent"||blocked.IsCompleted)
+      throw new Exception("Explicit request waited for a saturated pool");
+    }finally{release.SetResult("done");await blocked;}
+   }
    var pool=Capacity234.For("group");
    Limits234.Apply(new(original){["group"]=1});
    await pool.WaitAsync();
@@ -45,6 +86,6 @@ public partial class MainWindow {
    var job=new RemoteJob{Targets=new(){other,target}};
    if(SelectReadySubmission(new[]{(job,other),(job,target)},"",_=>true).Target!=target)
     throw new Exception("Manual choice escaped the selected endpoint");
-  }finally{Limits234.Apply(original);}
+  }finally{Theme.Apply(theme,false);Store.Write(Limits234.FileName,original);Limits234.Apply(original);}
  }
 }

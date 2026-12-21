@@ -14,14 +14,15 @@ public sealed class MaintenancePlan {public string UpdateSource54 {get;set;}="Po
  public string Host {get;set;}="";public string Identity {get;set;}="";public string JobId {get;set;}="";public string Phase {get;set;}="";public string BootUtc {get;set;}="";public string StartedUtc {get;set;}=DateTime.UtcNow.ToString("o");public string NextJobId {get;set;}="";public bool Install {get;set;}public bool Done {get;set;}public int Cycles {get;set;}public DateTimeOffset Next {get;set;}public DateTimeOffset ReadyAfter {get;set;}public string Detail {get;set;}="";
 }
 public partial class MainWindow {
+ static string CycleText234(int n)=>n+" "+((n%100 is >=11 and <=14)?"циклов":(n%10) switch {1=>"цикл",2 or 3 or 4=>"цикла",_=>"циклов"});
  readonly Dictionary<string,MaintenancePlan> maintenancePlans=new(Store.Read("maintenance-plans.json",new Dictionary<string,MaintenancePlan>()),StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,string> observedReturns=new(Store.Read("observed-return-scans.json",new Dictionary<string,string>()),StringComparer.OrdinalIgnoreCase);
- bool advancingMaintenance;
+
  static bool ActiveTarget(TargetRecord t)=>t.Status is "Queued" or "Sending" or "Submitted" or "Running" or "SubmissionUnknown";
  static bool TerminalSuccess(TargetRecord t)=>t.Status is "Completed" or "VerifiedAfterReboot" or "AwaitingReboot" or "RebootScheduled" or "RebootObserved";
  static string MaintenanceEventSignature51(MaintenancePlan plan)=>plan.Phase+"|cycle="+plan.Cycles+"|boot="+plan.BootUtc+(plan.Phase=="Требуется действие"?"|"+plan.Detail:"");
  void SaveMaintenance()=>Store.Write("maintenance-plans.json",maintenancePlans);
- void BeginMaintenance(RemoteJob job){if(job.PlanId37.Length==0)job.PlanId37=job.Id;foreach(var t in job.Targets){if(maintenancePlans.TryGetValue(t.Host,out var existing44)&&(existing44.PlanId37==job.PlanId37||existing44.JobId==job.Id))continue;maintenancePlans[t.Host]=new(){UpdateSource54=job.UpdateSource54,StartedUtc=job.Created,DeadlineUtc44=DateTimeOffset.Parse(job.Created).AddDays(2).ToString("o"),PlanId37=job.PlanId37,Host=t.Host,Identity=t.ConnectionIdentity,JobId=job.Id,Install=true,Phase="Выполняется полное обслуживание",Cycles=job.Steps.Any(s=>s.Kind=="Updates")?1:0};}SaveMaintenance();}
+ void BeginMaintenance(RemoteJob job){if(job.PlanId37.Length==0)job.PlanId37=job.Id;foreach(var t in job.Targets){if(maintenancePlans.TryGetValue(t.Host,out var existing44)&&(existing44.PlanId37==job.PlanId37||existing44.JobId==job.Id))continue;maintenancePlans[t.Host]=new(){UpdateSource54=job.UpdateSource54,StartedUtc=job.Created,DeadlineUtc44=(DateTimeOffset.Parse(job.Created)+Limits234.Hours("planHours")).ToString("o"),PlanId37=job.PlanId37,Host=t.Host,Identity=t.ConnectionIdentity,JobId=job.Id,Install=true,Phase="Выполняется полное обслуживание",Cycles=job.Steps.Any(s=>s.Kind=="Updates")?1:0};}SaveMaintenance();}
  // A positive indication from the previous boot is history, never a fresh request to restart again.
  void ObserveUnplannedReturn(string host,RebootSnapshot? old,RebootSnapshot next){
   if(!DateTimeOffset.TryParse(next.BootUtc,out var boot)||!DateTimeOffset.TryParse(next.CollectedUtc,out var collected)||
@@ -45,10 +46,12 @@ public partial class MainWindow {
    ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800)),Next=DateTimeOffset.UtcNow};
   SaveMaintenance();observedReturns[host]=next.BootUtc;Store.Write("observed-return-scans.json",observedReturns);
  }
- async Task AdvanceMaintenance(Func<ComputerRow,Task<RebootSnapshot?>>? statusProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true,Func<TargetRecord,string,Task<bool>>? releaseProbe47=null,Func<TargetRecord,Task<string>>? resetProbe53=null){if(App.RecoveryPending57||TransportBudget41.Paused||advancingMaintenance||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:true);activityProbe??=remote.LiveUpdates;advancingMaintenance=true;var generation49=PollingControl43.Token;try{
+ async Task AdvanceMaintenance(Func<ComputerRow,Task<RebootSnapshot?>>? statusProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true,Func<TargetRecord,string,Task<bool>>? releaseProbe47=null,Func<TargetRecord,Task<string>>? resetProbe53=null){if(App.RecoveryPending57||TransportBudget41.Paused||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:true);activityProbe??=remote.LiveUpdates;var generation49=PollingControl43.Token;try{
   var due=maintenancePlans.Values.Where(p=>!p.Done&&p.Next<=DateTimeOffset.UtcNow)
-   .OrderBy(p=>p.Next).Take(Limits234.Batch("plans",maintenancePlans.Count)).ToArray();
+   .OrderBy(p=>p.Next).Where(p=>!plans234.Contains(p.Host)).Take(Math.Max(0,Limits234.Batch("plans",maintenancePlans.Count)-plans234.Count)).ToArray();
   await Task.WhenAll(due.Select(async p=>{
+   if(!plans234.Add(p.Host))return;
+   try{
    var probing51=p;
    p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("planTime");
    try{
@@ -132,7 +135,7 @@ public partial class MainWindow {
     if(fresh.Required!=false&&!p.SearchAfterBoot49&&!p.RecoveryCheck47){p.Phase=fresh.Required==true?"Ожидается перезагрузка":"Требуется действие";p.Done=fresh.Required==null;p.BootUtc=fresh.BootUtc;p.Detail=fresh.Required==true?"После загрузки подтверждено новое требование перезагрузки; источники в журнале":"Не удалось уточнить флаги; установка автоматически не продолжается";return;}
    }
    if(p.RecoverySearch230)p.SearchAfterBoot49=true;
-   if(Limits234.Get("cycles")>0&&p.Cycles>=Limits234.Get("cycles")&&!p.RecoveryCheck47&&!p.SearchAfterBoot49){p.Done=true;p.Phase="Требуется действие";p.Detail="Достигнут предел циклов "+Limits234.Get("cycles")+". Проверьте оставшиеся обновления; автоматический повтор остановлен.";return;}
+   if(Limits234.Get("cycles")>0&&p.Cycles>=Limits234.Get("cycles")&&!p.RecoveryCheck47&&!p.SearchAfterBoot49){p.Done=true;p.Phase="Требуется действие";p.Detail="Достигнут предел · "+CycleText234(Limits234.Get("cycles"))+". Проверьте оставшиеся обновления. Доступно ручное продолжение.";return;}
    try{var live=await activityProbe(captured).WaitAsync(Limits234.Seconds("repairTime"));if(!Current49())return;var admission=Admission231.Check(p.SearchAfterBoot49||p.RecoveryCheck47?Action231.Search:Action231.Install,live,DateTimeOffset.UtcNow);
     if(!admission.Allowed){p.Next=DateTimeOffset.UtcNow.AddSeconds(30);p.Detail=admission.Reason+" · проверка "+ScenarioTime215(p.Next);return;}}
    catch(Exception ex){if(!Current49())return;p.Detail="Проверка готовности не удалась: "+ShortConnectionError(ex.Message);return;}
@@ -140,8 +143,12 @@ public partial class MainWindow {
    }catch(TimeoutException){
     if(!probing51.Done){probing51.Detail="Проверка затянулась. Клиентское задание сохранено.";probing51.Next=DateTimeOffset.UtcNow+Limits234.Seconds("retry");}
    }
-  }));
- }finally{foreach(var entry in maintenancePlans.Values)Event31(entry.Host,"maintenance",MaintenanceEventSignature51(entry),entry.Phase=="Обслуживание завершено"?"Клиентская часть обслуживания завершена":entry.Phase,entry.Phase=="Требуется действие"?"Warning":"Info",entry.Detail,scope:entry.PlanId37.Length>0?entry.PlanId37:entry.StartedUtc);SaveMaintenance();advancingMaintenance=false;RefreshAttentionButton();if(ComputerGrid.SelectedItem is ComputerRow selected&&maintenancePlans.ContainsKey(selected.Host))ShowCurrent();if(dispatch&&!TransportBudget41.Paused){await ReleaseFinishedPlans37();await SendQueue();}}}
+   }finally{
+   plans234.Remove(p.Host);
+   if(dispatch&&!closing&&!TransportBudget41.Paused&&queue.Count>0)await SendQueue();
+  }
+ }));
+ }finally{foreach(var entry in maintenancePlans.Values)Event31(entry.Host,"maintenance",MaintenanceEventSignature51(entry),entry.Phase=="Обслуживание завершено"?"Клиентская часть обслуживания завершена":entry.Phase,entry.Phase=="Требуется действие"?"Warning":"Info",entry.Detail,scope:entry.PlanId37.Length>0?entry.PlanId37:entry.StartedUtc);SaveMaintenance();RefreshAttentionButton();if(ComputerGrid.SelectedItem is ComputerRow selected&&maintenancePlans.ContainsKey(selected.Host))ShowCurrent();if(dispatch&&!TransportBudget41.Paused){await ReleaseFinishedPlans37();await SendQueue();}}}
  void QueueMaintenanceJob(MaintenancePlan p,TargetRecord captured){
   // Persist the id before creating history/queue: recovery reuses the same job, never repeats deployment with a new id.
   if(p.NextJobId.Length==0){p.NextJobId=Guid.NewGuid().ToString();SaveMaintenance();}

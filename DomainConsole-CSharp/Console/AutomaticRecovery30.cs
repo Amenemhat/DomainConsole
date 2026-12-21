@@ -16,7 +16,7 @@ public static class ReportRecoveryPolicy30 {
 }
 public partial class MainWindow {
  readonly Dictionary<string,ReportRecovery30> reportRecoveries=new(Store.Read("automatic-report-recovery.json",new Dictionary<string,ReportRecovery30>()),StringComparer.OrdinalIgnoreCase);
- bool advancingReportRecovery;
+
  bool AutomaticReportRecoveryEnabled=>Store.Read("automatic-report-recovery-enabled.json",true);
  void SaveReportRecoveries()=>Store.Write("automatic-report-recovery.json",reportRecoveries);
  RemoteJob? RecoveryTrigger(ComputerRow row)=>History.FirstOrDefault(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(row.Host,StringComparison.OrdinalIgnoreCase)));
@@ -29,9 +29,11 @@ public partial class MainWindow {
  }
  async Task AdvanceReportRecovery(Func<TargetRecord,Task<WsusReport>>? reportProbe=null,Func<TargetRecord,Task<ClientReportProbe>>? queueProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true){
  if(App.RecoveryPending57)return;
-  if(TransportBudget41.Paused||advancingReportRecovery||closing)return;advancingReportRecovery=true;var generation47=PollingControl43.Token;var ssl47=activeWsus.Ssl;var serverTarget47=ConnectionStore.Capture(new TargetRecord{Host=activeWsus.Host.Trim()});
+  if(TransportBudget41.Paused||closing)return;var generation47=PollingControl43.Token;var ssl47=activeWsus.Ssl;var serverTarget47=ConnectionStore.Capture(new TargetRecord{Host=activeWsus.Host.Trim()});
   reportProbe??=async _=>{var settings=ReadWsus();return JsonSerializer.Deserialize<WsusReport>(await remote.Wsus(settings.Host,settings.Port,settings.Ssl,ConnectionStore.WsusName(_.Host)),Store.Options)??throw new Exception("Пустой отчёт WSUS");};queueProbe??=remote.ReadReportQueue;activityProbe??=remote.LiveUpdates;
-  try{await Task.WhenAll(reportRecoveries.Where(e=>!e.Value.Done&&e.Value.Next<=DateTimeOffset.UtcNow).OrderBy(e=>e.Value.Next).Take(Limits234.Batch("repairReports",reportRecoveries.Count)).ToArray().Select(async entry=>{
+  try{await Task.WhenAll(reportRecoveries.Where(e=>!e.Value.Done&&e.Value.Next<=DateTimeOffset.UtcNow).OrderBy(e=>e.Value.Next).Where(e=>!repairReports234.Contains(e.Key)).Take(Math.Max(0,Limits234.Batch("repairReports",reportRecoveries.Count)-repairReports234.Count)).ToArray().Select(async entry=>{
+   if(!repairReports234.Add(entry.Key))return;
+   try{
    var host=entry.Key;var p=entry.Value;bool Current47()=>!LostObservation51(host)&&!closing&&!TransportBudget41.Paused&&!generation47.IsCancellationRequested&&(AutomaticReportRecoveryEnabled||p.JobId.Length>0)&&CurrentEndpoint(p.Target)&&CurrentIdentity(p.Target)&&p.Server==OverviewServer&&ssl47==activeWsus.Ssl&&CurrentEndpoint(serverTarget47)&&reportRecoveries.TryGetValue(host,out var current47)&&ReferenceEquals(current47,p)&&!p.Done;p.Next=DateTimeOffset.UtcNow.AddMinutes(1);
    var existing=History.FirstOrDefault(j=>j.Id==p.JobId);if(existing!=null){var result=existing.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));if(result!=null&&ActiveTarget(result)){p.Phase="Восстановление отчётности выполняется";return;}if(result!=null&&TerminalSuccess(result)){
     if(!Current47())return;
@@ -56,7 +58,11 @@ public partial class MainWindow {
     if(TransportBudget41.Paused||closing||!AutomaticReportRecoveryEnabled||!CurrentEndpoint(p.Target)||!CurrentIdentity(p.Target)||p.Server!=OverviewServer||History.Any(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t))))return;
     QueueReportRecovery(p);
    }catch(Exception ex){if(!Current47())return;p.Detail="Повторная диагностика пока недоступна: "+ShortConnectionError(ex.Message)+". Очистка не запускалась.";}
-  }));}finally{SaveReportRecoveries();advancingReportRecovery=false;RefreshAttentionButton();if(ComputerGrid.SelectedItem is ComputerRow r&&reportRecoveries.ContainsKey(r.Host))ShowCurrent();if(dispatch)await SendQueue();}
+   }finally{
+   repairReports234.Remove(entry.Key);
+   if(dispatch&&!closing&&!TransportBudget41.Paused&&queue.Count>0)await SendQueue();
+  }
+ }));}finally{SaveReportRecoveries();RefreshAttentionButton();if(ComputerGrid.SelectedItem is ComputerRow r&&reportRecoveries.ContainsKey(r.Host))ShowCurrent();if(dispatch)await SendQueue();}
  }
  void QueueReportRecovery(ReportRecovery30 p){if(p.JobId.Length==0){p.JobId=Guid.NewGuid().ToString();SaveReportRecoveries();}var job=History.FirstOrDefault(j=>j.Id==p.JobId);
   if(job==null){var target=Store.Clone(p.Target);target.Status="Queued";target.State=null;target.Output="";job=new(){Id=p.JobId,Name="Автоматическое восстановление отчётности",OutputChannel="WSUS",ExclusiveMaintenance=true,ContinueOnError=false,Targets=new(){target},Steps=new(){new(){Name="Проверка и очистка старой очереди отчётности",Kind="CacheCleanup",Code=AutomaticQueueRecoveryCode(ReportAgeHours(),p.PolicySource,p.ReportingSource)},QueueVerifyStep52(),new(){Name="WSUS · поиск и запрос отчёта после восстановления",Kind="UpdateScan"}}};PrepareReportContinuation52(job,p.Target.Host);History.Insert(0,job);Save();}
