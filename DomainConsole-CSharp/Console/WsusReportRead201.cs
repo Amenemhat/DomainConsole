@@ -10,14 +10,20 @@ public partial class MainWindow {
  readonly Dictionary<string,TaskCompletionSource<ReportRead201>> reportReading=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,(string Text,string Tone)> manualReportFeedback201=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,TaskCompletionSource<ReportRead201>> reportFlights234=new();
- async Task ReadReportGroup234(IEnumerable<ComputerRow> rows,Func<ComputerRow,Task> read){
-  await Task.WhenAll(rows.Select(async row=>{
-   var pool=Capacity234.For("reports");
-   await pool.WaitAsync();
-   try{await read(row);}finally{pool.Release();}
-  }));
+ async Task ReadReportGroup234(IEnumerable<ComputerRow> rows,Func<ComputerRow,Task> read,CancellationToken token=default,bool singleManual=false){
+  var queue=new Queue<ComputerRow>(rows);
+  var ticket=source242;
+  async Task Worker(){
+   while(ticket==source242&&!closing&&queue.TryDequeue(out var row)){
+    token.ThrowIfCancellationRequested();
+    if(singleManual){await read(row);return;}
+    var pool=Capacity234.For("reports");
+    await pool.WaitAsync(token);
+    try{if(ticket==source242&&!token.IsCancellationRequested&&!closing)await read(row);}finally{pool.Release();}
+   }
+  }
+  await Task.WhenAll(Enumerable.Range(0,Limits234.Batch("reports",queue.Count)).Select(_=>Worker()));
  }
-
  internal static string ReportCaption(CachedWsusReport? cache){
   if(cache?.Found!=true)return "Отчёт WSUS · нет отчёта клиента";
   var date=cache.Report.LastReportedUtc;
@@ -61,17 +67,19 @@ public partial class MainWindow {
   foreach(var row in rows)manualReportFeedback201[row.Host]=("Отчёт WSUS · ожидает чтения","Info");
   if(ComputerGrid.SelectedItem is ComputerRow selected)PaintReport(selected.Host);
   Notify(rows.Count==1?rows[0].Name+" · чтение отчёта WSUS":"Чтение отчётов WSUS · компьютеров: "+rows.Count);
-  int succeeded=0;
+  int succeeded=0;var ticket=source242;
   string last="";
   await ReadReportGroup234(rows,async row=>{
     manualReportFeedback201[row.Host]=(reportReading.ContainsKey(row.Host)?"Отчёт WSUS · чтение уже выполняется":"Читаем отчёт с сервера WSUS…","Info");
     if(IsCurrent(row))PaintReport(row.Host);
     var result=await FetchWsusReport(row,read,operatorRead201:true);
+    if(ticket!=source242)return;
     if(result.Success)succeeded++;
     last=result.Text;
     manualReportFeedback201[row.Host]=(last,result.Success?"Info":"Warning");
     if(IsCurrent(row))PaintReport(row.Host);
-   });
+   },singleManual:rows.Count==1);
+   if(ticket!=source242)return;
    Notify(rows.Count==1?rows[0].Name+" · "+last:"Отчёты WSUS · прочитано: "+succeeded+" из "+rows.Count+" · не прочитано: "+(rows.Count-succeeded));
 
  }
@@ -85,7 +93,7 @@ public partial class MainWindow {
   }
 
   using var read43=PollingControl43.Read();
-  string server=OverviewServer;
+  int ticket=source242;string server=OverviewServer;
   var ssl=activeWsus.Ssl;
   var generation=PollingControl43.Token;
   var serverTarget=ConnectionStore.Capture(new TargetRecord{Host=activeWsus.Host.Trim()});
@@ -94,14 +102,19 @@ public partial class MainWindow {
   string? BlockReason(){
    if(closing)return "Чтение WSUS отменено · консоль закрывается";
    if(PollingControl43.BackgroundPaused56||generation.IsCancellationRequested)return "Чтение WSUS отменено · опрос остановлен";
-   if(server!=OverviewServer||ssl!=activeWsus.Ssl||!CurrentEndpoint(serverTarget))return "Чтение WSUS отменено · сервер или его подключение изменились";
+   if(ticket!=source242||server!=OverviewServer||ssl!=activeWsus.Ssl||!CurrentEndpoint(serverTarget))return "Чтение WSUS отменено · сервер или его подключение изменились";
    bool currentClient=operatorRead201?CurrentIdentity(clientTarget)&&lookupName.Equals(ConnectionStore.WsusName(row.Host),StringComparison.OrdinalIgnoreCase):CurrentEndpoint(clientTarget);
    return currentClient?null:"Чтение WSUS отменено · подключение или имя клиента изменилось";
   }
   var outcome=new ReportRead201(false,"Не удалось прочитать отчёт WSUS");
   var completion=new TaskCompletionSource<ReportRead201>(TaskCreationOptions.RunContinuationsAsynchronously);
-  var flight=TransportBudget41.Key(serverTarget)+"|"+server+"|"+ssl+"|"+lookupName+"|"+clientTarget.DirectoryId;
-  if(reportFlights234.TryGetValue(flight,out var running))return await running.Task;
+  var flight=TransportBudget41.Key(serverTarget)+"|"+server+"|"+ssl+"|"+lookupName+"|"+clientTarget.DirectoryId+"|"+TransportBudget41.Key(clientTarget)+"|"+ticket;
+  if(reportFlights234.TryGetValue(flight,out var running)){
+   var joined=await running.Task;
+   if(BlockReason() is {} blockedJoin)return new(false,blockedJoin);
+   if(operatorRead201&&!joined.Success&&joined.Text.StartsWith("Чтение WSUS отменено"))return await FetchWsusReport(row,reportOverride47,true,scenarioRead215);
+   return joined;
+  }
   reportFlights234.Add(flight,completion);
   reportReading[row.Host]=completion;
   try{

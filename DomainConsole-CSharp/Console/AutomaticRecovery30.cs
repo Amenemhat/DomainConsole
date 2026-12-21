@@ -12,13 +12,13 @@ public static class ReportRecoveryPolicy30 {
   return client.Queues.Any(q=>q.Files>0&&DateTimeOffset.TryParse(q.OldestUtc,out var at)&&at.Year>2000&&at<=now&&now-at>=TimeSpan.FromHours(hours));
  }
  public static bool Recommended(ClientReportProbe client,WsusReport report,int hours,DateTimeOffset now)=>DateTimeOffset.TryParse(report.LastReportedUtc,out var last)&&last.Year>2000&&last<=now&&now-last>=TimeSpan.FromHours(hours)&&Backlog(client,hours,now);
- public static bool NewEpisode(ReportRecovery30? prior,string reportUtc,DateTimeOffset now)=>prior==null||prior.Done&&DateTimeOffset.TryParse(prior.CreatedUtc,out var created)&&now-created>=TimeSpan.FromDays(1)&&DateTimeOffset.TryParse(reportUtc,out var report)&&report>created;
+ public static bool NewEpisode(ReportRecovery30? prior,string reportUtc,DateTimeOffset now)=>prior==null||prior.Done&&DateTimeOffset.TryParse(prior.CreatedUtc,out var created)&&now-created>=Limits234.Hours("reportEpisode")&&DateTimeOffset.TryParse(reportUtc,out var report)&&report>created;
 }
 public partial class MainWindow {
  readonly Dictionary<string,ReportRecovery30> reportRecoveries=new(Store.Read("automatic-report-recovery.json",new Dictionary<string,ReportRecovery30>()),StringComparer.OrdinalIgnoreCase);
 
  bool AutomaticReportRecoveryEnabled=>Store.Read("automatic-report-recovery-enabled.json",true);
- void SaveReportRecoveries()=>Store.Write("automatic-report-recovery.json",reportRecoveries);
+ void SaveReportRecoveries()=>QueueWrite236("automatic-report-recovery.json",reportRecoveries);
  RemoteJob? RecoveryTrigger(ComputerRow row)=>History.FirstOrDefault(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(row.Host,StringComparison.OrdinalIgnoreCase)));
  bool CanTriggerReportRecovery(RemoteJob? job,string host){var target=job?.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));return job!=null&&job.ExpectedRegistrationId157==Guid.Empty&&job.Steps.Any(s=>s.Kind is "Updates" or "UpdateScan")&&!job.Steps.Any(s=>s.Kind is "CacheCleanup" or "ReportRecovery")&&!reportRecoveries.Values.Any(p=>p.JobId==job.Id)&&target!=null&&(TerminalSuccess(target)||target.Status is "Failed" or "CompletedWithErrors")&&target.State?.ReportRequested==true&&!ReportDeferredForReboot203(target.State)&&target.State.Ended.Length>0&&CurrentIdentity(target)&&CurrentEndpoint(target);}
  void ScheduleReportRecovery(ComputerRow row,WsusReport report,ClientReportProbe client){
@@ -31,6 +31,7 @@ public partial class MainWindow {
  if(App.RecoveryPending57)return;
   if(TransportBudget41.Paused||closing)return;var generation47=PollingControl43.Token;var ssl47=activeWsus.Ssl;var serverTarget47=ConnectionStore.Capture(new TargetRecord{Host=activeWsus.Host.Trim()});
   reportProbe??=async _=>{var settings=ReadWsus();return JsonSerializer.Deserialize<WsusReport>(await remote.Wsus(settings.Host,settings.Port,settings.Ssl,ConnectionStore.WsusName(_.Host)),Store.Options)??throw new Exception("Пустой отчёт WSUS");};queueProbe??=remote.ReadReportQueue;activityProbe??=remote.LiveUpdates;
+  if(!reportRecoveries.Any(e=>!e.Value.Done&&e.Value.Next<=DateTimeOffset.UtcNow&&!repairReports234.Contains(e.Key)))return;
   try{await Task.WhenAll(reportRecoveries.Where(e=>!e.Value.Done&&e.Value.Next<=DateTimeOffset.UtcNow).OrderBy(e=>e.Value.Next).Where(e=>!repairReports234.Contains(e.Key)).Take(Math.Max(0,Limits234.Batch("repairReports",reportRecoveries.Count)-repairReports234.Count)).ToArray().Select(async entry=>{
    if(!repairReports234.Add(entry.Key))return;
    try{

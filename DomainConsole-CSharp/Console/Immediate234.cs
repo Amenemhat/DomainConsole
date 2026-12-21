@@ -30,7 +30,7 @@ public partial class MainWindow {
   Add("Прочитать отчёт сейчас",row=>ReadWsusReports201(new[]{row}),"Только чтение с сервера WSUS");
   Add("Восстановить сборщик сейчас",RepairNow234);
   Add("Продолжить скачивание сейчас",ContinueBitsNow234);
-  Add("Продолжить установку сейчас",row=>WsusJob("Updates",row),"Запустить установку доступных обновлений WSUS вручную");
+  Add("Установить по политике ПК",row=>WsusJob("Updates",row),"На выбранном компьютере проверить и установить доступные обновления по его политике. Источник основной карточки здесь не применяется.");
  }
  void CheckTarget234(ComputerRow row){
   if(closing||!Computers.Contains(row)||row.Target.AdDisabled||ConnectionStore.Disconnected54(row.Host))

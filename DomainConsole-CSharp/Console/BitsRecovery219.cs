@@ -63,6 +63,18 @@ public partial class MainWindow {
   Store.Write(BitsRecoveryFile219,observedBits219);
  }
 
+ readonly Dictionary<string,string> skipped241=new(StringComparer.OrdinalIgnoreCase);
+ bool Eligible241(ComputerRow row){
+  var target=ConnectionStore.Capture(row.Target);
+  var reason=!CurrentEndpoint(target)||!CurrentIdentity(target)?"Изменилась цель":
+   !ConnectionStore.CanConnect(target)?"Проверьте параметры подключения":
+   ForeignControl37(row.Host)?"Другая консоль управляет заданием":
+   !RemoteService.SnapshotDue42(target)?"Ожидается обновление данных сборщика":"";
+  if(reason.Length==0){skipped241.Remove(row.Host);return true;}
+  skipped241[row.Host]=reason;
+  bitsPolls219[row.Host]=DateTimeOffset.UtcNow+Limits234.Seconds("retry");
+  return false;
+ }
  async Task AdvanceObservedBits219(){
   if(!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery)return;
   var now=DateTimeOffset.UtcNow;
@@ -75,6 +87,7 @@ public partial class MainWindow {
    .OrderBy(candidate=>bitsPolls219.GetValueOrDefault(candidate.Host))
    .ThenByDescending(candidate=>backgroundUpdates.TryGetValue(candidate.Host,out var activity)&&
     activity.Downloads.Any(d=>OldTransfer231(d,now)))
+   .Where(Eligible241)
    .Take(Math.Max(0,Limits234.Batch("bits",Computers.Count)-bits234.Count)).ToArray();
   await Task.WhenAll(rows.Select(row=>ObserveOne234(row,now)));
  }
@@ -234,6 +247,8 @@ public partial class MainWindow {
  }
 
  string BitsScenarioSummary219(ComputerRow row,DateTimeOffset now){
+  if(skipped241.TryGetValue(row.Host,out var waiting)&&bitsPolls219.GetValueOrDefault(row.Host)>now)
+   return waiting+" · проверка "+ScenarioTime215(bitsPolls219[row.Host])+" · доступен ручной запрос";
   var live=backgroundUpdates.GetValueOrDefault(row.Host);
   if(live!=null&&FreshBitsActivity187(live,now,out _)&&
      live.Downloads.Any(BitsPolicyBlocked219)){

@@ -72,7 +72,7 @@ try {
    }finally{if(Test-Path $tempState){Remove-Item -LiteralPath $tempState -Force}}
   }
   $eligible=(!$statusLocked -and ($eligible -or $oldBoot))
-  $rows+=@{Id=$id;Status=$(if($statusLocked){'Файл статуса занят; резервация сохранена'}elseif($state){$state.Status}else{'Результат отсутствует'});Stage=$state.Stage;Updated=$state.Updated;Ended=$state.Ended;Restore=$state.RestoreStatus;Diagnostics=$state.DiagnosticStatus;Tasks=@($related|Select-Object TaskName,State);Processes=@($agents|Select-Object ProcessId,CreationDate);CanRelease=$eligible;StatusLocked=$statusLocked}
+  $rows+=@{Id=$id;Status=$(if($statusLocked){'Файл статуса занят; резервация сохранена'}elseif($state){$state.Status}else{'Результат отсутствует'});Started=$state.Started;Error=$state.Error;StopMessage=$state.StopMessage;Stage=$state.Stage;Updated=$state.Updated;Ended=$state.Ended;Restore=$state.RestoreStatus;Diagnostics=$state.DiagnosticStatus;Tasks=@($related|Select-Object TaskName,State);Processes=@($agents|Select-Object ProcessId,CreationDate);CanRelease=$eligible;StatusLocked=$statusLocked}
   if($repair -and $eligible){$removed+=@($id)}
  }
  $backup=''

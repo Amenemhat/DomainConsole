@@ -31,6 +31,7 @@ public partial class MainWindow {
   if(dialog.ShowDialog()!=true)return;
   if(!ActiveTarget(target)){Notify("Задание уже завершилось.");return;}
   if(!stoppingJobs.Add(key))return;
+  if(target.Status=="Sending")cancelDuring237.Add(key);
   bool commandNow=!IsWsusJob(job)&&dialog.Mode is ("now" or "force");
   try{
    if(dialog.Mode=="force"&&stop.Wua){await ForceWsus(row);return;}

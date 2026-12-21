@@ -53,3 +53,5 @@ try {
  $env:ProgramData=$oldProgramData
  Remove-Item $fixture -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+& (Join-Path $PSScriptRoot "test-settlement237.ps1")

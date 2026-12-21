@@ -64,7 +64,10 @@ public partial class MainWindow {
    try{foreach(int theme in new[]{0,1,2}){
     Theme.Apply(theme,false);
     var view=await ShowManualJobs56(Current(),_=>Task.FromResult("{\"Rows\":[{\"Id\":\"00000000-0000-0000-0000-000000000056\",\"Status\":\"Результат отсутствует\",\"Stage\":\"Передача не завершена\",\"Updated\":\"\",\"Ended\":\"\",\"Diagnostics\":\"\",\"Restore\":\"\",\"Tasks\":[],\"Processes\":[],\"CanRelease\":true}],\"Removed\":[],\"Owner\":\"Fixture\",\"Message\":\"Прочитана одна оставшаяся резервация\",\"Backup\":\"\"}"));
-    try{view.UpdateLayout();Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ContextIdle);var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)view.ActualWidth,(int)view.ActualHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);bitmap.Render(view);var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));using var file=File.Create(Path.Combine(Path.GetTempPath(),"ui-manual56-"+theme+".png"));encoder.Save(file);}finally{view.Close();}
+    try{view.UpdateLayout();
+     var actions=((System.Windows.Controls.DockPanel)view.Content).Children.OfType<System.Windows.Controls.WrapPanel>().Single().Children.OfType<System.Windows.Controls.Button>().ToArray();
+     if(actions.Length!=4||actions.Any(b=>!b.IsVisible||!b.IsEnabled||b.ActualWidth<20))throw new Exception("Missing task control buttons");
+     Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ContextIdle);var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)view.ActualWidth,(int)view.ActualHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);bitmap.Render(view);var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));using var file=File.Create(Path.Combine(Path.GetTempPath(),"ui-manual56-"+theme+".png"));encoder.Save(file);}finally{view.Close();}
    }}finally{Theme.Apply(theme56,false);}
    foreach(var width in new[]{1280d,1920d}){
     Width=width;CollectorStage53.Text=new string('Ж',200);CollectorStage53.Visibility=Visibility.Visible;UpdateLayout();

@@ -7,6 +7,7 @@ public enum ScenarioStep215 { ServerReport, ClientState, EffectiveOffers, Search
 public sealed class ClientScenario215 {
  public string Scope {get;set;}="";
  public string Kind {get;set;}="";
+ public string PendingJob237 {get;set;}="";
  public string WaitingLane234 {get;set;}="";
  public DateTimeOffset WaitingSince234 {get;set;}
  public int Step {get;set;}
@@ -89,8 +90,8 @@ public partial class MainWindow {
 
  string ScenarioScope215(ComputerRow row)=>
   OverviewServer+"|"+activeWsus.Ssl+"|"+Identity40.EndpointKey(row.Target);
- void SaveScenarios215()=>Store.Write(ScenarioFile215,scenarios215);
- static bool ScenarioExpired215(ClientScenario215 run,DateTimeOffset now)=>(run.WaitingSince234==default?now:run.WaitingSince234)>=run.Started+ScenarioLimit215;
+ void SaveScenarios215()=>QueueWrite236(ScenarioFile215,scenarios215);
+ static bool ScenarioExpired215(ClientScenario215 run,DateTimeOffset now)=>(run.WaitingLane234.Length==0||run.WaitingSince234==default?now:run.WaitingSince234)>=run.Started+ScenarioLimit215;
  static DateTimeOffset RetryAt223(DateTimeOffset first,DateTimeOffset now,DateTimeOffset deadline,int spreadSeconds){
   // Use scheduled wall-clock slots. Skip missed slots after sleep or restart.
   foreach(int minute in new[]{Limits234.Get("first"),Limits234.Get("second"),Limits234.Get("third")}){
@@ -105,9 +106,9 @@ public partial class MainWindow {
   if(!late&&next>origin.AddDays(1))next=origin.AddDays(1);
   return next<deadline?next:deadline;
  }
- static int ScenarioSpread223(string host)=>(int)(StringComparer.OrdinalIgnoreCase.GetHashCode(host)&0x7fffffff)%Math.Max(1,Limits234.Get("spread"));
+ static int ScenarioSpread223(string host)=>(int)(host.ToUpperInvariant().Aggregate(17,(h,c)=>unchecked(h*31+c))&0x7fffffff)%Math.Max(1,Limits234.Get("spread"));
  static void DeferScenario223(ClientScenario215 run,DateTimeOffset now,DateTimeOffset next,string reason){
-  if(run.WaitingSince234==default)run.WaitingSince234=now;
+  if(run.WaitingLane234.Length>0&&run.WaitingSince234==default)run.WaitingSince234=now;
   if(next<=now)next=now.AddSeconds(Math.Max(1,Limits234.Get("busy")));
   run.Next=next;
   run.Detail=reason;
@@ -124,16 +125,18 @@ public partial class MainWindow {
   target.Status=="InterventionRequired"&&target.State is {ManagedSource54:true,UpdateOperationStarted:true,RebootRequired:false} state&&
   DateTimeOffset.TryParse(state.Ended,out _)&&state.RebootEvidence?.Required!=true&&state.ServiceRecoveryError47.Length==0&&
   state.RestoreStatus is not ("Pending" or "InterventionRequired")&&
-  state.StopStatus is not ("AbortRequested" or "AwaitingSafePoint" or "ForceRequired")&&
-  state.Results.LastOrDefault() is {Kind:"UpdateScan" or "Updates",ExitCode:not 0} step&&
-  step.Error.StartsWith("Ожидание передачи BITS завершено.",StringComparison.Ordinal);
+  state.StopStatus is ("" or "ObserverClosed237")&&
+  (state.Results.LastOrDefault() is {Kind:"UpdateScan" or "Updates",ExitCode:not 0} step&&
+   step.Error.StartsWith("Ожидание передачи BITS завершено.",StringComparison.Ordinal)||
+   state.StopStatus=="ObserverClosed237"&&state.Error.StartsWith("Ожидание передачи BITS завершено.",StringComparison.Ordinal));
 
  static bool ReopenBitsScenario223(ClientScenario215 run,TargetRecord target,DateTimeOffset now){
   if(!run.Finished||run.Resolved217||run.Paused||
      !run.Detail.StartsWith("Завершение прежней операции не подтверждено",StringComparison.Ordinal)||
-     !RepeatBitsObservation223(target)||!DateTimeOffset.TryParse(target.State?.Ended,out var ended)||ended>run.Completed217)return false;
+     !RepeatBitsObservation223(target)||!DateTimeOffset.TryParse(target.State?.Ended,out var ended)||
+     (run.PendingJob237.Length>0?target.State!.Id!=run.PendingJob237:ended>run.Completed217))return false;
   if(ScenarioExpired215(run,now)){run.Started=now;run.RetrySince223=default;}
-  run.Completed217=default;run.Finished=false;run.Step=0;run.Next=now;
+  run.PendingJob237="";run.Completed217=default;run.Finished=false;run.Step=0;run.Next=now;
   run.Detail="Наблюдение BITS завершено · запланирована повторная проверка";
   return true;
  }
@@ -189,7 +192,7 @@ public partial class MainWindow {
     var status=ScenarioKind215(candidate,now);
     if(run is {Finished:true,Resolved217:false}&&
        run.Detail.StartsWith("Завершение прежней операции не подтверждено",StringComparison.Ordinal)&&
-       HostJobs39(candidate.Host).FirstOrDefault(entry=>IsWsusJob(entry.Job)&&CurrentEndpoint(entry.Target)&&CurrentIdentity(entry.Target)).Target is {} last&&
+       HostJobs39(candidate.Host).FirstOrDefault(entry=>IsWsusJob(entry.Job)&&entry.Target.Status!="LaunchRejected"&&(run.PendingJob237.Length==0||entry.Job.Id==run.PendingJob237)&&CurrentEndpoint(entry.Target)&&CurrentIdentity(entry.Target)).Target is {} last&&
        ReopenBitsScenario223(run,last,now))upgraded=true;
     if(run!=null&&run.JobId.Length==0&&run.StepStarted!=default){
      var savedJob=HostJobs39(candidate.Host).FirstOrDefault(entry=>entry.Job.InstallScope209 is {RequestReport215:true} scope&&
@@ -259,6 +262,7 @@ public partial class MainWindow {
       run.ReportOnly217=false;run.RetrySearch=true;
       DelayScenario215(candidate,run,now,"Наблюдение BITS завершено · повторим штатную проверку");
      }else if(observed.Status=="InterventionRequired"||observed.State is {Ended.Length:0}){
+      run.PendingJob237=job.Id;
       CompleteScenario215(candidate,run,"Завершение прежней операции не подтверждено · "+ScenarioJobError217(observed),false);
       continue;
      }else if(CanRepeatSearch215(observed)&&!run.RetriedTimeout225){
@@ -323,7 +327,11 @@ public partial class MainWindow {
   SaveScenarios215();
   if(!steps234.Add(row.Host))return;
   bool manual=immediate234.Contains(row.Host);
-  run.WaitingLane234="";
+  if(run.WaitingLane234.Length>0&&run.WaitingSince234!=default){
+   var elapsed=DateTimeOffset.UtcNow-run.WaitingSince234;
+   if(elapsed>TimeSpan.Zero){run.Started+=elapsed;if(run.RetrySince223!=default)run.RetrySince223+=elapsed;}
+  }
+  run.WaitingSince234=default;run.WaitingLane234="";
   var generation=PollingControl43.Token;
   bool Current()=>(manual?!closing:AutoInstallAllowed209())&&!run.Paused&&!generation.IsCancellationRequested&&Computers.Contains(row)&&
    !row.Target.AdDisabled&&!ConnectionStore.Disconnected54(row.Host)&&
@@ -336,11 +344,6 @@ public partial class MainWindow {
    }
    if(!Current())return;
    var result=await PerformScenarioStep215(row,run,step,Current,Progress,generation);
-   if(result.DeferredUntil==null&&run.WaitingSince234!=default){
-    var elapsed=DateTimeOffset.UtcNow-run.WaitingSince234;
-    if(elapsed>TimeSpan.Zero){run.Started+=elapsed;if(run.RetrySince223!=default)run.RetrySince223+=elapsed;}
-    run.WaitingSince234=default;
-   }
    if(result.Job!=null&&Current()){
     if(manual){result.Job.Immediate234=true;result.Job.Manual56=true;}
     run.JobId=result.Job.Id;run.Detail=result.Detail;

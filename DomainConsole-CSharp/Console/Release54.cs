@@ -5,7 +5,7 @@ public partial class MainWindow {
  void Disconnect54_Click(object sender,RoutedEventArgs e){
   var row=Current();TransportBudget41.CancelEndpoint54(ConnectionStore.Capture(new TargetRecord{Host=row.Host}));var profile=ConnectionStore.Profiles.GetValueOrDefault(row.Host)??new();
   profile.Disconnected54=true;profile.Generation54=DateTime.UtcNow.Ticks;profile.Address="";ConnectionStore.Profiles[row.Host]=profile;ConnectionStore.Save();
-  liveConnections.Remove(row.Host);liveReports.Remove(row.Host);clientConnections.Remove(row.Host);Store.Write("client-connections.json",clientConnections);
+  liveConnections.Remove(row.Host);liveReports.Remove(row.Host);clientConnections.Remove(row.Host);QueueWrite236("client-connections.json",clientConnections);
   Event31(row.Host,"manual-disconnect54",profile.Generation54.ToString(),"Подключение отключено вручную","Info","Новые обращения остановлены; переданные клиенту задания продолжают работу. Для проверки результата переподключитесь по IP.");
   RefreshOutcomes();ShowCurrent();
  }
@@ -72,7 +72,7 @@ public partial class MainWindow {
    wait.TimeoutRecorded61=true;changed=true;
    Event31(pair.Key,"report-delay54",wait.Id,"Отчёт WSUS задерживается","Warning","Свежий отчёт WSUS не получен за 10 минут. Последний отчёт клиента: "+ReportPresentation35.Date(reportCache.GetValueOrDefault(pair.Key)?.Report.LastReportedUtc??"")+". Результат клиентской операции сохранён. Сервер: "+wait.Server54,scope:wait.Id);
   }
-  if(changed)Store.Write("report-waits.json",reportWaiting);
+  if(changed)QueueWrite236("report-waits.json",reportWaiting);
  }
  TargetRecord? ReportWaitTarget54(string host,ReportWait30 wait)=>History.FirstOrDefault(j=>j.Id==wait.Id)?.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
  ReportWait30? CurrentReportWait61(string host){
@@ -88,14 +88,14 @@ public partial class MainWindow {
   reportWaiting[host]=wait;
   Event31(host,"report-request54",id,"Запрошен отчёт WSUS","Info","Срок подтверждения отчёта: "+Display36.Date(wait.Until.ToString("o"))+".",scope:id);
   bool confirmed=ConfirmCachedReport54(host);
-  Store.Write("report-waits.json",reportWaiting);
+  QueueWrite236("report-waits.json",reportWaiting);
   return confirmed;
  }
  bool ReconcileSavedReportWaits54(){
   bool changed=false;
   foreach(var pair in reportWaiting.ToArray())
    changed|=RemoveDeferredReportWait203(pair.Key,pair.Value)||ConfirmCachedReport54(pair.Key);
-  if(changed)Store.Write("report-waits.json",reportWaiting);
+  if(changed)QueueWrite236("report-waits.json",reportWaiting);
   return changed;
  }
  bool ConfirmCachedReport54(string host){
@@ -135,7 +135,7 @@ public partial class MainWindow {
   bool valid=DateTimeOffset.TryParse(report.LastReportedUtc,out var incoming)&&incoming.Year>2000&&incoming<=DateTimeOffset.UtcNow.AddMinutes(1);
   bool newer=valid&&(previous==null||previous.Server!=server||!DateTimeOffset.TryParse(previous.Report.LastReportedUtc,out var old)||incoming>old);
   if(newer)Event31(host,"report-received54",server+"|"+report.LastReportedUtc,"Получен новый отчёт WSUS","Info","Обнаружен консолью сейчас; время отчёта на сервере: "+Display36.Date(report.LastReportedUtc)+". К установке по отчёту: "+report.NeededCount+"; ошибок: "+report.FailedCount+". Сопоставление с результатом клиента — в текущем статусе.",scope:server);
-  if(valid&&CompleteReportWait54(host,report,server,incoming,DateTimeOffset.UtcNow))Store.Write("report-waits.json",reportWaiting);
+  if(valid&&CompleteReportWait54(host,report,server,incoming,DateTimeOffset.UtcNow))QueueWrite236("report-waits.json",reportWaiting);
   if(newer)CheckRegistrationOnReport157(host,server,report);
  }
  async Task ReadDelayedQueue54(string host){
