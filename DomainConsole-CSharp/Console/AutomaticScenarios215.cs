@@ -222,6 +222,7 @@ public partial class MainWindow {
       run.Detail="Обновляем назначения WSUS перед продолжением";SaveScenarios215();continue;
      }
      if(ScenarioWasDeferred223(observed)){
+      if(ScenarioExpired215(run,now)){CompleteScenario215(candidate,run,"Требуется действие · не удалось получить допуск за срок сценария",false);continue;}
       run.RetrySearch=true;
       DeferScenario223(run,now,now+Limits234.Seconds("retry"),ScenarioJobError217(observed));
       SaveScenarios215();continue;

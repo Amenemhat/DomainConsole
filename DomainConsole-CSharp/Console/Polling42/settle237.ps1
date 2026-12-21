@@ -41,6 +41,7 @@ try{
  if(!$held){throw 'Координатор занят'}
  if(!(Test-Path -LiteralPath $file)){Reply237 'Gone' 'Запись уже освобождена';return}
  foreach($path in @($root,$p)){
+  if(!(Test-Path -LiteralPath $path)){Reply237 'Held' 'Каталог задания отсутствует';return}
   if((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Каталог является ссылкой'}
  }
  $c=Read237 $file

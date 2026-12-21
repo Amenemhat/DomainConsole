@@ -230,7 +230,7 @@ public partial class MainWindow
             overviewCancel?.Cancel();
             overviewPaused = false;
             source242++;
-            liveReports.Clear();serverReports.Clear();reportCache.Clear();reportRetries234.Clear();
+            liveReports.Clear();serverReports.Clear();reportCache.Clear();reportSeverity.Clear();reportRetries234.Clear();
             manualReportFeedback201.Clear();overviewErrors.Clear();wsusFailureDetails.Clear();
             overviewPending45.Clear();overviewAttempts45.Clear();overviewDue45.Clear();
             overviewRun61=new();serverSnapshot58=new();

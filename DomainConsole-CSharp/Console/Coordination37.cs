@@ -36,5 +36,27 @@ public partial class MainWindow {
  string ControlText37(string host){if(!rebootSnapshots.TryGetValue(host,out var snap)||snap.Control37 is not {OwnerId.Length:>0} c)return "";if(c.PlanId.Length==0&&snap.ExternalJobs37.Count>0&&snap.ExternalJobs37.All(x=>x.Ended.Length>0))return "";return c.OwnerId==RemoteService.ConsoleId37?"Управление: эта консоль":"Управление: "+c.OwnerLabel;}
  void RefreshControl37(ComputerRow row){HeaderControl37.Text=ControlText37(row.Host);HeaderControl37.ToolTip=rebootSnapshots.TryGetValue(row.Host,out var snap)&&snap.Control37!=null?"План: "+snap.Control37.Operation+"\n"+string.Join("\n",snap.ExternalJobs37.Select(x=>ComputerRow.StatusText(x.Status)+" · "+x.Stage+" · "+Display36.Date(x.Updated,true)))+"\nПередача управления доступна в меню подключения после подтверждённого завершения заданий":"";}
  async void ClaimControl37_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{var row=Current();if(MessageBox.Show(this,"Принять управление клиентом "+row.Host+"?\nПередача разрешается только после подтверждённого завершения всех заданий. Продолжения прежнего плана будут отклонены клиентом.","Передача управления",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;await remote.Control37(row.Target,"claim37");await ReadClientStatus(row,force:true);RefreshOutcomes();ShowCurrent();Notify("Управление передано этой консоли");});
- async Task ReleaseFinishedPlans37(){if(TransportBudget41.Paused)return;using var read43=PollingControl43.Read();foreach(var p in maintenancePlans.Values.Where(p=>p.Done&&!p.Released37&&p.PlanId37.Length>0&&p.Next<=DateTimeOffset.UtcNow).Take(3).ToList()){var row=Computers.FirstOrDefault(r=>r.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase));if(row==null)continue;p.Next=DateTimeOffset.UtcNow.AddMinutes(2);SaveMaintenance();try{if(await remote.Control37(ConnectionStore.Capture(row.Target),"release37",p.PlanId37)){p.Released37=true;SaveMaintenance();}}catch(Exception ex){statusLimitations[p.Host]="Освобождение плана не подтверждено: "+ConnectionBrief31(ex.Message);}}}
+ readonly HashSet<string> releasing237=new(StringComparer.OrdinalIgnoreCase);
+ async Task ReleaseFinishedPlans37(){
+  if(TransportBudget41.Paused||closing)return;
+  var due=maintenancePlans.Values.Where(p=>p.Done&&!p.Released37&&p.PlanId37.Length>0&&
+   !releasing237.Contains(p.Host)&&p.Next<=DateTimeOffset.UtcNow)
+   .Select(p=>(Plan:p,Row:Computers.FirstOrDefault(r=>r.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase))))
+   .Where(x=>x.Row!=null&&!x.Row.Target.AdDisabled&&!ConnectionStore.Disconnected54(x.Plan.Host))
+   .OrderBy(x=>x.Plan.Next).Take(Math.Max(0,Limits234.Batch("plans",maintenancePlans.Count)-releasing237.Count)).ToArray();
+  await Task.WhenAll(due.Select(async pair=>{
+   var p=pair.Plan;
+   if(!releasing237.Add(p.Host))return;
+   try{
+    using var read43=PollingControl43.Read();
+    var target=ConnectionStore.Capture(pair.Row!.Target);var plan=p.PlanId37;
+    p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("latePoll");SaveMaintenance();
+    if(await remote.Control37(target,"release37",plan)&&CurrentEndpoint(target)&&CurrentIdentity(target)&&p.PlanId37==plan){
+     p.Released37=true;SaveMaintenance();
+    }
+   }catch(OperationCanceledException){}catch(Exception ex){
+    statusLimitations[p.Host]="Освобождение плана не подтверждено: "+ConnectionBrief31(ex.Message);
+   }finally{releasing237.Remove(p.Host);}
+  }));
+ }
 }

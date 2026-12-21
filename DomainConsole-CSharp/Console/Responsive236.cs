@@ -9,6 +9,7 @@ public partial class MainWindow {
  readonly DispatcherTimer paint236=new(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(110)};
  readonly DispatcherTimer save236=new(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(350)};
  readonly DispatcherTimer poll236=new(DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(1)};
+ bool reports236;
  bool painting236,activity236,attention236,rows236,history236;
  long refreshCount236,writeCount236;
  readonly Dictionary<string,Func<byte[]>> pending236=new();
@@ -42,6 +43,10 @@ public partial class MainWindow {
   pending236[file]=()=>JsonSerializer.SerializeToUtf8Bytes(value,Store.Options);
   if(!closing&&!save236.IsEnabled)save236.Start();
  }
+ void ScheduleReports236(){
+  reports236=true;
+  if(!closing&&!save236.IsEnabled)save236.Start();
+ }
  void ScheduleHistory236(){
   if(!Batch236&&!closing){
    Store.Write("library.json",Library.ToList());Store.Write("history.json",History.ToList());
@@ -55,7 +60,8 @@ public partial class MainWindow {
   save236.Stop();
   // Only one snapshot in flight. Calls during a write set the next dirty flags.
   if(!writer236.IsCompleted){await writer236;if(!writer236.IsCompleted){await FlushPending236();return;}}
-  if(!history236&&pending236.Count==0)return;
+  if(!history236&&!reports236&&pending236.Count==0)return;
+  bool reports=reports236;reports236=false;
   var batch=pending236.ToArray();pending236.Clear();
   bool history=history236;history236=false;
   var done=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -63,6 +69,14 @@ public partial class MainWindow {
   try{
    var data=new Dictionary<string,byte[]>();
    foreach(var (file,capture) in batch)data[file]=capture();
+   var reportParts=new List<(string Key,byte[] Bytes)>();
+   if(reports){
+    var clock=Stopwatch.StartNew();
+    foreach(var item in reportCache.ToArray()){
+     reportParts.Add((item.Key,JsonSerializer.SerializeToUtf8Bytes(item.Value,Store.Options)));
+     if(!closing&&clock.ElapsedMilliseconds>=7){await Dispatcher.Yield(DispatcherPriority.Background);clock.Restart();}
+    }
+   }
    var jobs=history?History.ToArray():null;
    var pieces=new List<byte[]>();
    if(jobs!=null){
@@ -75,6 +89,15 @@ public partial class MainWindow {
     if(!closing&&MainTabs.SelectedItem==HistoryTab)RefreshHistoryRows();
    }
    await Task.Run(()=>{
+    if(reports){
+     using var buffer=new MemoryStream();
+     using(var json=new Utf8JsonWriter(buffer)){
+      json.WriteStartObject();
+      foreach(var (key,bytes) in reportParts){json.WritePropertyName(key);json.WriteRawValue(bytes,true);}
+      json.WriteEndObject();
+     }
+     data["wsus-report-cache.json"]=buffer.ToArray();
+    }
     if(jobs!=null){
      using var buffer=new MemoryStream();
      using(var json=new Utf8JsonWriter(buffer)){
@@ -89,12 +112,12 @@ public partial class MainWindow {
     }
    });
   }catch{
-   history236|=history;
+   history236|=history;reports236|=reports;
    foreach(var (file,capture) in batch)pending236.TryAdd(file,capture);
    throw;
   }finally{done.SetResult();}
  }
  async Task Drain236(){
-  do{await FlushPending236();}while(!writer236.IsCompleted||history236||pending236.Count!=0);
+  do{await FlushPending236();}while(!writer236.IsCompleted||history236||reports236||pending236.Count!=0);
  }
 }

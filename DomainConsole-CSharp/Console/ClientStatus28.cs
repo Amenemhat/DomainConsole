@@ -19,7 +19,14 @@ public partial class MainWindow {
   finally{if(Current47()&&activity!=null)AcceptActivity221(row,target,activity);}
   if(!Current47())return null;ReadSucceeded34(row.Host,"флаги и аптайм");ConnectionSucceeded(row.Host,started38);if(result.Error.Length>0)statusLimitations[row.Host]=result.Error;else statusLimitations.Remove(row.Host);ApplyClientSnapshot(row.Host,result);readOutcome45[row.Host]=result.Required==null?"Неполная проверка: флаги не уточнены":"Проверено";return result;
  }catch(OperationCanceledException){if(!Current47())return null;readOutcome45[row.Host]="Проверка отменена";return null;}catch(RebootProbeException ex){if(!Current47())return null;readOutcome45[row.Host]="Неполная проверка: сборщик не вернул результат";ConnectionSucceeded(row.Host,started38);RecordStatusDiagnostic(row.Host,new(){CollectedUtc=DateTime.UtcNow.ToString("o"),Error=ex.Message});return null;}catch(Exception ex){if(!Current47())return null;readOutcome45[row.Host]="Ошибка: "+ShortConnectionError(ex.Message);if(!token.IsCancellationRequested){if(IsReadFailure34(ex))ReadFailed34(row.Host,"флаги и аптайм",ex);else{ConnectionFailed(row.Host,ex.Message,started38);statusLimitations[row.Host]=ShortConnectionError(ex.Message);}}return null;}finally{statusReads.Remove(row.Host);}}
- bool CurrentEndpoint(TargetRecord target){target=ConnectionStore.Capture(target);if(ConnectionStore.Disconnected54(target.Host))return false;var current=ConnectionStore.Capture(new TargetRecord{Host=target.Host});return current.ConnectionGeneration54==target.ConnectionGeneration54&&ConnectionStore.Address(current)==ConnectionStore.Address(target)&&ConnectionStore.Identity(current)==ConnectionStore.Identity(target)&&current.ConnectionSsl==target.ConnectionSsl&&current.ConnectionAuth==target.ConnectionAuth;}
+ bool CurrentEndpoint(TargetRecord target){
+  if(ConnectionStore.Disconnected54(target.Host))return false;
+  if(!target.ConnectionSnapshot)return true;
+  var profile=ConnectionStore.Profiles.GetValueOrDefault(target.Host);
+  return (profile?.Generation54??0)==target.ConnectionGeneration54&&
+    (profile?.Address??"")==target.ConnectionAddress&&(profile?.Identity??"")==target.ConnectionIdentity&&
+    (profile?.Ssl??false)==target.ConnectionSsl&&(profile?.AuthMode??"")==target.ConnectionAuth;
+ }
  bool CurrentIdentity(TargetRecord target)=>!ConnectionStore.Profiles.TryGetValue(target.Host,out var profile)||profile.Identity.Length==0||target.ConnectionIdentity==profile.Identity;
  void ApplyClientSnapshot(string host,RebootSnapshot next){
   ObserveIdentity58(host,next.Identity58);

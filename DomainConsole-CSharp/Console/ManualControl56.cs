@@ -24,6 +24,7 @@ public partial class MainWindow {
  });
  void CancelRead56_Click(object sender,RoutedEventArgs e){TransportBudget41.CancelBackground56(ConnectionStore.Capture(Current().Target));Notify("Запрошена отмена фонового подключения. Клиентские команды и установки продолжаются.");}
  async void ManualConnection56_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{CollectorPopup54.IsOpen=false;using var manual=PollingControl43.Manual56("control");await EditConnection(Current(),"");});
+ readonly Dictionary<string,string> blocked238=new(StringComparer.OrdinalIgnoreCase);
  async void ManualJobs56_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{await ShowManualJobs56(Current());});
  async Task<Window> ShowManualJobs56(ComputerRow row,Func<bool,Task<string>>? inspect56=null){
   CollectorPopup54.IsOpen=false;var target=ConnectionStore.Capture(row.Target);
@@ -38,7 +39,7 @@ public partial class MainWindow {
   void EnableStop(){force.IsEnabled=stop.IsEnabled=!cancelling&&choose.SelectedItem is string;}
   choose.SelectionChanged+=(_,_)=>EnableStop();EnableStop();
   bool busy=false;
-  async Task Read(bool repair=false){int ticket=++generation;using var manual56=PollingControl43.Manual56("control");var raw=await (inspect56!=null?inspect56(repair):remote.InspectControl56(target,repair));if(ticket!=generation||!window.IsVisible||!CurrentIdentity(target)||!CurrentEndpoint(target))return;using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;var previous=choose.SelectedItem as string;choose.Items.Clear();var lines=new List<string>{root.GetProperty("Message").GetString()??""};
+  async Task Read(bool repair=false){int ticket=++generation;using var manual56=PollingControl43.Manual56("control");var raw=await (inspect56!=null?inspect56(repair):remote.InspectControl56(target,repair));if(ticket!=generation||!window.IsVisible||!CurrentIdentity(target)||!CurrentEndpoint(target))return;using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;var previous=choose.SelectedItem as string??blocked238.GetValueOrDefault(row.Host);choose.Items.Clear();var lines=new List<string>{root.GetProperty("Message").GetString()??""};
    if(root.TryGetProperty("Owner",out var owner))lines.Add("Владелец: "+owner.GetString());
    foreach(var item in root.GetProperty("Rows").EnumerateArray()){string id=item.GetProperty("Id").GetString()!;string Field(string name)=>item.TryGetProperty(name,out var v)?v.ToString():"";
     choose.Items.Add(id);lines.Add("\nЗадание: "+id+"\n"+item.GetProperty("Status").GetString()+" · "+item.GetProperty("Stage").GetString()+"\nНачало: "+Display36.Date(Field("Started"))+" · "+(Field("Ended").Length==0?"завершение не подтверждено":"завершено "+Display36.Date(Field("Ended")))+"\nПоследний статус: "+Display36.Date(item.GetProperty("Updated").GetString()??"")+"\nДиагностика: "+item.GetProperty("Diagnostics").GetString()+"; восстановление: "+item.GetProperty("Restore").GetString()+"\nЗадач: "+item.GetProperty("Tasks").GetArrayLength()+"; исполнителей: "+item.GetProperty("Processes").GetArrayLength()+(Field("Error").Length>0?"\nПричина: "+Field("Error"):"")+(Field("StopMessage").Length>0?"\nОстановка: "+Field("StopMessage"):"")+"\n"+(item.GetProperty("CanRelease").GetBoolean()?"Можно снять резервацию":"Снятие требует проверки завершения"));}
@@ -51,11 +52,11 @@ public partial class MainWindow {
   refresh.Click+=async(s,a)=>await Run(()=>Read());release.Click+=async(s,a)=>await Run(async()=>{
    Settlement237? result=null;
    if(inspect56==null&&choose.SelectedItem is string id&&Guid.TryParseExact(id,"D",out _)){
-    result=await Reconcile237(target,id,true);
+    try{result=await Reconcile237(target,id,true);}catch(Exception ex){result=new("Held",ex.Message);}
     if(result.Kind=="Released"&&History.FirstOrDefault(x=>x.Id==id)?.Targets.FirstOrDefault(x=>x.Host==target.Host) is {} prior)
      await Poll(new ComputerRow(prior,id),true);
    }
-   await Read(true);if(result!=null)log.Text=result.Message+"\n"+log.Text;
+   await Read(true);if(result!=null&&result.Kind!="Held")log.Text=result.Message+"\n"+log.Text;
   });
   async Task Cancel(string mode){if(choose.SelectedItem is not string id)return;if(mode=="executor"&&MessageBox.Show(window,"Принудительно завершить исполнитель задания "+id+"? Результат прерванной операции может остаться неизвестным.","Завершение исполнителя",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;if(cancelling||!CurrentEndpoint(target)||!CurrentIdentity(target))return;
    var key=StopKey195(id,target.Host);if(!stoppingJobs.Add(key))return;
