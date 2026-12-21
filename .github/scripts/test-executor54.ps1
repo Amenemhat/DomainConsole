@@ -32,8 +32,10 @@ try {
  $state|ConvertTo-Json -Depth 10|Set-Content $status -Encoding UTF8
  $result=& ([scriptblock]::Create($script))|ConvertFrom-Json
  if(!$process.WaitForExit(5000) -or $result.Status -ne 'InterventionRequired' -or !$script:disabled54){throw 'Owned executor not confirmed stopped'}
- $saved=Get-Content $status -Raw|ConvertFrom-Json
- if($saved.Error -ne $state.Error -or $saved.Results.Count -ne 1 -or $sentinel.HasExited){throw 'Partial result or unrelated executor lost'}
+ $saved=Get-Content $status -Raw -Encoding UTF8|ConvertFrom-Json
+ if($saved.Error -cne $state.Error){throw ('Original UTF-8 diagnostic changed: '+$saved.Error)}
+ if($saved.Results.Count -ne 1 -or $saved.Results[0].Name -ne 'preserve' -or $saved.Results[0].ExitCode -ne 0){throw 'Partial result lost'}
+ if($sentinel.HasExited){throw 'Unrelated executor exited'}
  $download=Start-Process $exe -ArgumentList ('run "'+$p+'"') -PassThru
  $mode='download'
  Remove-Item $flag
@@ -49,7 +51,7 @@ try {
  $state.Stage='Скачивание · fixture'
  $state|ConvertTo-Json -Depth 10|Set-Content $status -Encoding UTF8
  $result=& ([scriptblock]::Create($script))|ConvertFrom-Json
- $saved=Get-Content $status -Raw|ConvertFrom-Json
+ $saved=Get-Content $status -Raw -Encoding UTF8|ConvertFrom-Json
  if(!(Test-Path $flag) -or !$download.WaitForExit(5000) -or $result.Status -ne 'InterventionRequired' -or $saved.StopStatus -ne 'Forced' -or $saved.Results.Count -ne 1 -or $sentinel.HasExited){throw 'Download did not cancel and escalate to only its own agent'}
  'PASS: bounded download cancellation, install protection, verified executor ownership and partial results.'
 }finally{
