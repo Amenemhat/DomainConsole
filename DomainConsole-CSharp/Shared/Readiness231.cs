@@ -27,6 +27,12 @@ function Test-DcServicing231 {
 }
 
 """;
+  public const string MaintenanceScript = ServicingScript + """
+$ErrorActionPreference='Stop'
+if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy) { throw 'Установщик Windows Update занят.' }
+if (Test-DcServicing231) { throw 'CBS выполняет обслуживание Windows.' }
+
+""";
   public const string WaitScript = ServicingScript + """
 $ErrorActionPreference='Stop'
 if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or (Test-DcServicing231)) { exit 2 }

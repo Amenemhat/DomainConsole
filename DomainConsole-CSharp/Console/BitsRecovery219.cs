@@ -35,7 +35,7 @@ public partial class MainWindow {
 
  // Save just the identity for rediscovery, never carry a stale no-growth timer across a gap.
  void TrackTransfer231(ComputerRow row,LiveUpdateActivity live){
-  if(!AutoInstallAllowed209()||live.Limitation.Length!=0||!live.UseWsus||
+  if(!AutoInstallAllowed209()||live.Limitation.Length!=0||!live.UseWsus||live.Downloads.Count==0||
      !Store.Read("download-settings.json",new DownloadSettings()).AutomaticRecovery)return;
   var transfers=live.Downloads.Where(d=>ObservedTransfer219(d)&&WsusBits187(d,live)).Take(2).ToArray();
   if(transfers.Length!=1)return;
@@ -110,9 +110,14 @@ public partial class MainWindow {
   var now=DateTimeOffset.UtcNow;
   var saved=observedBits219.GetValueOrDefault(row.Host);
   if(saved?.Scope!=scope)saved=null;
-  if(saved is {TrackingOnly231:true}&&live.Downloads.Any(d=>d.Id==saved.Id&&d.State=="Suspended")){
-   saved.Detail="Загрузка приостановлена · ручная пауза сохранена";
+  if(saved!=null&&live.Downloads.Any(d=>d.Id==saved.Id&&d.State=="Suspended")){
+   saved.TrackingOnly231=true;saved.Detail="Загрузка приостановлена · ручная пауза сохранена";
    bitsPolls219[row.Host]=now.AddMinutes(5);return;
+  }
+  if(saved is {TrackingOnly231:true}&&live.Downloads.All(d=>d.Id!=saved.Id||d.State=="Transferred")){
+   saved.TrackingOnly231=false;saved.Started=now;saved.VerifyAfter=now.AddMinutes(2);
+   saved.Detail="Передача больше не активна · проверяем запуск установки";
+   Store.Write(BitsRecoveryFile219,observedBits219);
   }
   if(saved is {SearchQueued:false}&&saved.Started!=default&&now-saved.Started>=ScenarioLimit215){
    saved.SearchQueued=true;saved.Detail="Истёк срок восстановления передачи BITS";
@@ -134,14 +139,21 @@ public partial class MainWindow {
    bitsPolls219[row.Host]=now.AddMinutes(5);
    return;
   }
+  var stallThreshold=TimeSpan.FromMinutes(Math.Clamp(Store.Read("download-settings.json",new DownloadSettings()).NoMovementMinutes,5,180));
   if(!Guid.TryParse(download.Id,out var id)||!bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||
-     sample.Seen!=at||sample.Bytes!=download.Received||sample.Samples<3||at-sample.Changed<TimeSpan.FromMinutes(5)||
+     sample.Seen!=at||sample.Bytes!=download.Received||sample.Samples<3||at-sample.Changed<stallThreshold||
      installation||!live.InstallerRead221||!DateTimeOffset.TryParse(live.InstallerObservedUtc221,out var observed)||
      now-observed>TimeSpan.FromSeconds(90)||observed>now||
      IdentityConflict58(row.Host)||RebootReason(row).Length!=0)return;
   if(HostJobs39(row.Host).Any(entry=>IsWsusJob(entry.Job)&&ActiveTarget(entry.Target)))return;
   if(saved==null||saved.TrackingOnly231||saved.Id!=download.Id||saved.Bytes<download.Received){
-   if(download.State=="Connecting"||!bitsPending187.Add(row.Host))return;
+   if(download.State=="Connecting"){
+    observedBits219[row.Host]=new(){Id=download.Id,Scope=scope,Bytes=download.Received,VerifyAfter=now,
+     Started=now,Detail="Нет соединения BITS · проверяем готовность службы"};
+    Store.Write(BitsRecoveryFile219,observedBits219);
+    return;
+   }
+   if(!bitsPending187.Add(row.Host))return;
    saved=new(){Id=download.Id,Scope=scope,Bytes=download.Received,VerifyAfter=now.AddMinutes(3),
     Started=now,Detail="Запрашиваем продолжение передачи BITS"};
    observedBits219[row.Host]=saved;
@@ -218,7 +230,8 @@ public partial class MainWindow {
  }
 
  string BitsScenarioSummary219(ComputerRow row,DateTimeOffset now){
-  if(backgroundUpdates.GetValueOrDefault(row.Host) is {} live&&FreshBitsActivity187(live,now,out _)&&
+  var live=backgroundUpdates.GetValueOrDefault(row.Host);
+  if(live!=null&&FreshBitsActivity187(live,now,out _)&&
      live.Downloads.Any(BitsPolicyBlocked219)){
    var due=bitsPolls219.GetValueOrDefault(row.Host);
    return "Передача отложена политикой BITS"+(due>now?" · следующая проверка "+ScenarioTime215(due):"");
@@ -232,7 +245,7 @@ public partial class MainWindow {
    string reason=ready.Allowed?bits.Detail:ready.Reason;
    if(ready.Allowed&&Guid.TryParse(tracked.Id,out var id)&&bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)&&sample.Seen==stamp){
     reason=sample.Speed>0?"Скачивание продолжается":"BITS · без роста "+Age(stamp-sample.Changed);
-    if(sample.Samples>=3&&stamp-sample.Changed>=TimeSpan.FromMinutes(5))
+    if(sample.Samples>=3&&stamp-sample.Changed>=TimeSpan.FromMinutes(Math.Clamp(Store.Read("download-settings.json",new DownloadSettings()).NoMovementMinutes,5,180)))
      reason=bits.Detail.StartsWith("Проверяем движение")?"Передача остановилась · проверяем возможность возобновления":bits.Detail;
    }
    var due=bitsPolls219.GetValueOrDefault(row.Host);

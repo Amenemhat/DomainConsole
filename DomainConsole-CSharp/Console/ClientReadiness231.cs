@@ -1,5 +1,3 @@
-using DomainConsole.Shared;
-
 namespace DomainConsole;
 
 internal enum Action231 { Read, Search, Resume, Install, Maintenance, ResetIdentity }

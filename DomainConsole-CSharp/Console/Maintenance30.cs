@@ -48,7 +48,13 @@ public partial class MainWindow {
  async Task AdvanceMaintenance(Func<ComputerRow,Task<RebootSnapshot?>>? statusProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true,Func<TargetRecord,string,Task<bool>>? releaseProbe47=null,Func<TargetRecord,Task<string>>? resetProbe53=null){if(App.RecoveryPending57||TransportBudget41.Paused||advancingMaintenance||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:true);activityProbe??=remote.LiveUpdates;advancingMaintenance=true;MaintenancePlan? probing51=null;var generation49=PollingControl43.Token;try{
   foreach(var p in maintenancePlans.Values.Where(p=>!p.Done&&p.Next<=DateTimeOffset.UtcNow).Take(3).ToList()){
    probing51=p;NormalizePlan44(p);
-   if(p.PostBootFallbackJobId.Length>0&&p.JobId==p.PostBootFallbackJobId||p.RecoveryJob230.Length>0&&p.JobId==p.RecoveryJob230){
+   if(p.RecoveryJob230.Length>0&&p.JobId==p.RecoveryJob230){
+    var control=History.FirstOrDefault(j=>j.Id==p.JobId)?.Targets.FirstOrDefault(t=>t.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase));
+    if(control==null){p.Done=true;p.Phase="Контрольный поиск не найден";p.Detail="Проверьте историю заданий";}
+    else if(!ActiveTarget(control)&&control.State!=null)ReconcilePlan44(p.Host,p.JobId,new(){State=control.State});
+    continue;
+   }
+   if(p.PostBootFallbackJobId.Length>0&&p.JobId==p.PostBootFallbackJobId){
     var fallback=History.FirstOrDefault(j=>j.Id==p.JobId)?.Targets.FirstOrDefault(t=>t.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase));
     if(fallback==null||!ActiveTarget(fallback))FinishPostBootSearch(p,fallback?.Status);
     continue;

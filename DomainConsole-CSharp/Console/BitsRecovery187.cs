@@ -216,7 +216,11 @@ public partial class MainWindow {
    var dialog=new Window{Owner=this,Title="Управление BITS · "+row.Name,Width=560,
     SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=panel};
    ok.Click+=(s,args)=>dialog.DialogResult=true;
-   if(candidates.Count>1&&dialog.ShowDialog()!=true||list.SelectedItem is not BackgroundDownload download)return;
+   BackgroundDownload download=candidates[0];
+   if(candidates.Count>1||download.State=="Transferring"){
+    if(dialog.ShowDialog()!=true||list.SelectedItem is not BackgroundDownload choice)return;
+    download=choice;
+   }
    var latest=backgroundUpdates.GetValueOrDefault(row.Host)??live;
    var matching=latest.Downloads.FirstOrDefault(d=>d.Id==download.Id);
    string blocked=!CurrentEndpoint(endpoint)?"Подключение изменилось.":

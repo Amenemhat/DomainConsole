@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'DomainConsole-CSharp/Console/IdentityRepair58.cs'
+      - 'DomainConsole-CSharp/Shared/Readiness231.cs'
       - '.github/tests/identity-repair58.ps1'
       - '.github/workflows/identity58-check.yml'
 permissions:
@@ -18,10 +19,13 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $source=[IO.File]::ReadAllText((Join-Path $pwd 'DomainConsole-CSharp/Console/IdentityRepair58.cs'))
-          $match=[regex]::Match($source,'public const string IdentityRepairBody58="""\r?\n(?<body>[\s\S]*?)\r?\n""";')
+          $match=[regex]::Match($source,'public const string IdentityRepairBody58=Readiness231.ServicingScript\+"""\r?\n(?<body>[\s\S]*?)\r?\n""";')
           if(!$match.Success){throw 'Repair body not found'}
+          $shared=[IO.File]::ReadAllText((Join-Path $pwd 'DomainConsole-CSharp/Shared/Readiness231.cs'))
+          $servicing=[regex]::Match($shared,'(?s)ServicingScript = """\s*(.*?)\s*"""')
+          if(!$servicing.Success){throw 'Shared readiness check not found'}
           $folder=Join-Path $env:RUNNER_TEMP 'identity58-exact-body'
           New-Item $folder -ItemType Directory -Force|Out-Null
           $prefix='$dcExpectedId58=''22222222-2222-2222-2222-222222222222'';$dcExpectedMachine58=''11111111-1111-1111-1111-111111111111'';$dcExpectedName58=''fixture.invalid'';$dcExpectedServer58=''http://wsus.invalid:8530'';'
-          [IO.File]::WriteAllText((Join-Path $folder 'identity-repair58.ps1'),$prefix+$match.Groups['body'].Value,(New-Object Text.UTF8Encoding($true)))
+          [IO.File]::WriteAllText((Join-Path $folder 'identity-repair58.ps1'),$prefix+$servicing.Groups[1].Value+[Environment]::NewLine+$match.Groups['body'].Value,(New-Object Text.UTF8Encoding($true)))
           & ./.github/tests/identity-repair58.ps1 -ScriptFolder $folder

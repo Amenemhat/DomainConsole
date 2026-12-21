@@ -46,6 +46,7 @@ public partial class MainWindow {
   if(report.LastSyncResult is "Failed" or "FailedWithErrors")return "последний поиск WSUS завершился ошибкой";
   if(LostObservation51(row.Host)||ConnectionStore.Disconnected54(row.Host))return "клиент недоступен для текущей проверки";
   if(backgroundUpdates.TryGetValue(row.Host,out var activity)&&FreshActivity(activity)){
+   if(activity.ServicingActive231)return "CBS выполняет обслуживание Windows";
    if(activity.InstallerBusy)return "установщик Windows занят";
    if(activity.Downloads.Any(d=>d.State is "Connecting" or "Transferring"))return "Windows скачивает обновления";
    if(activity.Downloads.Any(d=>d.State is "Queued" or "TransientError"))return "BITS ожидает передачи обновлений";
@@ -244,7 +245,7 @@ public partial class MainWindow {
    progress?.Invoke("Проверяем занятость установщика Windows");
    var activity=await remote.LiveUpdates(target);
    if(!Current()||!AutoInstallAllowed209())return null;
-   RememberActivity221(row.Host,target,activity);
+   AcceptActivity221(row,target,activity);
    var admission=Admission231.Check(install?Action231.Install:Action231.Search,activity,DateTimeOffset.UtcNow);
    if(!admission.Allowed){Explain(admission.Reason);return null;}
    if(!HasScenarioSearchSlot223())return null;
