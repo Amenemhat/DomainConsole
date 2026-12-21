@@ -4,8 +4,8 @@ namespace DomainConsole;
 public sealed class ReadyProof43 {public string Key{get;set;}="";public string Job{get;set;}="";public string Boot{get;set;}="";public string At{get;set;}="";public string Report{get;set;}="";public string Scan{get;set;}="";public string Reboot{get;set;}="";}
 public partial class MainWindow {
  readonly Dictionary<string,ReadyProof43> readyProofs43=new(Store.Read("ready-proofs43.json",new Dictionary<string,ReadyProof43>()),StringComparer.OrdinalIgnoreCase);
- readonly SemaphoreSlim pollQueue43=new(3);
- readonly SemaphoreSlim manualPollQueue56=new(3);
+ readonly Capacity234 pollQueue43=Capacity234.For("results");
+ readonly Capacity234 manualPollQueue56=Capacity234.For("manualResults");
  readonly HashSet<string> scheduledPoll46=new(StringComparer.OrdinalIgnoreCase);
  bool ManualJob56(string id)=>History.Any(j=>j.Id==id&&(j.Manual56||j.OutputChannel=="Commands"&&!j.AutomaticChild31));
  Task PollRows43(){
@@ -18,7 +18,7 @@ public partial class MainWindow {
  }
  async Task PollOne46(ComputerRow row,string key,CancellationToken generation){
   var lane56=ManualJob56(row.JobId)?manualPollQueue56:pollQueue43;bool entered=false;try{await lane56.WaitAsync(generation);entered=true;
-   if(TransportBudget41.Paused&&!ManualJob56(row.JobId))return;await Task.Delay(Random.Shared.Next(30,650),generation);
+   if(TransportBudget41.Paused&&!ManualJob56(row.JobId))return;await Task.Yield();
    if(!TransportBudget41.Paused||ManualJob56(row.JobId))await Poll(row);
   }catch(OperationCanceledException) when(generation.IsCancellationRequested){}
   catch(Exception ex){ReadFailed34(row.Host,"результат задания",ex,row.JobId);}

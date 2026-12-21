@@ -77,9 +77,9 @@ foreach($t in @($tasks|Select-Object -First 500)){
 // Admission happens before PowerShell/New-PSSession. Shared file locks also
 // prevent separate console processes on this workstation from overlapping.
 public static class TransportBudget41 {
- static readonly SemaphoreSlim slots=new(3);
- static readonly SemaphoreSlim manualSlots56=new(4),controlSlots56=new(2);
- static readonly SemaphoreSlim stopSlots195=new(4);
+ static readonly Capacity234 slots=Capacity234.For("background");
+ static readonly Capacity234 manualSlots56=Capacity234.For("manual"),controlSlots56=Capacity234.For("control");
+ static readonly Capacity234 stopSlots195=Capacity234.For("stop");
  static readonly Dictionary<string,HashSet<CancellationTokenSource>> background56=new();
  static readonly object activeGate54=new();static readonly Dictionary<string,HashSet<CancellationTokenSource>> active54=new();
  public static void CancelEndpoint54(TargetRecord target){CancellationTokenSource[] reads;lock(activeGate54)reads=active54.TryGetValue(Key(target),out var found)?found.ToArray():Array.Empty<CancellationTokenSource>();foreach(var read in reads)try{read.Cancel();}catch(ObjectDisposedException){}}
@@ -98,17 +98,27 @@ public static class TransportBudget41 {
   string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DomainConsole","Transport41");Directory.CreateDirectory(dir);string path=Path.Combine(dir,match.Groups[1].Value);FileStream gate;
   if(manual)path+="."+(PollingControl43.IsManual56?PollingControl43.Lane56:"control");
   using var waiting=CancellationTokenSource.CreateLinkedTokenSource(token,admission?.Token??CancellationToken.None);
-  var wait56=System.Diagnostics.Stopwatch.StartNew();
-  while(true){waiting.Token.ThrowIfCancellationRequested();try{gate=new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);break;}
-   catch(IOException ex) when((ex.HResult&0xffff) is 32 or 33){
-    if(!manual)throw new PollWait42("Busy","Фоновое подключение уже выполняется; повтор не создан",10);
-    if(wait56.Elapsed>TimeSpan.FromSeconds(30))throw new PollWait42("ManualBusy","Ручное подключение занято более 30 секунд. Команда ещё не передана; проверьте другие экземпляры консоли.",5);
-    waiting56=true;PollingControl43.Show(endpoint54,"Ожидание ручного подключения · "+(int)wait56.Elapsed.TotalSeconds+" с");await Task.Delay(200,waiting.Token);
-   }
-  }
   var budget56=manual?(PollingControl43.Lane56.StartsWith("stop195-",StringComparison.Ordinal)?stopSlots195:
    PollingControl43.Lane56=="control"?controlSlots56:manualSlots56):slots;
-  using(gate){await budget56.WaitAsync(waiting.Token);try{admission?.Enter();token.ThrowIfCancellationRequested();if(Paused&&!manual&&PollingControl43.IsRead)throw new OperationCanceledException("Опрос выключен");string label=manual&&!PollingControl43.IsRead?"Ручное действие: передача запроса":code.Contains("# DC-HISTORY48")?"Чтение истории Windows Update":code.Contains("$dcJobId34=")?"Чтение состояния задания":code.Contains("# DC-READ42")?"Чтение флагов и активности":code.Contains("whoami;hostname")?"Проверка связи":"Получение данных WSUS";if(PollingControl43.IsRead||manual)PollingControl43.Show(match.Groups[1].Value,label);waiting56=false;return await execute(token);}finally{if(PollingControl43.IsRead||manual)PollingControl43.Show(match.Groups[1].Value,"");budget56.Release();}}
+  var wait56=System.Diagnostics.Stopwatch.StartNew();
+  int candidate=0;
+  while(true){
+   await budget56.WaitAsync(waiting.Token);
+   try{
+    string suffix=candidate==0?"":"."+candidate;
+    gate=new FileStream(path+suffix+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+    break;
+   }catch(IOException ex) when((ex.HResult&0xffff) is 32 or 33){
+    budget56.Release();
+    if(!manual&&++candidate<Limits234.Get("endpoint"))continue;
+    if(!manual)throw new PollWait42("Busy","Идёт другое фоновое подключение к этому ПК",Math.Max(1,Limits234.Get("busy")));
+    if(wait56.Elapsed>=Limits234.Seconds("manualWait"))
+     throw new PollWait42("ManualBusy","Канал занят. Команда не передана. Доступен повтор сейчас.",5);
+    waiting56=true;PollingControl43.Show(endpoint54,"Ожидание ручного подключения · "+(int)wait56.Elapsed.TotalSeconds+" с");
+    await Task.Delay(150,waiting.Token);
+   }catch{budget56.Release();throw;}
+  }
+  try{using(gate){admission?.Enter();token.ThrowIfCancellationRequested();if(Paused&&!manual&&PollingControl43.IsRead)throw new OperationCanceledException("Опрос выключен");string label=manual&&!PollingControl43.IsRead?"Ручное действие: передача запроса":code.Contains("# DC-HISTORY48")?"Чтение истории Windows Update":code.Contains("$dcJobId34=")?"Чтение состояния задания":code.Contains("# DC-READ42")?"Чтение флагов и активности":code.Contains("whoami;hostname")?"Проверка связи":"Получение данных WSUS";if(PollingControl43.IsRead||manual)PollingControl43.Show(match.Groups[1].Value,label);waiting56=false;return await execute(token);}}finally{if(PollingControl43.IsRead||manual)PollingControl43.Show(match.Groups[1].Value,"");budget56.Release();}
   }finally{if(waiting56)PollingControl43.Show(endpoint54,"");lock(activeGate54){if(background56.TryGetValue(endpoint54,out var bg)){bg.Remove(linked54);if(bg.Count==0)background56.Remove(endpoint54);}if(active54.TryGetValue(endpoint54,out var runs)){runs.Remove(linked54);if(runs.Count==0)active54.Remove(endpoint54);}}}
  }
 }

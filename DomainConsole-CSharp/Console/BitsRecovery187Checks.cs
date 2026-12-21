@@ -65,7 +65,7 @@ public partial class MainWindow {
    live.InstallerBusy=false;
    foreach(var invalid in new[]{"",now.AddMinutes(1).ToString("o"),now.AddHours(-5).ToString("o"),now.AddSeconds(-599).ToString("o")}){
     download.ModifiedUtc=invalid;
-    if(ManualEligible())throw new Exception("Manual Queued recovery accepted a missing, invalid or recent modification time.");
+    if(!ManualEligible()||Eligible())throw new Exception("Explicit resume must bypass the age delay without weakening automatic recovery.");
    }
    download.ModifiedUtc=now.AddMinutes(-10).ToString("o");
    if(!ManualEligible())throw new Exception("Manual Queued recovery ignored exactly ten minutes on the BITS clock.");

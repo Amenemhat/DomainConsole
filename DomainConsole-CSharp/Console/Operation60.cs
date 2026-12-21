@@ -129,13 +129,15 @@ public partial class MainWindow {
  static bool SubmissionCanStillRun(TargetRecord target,bool queued)=>target.Status is "Sending" or "Submitted" or "SubmissionUnknown"||
   ActiveTarget(target)&&(queued||StateFresh(target.State));
 
- readonly SemaphoreSlim preparationSlots60=new(3);
+ readonly HashSet<string> preparations234=new(StringComparer.Ordinal);
+ readonly Capacity234 preparationSlots60=Capacity234.For("prepare");
 
  async Task SubmitTargets60(RemoteJob template,List<ComputerRow> selected,List<ComputerRow> frozen,bool beginPlan,
   Func<TargetRecord,Task<string>>? inspect=null,Func<string,Task>? dispatch=null,Action<RemoteJob>? accepted223=null){
   // Limit preparation across successive clicks as well as within a batch.
   var admitted=new List<(ComputerRow Selected,ComputerRow Frozen)>();
-  foreach(var frozenRow in frozen){if(preparing60.ContainsKey(PreparationKey60(frozenRow.Host,template.OutputChannel))||History.Any(j=>j.OutputChannel==template.OutputChannel&&j.Steps.Count==template.Steps.Count&&j.Steps.Zip(template.Steps).All(p=>p.First.Kind==p.Second.Kind&&p.First.Code==p.Second.Code)&&j.Targets.Any(t=>t.Host.Equals(frozenRow.Host,StringComparison.OrdinalIgnoreCase)&&SubmissionCanStillRun(t,queue.Any(q=>q.Job.Id==j.Id&&q.Target.Host.Equals(t.Host,StringComparison.OrdinalIgnoreCase)))))){Notify(frozenRow.Name+": это действие уже принято или его исход уточняется. Проверьте результат в истории.");continue;}preparing60[PreparationKey60(frozenRow.Host,template.OutputChannel)]=(template.OutputChannel,"Подготовка · проверяем возможность запуска",DateTimeOffset.UtcNow);admitted.Add((selected.Single(r=>r.Host==frozenRow.Host),frozenRow));}
+  string Key234(string host)=>PreparationKey60(host,template.OutputChannel)+"|"+System.Text.Json.JsonSerializer.Serialize(new{template.Steps,template.UpdateSource54,template.MicrosoftSource,template.AutoReboot});
+  foreach(var frozenRow in frozen){if(preparations234.Contains(Key234(frozenRow.Host))||History.Any(j=>j.OutputChannel==template.OutputChannel&&j.UpdateSource54==template.UpdateSource54&&j.MicrosoftSource==template.MicrosoftSource&&j.AutoReboot==template.AutoReboot&&j.Steps.Count==template.Steps.Count&&j.Steps.Zip(template.Steps).All(p=>p.First.Kind==p.Second.Kind&&p.First.Code==p.Second.Code)&&j.Targets.Any(t=>t.Host.Equals(frozenRow.Host,StringComparison.OrdinalIgnoreCase)&&SubmissionCanStillRun(t,queue.Any(q=>q.Job.Id==j.Id&&q.Target.Host.Equals(t.Host,StringComparison.OrdinalIgnoreCase)))))){Notify(frozenRow.Name+": это действие уже принято или его исход уточняется. Проверьте результат в истории.");continue;}preparations234.Add(Key234(frozenRow.Host));preparing60[PreparationKey60(frozenRow.Host,template.OutputChannel)]=(template.OutputChannel,"Подготовка · проверяем возможность запуска",DateTimeOffset.UtcNow);admitted.Add((selected.Single(r=>r.Host==frozenRow.Host),frozenRow));}
   PromoteRecent(admitted.Select(p=>p.Frozen.Host),true);
   RefreshActivity();UpdateWsusStage();
   await Task.WhenAll(admitted.Select(async pair=>{
@@ -167,7 +169,7 @@ public partial class MainWindow {
      await (dispatch??SendQueue)(job.Id);
     }else FailedPreparation("Подготовка не подтверждена или действие отменено пользователем. Прежние задания продолжаются.");
    }catch(Exception ex){FailedPreparation(ex.Message);Notify(pair.Frozen.Name+": "+ShortConnectionError(ex.Message));}
-   finally{preparing60.Remove(PreparationKey60(pair.Frozen.Host,template.OutputChannel));RefreshActivity();if(CurrentHost(pair.Frozen.Host))ShowCurrent();}
+   finally{preparations234.Remove(Key234(pair.Frozen.Host));if(!preparations234.Any(k=>k.StartsWith(PreparationKey60(pair.Frozen.Host,template.OutputChannel)+"|",StringComparison.OrdinalIgnoreCase)))preparing60.Remove(PreparationKey60(pair.Frozen.Host,template.OutputChannel));RefreshActivity();if(CurrentHost(pair.Frozen.Host))ShowCurrent();}
   }));
  }
 }

@@ -69,7 +69,15 @@ public partial class MainWindow {
   sendingReceipts195.TryGetValue(StopKey195(job.Id,target.Host),out var sending);
   var reply=await cancel(target,job.Id,mode);
   if(reply.Status!="NotSubmitted"||sending==null)return reply;
-  await sending.Task;
+  try{await sending.Task.WaitAsync(Limits234.Seconds("stopTime"));}
+  catch(TimeoutException){
+   _=Guard(async()=>{await sending.Task;if(ActiveTarget(target)){
+    var retry=await cancel(target,job.Id,mode);
+    Event31(target.Host,"stop195",job.Id,"Повтор остановки после передачи","Info",retry.Message,scope:job.Id);
+    await Poll(new ComputerRow(target,job.Id),true);
+   }});
+   return new(){Status="Pending",Message="Передача не подтверждена. Остановка будет повторена после передачи."};
+  }
   if(!ActiveTarget(target))return new(){Status=target.Status,Message="Передача закончилась: "+ComputerRow.StatusText(target.Status)+"."};
   return await cancel(target,job.Id,mode);
  }

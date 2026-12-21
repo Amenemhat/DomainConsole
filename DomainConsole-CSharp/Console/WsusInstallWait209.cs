@@ -6,10 +6,8 @@ public sealed class WsusInstallWatch209 {
  public string Scope {get;set;}="";
  public string Pending {get;set;}="";
  public DateTimeOffset FirstSeen {get;set;}
- public DateTimeOffset LastAttempt {get;set;}
  public DateTimeOffset LastReview210 {get;set;}
  public string ReviewKey210 {get;set;}="";
- public List<string> Attempted {get;set;}=new();
  public List<string> EffectiveKeys210 {get;set;}=new();
  public DateTimeOffset EffectiveSeen210 {get;set;}
 }
@@ -21,8 +19,7 @@ public partial class MainWindow {
  readonly Dictionary<string,DateTimeOffset> nextInstallRead209=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,(CachedWsusReport Report,string Reason)> installReadLimits209=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,(DateTimeOffset At,string ServerId)> verifiedAliases209=new(StringComparer.OrdinalIgnoreCase);
- DateTimeOffset nextInstallReview209;
- bool reviewingInstall209;
+
 
  static List<string> EligibleUpdates209(WsusReport report){
   if(report.NeededCount is null or <=0||!report.RequiredComplete||!report.RequiredListComplete||
@@ -62,8 +59,6 @@ public partial class MainWindow {
   var eligible=verifiedOffers?.Select(update=>WsusInstallScope209.UpdateKey(update.Id,update.Revision)).ToList()??reportedKeys;
   var prior=installWatches209.GetValueOrDefault(row.Host);
   var scope=ReportScope209(cache);
-  if(prior?.Scope==scope&&eligible.Count>0&&eligible.All(prior.Attempted.Contains))
-   return state?.AutoInstallNoMatch209==true?"поиск клиента не подтвердил применимость одобренных ревизий":"автопопытка уже учтена · итог в истории";
   if(installReadLimits209.TryGetValue(row.Host,out var limited)&&ReferenceEquals(limited.Report,cache))return limited.Reason;
   if(policy.ManualInstall)return AutoServiceEnabled?"политика ждёт ручной установки · проверяет «Авто»":"политика ждёт ручной установки · «Авто» выключено";
   if(policy.Windows(now,out var previous,out var next)){
@@ -116,7 +111,7 @@ public partial class MainWindow {
 
  void CancelObsoleteInstallations209(){
   var cancelled=queue.Where(item=>item.Job.InstallScope209 is { } scope&&item.Target.Status=="Queued"&&
-   (!AutoServiceEnabled||scope.ReportServer!=OverviewServer+"|"+activeWsus.Ssl)).ToArray();
+   (!AutoServiceEnabled&&!item.Target.Priority234&&!item.Job.Immediate234||scope.ReportServer!=OverviewServer+"|"+activeWsus.Ssl)).ToArray();
   if(cancelled.Length==0)return;
   foreach(var (job,target) in cancelled){
    target.Status="Cancelled";
@@ -133,27 +128,26 @@ public partial class MainWindow {
 
  async Task AdvanceInstallWaiting209(){
   var now=DateTimeOffset.UtcNow;
-  if(reviewingInstall209||!AutoInstallAllowed209()||now<nextInstallReview209)return;
-  nextInstallReview209=now.AddMinutes(1);
-  ComputerRow? row;
+  if(!AutoInstallAllowed209()||!Free234("search"))return;
+  List<ComputerRow> rows;
   var previousIndex=refreshJobs39;
   refreshJobs39??=IndexJobs39(History);
   try{
-   row=Computers.Where(r=>nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
+   rows=Computers.Where(r=>!immediate234.Contains(r.Host)&&!reviews234.Contains(r.Host)&&!steps234.Contains(r.Host)&&!bits234.Contains(r.Host)&&nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
      reportCache.TryGetValue(r.Host,out var cached)&&CanReviewInstall209(r,cached,now)&&!HoldsInstall209(r)&&
      !ScenarioGovernsInstall215(r,cached,now))
-    .OrderBy(r=>nextInstallRead209.GetValueOrDefault(r.Host)).FirstOrDefault();
+    .OrderBy(r=>nextInstallRead209.GetValueOrDefault(r.Host))
+    .Take(Math.Max(0,Limits234.Batch("review",Computers.Count)-reviews234.Count)).ToList();
   }finally{refreshJobs39=previousIndex;}
-  if(row==null)return;
-  nextInstallRead209[row.Host]=now.AddMinutes(30);
-  await ReviewInstallation209(row,reportCache[row.Host],now);
+  await Task.WhenAll(rows.Select(row=>ReviewInstallation209(row,reportCache[row.Host],now)));
  }
 
  async Task<RemoteJob?> ReviewInstallation209(ComputerRow row,CachedWsusReport cache,DateTimeOffset now,
-  Action<string>? progress=null,Func<bool>? scenarioCurrent=null){
-  bool reviewOnly=progress!=null;
-  if(reviewingInstall209||!AutoInstallAllowed209()||!CanReviewInstall209(row,cache,now)||HoldsInstall209(row))return null;
-  reviewingInstall209=true;
+  bool requestReport=false,Action<string>? progress=null,Func<bool>? scenarioCurrent=null){
+  bool reviewOnly=requestReport;
+  bool manual=immediate234.Contains(row.Host);
+  bool Enabled()=>manual?!closing:AutoInstallAllowed209();
+  if(!Enabled()||!CanReviewInstall209(row,cache,now)||HoldsInstall209(row)||!reviews234.Add(row.Host))return null;
   installReadLimits209.Remove(row.Host);
   void Explain(string reason){
    installReadLimits209[row.Host]=(cache,reason);
@@ -163,9 +157,9 @@ public partial class MainWindow {
   var generation=PollingControl43.Token;
   var server=OverviewServer;
   var ssl=activeWsus.Ssl;
-  bool Current()=>!closing&&!TransportBudget41.Paused&&!generation.IsCancellationRequested&&server==OverviewServer&&ssl==activeWsus.Ssl&&
+  bool Current()=>!closing&&(manual||!TransportBudget41.Paused)&&!generation.IsCancellationRequested&&server==OverviewServer&&ssl==activeWsus.Ssl&&
    CurrentEndpoint(target)&&CurrentIdentity(target)&&Computers.Contains(row)&&reportCache.TryGetValue(row.Host,out var current)&&
-   AutoInstallAllowed209()&&(scenarioCurrent?.Invoke()??true)&&ReferenceEquals(current,cache)&&CanReviewInstall209(row,current,DateTimeOffset.UtcNow)&&!HoldsInstall209(row);
+   Enabled()&&(scenarioCurrent?.Invoke()??true)&&ReferenceEquals(current,cache)&&CanReviewInstall209(row,current,DateTimeOffset.UtcNow)&&!HoldsInstall209(row);
   try{
    var report=cache.Report;
    var reportedKeys=EligibleUpdates209(report);
@@ -201,10 +195,10 @@ public partial class MainWindow {
    if(!DateTimeOffset.TryParse(snapshot.BootUtc,out var boot)||(!reviewOnly&&boot>reported)){
     Explain("нужен отчёт WSUS после последней загрузки");return null;
    }
-   if(!AutoInstallAllowed209()||!HasScenarioSearchSlot223())return null;
+   if(!Enabled()||!HasScenarioSearchSlot223())return null;
    var reportKey=ApprovalReportKey210(cache);
    bool beforeWindow=policy.Windows(now,out var previous,out _)&&WsusInstallPolicy209.Missed(previous,watch.FirstSeen,reported,now);
-   bool mayInstall=boot<=reported&&now-watch.LastAttempt>=TimeSpan.FromHours(24)&&(policy.ManualInstall||beforeWindow);
+   bool mayInstall=boot<=reported&&(policy.ManualInstall||beforeWindow);
    bool needsReview=reviewOnly;
    if(!mayInstall&&!needsReview)return null;
    if(EffectiveUpdateViewFor210(row,cache,now) is {Offers.Count:0})return null;
@@ -221,10 +215,10 @@ public partial class MainWindow {
     if(Current())Explain("источник или сервер отчётов клиента не совпадает с выбранным WSUS");
     return null;
    }
-   if(!Current()||!AutoInstallAllowed209())return null;
+   if(!Current()||!Enabled())return null;
    progress?.Invoke("Читаем одобренные пакеты клиента в WSUS");
    var effective=await remote.ReadEffectiveUpdates210(settings,clientId,generation);
-   if(!Current()||!AutoInstallAllowed209())return null;
+   if(!Current()||!Enabled())return null;
    var updates=effective.Select(update=>WsusInstallScope209.UpdateKey(update.Id,update.Revision))
     .Where(key=>key.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
    if(updates.Count==0){
@@ -232,7 +226,7 @@ public partial class MainWindow {
     return null;
    }
    noApprovals210.Remove(row.Host);
-   var toInstall=mayInstall?updates.Where(key=>!watch.Attempted.Contains(key)&&
+   var toInstall=mayInstall?updates.Where(key=>
     (policy.ManualInstall||reportedKeys.Contains(key)||watch.EffectiveKeys210.Contains(key)&&watch.EffectiveSeen210<previous))
     .ToList():new List<string>();
    if(!watch.EffectiveKeys210.Order(StringComparer.OrdinalIgnoreCase).SequenceEqual(updates.Order(StringComparer.OrdinalIgnoreCase))){
@@ -244,37 +238,41 @@ public partial class MainWindow {
    if(!install&&!needsReview)return null;
    progress?.Invoke("Проверяем занятость установщика Windows");
    var activity=await remote.LiveUpdates(target);
-   if(!Current()||!AutoInstallAllowed209())return null;
+   if(!Current()||!Enabled())return null;
    AcceptActivity221(row,target,activity);
    var admission=Admission231.Check(install?Action231.Install:Action231.Search,activity,DateTimeOffset.UtcNow);
    if(!admission.Allowed){Explain(admission.Reason);return null;}
    if(!HasScenarioSearchSlot223())return null;
+   if(install&&(!Free234("install")||!Free234("download"))){
+    string lane=!Free234("install")?"install":"download";
+    if(requestReport&&scenarios215.TryGetValue(row.Host,out var waiting))waiting.WaitingLane234=lane;
+    Explain(lane=="install"?"Все места установки заняты":"Все места скачивания заняты");return null;
+   }
    target.Status="Queued";target.State=null!;target.Output="";
    string name=install?"Авто · установка доступных обновлений WSUS":"Авто · сверка доступных обновлений WSUS";
    var job=new RemoteJob{OutputChannel="WSUS",UpdateSource54="WSUS",ExclusiveMaintenance=true,
-    SearchTimeoutMinutes37=Math.Clamp(Store.Read("search-minutes37.json",20),1,30),WaitForInstaller208=true,
+    SearchTimeoutMinutes37=Math.Clamp(Store.Read("search-minutes37.json",20),1,120),WaitForInstaller208=true,
     Name=name,Targets=new(){target},
     Steps=new(){new(){Kind=install?"Updates":"UpdateScan",Name=name}},
     InstallScope209=new(){Server=identity.Server,StatusServer=identity.StatusServer,ClientId=identity.SusClientId,ReportServer=server+"|"+ssl,
-     ReportKey210=reportKey,PolicyKey=policy.Key,ExpiresUtc=DateTimeOffset.UtcNow.AddMinutes(45).ToString("o"),
-     Updates=updates,InstallKeys210=toInstall,RequestReport215=reviewOnly}};
+     ReportKey210=reportKey,PolicyKey=policy.Key,ExpiresUtc=(DateTimeOffset.UtcNow+Limits234.Minutes("scope")).ToString("o"),
+     Updates=updates,InstallKeys210=toInstall,RequestReport215=requestReport}};
    watch.LastReview210=DateTimeOffset.UtcNow;watch.ReviewKey210=reportKey;
-   if(install){
-    watch.LastAttempt=watch.LastReview210;
-    watch.Attempted=watch.Attempted.Concat(toInstall).Distinct(StringComparer.OrdinalIgnoreCase).TakeLast(256).ToList();
-   }
    Store.Write(InstallWatchFile209,installWatches209);
    History.Insert(0,job);queue.Enqueue((job,target));Save();
    Event31(row.Host,"install-wait209",job.Id,install?"Запланирована автоустановка WSUS":"Запланирована сверка обновлений WSUS","Info",
     "Используются действующие назначения WSUS для клиента; доступность пакетов проверит Windows.",scope:job.Id);
    progress?.Invoke("Поиск Windows и запрос отчёта подготовлены");
-   if(!reviewOnly)await SendQueue();
+   if(!reviewOnly){if(manual){job.Manual56=true;job.Immediate234=true;}await SendQueue(manual?job.Id:"");}
    return job;
   }catch(Exception ex) when(!App.IsRenderFailure(ex)){
    if(Current())Explain("Проверка клиента или WSUS не завершилась · "+ShortConnectionError(ex.Message));
    Event31(row.Host,"install-wait209","read|"+ShortConnectionError(ex.Message),
     "Проверка причины ожидания установки отложена","Warning",ShortConnectionError(ex.Message));
    return null;
-  }finally{reviewingInstall209=false;RefreshOutcomes();if(CurrentHost(row.Host))ShowCurrent();}
+  }finally{
+   reviews234.Remove(row.Host);
+   nextInstallRead209[row.Host]=DateTimeOffset.UtcNow+Limits234.Seconds("reviewTime");
+   RefreshOutcomes();if(CurrentHost(row.Host))ShowCurrent();}
  }
 }

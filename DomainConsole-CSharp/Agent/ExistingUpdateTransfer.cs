@@ -52,7 +52,8 @@ $snapshot
     var mark=new FileInfo(Path.Combine(root,"BitsResume",id.ToString("N")+".attempt"));
     if(!mark.Exists||mark.Length>64||(mark.Attributes&FileAttributes.ReparsePoint)!=0)return false;
     var age=now-mark.LastWriteTimeUtc;
-    if(age<TimeSpan.FromMinutes(3)||age>TimeSpan.FromMinutes(30))return false;
+    var effect=TimeSpan.FromMinutes(Math.Max(1,Job?.EffectMinutes234??3));
+    if(age<effect||age>effect+TimeSpan.FromMinutes(27))return false;
     var fields=File.ReadAllText(mark.FullName).Split(',');
     return fields.Length==2&&long.TryParse(fields[0],out var bytes)&&bytes==item.Bytes&&
            int.TryParse(fields[1],out var attempt)&&attempt>0;
@@ -153,9 +154,9 @@ $snapshot
    string title = (string)update.Title;
    Guid id = Guid.Parse((string)update.Identity.UpdateID);
    int revision = (int)update.Identity.RevisionNumber;
-   var readinessBudget = TimeSpan.FromMinutes(Math.Max(1, Math.Min(120, Job.SearchTimeoutMinutes37)));
+   var readinessBudget = TimeSpan.FromMinutes(Math.Max(1,Job.PackageMinutes234));
    var limit = wait.Elapsed + readinessBudget;
-   var maximumTransferWait = TimeSpan.FromHours(12);
+   var maximumTransferWait = TimeSpan.FromHours(Math.Max(1,Job.TransferHours234));
    var urls = new HashSet<string>(StringComparer.Ordinal);
    if (inspectDownloads && !(bool)update.IsDownloaded) AddDownloadUrls(update, urls, 0);
    ExistingUpdateTransfer previous = null;
@@ -185,7 +186,7 @@ $snapshot
      bool downloading = matches?.Length > 0 && matches.Any(t => t.State != "Transferred" && (t.Total <= 0 || t.Bytes < t.Total));
      staleTransfer = transfers == null && previous != null;
      if (downloading && matches.Length == 1 && (previous?.Id != matches[0].Id || matches[0].Bytes > previous.Bytes)) {
-      var continued = wait.Elapsed + (readinessBudget < TimeSpan.FromMinutes(25) ? TimeSpan.FromMinutes(25) : readinessBudget);
+      var continued = wait.Elapsed + readinessBudget;
       limit = continued < maximumTransferWait ? continued : maximumTransferWait;
      }
      if (downloading && matches.Length==1 && previous?.Id==matches[0].Id && previous.Bytes==matches[0].Bytes &&
@@ -251,7 +252,7 @@ $snapshot
     if (!staleTransfer) { previous = match; sample = now; }
     refresh = true;
     Save();
-    var next = wait.Elapsed + (fixtureCom54 == null ? TimeSpan.FromMinutes(1) : TimeSpan.Zero);
+    var next = wait.Elapsed + (fixtureCom54 == null ? TimeSpan.FromSeconds(Math.Max(1,Job.SampleSeconds234)) : TimeSpan.Zero);
     while (wait.Elapsed < next && !Cancelled()) Thread.Sleep(500);
    }
    return null;

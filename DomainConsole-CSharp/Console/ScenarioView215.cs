@@ -56,8 +56,14 @@ public partial class MainWindow {
    int steps=ScenarioRuleFor215(run.Kind).Steps.Length;
    string position=run.Step>=steps?"Проверяем итог":"Шаг "+(run.Step+1)+" из "+steps;
    if(run.Attempts>0)position+=" · неудачных попыток: "+run.Attempts;
-   return activeScenarioHost215==row.Host?position+" · "+run.Detail:
-    position+" · "+run.Detail+(run.Next>now?" · следующая проверка "+ScenarioTime215(run.Next):" · ожидает свободного места в очереди");
+   if(run.WaitingLane234.Length>0&&!steps234.Contains(row.Host)){
+    var lane=run.WaitingLane234;
+    var duration=run.WaitingSince234==default?"":" · "+Age(now-run.WaitingSince234);
+    return position+" · "+(Free234(lane)?"Шаг готов к запуску":run.Detail+" · "+Used234(lane)+" из "+Limits234.Get(lane))+duration;
+   }
+   if(!steps234.Contains(row.Host)&&run.Next<=now)return position+" · срок наступил · активных шагов "+steps234.Count;
+   return steps234.Contains(row.Host)?position+" · "+run.Detail:
+    position+" · "+run.Detail+(run.Next>now?" · следующая проверка "+ScenarioTime215(run.Next):" · шаг готов");
   }
   if(kind=="Needed"){
    string reason=InstallWaitText209(row,reportCache.GetValueOrDefault(row.Host),RebootViewFor40(row),now);
@@ -66,7 +72,7 @@ public partial class MainWindow {
   if(rule.Steps.Length==0)return kind=="Working"?row.OutcomeHint.Split('\n')[0]:rule.Explanation;
   if(kind=="Unknown"&&!reportCache.ContainsKey(row.Host)&&!clientConnections.ContainsKey(row.Host))
    return "Нужны первые данные WSUS или подтверждение подключения";
-  return rule.Name+" · в очереди";
+  return rule.Name+" · готов к проверке";
  }
 
  void PaintScenario215(ComputerRow? row){
@@ -124,7 +130,8 @@ public partial class MainWindow {
    SaveScenarios215();PaintScenario215(row);
   };
   buttons.Children.Add(scenarioPause215);
-  scenarioRetry215=new Button{Content="Проверить сейчас"};
+  AddActions234(buttons,()=>scenarioWindowRow215);
+  scenarioRetry215=new Button{Content="Проверить сейчас · возможна установка даже без «Авто»"};
   scenarioRetry215.Click+=async(_,_)=>await Guard(async()=>{
    if(scenarioWindowRow215 is not {} row)return;
    if(!CanCheckScenarioNow223(row))return;
@@ -161,6 +168,9 @@ public partial class MainWindow {
 
  TabItem BuildScenarioQueue217(){
   var layout=new DockPanel{Margin=new(12)};
+  var actions=new WrapPanel{Margin=new(0,0,0,6)};
+  AddActions234(actions,()=>(scenarioQueue217?.SelectedItem as ScenarioQueueEntry217)?.Row);
+  DockPanel.SetDock(actions,Dock.Top);layout.Children.Add(actions);
   scenarioAttention217=new CheckBox{Content="Нужно моё действие",Margin=new(0,0,0,8)};
   scenarioAttention217.Checked+=(_,_)=>RefreshScenarioQueue217(true);
   scenarioAttention217.Unchecked+=(_,_)=>RefreshScenarioQueue217(true);

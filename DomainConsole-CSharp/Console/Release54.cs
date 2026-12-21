@@ -82,7 +82,7 @@ public partial class MainWindow {
  }
  bool CanStopReportWait(string host)=>CurrentReportWait61(host) is { } wait&&!ReportWaitExpired61(wait);
  static bool ReportWaitExpired61(ReportWait30 wait)=>wait.Delayed54||DateTimeOffset.UtcNow>=wait.Until;
- static ReportWait30 NewReportWait54(string id,string stamp,string server=""){var now=DateTimeOffset.UtcNow;var requested=DateTimeOffset.TryParse(stamp,out var at)&&at.Year>2000&&at<=now.AddMinutes(1)?at:now;return new(){Id=id,Server54=server,Requested54=requested,Until=requested.AddMinutes(10),Next=now.AddSeconds(30)};}
+ static ReportWait30 NewReportWait54(string id,string stamp,string server=""){var now=DateTimeOffset.UtcNow;var requested=DateTimeOffset.TryParse(stamp,out var at)&&at.Year>2000&&at<=now.AddMinutes(1)?at:now;return new(){Id=id,Server54=server,Requested54=requested,Until=requested+Limits234.Minutes("report"),Next=now+Limits234.Seconds("reportPoll")};}
  bool RegisterReportWait54(string host,string id,string requestedUtc){
   var wait=NewReportWait54(id,requestedUtc,OverviewServer);
   reportWaiting[host]=wait;

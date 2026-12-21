@@ -92,16 +92,16 @@ try{
    else{
     $run.Failures=[int]$run.Failures+1;$reason=if($snapshot -and $snapshot.Id -eq $run.Id){[string]$snapshot.Error}else{'Сборщик завершился без результата (возможен предельный тайм-аут)'}
     $err=Join-Path $path 'error.txt';if(Test-Path -LiteralPath $err){$reason+='; '+[string](Get-Content -LiteralPath $err -Encoding UTF8 -TotalCount 8)}
-    $run.Error=$reason;$delay=if($run.Failures -eq 1){120}elseif($run.Failures -eq 2){300}else{900};$run.NextUtc=[DateTime]::UtcNow.AddSeconds($delay).ToString('o')
+    $run.Error=$reason;$delay=if($run.Failures -eq 1){@@BACK1@@}elseif($run.Failures -eq 2){@@BACK2@@}else{@@BACK3@@};$run.NextUtc=[DateTime]::UtcNow.AddSeconds($delay).ToString('o')
    }
    $run.Accounted=$true;Save-Run
   }
   $upgrade=(!$installed -or $installed.Version -ne $package.Version -or $installed.Collector -ne $package.Collector -or $installed.Reboot -ne $package.Reboot -or $installed.Activity -ne $package.Activity)
   foreach($part in @(@('collect.ps1','Collector'),@('Reboot.ps1','Reboot'),@('Activity.ps1','Activity'))){$file=Join-Path $path $part[0];if(!(Test-Path -LiteralPath $file)){$upgrade=$true;continue};if((Get-Item -LiteralPath $file -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){Reply 'Blocked' 'Ссылка вместо файла сборщика; автоматическая замена запрещена' 0;return};$bytes=[Text.Encoding]::UTF8.GetBytes([IO.File]::ReadAllText($file));$sha=[Security.Cryptography.SHA256]::Create();try{$hash=([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()};if($hash -ne [string]$package.($part[1])){$upgrade=$true}}
-  if(($mode -eq 'Read' -or !$upgrade) -and $snapshot -and $run -and $snapshot.Id -eq $run.Id){$at=[DateTime]::Parse($snapshot.CollectedUtc).ToUniversalTime();if(([DateTime]::UtcNow-$at).TotalSeconds -ge 0 -and ([DateTime]::UtcNow-$at).TotalSeconds -lt 45){Reply 'Ready' '' 0 $snapshot;return}}
+  if(($mode -eq 'Read' -or !$upgrade) -and $snapshot -and $run -and $snapshot.Id -eq $run.Id){$at=[DateTime]::Parse($snapshot.CollectedUtc).ToUniversalTime();if(([DateTime]::UtcNow-$at).TotalSeconds -ge 0 -and ([DateTime]::UtcNow-$at).TotalSeconds -lt @@CACHE@@){Reply 'Ready' '' 0 $snapshot;return}}
   # A new verified package gets one bounded migration, never a repeated retry of the same failed package.
   if($upgrade -and $mode -eq 'Get' -and $run){$run.Failures=0;$run.NextUtc='';$run.Error='';Save-Run}
-  if($run -and [int]$run.Failures -ge 3){Reply 'Blocked' ('Три сбоя сборщика подряд: '+$run.Error) 0;return}
+  if($run -and [int]$run.Failures -ge @@FAILURES@@){Reply 'Blocked' ('Сбои сборщика подряд (@@FAILURES@@): '+$run.Error) 0;return}
   if($run -and $run.NextUtc){$left=([DateTime]::Parse($run.NextUtc).ToUniversalTime()-[DateTime]::UtcNow).TotalSeconds;if($left -gt 0){Reply 'Cooldown' $run.Error ([int][Math]::Ceiling($left));return}}
   if($mode -eq 'Read'){Reply 'Idle' 'Предыдущий запуск завершён; новый не создавался' 0;return}
   # No live instance, protected admission and execution gates held: safe migration.
