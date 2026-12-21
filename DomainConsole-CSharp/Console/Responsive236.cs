@@ -106,9 +106,10 @@ public partial class MainWindow {
      data["history.json"]=buffer.ToArray();
     }
     foreach(var (file,bytes) in data){
-     if(saved236.TryGetValue(file,out var last)&&last.AsSpan().SequenceEqual(bytes))continue;
+     var digest=System.Security.Cryptography.SHA256.HashData(bytes);
+     if(saved236.TryGetValue(file,out var last)&&last.AsSpan().SequenceEqual(digest))continue;
      lock(Store.DataLock57)DataBackup57.DurableReplace(Path.Combine(Store.Root,file),bytes);
-     saved236[file]=bytes;writeCount236++;
+     saved236[file]=digest;writeCount236++;
     }
    });
   }catch{

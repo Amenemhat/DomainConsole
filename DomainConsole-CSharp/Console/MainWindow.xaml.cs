@@ -196,11 +196,19 @@ public partial class MainWindow:Window {
  ComputerRow WithHistory(TargetRecord identity){var job=History.FirstOrDefault(j=>j.Targets.Any(t=>t.Host.Equals(identity.Host,StringComparison.OrdinalIgnoreCase)&&t.Status!="LaunchRejected"));var saved=job?.Targets.First(t=>t.Host.Equals(identity.Host,StringComparison.OrdinalIgnoreCase));var target=Store.Clone(identity);target.ConnectionSnapshot=false;var ad=adActivity.FirstOrDefault(t=>t.Host.Equals(identity.Host,StringComparison.OrdinalIgnoreCase)&&(identity.DirectoryId.Length==0||identity.DirectoryId==t.DirectoryId));if(ad!=null&&string.CompareOrdinal(ad.AdCollectedUtc,identity.AdCollectedUtc)>0){target.DirectoryId=ad.DirectoryId;target.AdLastLogonUtc=ad.AdLastLogonUtc;target.AdCollectedUtc=ad.AdCollectedUtc;target.AdDisabled=ad.AdDisabled;}if(saved!=null){target.Status=saved.Status;target.State=Store.Clone(saved.State);target.Output=saved.Output;}return new(target,job?.Id??"");}
  void LoadRows(List<TargetRecord> targets){historyViewId="";loadingRows=true;try{Computers.Clear();foreach(var t in targets.Concat(manualComputers).DistinctBy(t=>t.Host,StringComparer.OrdinalIgnoreCase))Computers.Add(WithHistory(t));Tree();if(Computers.Count>0)ComputerGrid.SelectedItem=Computers.FirstOrDefault(r=>r.Host.Equals(viewState.Host,StringComparison.OrdinalIgnoreCase))??Computers[0];}finally{loadingRows=false;}ShowCurrent();RevealCurrent();RefreshOutcomes();RefreshRecent();RequestOverviewSoon();}
  IEnumerable<ComputerRow> ActivePollRows(){
-  var all=History.SelectMany(j=>j.Targets.Select(t=>(Job:j,Target:t))).Where(x=>x.Target.Status!="LaunchRejected"&&CurrentIdentity(x.Target));
-  return all.GroupBy(x=>x.Target.Host.ToUpperInvariant()+"|"+IsWsusJob(x.Job))
-   .SelectMany(g=>g.Where(x=>IsCurrentExecution(x.Target.Status)||x.Target.Status=="Queued"&&x.Target.State!=null||FollowTerminal240(x.Job,x.Target))
-    .Concat(g.Take(1).Where(x=>x.Target.Status is "AwaitingReboot" or "RebootScheduled")))
-   .DistinctBy(x=>x.Job.Id+"|"+x.Target.Host.ToUpperInvariant()).Select(x=>new ComputerRow(x.Target,x.Job.Id));
+  var seenWsus=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  var seenCommands=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  var emitted=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  foreach(var job in History){
+   var seen=IsWsusJob(job)?seenWsus:seenCommands;
+   foreach(var target in job.Targets){
+    if(target.Status=="LaunchRejected"||!CurrentIdentity(target))continue;
+    bool first=seen.Add(target.Host);
+    if(!(IsCurrentExecution(target.Status)||target.Status=="Queued"&&target.State!=null||
+         FollowTerminal240(job,target)||first&&target.Status is ("AwaitingReboot" or "RebootScheduled")))continue;
+    if(emitted.Add(StopKey195(job.Id,target.Host)))yield return new ComputerRow(target,job.Id);
+   }
+  }
  }
 
  static bool IsWsusJob(RemoteJob job)=>job.OutputChannel=="WSUS"||(job.OutputChannel==""&&job.Steps.Any(t=>t.Kind is "Updates" or "UpdateScan" or "Diagnostics"));

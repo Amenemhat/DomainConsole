@@ -57,5 +57,35 @@ try {
  Check237 Held
  New-Item (Join-Path $dir 'delivery.lock') -ItemType File|Out-Null
  Check237 Released
+
+ Remove-Item $statusFile
+ $data|ConvertTo-Json|Set-Content $control -Encoding UTF8
+ $flag=Join-Path $dir 'submitted.flag'
+ New-Item $flag -ItemType File|Out-Null
+ $localTask=[pscustomobject]@{TaskName='DomainConsoleCSharp-'+$id;Actions=@(@{Arguments='run "'+$dir+'"';Execute=$exe});State='Ready'}
+ $info237=[pscustomobject]@{LastTaskResult=267011}
+ function Get-ScheduledTask {param($TaskPath,$ErrorAction,$TaskName) $localTask}
+ function Get-ScheduledTaskInfo {param($InputObject,$ErrorAction) $info237}
+ function Disable-ScheduledTask {param($InputObject,$ErrorAction) $InputObject.State='Disabled'}
+ Check237 Held
+ $manualRepair=$true
+ $info237.LastTaskResult=0
+ Check237 Held
+ if($localTask.State -ne 'Ready'){throw 'Changed previously run job'}
+ $info237.LastTaskResult=267011
+ $live.Value=$true
+ Check237 Held
+ $live.Value=$false
+ $data.PlanId=$other
+ $data|ConvertTo-Json|Set-Content $control -Encoding UTF8
+ Check237 Held
+ $data.PlanId=$id
+ $data|ConvertTo-Json|Set-Content $control -Encoding UTF8
+ $locked=[IO.File]::Open((Join-Path $dir 'delivery.lock'),'Open','ReadWrite','None')
+ try{$busy=$false;try{& $code|Out-Null}catch{$busy=$true};if(!$busy -or (Test-Path $statusFile)){throw 'Failed to protect held delivery'}}
+ finally{$locked.Dispose()}
+ Check237 Released
+ if($localTask.State -ne 'Disabled' -or !(Get-Content $statusFile -Raw|ConvertFrom-Json).Ended){throw 'Registration not settled'}
+ Write-Output 'PASS registered, unknown, live, foreign plan, held delivery and never started'
  Write-Output 'Scoped observer stop, protected install, original error, foreign ownership and delivery rollback passed.'
 }finally{$env:ProgramData=$old;Remove-Item $fixture -Force -Recurse}
