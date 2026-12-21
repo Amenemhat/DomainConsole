@@ -172,7 +172,7 @@ public partial class MainWindow {
    }
    if(watch.Pending!=pending||watch.FirstSeen==default){
     watch.Pending=pending;watch.FirstSeen=reported;
-    Store.Write(InstallWatchFile209,installWatches209);
+    QueueWrite236(InstallWatchFile209,installWatches209);
    }
    if(LostObservation51(row.Host)){
     Explain("Проверяем доступность клиента");
@@ -195,7 +195,13 @@ public partial class MainWindow {
    if(!DateTimeOffset.TryParse(snapshot.BootUtc,out var boot)||(!reviewOnly&&boot>reported)){
     Explain("нужен отчёт WSUS после последней загрузки");return null;
    }
-   if(!Enabled()||!HasScenarioSearchSlot223())return null;
+   if(!Enabled())return null;
+   if(!HasScenarioSearchSlot223()){
+    if(requestReport&&scenarios215.TryGetValue(row.Host,out var waitingSearch))waitingSearch.WaitingLane234="search";
+    else waitingInstall234[row.Host]="search";
+    Explain("Заняты места поиска Windows Update");return null;
+   }
+
    var reportKey=ApprovalReportKey210(cache);
    bool beforeWindow=policy.Windows(now,out var previous,out _)&&WsusInstallPolicy209.Missed(previous,watch.FirstSeen,reported,now);
    bool mayInstall=boot<=reported&&(policy.ManualInstall||beforeWindow);
@@ -232,7 +238,7 @@ public partial class MainWindow {
    if(!watch.EffectiveKeys210.Order(StringComparer.OrdinalIgnoreCase).SequenceEqual(updates.Order(StringComparer.OrdinalIgnoreCase))){
     watch.EffectiveKeys210=updates;
     watch.EffectiveSeen210=DateTimeOffset.UtcNow;
-    Store.Write(InstallWatchFile209,installWatches209);
+    QueueWrite236(InstallWatchFile209,installWatches209);
    }
    bool install=toInstall.Count>0;
    if(!install&&!needsReview)return null;
@@ -263,7 +269,7 @@ public partial class MainWindow {
      ReportKey210=reportKey,PolicyKey=policy.Key,ExpiresUtc=(DateTimeOffset.UtcNow+Limits234.Minutes("scope")).ToString("o"),
      Updates=updates,InstallKeys210=toInstall,RequestReport215=requestReport}};
    watch.LastReview210=DateTimeOffset.UtcNow;watch.ReviewKey210=reportKey;
-   Store.Write(InstallWatchFile209,installWatches209);
+   QueueWrite236(InstallWatchFile209,installWatches209);
    History.Insert(0,job);queue.Enqueue((job,target));Save();
    Event31(row.Host,"install-wait209",job.Id,install?"Запланирована автоустановка WSUS":"Запланирована сверка обновлений WSUS","Info",
     "Используются действующие назначения WSUS для клиента; доступность пакетов проверит Windows.",scope:job.Id);
@@ -277,7 +283,8 @@ public partial class MainWindow {
    return null;
   }finally{
    reviews234.Remove(row.Host);
-   nextInstallRead209[row.Host]=DateTimeOffset.UtcNow+Limits234.Seconds("reviewTime");
+   if(waitingInstall234.TryGetValue(row.Host,out var lane)&&Free234(lane))ResourceReleased234();
+   else nextInstallRead209[row.Host]=DateTimeOffset.UtcNow+Limits234.Seconds("reviewTime");
    RefreshOutcomes();if(CurrentHost(row.Host))ShowCurrent();}
  }
 }

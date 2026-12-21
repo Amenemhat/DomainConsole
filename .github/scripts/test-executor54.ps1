@@ -13,20 +13,27 @@ $task54=[pscustomobject]@{State='Running';Actions=@([pscustomobject]@{Execute=$e
 function Get-ScheduledTask {param($TaskName) $script:task54}
 function Disable-ScheduledTask {param($InputObject) $script:disabled54=$true}
 try {
- @{Steps=@(@{Kind='UpdateScan'})}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $p 'job.json') -Encoding UTF8
- $state=@{Status='Running';Ended='';Updated='';HasUpdateSteps=$true;Step=1;RestoreStatus='NotRequested';ExecutorPid37=$process.Id;ExecutorStarted37=$process.StartTime.ToUniversalTime().AddMinutes(-1).ToString('o');Error='';Results=@(@{Name='preserve';ExitCode=0})}
+ @{Id=$id;Steps=@(@{Kind='UpdateScan'})}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $p 'job.json') -Encoding UTF8
+ $state=@{Id=$id;Stage='Скачивание Windows Update · BITS в очереди';Status='Running';Ended='';Updated='';HasUpdateSteps=$true;Step=1;RestoreStatus='NotRequested';ExecutorPid37=$process.Id;ExecutorStarted37=$process.StartTime.ToUniversalTime().AddMinutes(-1).ToString('o');Error='';Results=@(@{Name='preserve';ExitCode=0})}
  $status=Join-Path $p 'status.json';$flag=Join-Path $p 'stop-now.flag';New-Item $flag -ItemType File|Out-Null
  $state|ConvertTo-Json -Depth 10|Set-Content $status -Encoding UTF8
- $rejected=$false;try{& ([scriptblock]::Create($script))}catch{$rejected=$_.Exception.Message -match '2 минуты'}
+ $rejected=$false;try{& ([scriptblock]::Create($script))}catch{$rejected=$_.Exception.Message -match 'Штатную отмену.*120'}
  if(!$rejected -or $process.HasExited){throw 'Premature executor termination not rejected'}
  (Get-Item $flag).CreationTimeUtc=[DateTime]::UtcNow.AddMinutes(-3)
  $rejected=$false;try{& ([scriptblock]::Create($script))}catch{$rejected=$_.Exception.Message -match 'PID уже'}
  if(!$rejected -or $process.HasExited){throw 'PID/start-time mismatch not rejected'}
  $state.ExecutorStarted37=$process.StartTime.ToUniversalTime().ToString('o');$state|ConvertTo-Json -Depth 10|Set-Content $status -Encoding UTF8
+ $state.Error='Исходная ошибка передачи'
+ $state.Stage='Установка Windows Update'
+ $state|ConvertTo-Json -Depth 10|Set-Content $status -Encoding UTF8
+ $guarded=& ([scriptblock]::Create($script))|ConvertFrom-Json
+ if($process.HasExited -or $script:disabled54 -or $guarded.Message -notmatch 'защищён'){throw 'Executor escalation touched an installation'}
+ $state.Stage='Скачивание Windows Update · BITS в очереди'
+ $state|ConvertTo-Json -Depth 10|Set-Content $status -Encoding UTF8
  $result=& ([scriptblock]::Create($script))|ConvertFrom-Json
  if(!$process.WaitForExit(5000) -or $result.Status -ne 'InterventionRequired' -or !$script:disabled54){throw 'Owned executor not confirmed stopped'}
  $saved=Get-Content $status -Raw|ConvertFrom-Json
- if($saved.Results.Count -ne 1 -or $sentinel.HasExited){throw 'Partial result or unrelated executor lost'}
+ if($saved.Error -ne $state.Error -or $saved.Results.Count -ne 1 -or $sentinel.HasExited){throw 'Partial result or unrelated executor lost'}
  $download=Start-Process $exe -ArgumentList ('run "'+$p+'"') -PassThru
  $mode='download'
  Remove-Item $flag

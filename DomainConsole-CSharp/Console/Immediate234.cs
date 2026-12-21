@@ -30,7 +30,7 @@ public partial class MainWindow {
   Add("Прочитать отчёт сейчас",row=>ReadWsusReports201(new[]{row}),"Только чтение с сервера WSUS");
   Add("Восстановить сборщик сейчас",RepairNow234);
   Add("Продолжить скачивание сейчас",ContinueBitsNow234);
-  Add("Продолжить установку сейчас",row=>WsusJob("Updates",row),"Запустить установку доступных обновлений WSUS вручную");
+  Add("Установить по политике ПК",row=>WsusJob("Updates",row),"На выбранном компьютере проверить и установить доступные обновления по его политике. Источник основной карточки здесь не применяется.");
  }
  void CheckTarget234(ComputerRow row){
   if(closing||!Computers.Contains(row)||row.Target.AdDisabled||ConnectionStore.Disconnected54(row.Host))
@@ -54,7 +54,7 @@ public partial class MainWindow {
  async Task ResultNow234(RemoteJob job,TargetRecord target){
   if(!CurrentEndpoint(target)||!CurrentIdentity(target)||target.AdDisabled||ConnectionStore.Disconnected54(target.Host))
    throw new InvalidOperationException("Цель отключена или изменилась. Перепроверьте подключение.");
-  if(!ActiveTarget(target)&&target.Status!="SubmissionUnknown"){Notify(job.Name+" · "+ComputerRow.StatusText(target.Status)+" · для новой попытки выберите повтор в истории");return;}
+  if(!ActiveTarget(target)&&target.Status!="SubmissionUnknown"&&!PendingExit240(target.State)){Notify(job.Name+" · "+ComputerRow.StatusText(target.Status)+" · для новой попытки выберите повтор в истории");return;}
   Event31(target.Host,"now234",DateTimeOffset.UtcNow.ToString("o"),"Ручной запрос принят","Info",job.Name,scope:job.Id);
   if(target.Status=="Sending"){Notify("Идёт отправка · "+job.Name);return;}
   if(target.Status=="Queued"&&target.State==null){
@@ -69,6 +69,12 @@ public partial class MainWindow {
   CheckTarget234(row);
   var active=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&(ActiveTarget(x.Target)||x.Target.Status=="SubmissionUnknown"));
   if(active.Target!=null){await ResultNow234(active.Job,active.Target);return;}
+  var pending=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&PendingExit240(x.Target.State)&&CurrentEndpoint(x.Target)&&CurrentIdentity(x.Target));
+  if(pending.Target!=null){
+   await ResultNow234(pending.Job,pending.Target);
+   if(PendingExit240(pending.Target.State))await ShowManualJobs56(row);
+   return;
+  }
   if(steps234.Contains(row.Host)||reviews234.Contains(row.Host)||bits234.Contains(row.Host)||!immediate234.Add(row.Host)){
    Notify(row.Name+" · уже выполняется · "+ScenarioSummary215(row));return;
   }

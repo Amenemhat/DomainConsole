@@ -8,6 +8,46 @@ using System.Windows.Threading;
 using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
+ bool fixture236;
+ async Task Measure236(List<ComputerRow> sample){
+  var previous=ComputerGrid.SelectedItem;var paused=TransportBudget41.Paused;
+  var timerInterval=timer.Interval;var rebootInterval=rebootTimer.Interval;
+  bool enabled=rebootTimer.IsEnabled;
+  var path=Path.Combine(Path.GetTempPath(),"ui-release39-performance.txt");
+  try{
+   fixture236=true;
+   timer.Interval=TimeSpan.FromMilliseconds(225);rebootTimer.Interval=TimeSpan.FromMilliseconds(160);
+   foreach(bool stop in new[]{false,true}){
+    if(stop)PollingControl43.Pause();else PollingControl43.Resume();
+    timer.Start();rebootTimer.Start();
+    var paints=refreshCount236;var writes=writeCount236;
+    var input=new List<double>();var selection=new List<double>();
+    var slow=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    for(int i=0;i<12;i++){
+     for(int k=0;k<10;k++){RefreshActivity();RefreshOutcomes();RefreshAttentionButton();}
+     var index=i;
+     await Task.Run(async()=>{
+      await Task.Delay(45).ConfigureAwait(false);
+      var elapsed=Stopwatch.StartNew();
+      await Dispatcher.InvokeAsync(()=>{
+       input.Add(elapsed.Elapsed.TotalMilliseconds);elapsed.Restart();
+       ComputerGrid.SelectedItem=sample[index];
+       selection.Add(elapsed.Elapsed.TotalMilliseconds);
+      },DispatcherPriority.Input);
+     });
+    }
+    slow.SetResult();await slow.Task;
+    await Dispatcher.Yield(DispatcherPriority.Background);
+    File.AppendAllText(path,$"Timer stress (mock I/O), polling={!stop}, refreshes={refreshCount236-paints}, writes={writeCount236-writes}, input p95/max ms={input.Order().ElementAt(10):F2}/{input.Max():F2}, selection p95/max ms={selection.Order().ElementAt(10):F2}/{selection.Max():F2}\n");
+    if(refreshCount236==paints||refreshCount236-paints>=120||Math.Max(input.Max(),selection.Max())>3000)throw new Exception("Dispatcher response or coalescing failed under load");
+   }
+  }finally{
+   timer.Stop();rebootTimer.Stop();paint236.Stop();timer.Interval=timerInterval;rebootTimer.Interval=rebootInterval;
+   rows236=activity236=attention236=false;fixture236=false;
+   if(paused)PollingControl43.Pause();else PollingControl43.Resume();
+   ComputerGrid.SelectedItem=previous;if(enabled)rebootTimer.Start();
+  }
+ }
  void VerifyRelease39(){
   var tab=MainTabs.SelectedItem;var row=Current();int palette=Theme.Current;double width=Width,height=Height;var added=new List<ComputerRow>();var jobs=new List<RemoteJob>();bool running=timer.IsEnabled;timer.Stop();var originalMemory=memoryEvents32.GetValueOrDefault(row.Host);var oldUser=users37.GetValueOrDefault(row.Host);var oldConnection=clientConnections.GetValueOrDefault(row.Host);var oldReport=reportCache.GetValueOrDefault(row.Host);bool oldLive=liveReports.Contains(row.Host);bool oldLink61=liveConnections.Contains(row.Host);var oldBackground=backgroundUpdates.GetValueOrDefault(row.Host);
   try{
@@ -50,6 +90,7 @@ public partial class MainWindow {
    if(retainedDelta52>16*1024*1024)throw new Exception("Unchanged refresh retained more than 16 MiB over 100 cycles: "+retainedDelta52);
    File.WriteAllText(Path.Combine(Path.GetTempPath(),"ui-memory52.txt"),"100 refresh cycles; elapsed ms="+sustained52.ElapsedMilliseconds+"; retained managed bytes delta="+retainedDelta52+"; test ceiling=16777216; no retained unbounded growth observed");
    File.WriteAllText(Path.Combine(Path.GetTempPath(),"ui-release39-performance.txt"),"Computers="+Computers.Count+"; jobs="+History.Count+"; persisted events=10000\nRefreshOutcomes ms: "+string.Join(", ",timings.Select(x=>x.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)))+"\nUnchanged row property notifications="+notifications+"\nDisk reads during repeated refresh="+(eventDiskReads39-reads)+"\nGrouping cache reused=True\nInput dispatcher serviced=True\n");
+   AwaitUi39(Measure236(added));
   }finally{foreach(var j in jobs){History.Remove(j);foreach(var t in j.Targets)confirmedJobs.Remove(j.Id+t.Host);}if(!oldLink61)liveConnections.Remove(row.Host);foreach(var item in added)Computers.Remove(item);Tree();if(originalMemory==null)memoryEvents32.Remove(row.Host);else memoryEvents32[row.Host]=originalMemory;diskEvents39.Remove(row.Host);diskReadAt39.Remove(row.Host);groupedEvents39.Remove(row.Host);if(oldUser==null)users37.Remove(row.Host);else users37[row.Host]=oldUser;if(oldConnection==null)clientConnections.Remove(row.Host);else clientConnections[row.Host]=oldConnection;if(oldReport==null)reportCache.Remove(row.Host);else reportCache[row.Host]=oldReport;if(!oldLive)liveReports.Remove(row.Host);if(oldBackground==null)backgroundUpdates.Remove(row.Host);else backgroundUpdates[row.Host]=oldBackground;Theme.Apply(palette,false);Width=width;Height=height;MainTabs.SelectedItem=tab;RefreshOutcomes();ShowCurrent();if(running)timer.Start();}
  }
 }

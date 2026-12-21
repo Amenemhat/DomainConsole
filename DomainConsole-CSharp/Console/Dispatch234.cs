@@ -44,9 +44,10 @@ public partial class MainWindow {
   bool starting=t.Status is "Sending" or "Submitted" or "Queued";
   return lane switch{
    "search"=>job.Steps.Any(s=>s.Kind is "UpdateScan" or "Updates")&&UsesSearch234(t,fresh),
-   "download"=>starting&&job.InstallScope209.DownloadKeys223.Count>0||
-    fresh&&t.Status=="Running"&&(t.State?.ManagedBits187?.State=="Transferring"||t.State?.Stage.StartsWith("Скачивание · ")==true),
-   "install"=>job.Steps.Any(s=>s.Kind=="Updates")&&(starting||fresh&&t.Status=="Running"),
+   "download"=>starting&&(job.InstallScope209.DownloadKeys223?.Count>0||job.InstallScope209.InstallKeys210?.Count>0)||
+    fresh&&t.Status=="Running"&&(t.State?.WaitPhase207==UpdateWaitPhase.Download||t.State?.ManagedBits187?.State=="Transferring"||t.State?.Stage.StartsWith("Скачивание · ")==true),
+   "install"=>job.Steps.Any(s=>s.Kind=="Updates")&&fresh&&t.Status=="Running"&&
+    (t.State?.WaitPhase207==UpdateWaitPhase.Install||t.State?.Stage.StartsWith("Установка",StringComparison.Ordinal)==true),
    _=>false
   };
  });
@@ -69,8 +70,12 @@ public partial class MainWindow {
  }
  void Dispatch234(){
   if(dispatching234||closing||TransportBudget41.Paused||App.RecoveryPending57)return;
+  if(fixture236){RefreshActivity();RefreshAttentionButton();return;}
   dispatching234=true;
+  var previousIndex=refreshJobs39;var previousHours=ReportPresentation35.RefreshHours40;
   try{
+   refreshJobs39??=IndexJobs39(History);
+   ReportPresentation35.RefreshHours40=ReportPresentation35.FreshHours;
    var now=DateTimeOffset.UtcNow;
    if(now-lastDispatch234>=TimeSpan.FromSeconds(1)){
     lastDispatch234=now;
@@ -81,7 +86,7 @@ public partial class MainWindow {
    _=Guard(AdvanceObservedBits219);
    _=Guard(()=>AdvanceScenarios215());
    _=Guard(AdvanceInstallWaiting209);
-  }finally{dispatching234=false;}
+  }finally{refreshJobs39=previousIndex;ReportPresentation35.RefreshHours40=previousHours;dispatching234=false;}
  }
  void ResourceReleased234(){
   foreach(var pair in waitingInstall234.ToArray()){

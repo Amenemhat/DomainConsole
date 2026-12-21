@@ -65,6 +65,36 @@ public partial class MainWindow {
    Limits234.Apply(new(original){["group"]=0});
    await third.WaitAsync(TimeSpan.FromSeconds(2));
    pool.Release();pool.Release();
+   var pausedReports=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+   var sample=Enumerable.Range(1,20).Select(i=>new ComputerRow(new TargetRecord{Host=$"report-{i}.fixture.invalid"})).ToList();
+   Limits234.Apply(new(original){["reports"]=1});
+   using(var stop=new CancellationTokenSource()){
+    int reads=0,explicitReads=0;
+    var group=ReadReportGroup234(sample,row=>{reads++;return pausedReports.Task;},stop.Token);
+    await ReadReportGroup234(sample.Take(1),row=>{explicitReads++;return Task.CompletedTask;},singleManual:true);
+    if(reads!=1||explicitReads!=1||group.IsCompleted)throw new Exception("Single report waited for group");
+    stop.Cancel();pausedReports.SetResult();
+    try{await group;}catch(OperationCanceledException){}
+    if(reads!=1)throw new Exception("Cancelled report group continued");
+   }
+   if(CacheMatches(new(){Server=OverviewServer,Ssl242=!activeWsus.Ssl}))throw new Exception("Changed SSL accepted old report");
+   var unknown=new RemoteState{Id=Guid.NewGuid().ToString(),Status="InterventionRequired",DiagnosticStatus="NotRequested",Error="Ожидание передачи BITS завершено.",Stage="Скачивание Windows Update · BITS",HasUpdateSteps=true};
+   Reconcile(new(){State=unknown,AgentAlive=true,TaskState="Running"});
+   if(unknown.DiagnosticStatus!="NotRequested"||!ObserverTimeout237(unknown))throw new Exception("Fictitious legacy diagnostic");
+   var watched=new RemoteJob{Id=unknown.Id,Created=DateTime.UtcNow.AddDays(-1).ToString("o"),OutputChannel="WSUS",Targets=new(){new(){Host=sample[0].Host,Status=unknown.Status,State=unknown}}};
+   var later=new RemoteJob{OutputChannel="WSUS",Targets=new(){new(){Host=sample[0].Host,Status="LaunchRejected"}}};
+   History.Insert(0,watched);History.Insert(0,later);
+   try{
+    if(!ActivePollRows().Any(r=>r.JobId==watched.Id))throw new Exception("Late result hidden by rejected launch");
+    unknown.Ended=DateTime.UtcNow.ToString("o");
+    if(ActivePollRows().Any(r=>r.JobId==watched.Id))throw new Exception("Settled operation still active");
+   }finally{History.Remove(watched);History.Remove(later);}
+   foreach(int count in new[]{1,10,0}){
+    Limits234.Apply(new(original){["bits"]=count});
+    var eligible=TakeEligible241(sample,row=>sample.IndexOf(row)>=10,Limits234.Batch("bits",sample.Count)).ToArray();
+    if(eligible.Length!=(count==1?1:10)||eligible[0]!=sample[10])throw new Exception("BITS selection starved");
+   }
+   Limits234.Apply(original);
    var batch=new CollectorBatch48(3);
    var held=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
    var visits=new HashSet<int>();

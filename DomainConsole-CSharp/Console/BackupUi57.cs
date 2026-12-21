@@ -36,7 +36,7 @@ public partial class MainWindow {
  }
  async void CreateBackup57_Click(object sender,RoutedEventArgs e){
   var button=sender as System.Windows.Controls.Button;if(button!=null)button.IsEnabled=false;
-  try{var path=await Task.Run(()=>App.Backups57.Create());MessageBox.Show(this,"Архив создан и проверен:\n"+path,"Резервная копия",MessageBoxButton.OK,MessageBoxImage.Information);}
+  try{await Drain236();var path=await Task.Run(()=>App.Backups57.Create());MessageBox.Show(this,"Архив создан и проверен:\n"+path,"Резервная копия",MessageBoxButton.OK,MessageBoxImage.Information);}
   catch(Exception ex){MessageBox.Show(this,"Архив не создан: "+ex.Message,"Резервная копия",MessageBoxButton.OK,MessageBoxImage.Error);}
   finally{if(button!=null)button.IsEnabled=true;}
  }

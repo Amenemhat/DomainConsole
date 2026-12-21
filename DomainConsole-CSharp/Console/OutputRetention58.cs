@@ -30,9 +30,10 @@ public partial class MainWindow {
     return expired;
    });
    if(closing)return;bool changed=false;
+   var byKey=snapshot.ToDictionary(x=>x.Key,StringComparer.OrdinalIgnoreCase);
    foreach(var item in eligible){
-    var original=snapshot.Single(x=>x.Key==item.Job.Id+"|"+item.Target.Host);
-    if(removal.Contains("output|"+original.Key)&&!ActiveTarget(item.Target)&&item.Target.Output==original.Output){item.Target.Output="## Результат\nПодробный вывод удалён по сроку или лимиту хранения. Статус задания и результаты обновлений сохранены.\nЗавершено: "+Display36.Date(item.Target.State!.Ended);changed=true;}
+    var original=byKey[item.Job.Id+"|"+item.Target.Host];
+    if((original.Archived||item.Target.Status!="InterventionRequired")&&removal.Contains("output|"+original.Key)&&!ActiveTarget(item.Target)&&item.Target.Output==original.Output){item.Target.Output="## Результат\nПодробный вывод удалён по сроку или лимиту хранения. Статус задания и результаты обновлений сохранены.\nЗавершено: "+Display36.Date(item.Target.State!.Ended);changed=true;}
    }
    if(changed){Save();if(ComputerGrid.SelectedItem is ComputerRow row)ShowCurrent();}
   }catch(Exception ex){Notify("Очистка подробных журналов отложена: "+ConnectionBrief31(ex.Message));}

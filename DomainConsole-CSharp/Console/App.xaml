@@ -138,6 +138,7 @@
       </Setter>
     </Style>
     <Style TargetType="ProgressBar">
+      <Setter Property="Tag" Value="fast"/>
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Template">
         <Setter.Value>
@@ -156,7 +157,7 @@
               <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
             </Trigger>
             <MultiTrigger>
-              <MultiTrigger.Conditions><Condition Property="IsIndeterminate" Value="True"/><Condition Property="IsVisible" Value="True"/></MultiTrigger.Conditions>
+              <MultiTrigger.Conditions><Condition Property="IsIndeterminate" Value="True"/><Condition Property="IsVisible" Value="True"/><Condition Property="Tag" Value="fast"/></MultiTrigger.Conditions>
               <Setter TargetName="BusyTrack60" Property="Visibility" Value="Visible"/>
               <MultiTrigger.EnterActions><BeginStoryboard x:Name="BusyMotion60"><Storyboard RepeatBehavior="Forever"><DoubleAnimation Storyboard.TargetName="BusyTrack60" Storyboard.TargetProperty="(UIElement.OpacityMask).(Brush.RelativeTransform).(TranslateTransform.X)" From="-1" To="1" Duration="0:0:1.6"/></Storyboard></BeginStoryboard></MultiTrigger.EnterActions>
               <MultiTrigger.ExitActions><RemoveStoryboard BeginStoryboardName="BusyMotion60"/></MultiTrigger.ExitActions>

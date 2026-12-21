@@ -6,6 +6,7 @@ namespace DomainConsole.Shared {
  public class ControlRecord37 {public int Protocol {get;set;}=1;public string AgentPath37 {get;set;}="";public string OwnerId {get;set;}="";public string OwnerLabel {get;set;}="";public string PlanId {get;set;}="";public string LastJobId {get;set;}="";public string Operation {get;set;}="";public string StartedUtc {get;set;}="";public string UpdatedUtc {get;set;}="";public List<string> JobIds {get;set;}=new List<string>();}
  public class CommandStep { public bool TouchesUpdates {get;set;} public string Name {get;set;}="Новая команда"; public string Kind {get;set;}="CMD"; public string Code {get;set;}=""; }
  public class RemoteJob : System.ComponentModel.INotifyPropertyChanged {
+  public int SearchRetries237 {get;set;}=5; public int[] SearchWait237 {get;set;}=new[]{60,120,300};
   public int AbortSeconds234 {get;set;}=45;
   public int RecheckSeconds234 {get;set;}=30;
   public int TransferHours234 {get;set;}=12;

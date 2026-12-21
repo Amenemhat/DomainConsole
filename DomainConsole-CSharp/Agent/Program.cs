@@ -309,7 +309,7 @@ namespace DomainConsole.Agent {
     if(args[0]!="run")return 2;
     if(File.Exists(FilePath("status.json"))){var previous=Json.Deserialize<RemoteState>(File.ReadAllText(FilePath("status.json")));if(previous.Status!="Queued")return 0;}
     State=new RemoteState{ExecutorPid37=Process.GetCurrentProcess().Id,ExecutorStarted37=Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("o"),HasUpdateSteps=Job.Steps.Any(s=>s.Kind=="Updates"||s.Kind=="UpdateScan"),SchemaVersion=28,SupportsWuaCancel=true,SupportsImmediateStop=true,Id=Job.Id,Total=Job.Steps.Count,Started=DateTime.UtcNow.ToString("o"),Status="Queued",Stage="Ожидание других заданий"};Save();
-    var diagnostics=new List<string>();using(var mutex=new Mutex(false,ExecutionLane())){
+    bool bitsTimeout237=false;var diagnostics=new List<string>();using(var mutex=new Mutex(false,ExecutionLane())){
      var admissionClock52=Stopwatch.StartNew();bool owns=false;try{try{while(!(owns=mutex.WaitOne(500))){if(Cancelled()){State.Status="Cancelled";State.Ended=DateTime.UtcNow.ToString("o");Save();return 0;}if(DeferWait52(admissionClock52.Elapsed,"Ожидание собственного исполнителя"))return 0;}}catch(AbandonedMutexException){owns=true;}
       try{ReserveControl37();}catch(Exception coordinationError){State.Status="Failed";State.Error=coordinationError.Message;State.Ended=DateTime.UtcNow.ToString("o");Save();return 1;}
       State.Status="Running";Save();if(Job.AllowUpdateConflict)Log("Пользователь подтвердил выполнение несмотря на конфликт Windows Update. Ограничения самой ОС сохраняются.");using(var heartbeat=new Timer(o=>{try{if(File.Exists(FilePath("cancel.flag"))&&!File.Exists(FilePath("stop-now.flag"))){State.StopStatus="AfterCurrent";State.StopMessage="Остановка после текущей команды / обновления запрошена";}if(File.Exists(FilePath("stop-now.flag"))&&CurrentKind!="CMD"&&CurrentKind!="PowerShell"){if(State.StopStatus!="AbortRequested"&&State.StopStatus!="ForceRequired"){State.StopStatus="AwaitingSafePoint";State.StopMessage="Остановка запрошена; ожидается безопасная точка встроенной операции";}}Save();}catch{}},null,5000,5000)){
@@ -367,7 +367,23 @@ namespace DomainConsole.Agent {
           }else throw new Exception("Неподдерживаемый тип команды: "+step.Kind+". Ошибка формата задания; используйте CMD или PowerShell.");
           var nativeFile=FilePath(prefix+".native.json");int nativeCode;if(File.Exists(nativeFile)&&int.TryParse(File.ReadAllText(nativeFile),out nativeCode))stepResult.NativeExitCode=nativeCode;
           if(stepResult.ExitCode==3010){State.RebootRequired=true;stepResult.ExitCode=0;}
-         }catch(UpdateObservationTimeout ex){stepResult.ExitCode=1;stepResult.Error=ex.Message;State.Status="InterventionRequired";Log(ex.Message);}
+         }catch(UpdateObservationTimeout ex){
+          stepResult.ExitCode=1;stepResult.Error=State.Error=ex.Message;
+          State.Status="InterventionRequired";
+          bitsTimeout237=ex.Message.StartsWith("Ожидание передачи BITS завершено",StringComparison.Ordinal);
+          if(bitsTimeout237){
+           // The observer owns no Windows transfer. Persist its terminal checkpoint
+           // before any further diagnostic calls, even if the notification log is busy.
+           State.WaitPhase207=UpdateWaitPhase.None;State.Progress=null;
+           State.StopStatus="ObserverClosed237";
+           State.Stage="Наблюдение BITS завершено по таймауту";
+           State.ActivityMessage=ex.Message;
+           stepResult.Ended=State.StageEnded=DateTime.UtcNow.ToString("o");
+           lock(Gate){State.Results.Add(stepResult);}
+           Save();break;
+          }
+          Log(ex.Message);
+         }
          catch(CommandStopUnconfirmed195 ex){stepResult.ExitCode=1;stepResult.Error=State.Error=ex.Message;State.Status="InterventionRequired";Log(ex.Message);}
          catch(Exception ex){stepResult.ExitCode=1;stepResult.Error=ex.Message+" [HRESULT 0x"+ex.HResult.ToString("X8")+"]";State.Error=stepResult.Error;Log(ex.ToString());}
          if(stepResult.ExitCode!=0&&File.Exists(FilePath(prefix+".failure.txt")))stepResult.Error=File.ReadAllText(FilePath(prefix+".failure.txt"));
@@ -383,9 +399,13 @@ namespace DomainConsole.Agent {
        finally{
         if(State.RestoreStatus=="Pending"){try{Restore();}catch(Exception ex){State.RestoreStatus="InterventionRequired";State.Status="InterventionRequired";State.Error=ex.Message;Log(ex.ToString());}}
         if(!string.IsNullOrEmpty(State.ServiceRecoveryError47)){State.Status="InterventionRequired";if(!State.Error.Contains(State.ServiceRecoveryError47))State.Error+="\n"+State.ServiceRecoveryError47;}
-        if(State.HasUpdateSteps||Job.AutoReboot||Job.Steps.Any(s=>s.TouchesUpdates)){State.RebootEvidence=RebootEvidence.Collect();}if(State.RebootEvidence!=null&&State.RebootEvidence.Required==true){State.RebootRequired=true;if(State.Status=="Completed")State.Status="AwaitingReboot";}
+        if(!bitsTimeout237&&(State.HasUpdateSteps||Job.AutoReboot||Job.Steps.Any(s=>s.TouchesUpdates))){State.RebootEvidence=RebootEvidence.Collect();}if(State.RebootEvidence!=null&&State.RebootEvidence.Required==true){State.RebootRequired=true;if(State.Status=="Completed")State.Status="AwaitingReboot";}
         State.Ended=DateTime.UtcNow.ToString("o");if(State.Status=="Cancelled"){State.StopStatus="Stopped";State.StopMessage="Задание остановлено администратором";}Save();
 
+        if(bitsTimeout237){
+         lock(Gate){WriteJson("status.json",State);}
+         try{Log(State.Error);}catch(IOException){}
+        }
         if(Job.AutoReboot&&State.RebootRequired&&(State.Status=="Completed"||State.Status=="AwaitingReboot")&&State.RestoreStatus!="InterventionRequired"){
          PowerShell("$os=Get-CimInstance Win32_OperatingSystem;$now=[DateTime]::UtcNow;@{RequestedUtc=$now.ToString('o');DueUtc=$now.AddSeconds(900).ToString('o');BeforeBootUtc=$os.LastBootUpTime.ToUniversalTime().ToString('o')}|ConvertTo-Json -Compress|Set-Content -Encoding UTF8 -LiteralPath '"+FilePath("reboot-plan.json").Replace("'","''")+"'", "reboot-plan");
          if(Run("shutdown.exe","/r /t 900 /c \"Domain Console: maintenance completed. Reboot in 15 minutes.\"","reboot")==0){State.AutoRebootDueUtc=DateTime.UtcNow.AddSeconds(900).ToString("o");State.Status="RebootScheduled";Save();}

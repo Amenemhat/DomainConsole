@@ -21,7 +21,7 @@ public partial class MainWindow {
  static bool ActiveTarget(TargetRecord t)=>t.Status is "Queued" or "Sending" or "Submitted" or "Running" or "SubmissionUnknown";
  static bool TerminalSuccess(TargetRecord t)=>t.Status is "Completed" or "VerifiedAfterReboot" or "AwaitingReboot" or "RebootScheduled" or "RebootObserved";
  static string MaintenanceEventSignature51(MaintenancePlan plan)=>plan.Phase+"|cycle="+plan.Cycles+"|boot="+plan.BootUtc+(plan.Phase=="Требуется действие"?"|"+plan.Detail:"");
- void SaveMaintenance()=>Store.Write("maintenance-plans.json",maintenancePlans);
+ void SaveMaintenance()=>QueueWrite236("maintenance-plans.json",maintenancePlans);
  void BeginMaintenance(RemoteJob job){if(job.PlanId37.Length==0)job.PlanId37=job.Id;foreach(var t in job.Targets){if(maintenancePlans.TryGetValue(t.Host,out var existing44)&&(existing44.PlanId37==job.PlanId37||existing44.JobId==job.Id))continue;maintenancePlans[t.Host]=new(){UpdateSource54=job.UpdateSource54,StartedUtc=job.Created,DeadlineUtc44=(DateTimeOffset.Parse(job.Created)+Limits234.Hours("planHours")).ToString("o"),PlanId37=job.PlanId37,Host=t.Host,Identity=t.ConnectionIdentity,JobId=job.Id,Install=true,Phase="Выполняется полное обслуживание",Cycles=job.Steps.Any(s=>s.Kind=="Updates")?1:0};}SaveMaintenance();}
  // A positive indication from the previous boot is history, never a fresh request to restart again.
  void ObserveUnplannedReturn(string host,RebootSnapshot? old,RebootSnapshot next){
@@ -48,10 +48,11 @@ public partial class MainWindow {
  }
  async Task AdvanceMaintenance(Func<ComputerRow,Task<RebootSnapshot?>>? statusProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true,Func<TargetRecord,string,Task<bool>>? releaseProbe47=null,Func<TargetRecord,Task<string>>? resetProbe53=null,MaintenancePlan? runNow234=null){
   bool manual=runNow234!=null;
-  if(App.RecoveryPending57||TransportBudget41.Paused&&!manual||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:true);activityProbe??=remote.LiveUpdates;var generation49=PollingControl43.Token;try{
+  if(App.RecoveryPending57||TransportBudget41.Paused&&!manual||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:true);activityProbe??=remote.LiveUpdates;var generation49=PollingControl43.Token;
   var due=maintenancePlans.Values.Where(p=>!p.Done&&(manual?ReferenceEquals(p,runNow234):p.Next<=DateTimeOffset.UtcNow))
    .OrderBy(p=>p.Next).Where(p=>!plans234.Contains(p.Host)).Take(manual?1:Math.Max(0,Limits234.Batch("plans",maintenancePlans.Count)-plans234.Count)).ToArray();
-  await Task.WhenAll(due.Select(async p=>{
+  if(due.Length==0){if(dispatch&&!manual)await ReleaseFinishedPlans37();return;}
+  try{await Task.WhenAll(due.Select(async p=>{
    if(!plans234.Add(p.Host))return;
    try{
    var probing51=p;
@@ -218,7 +219,7 @@ public partial class MainWindow {
   return overview+"\n\n## Технические подробности · план обслуживания\n"+
    (rebootShown&&detail.Length>0?detail+"\n":"")+metadata;
  }
- void RefreshAttentionButton(){if(AttentionButton==null)return;var rows=AttentionEntries36().Where(x=>x.Required).ToList();AttentionButton.Content="Требуют внимания · "+rows.Count;AttentionButton.Foreground=rows.Any(x=>x.Tone=="Error")?Theme.Tone("Error"):rows.Count>0?Theme.Tone("Warning"):Theme.Brush("TextPrimary");}
+ void RefreshAttentionButton(){if(Batch236&&!painting236){attention236=true;Invalidate236();return;}if(AttentionButton==null)return;var rows=AttentionEntries36().Where(x=>x.Required).ToList();AttentionButton.Content="Требуют внимания · "+rows.Count;AttentionButton.Foreground=rows.Any(x=>x.Tone=="Error")?Theme.Tone("Error"):rows.Count>0?Theme.Tone("Warning"):Theme.Brush("TextPrimary");}
  void Attention_Click(object sender,RoutedEventArgs e)=>AttentionWindow36().ShowDialog();
  async void FullMaintenance_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{if(SelectedUpdateSource54()=="WSUS")ReadWsus();MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;await Submit(new(){new(){Kind="Updates",Name="Полное обслуживание · установка и запрос отчёта"}},"WSUS",fullMaintenance:true);});
 }

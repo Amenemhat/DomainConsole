@@ -40,6 +40,16 @@ public partial class MainWindow {
   if(!ReopenBitsScenario223(previouslyStopped,bitsTimeout,now.AddSeconds(1))||previouslyStopped.Finished||previouslyStopped.Step!=0||
      previouslyStopped.Next!=now.AddSeconds(1)||ReopenBitsScenario223(previouslyStopped,bitsTimeout,now.AddSeconds(2)))
    throw new Exception("Recovery did not reopen an existing BITS scenario exactly once");
+  var delayed237=new ClientScenario215{Started=now.AddHours(-2),Completed217=now,Finished=true,Kind="Error",
+   PendingJob237="original",Detail="Завершение прежней операции не подтверждено"};
+  bitsTimeout.State.Id="another";bitsTimeout.State.Ended=now.AddMinutes(2).ToString("o");
+  if(ReopenBitsScenario223(delayed237,bitsTimeout,now.AddMinutes(3)))throw new Exception("Wrong delayed job accepted");
+  bitsTimeout.State.Id="original";
+  if(!ReopenBitsScenario223(delayed237,bitsTimeout,now.AddMinutes(3)))throw new Exception("Late terminal result ignored");
+  var waiting237=new ClientScenario215{Started=now,WaitingSince234=now};
+  if(!ScenarioExpired215(waiting237,now+ScenarioLimit215))throw new Exception("Client delay never expires");
+  waiting237.WaitingLane234="search";
+  if(ScenarioExpired215(waiting237,now+ScenarioLimit215))throw new Exception("Resource queue consumed episode");
   bitsTimeout.State.StopStatus="AwaitingSafePoint";
   if(RepeatBitsObservation223(bitsTimeout))throw new Exception("An unconfirmed WUA cancellation became repeatable");
   bitsTimeout.State.StopStatus="";

@@ -72,7 +72,7 @@ bool NeedsRebootRead53(ComputerRow row){
   if(reply is {Found:false,Error:""}&&
      (!reportCache.TryGetValue(row.Host,out var cached)||!CacheMatches(cached)||!cached.Found)){
    overviewErrors.Remove(row.Host);
-   reportCache[row.Host]=new(){Found=false,Host41=row.Host,Endpoint41=Identity40.EndpointKey(new TargetRecord{Host=row.Host}),Server=server,ReceivedUtc=DateTimeOffset.UtcNow.ToString("o")};
+   reportCache[row.Host]=new(){Ssl242=activeWsus.Ssl,Found=false,Host41=row.Host,Endpoint41=Identity40.EndpointKey(new TargetRecord{Host=row.Host}),Server=server,ReceivedUtc=DateTimeOffset.UtcNow.ToString("o")};
    liveReports.Add(row.Host);serverReports[row.Host]="Клиент не найден в WSUS. Доступность проверяется отдельно.";
    return false;
   }

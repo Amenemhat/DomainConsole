@@ -229,7 +229,15 @@ public partial class MainWindow
         {
             overviewCancel?.Cancel();
             overviewPaused = false;
-            liveReports.Clear();
+            source242++;
+            liveReports.Clear();serverReports.Clear();reportCache.Clear();reportSeverity.Clear();reportRetries234.Clear();
+            manualReportFeedback201.Clear();overviewErrors.Clear();wsusFailureDetails.Clear();
+            overviewPending45.Clear();overviewAttempts45.Clear();overviewDue45.Clear();
+            overviewRun61=new();serverSnapshot58=new();
+            Store.Write("overview-run61.json",overviewRun61);
+            nextOverview=DateTimeOffset.UtcNow.AddSeconds(3);
+            Store.Write("overview-next43.json",nextOverview);
+            PersistReportCache58();RefreshOutcomes();ShowCurrent();
             UpdateWsusHeader();
         }
         if (overviewChanged || wsusChanged)

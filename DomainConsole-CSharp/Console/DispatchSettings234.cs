@@ -45,6 +45,16 @@ internal static class Limits234 {
   new("Таймауты · секунды","send","Передача задания",90,1),
   new("Таймауты · секунды","command","Служебное выполнение",120,1),
   new("Таймауты · секунды","controlTime","Чтение заданий",45,1),
+  new("Таймауты · секунды","stopGrace","Штатная остановка до проверки процесса",120,1),
+  new("Повторы и сроки","exitWatch","Наблюдение за выходом исполнителя, мин",30,1),
+  new("Интервалы · секунды","linkRetry","После ошибки связи",60),
+  new("Интервалы · секунды","activePoll","Текущая команда",5,1),
+  new("Интервалы · секунды","latePoll","Результат и перезагрузка",120,1),
+  new("Повторы и сроки","reportEpisode","Повтор восстановления отчётности, ч",24),
+  new("Повторы и сроки","wuaRetries","Повторов поиска при 0x80244010",5,0,20),
+  new("Интервалы · секунды","wuaFirst","Первый повтор поиска WUA",60,1),
+  new("Интервалы · секунды","wuaSecond","Второй повтор поиска WUA",120,1),
+  new("Интервалы · секунды","wuaLater","Последующие повторы поиска WUA",300,1),
   new("Таймауты · секунды","stopTime","Подтверждение остановки",30,1),
   new("Таймауты · секунды","admission","Допуск агента",300,1),
   new("Таймауты · секунды","installer","Ожидание установщика Windows",300,1),
@@ -123,6 +133,7 @@ internal sealed class Capacity234(string key) {
    if(node.Value.TrySetResult())active++;
   }
  }
+ internal bool TryEnter(){lock(sync){if(pending.Count!=0||!Limits234.Free(key,active))return false;active++;return true;}}
  public async Task WaitAsync(CancellationToken token=default){
   token.ThrowIfCancellationRequested();
   LinkedListNode<TaskCompletionSource> node;
@@ -145,7 +156,7 @@ public partial class MainWindow {
   dialog.SetResourceReference(ForegroundProperty,"TextPrimary");
   var root=new DockPanel{Margin=new(14)};
   dialog.Content=root;
-  var header=new TextBlock{Text="Лимиты действуют на операции консоли. 0 отключает необязательное ограничение. Справа показано текущее использование. Изменения действуют на новые запросы.",TextWrapping=TextWrapping.Wrap,Margin=new(0,0,0,10)};
+  var header=new TextBlock{Text="Лимиты действуют на операции консоли. Ноль в параллельности снимает лимит, в числе попыток отключает повторы, в интервалах убирает паузу. Справа показано текущее использование. Изменения действуют на новые запросы.",TextWrapping=TextWrapping.Wrap,Margin=new(0,0,0,10)};
   DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);
   var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
   DockPanel.SetDock(actions,Dock.Bottom);root.Children.Add(actions);
@@ -162,7 +173,7 @@ public partial class MainWindow {
     var count=new TextBlock{Width=121,VerticalAlignment=VerticalAlignment.Center,Margin=new(10,0,0,0)};
     counts.Add(f.Key,count);DockPanel.SetDock(count,Dock.Right);line.Children.Add(count);
     DockPanel.SetDock(box,Dock.Right);line.Children.Add(box);
-    line.Children.Add(new Label{Target=box,Content=new TextBlock{Text=f.Caption,TextWrapping=TextWrapping.Wrap}});
+    line.Children.Add(new Label{Target=box,Content=new TextBlock{Text=f.Caption+(f.Min!=0?"":f.Key=="cycles"||f.Key=="queued"||f.Group is "Подключения" or "Автоматика"?" · 0 без лимита":f.Key is "repairs" or "reportAttempts" or "wuaRetries"?" · 0 выключает":" · 0 без паузы"),TextWrapping=TextWrapping.Wrap}});
     fields.Children.Add(line);
    }
   }
