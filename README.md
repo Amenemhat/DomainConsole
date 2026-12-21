@@ -1,6 +1,6 @@
-# DomainConsole 0.59.6
+# DomainConsole 0.59.7
 
-[Скачать 0.59.6 для Windows x64](https://github.com/Amenemhat/DomainConsole/releases/download/v0.59.6/DomainConsole-0.59.6-Windows-x64.zip) • [Релиз и SHA-256](https://github.com/Amenemhat/DomainConsole/releases/tag/v0.59.6) • [Протокол приёмки](docs/acceptance/0.59.6.json) • [Параллельность, ручные действия и проверка обновления](docs/releases/0.59.6.md). При обновлении сохраните Data и замените консоль вместе с Agent.
+[Скачать 0.59.7 для Windows x64](https://github.com/Amenemhat/DomainConsole/releases/download/v0.59.7/DomainConsole-0.59.7-Windows-x64.zip) • [Релиз и SHA-256](https://github.com/Amenemhat/DomainConsole/releases/tag/v0.59.7) • [Протокол приёмки](docs/acceptance/0.59.7.json) • [Отклик интерфейса, управление заданиями и проверка обновления](docs/releases/0.59.7.md). При обновлении сохраните Data и замените консоль вместе с Agent.
 
 # DomainConsole 0.56.0
 
