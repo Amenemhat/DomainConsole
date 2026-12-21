@@ -29,7 +29,7 @@ public partial class MainWindow {
     maintenancePlans.Clear();History.Clear();queue.Clear();var update=new RemoteJob{OutputChannel="WSUS",Steps=new(){new(){Kind="Updates"}}};var machine=ConnectionStore.Capture(row.Target);machine.Status="AwaitingReboot";machine.State=new(){Status="AwaitingReboot",Ended=oldAt,RebootRequired=true,UpdatesRemaining=0};update.Targets.Add(machine);History.Insert(0,update);
     var flow=new MaintenancePlan{Host=row.Host,Identity=machine.ConnectionIdentity,Install=true,JobId=update.Id,Cycles=1,Phase="Ожидается перезагрузка",BootUtc=before};maintenancePlans[row.Host]=flow;
     Task<RebootSnapshot?> Probe(ComputerRow _)=>Task.FromResult<RebootSnapshot?>(new(){BootUtc=boot,CollectedUtc=now,Required=false});
-    Task<LiveUpdateActivity> Ready(TargetRecord _)=>Task.FromResult(new LiveUpdateActivity());
+    Task<LiveUpdateActivity> Ready(TargetRecord _)=>Task.FromResult(ReadyFixture231());
     AdvanceMaintenance(Probe,Ready,false).GetAwaiter().GetResult();if(flow.Phase!="После перезагрузки: ожидание готовности")throw new Exception("Confirmed return did not advance scenario");flow.Next=default;flow.ReadyAfter=default;
     AdvanceMaintenance(Probe,Ready,false).GetAwaiter().GetResult();if(flow.JobId==update.Id||History.First(j=>j.Id==flow.JobId).Steps.Single().Kind!="UpdateScan")throw new Exception("Full scenario failed to continue without selected computer");
     var follow=History.First(j=>j.Id==flow.JobId).Targets.Single();follow.Status="Completed";follow.State=new(){Status="Completed",Ended=now,UpdatesRemaining=0};flow.Next=default;

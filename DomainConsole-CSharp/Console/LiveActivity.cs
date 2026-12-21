@@ -1,20 +1,22 @@
 using System.Text.Json;
 using DomainConsole.Shared;
 namespace DomainConsole;
-public sealed class LiveUpdateActivity {public string BitsPolicy219 {get;set;}="";public bool UseWsus {get;set;}public string PolicySource {get;set;}="";public string CollectedUtc {get;set;}="";public bool InstallerBusy {get;set;}public bool InstallerRead221 {get;set;}public string InstallerObservedUtc221 {get;set;}="";public List<ServicingProcess221> Servicing221 {get;set;}=new();public string BitsService221 {get;set;}="";public bool Busy {get;set;}public List<string> Jobs {get;set;}=new();public List<BackgroundDownload> Downloads {get;set;}=new();public string Limitation {get;set;}="";public string InstallationEvidence {get;set;}="";}
+public sealed class LiveUpdateActivity {public bool ServicingActive231 {get;set;}public string ServicingError231 {get;set;}="";public string BitsPolicy219 {get;set;}="";public bool UseWsus {get;set;}public string PolicySource {get;set;}="";public string CollectedUtc {get;set;}="";public bool InstallerBusy {get;set;}public bool InstallerRead221 {get;set;}public string InstallerObservedUtc221 {get;set;}="";public List<ServicingProcess221> Servicing221 {get;set;}=new();public string BitsService221 {get;set;}="";public bool Busy {get;set;}public List<string> Jobs {get;set;}=new();public List<BackgroundDownload> Downloads {get;set;}=new();public string Limitation {get;set;}="";public string InstallationEvidence {get;set;}="";}
 public sealed class BackgroundDownload {public bool SystemOwned {get;set;}public int Files {get;set;}public string Label=>System.IO.Path.GetFileName(LocalName)+" · "+State+" · "+Priority+" · "+Id;public string Id {get;set;}="";public string State {get;set;}="";public long Received {get;set;}public long? Total {get;set;}public string Priority {get;set;}="";public string CreatedUtc {get;set;}="";public string ModifiedUtc {get;set;}="";public string RemoteName {get;set;}="";public string LocalName {get;set;}="";public bool Accelerated {get;set;}public string Error {get;set;}="";public string Code {get;set;}="";}
 public sealed partial class RemoteService {
- const string InstallerProbe221="""
-$installerBusy=$false;$installerRead=$false;$install=@();$servicing=@();$limitation=''
+ const string InstallerProbe221=Readiness231.ServicingScript+"""
+$installerBusy=$false;$installerRead=$false;$install=@();$servicing=@();$limitation='';$processNote=''
 try{$installerBusy=[bool](New-Object -ComObject Microsoft.Update.Installer).IsBusy;$installerRead=$true}catch{$limitation+='; WUA: '+$_.Exception.Message}
 try{
  $install=@(Get-CimInstance Win32_Process -Filter "Name='TiWorker.exe' OR Name='TrustedInstaller.exe' OR Name='MRT.exe'" -ErrorAction Stop)
  $servicing=@($install|Where-Object {$_.Name -in @('TiWorker.exe','TrustedInstaller.exe') -and $_.CreationDate -is [DateTime]}|ForEach-Object {
-  @{Id=[int]$_.ProcessId;Started=$_.CreationDate.ToUniversalTime().ToString('o');CpuTicks=([long]$_.UserModeTime+[long]$_.KernelModeTime)}
+  @{Id=[int]$_.ProcessId;Started=$_.CreationDate.ToUniversalTime().ToString('o');CpuTicks=([long]$_.UserModeTime+[long]$_.KernelModeTime);IoBytes=([long]$_.ReadTransferCount+[long]$_.WriteTransferCount)}
  })
-}catch{$limitation+='; Процессы обслуживания: '+$_.Exception.Message}
+}catch{$processNote='Процессы обслуживания: '+$_.Exception.Message}
+$servicingActive231=$false;$servicingError231=''
+try{$servicingActive231=Test-DcServicing231}catch{$servicingError231=$_.Exception.Message}
 $installerAt=[DateTime]::UtcNow.ToString('o')
-$evidence=if($install.Count){'Работают процессы обслуживания: '+(($install|Select-Object -ExpandProperty Name) -join ', ')+'. Установка обновления не подтверждена; процент недоступен.'}else{''}
+$evidence=if($install.Count){'Работают процессы обслуживания: '+(($install|Select-Object -ExpandProperty Name) -join ', ')+'. Установка обновления не подтверждена; процент недоступен.'}else{$processNote}
 """;
  public const string LiveUpdateScript=InstallerProbe221+"\n"+"""
 $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
@@ -36,14 +38,14 @@ if($bitsState -in @('StopPending','StartPending','PausePending','ContinuePending
 }else{
 try {Import-Module BitsTransfer -ErrorAction Stop;foreach($b in @(Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object {$_.DisplayName -eq 'WU Client Download'})){try{$total=$null;if($null -ne $b.BytesTotal -and [decimal]$b.BytesTotal -lt [decimal][long]::MaxValue){$total=[long]$b.BytesTotal};$files=@($b.FileList);$file=$files|Select-Object -First 1;$owner=[string]$b.OwnerAccount;try{$system=([Security.Principal.NTAccount]::new($owner).Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-18')}catch{$system=$false};$downloads+=@{SystemOwned=$system;Files=$files.Count;Id=[string]$b.JobId;State=[string]$b.JobState;Received=[long]$b.BytesTransferred;Total=$total;Priority=[string]$b.Priority;CreatedUtc=(Dc-Time $b.CreationTime);ModifiedUtc=(Dc-Time $b.ModificationTime);RemoteName=[string]$file.RemoteName;LocalName=[string]$file.LocalName;Accelerated=(Test-Path (Join-Path (Join-Path $root 'Controls') ('priority-'+$b.JobId+'.json')));Error=[string]$b.ErrorDescription;Code='0x'+([int]$b.Error.ErrorCode).ToString('X8')}}catch{$limitation+='BITS '+$b.JobId+': '+$_.Exception.Message+'; '}}}catch{$limitation+='; BITS: '+$_.Exception.Message}
 }
-$busy=$installerBusy -or @($downloads|Where-Object {$_.State -in @('Connecting','Transferring','Queued','TransientError')}).Count -gt 0
+$busy=$installerBusy -or $servicingActive231 -or @($downloads|Where-Object {$_.State -in @('Connecting','Transferring')}).Count -gt 0
 $policySource=[string](Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction SilentlyContinue).WUServer
 $useWsus=(Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -ErrorAction SilentlyContinue).UseWUServer
 $bitsPolicy=Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\BITS' -ErrorAction SilentlyContinue
 $policyNotes=@('EnableBITSMaxBandwidth','MaxTransferRateOnSchedule','MaxTransferRateOffSchedule','MaxBandwidthValidFrom','MaxBandwidthValidTo'|ForEach-Object {
  if($null -ne $bitsPolicy -and $bitsPolicy.PSObject.Properties[$_]){$_+'='+$bitsPolicy.PSObject.Properties[$_].Value}
 })
-@{PolicySource=$policySource;UseWsus=($useWsus -eq 1);CollectedUtc=[DateTime]::UtcNow.ToString('o');InstallerBusy=$installerBusy;InstallerRead221=$installerRead;InstallerObservedUtc221=$installerAt;Servicing221=@($servicing);BitsService221=$bitsState;Busy=$busy;Jobs=@($jobs);Downloads=@($downloads);Limitation=$limitation;InstallationEvidence=$evidence;BitsPolicy219=($policyNotes -join ', ')}|ConvertTo-Json -Depth 5 -Compress
+@{PolicySource=$policySource;UseWsus=($useWsus -eq 1);CollectedUtc=[DateTime]::UtcNow.ToString('o');InstallerBusy=$installerBusy;InstallerRead221=$installerRead;InstallerObservedUtc221=$installerAt;Servicing221=@($servicing);ServicingActive231=$servicingActive231;ServicingError231=$servicingError231;BitsService221=$bitsState;Busy=$busy;Jobs=@($jobs);Downloads=@($downloads);Limitation=$limitation;InstallationEvidence=$evidence;BitsPolicy219=($policyNotes -join ', ')}|ConvertTo-Json -Depth 5 -Compress
 """;
  public Task<LiveUpdateActivity> LiveUpdates(TargetRecord target)=>LiveUpdates(target,CancellationToken.None);
  public async Task<LiveUpdateActivity> LiveUpdates(TargetRecord target,CancellationToken cancellation){using var read43=PollingControl43.Read();if(Local(target))RequireLocalAdmin();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellation);timeout.CancelAfter(TimeSpan.FromSeconds(95));
@@ -64,7 +66,7 @@ $policyNotes=@('EnableBITSMaxBandwidth','MaxTransferRateOnSchedule','MaxTransfer
   timeout.CancelAfter(TimeSpan.FromSeconds(15));
   if(Local(target))RequireLocalAdmin();
   const string result="""
-@{CollectedUtc=$installerAt;InstallerObservedUtc221=$installerAt;InstallerRead221=$installerRead;InstallerBusy=$installerBusy;Busy=$installerBusy;Servicing221=@($servicing);InstallationEvidence=$evidence;Limitation=('Очередь BITS не прочитана'+$limitation)}|ConvertTo-Json -Depth 5 -Compress
+@{CollectedUtc=$installerAt;InstallerObservedUtc221=$installerAt;InstallerRead221=$installerRead;InstallerBusy=$installerBusy;Busy=$installerBusy;Servicing221=@($servicing);ServicingActive231=$servicingActive231;ServicingError231=$servicingError231;InstallationEvidence=$evidence;Limitation=('Очередь BITS не прочитана'+$limitation)}|ConvertTo-Json -Depth 5 -Compress
 """;
   var json=await PowerShellBridge.Execute("# DC-READ42\n"+Invoke(target,InstallerProbe221+"\n"+result),timeout.Token);
   return ParseData34<LiveUpdateActivity>(json,"установщик Windows Update");
@@ -128,6 +130,7 @@ public partial class MainWindow {
   if(live.InstallerRead221&&live.Limitation.Length==0)ReadSucceeded34(row.Host,"фоновая активность");
   ObserveInstaller53(row,live);
   RememberBits(row.Host,target,live);
+  TrackTransfer231(row,live);
   ObserveBitsHandoff219(row,previous,live);
   return true;
  }
@@ -141,12 +144,14 @@ public partial class MainWindow {
    };
    var text="BITS · "+label+" · "+(d.Received/1048576.0).ToString("F1")+" / "+
     (d.Total.HasValue?(d.Total.Value/1048576.0).ToString("F1"):"?")+" МиБ · "+progress+" · "+d.Priority+(d.Accelerated?" · ускоренный режим":"");
+   if(d.Total>d.Received)text+=" · осталось "+((d.Total.Value-d.Received)/1048576.0).ToString("F1")+" МиБ";
    if(DateTimeOffset.TryParse(d.CreatedUtc,out var created))text+=" · возраст задания "+(DateTimeOffset.UtcNow-created).TotalHours.ToString("F1")+" ч";
    if(DateTimeOffset.TryParse(live.CollectedUtc,out var collected)){
     text+=" · снимок "+Display36.Date(live.CollectedUtc);
     if(BitsModification187(d,collected) is DateTimeOffset modified)text+=" · изменение задания BITS "+Display36.Date(modified.ToString("o"));
    }
    if(Guid.TryParse(d.Id,out var id)&&bits187.TryGetValue(BitsKey187(host,id),out var sample)&&sample.Samples>1){
+    if(sample.Changed<sample.Seen&&sample.Samples>=2)text+=" · текущий объём с "+Display36.Date(sample.Changed.ToString("o"));
     text+=sample.Speed>0?" · рост байтов по замеру "+Display36.Date(sample.Changed.ToString("o")):
      " · без роста по замерам "+Age(sample.Seen-sample.Changed);
     text+=" · "+(sample.Speed/1024).ToString("F1")+" КиБ/с";
@@ -156,6 +161,8 @@ public partial class MainWindow {
   }
   if(live.Downloads.GroupBy(d=>d.RemoteName+"|"+d.LocalName).Any(g=>g.Count()>1&&g.Key!="|"))lines.Add("Есть задания с одинаковыми адресами и путями. Автоматическое удаление не выполняется.");
   if(live.InstallerBusy)lines.Add("Установщик Windows Update занят · процент внешней установки недоступен.");
+  if(live.ServicingActive231)lines.Add("CBS · подтверждено обслуживание Windows");
+  if(live.ServicingError231.Length>0)lines.Add("Не удалось проверить CBS · "+live.ServicingError231);
   if(live.InstallationEvidence.Length>0)lines.Add(live.InstallationEvidence);
   if(live.Limitation.Length>0)lines.Add(live.Limitation);
   return string.Join("\n",lines);

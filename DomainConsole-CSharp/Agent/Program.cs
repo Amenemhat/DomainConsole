@@ -331,7 +331,7 @@ namespace DomainConsole.Agent {
           }finally{if(taken)maintenance.ReleaseMutex();}
          }
         }
-        if(Job.QueueAfterWsus){Stage("Ожидание завершения Windows Update");var readinessClock52=Stopwatch.StartNew();while(true){if(Cancelled()){State.Status="Cancelled";return 0;}if(DeferWait52(readinessClock52.Elapsed,"Ожидание готовности Windows Update"))return 0;int waitCode=PowerShell("if((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or @(Get-Process MRT -ErrorAction SilentlyContinue).Count -or @(Get-BitsTransfer -AllUsers|Where-Object {$_.DisplayName -eq 'WU Client Download' -and $_.JobState -in @('Connecting','Transferring','Queued','TransientError')}).Count){exit 2}","wait-updates",15000);if(waitCode==0)break;if(waitCode!=2)throw new Exception("Не удалось проверить завершение фоновых обновлений; задание ожидания остановлено.");State.ActivityMessage="Ожидание установки или загрузки Windows Update; можно отменить.";Save();Thread.Sleep(3000);}}if(Job.MicrosoftSource)EnableMicrosoft();
+        if(Job.QueueAfterWsus){Stage("Ожидание завершения Windows Update");var readinessClock52=Stopwatch.StartNew();while(true){if(Cancelled()){State.Status="Cancelled";return 0;}if(DeferWait52(readinessClock52.Elapsed,"Ожидание готовности Windows Update"))return 0;int waitCode=PowerShell(Readiness231.WaitScript,"wait-updates",15000);if(waitCode==0)break;if(waitCode!=2)throw new Exception("Не удалось проверить завершение фоновых обновлений; задание ожидания остановлено.");State.ActivityMessage="Ожидание установки или загрузки Windows Update; можно отменить.";Save();Thread.Sleep(3000);}}if(Job.MicrosoftSource)EnableMicrosoft();
         foreach(var step in Job.Steps){
          if(step.Kind=="PS")step.Kind="PowerShell";
          if(Cancelled()){State.Status="Cancelled";break;}
@@ -343,7 +343,7 @@ namespace DomainConsole.Agent {
           else if(step.Kind=="CacheResidueCleanup")stepResult.ExitCode=Run(typeof(Program).Assembly.Location,"cache-cleanup \""+Path.GetDirectoryName(Folder)+"\"",prefix,300000);
           else if(step.Kind=="CacheCleanup"){
            var cacheFile50=FilePath(prefix+".cache-result50.json");if(File.Exists(cacheFile50))File.Delete(cacheFile50);
-           stepResult.ExitCode=PowerShell("$dcCacheResult50='"+cacheFile50.Replace("'","''")+"';"+step.Code,prefix,300000);
+           stepResult.ExitCode=PowerShell(Readiness231.MaintenanceScript+"$dcCacheResult50='"+cacheFile50.Replace("'","''")+"';"+step.Code,prefix,300000);
            if(stepResult.ExitCode==0&&File.Exists(cacheFile50)){try{stepResult.Cache50=Json.Deserialize<CacheResult50>(File.ReadAllText(cacheFile50));}catch(Exception ex){Log("Не удалось прочитать сводку очистки: "+ex.Message);}}
           }
           else if(step.Kind=="WsusRestart217"||step.Kind=="WsusReport217"){
@@ -356,7 +356,7 @@ namespace DomainConsole.Agent {
            stepResult.ExitCode=step.Kind=="WsusRestart217"?PowerShell(step.Code,prefix,240000):ReportUpdateResult(true);
           }
           else if(step.Kind=="BitsRestart219")stepResult.ExitCode=PowerShell(step.Code,prefix,120000);
-          else if(step.Kind=="ReportRecovery")stepResult.ExitCode=PowerShell(step.Code,prefix,120000);
+          else if(step.Kind=="ReportRecovery")stepResult.ExitCode=PowerShell(Readiness231.MaintenanceScript+step.Code,prefix,120000);
           else if(step.Kind=="ReportQueueVerify")stepResult.ExitCode=PowerShell(step.Code,prefix,45000);
           else if(step.Kind=="ClientDiagnostics")stepResult.ExitCode=PowerShell("$dcFolder='"+Folder.Replace("'","''")+"';"+step.Code,prefix,120000);
           else if(step.Kind=="DeliveryDiagnostics"){stepResult.ExitCode=PowerShell("$dcFolder='"+Folder.Replace("'","''")+"';"+step.Code,prefix,300000);if(stepResult.ExitCode==0){Report();PowerShell("Get-Service wuauserv,bits,cryptsvc,UsoSvc | Select-Object Name,Status,StartType | Format-Table | Out-String",prefix+"-after-report");}}

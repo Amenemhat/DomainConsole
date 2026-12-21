@@ -118,7 +118,7 @@ try {
     }
     $reconnect=(!$request.Automatic -and $request.State -eq 'Transferring' -and $job.JobState -eq 'Transferring')
     $observedRetry=$request.Automatic -and $request.Observed219 -and $job.JobState -in 'Queued','TransientError','Transferring'
-    if ($job.JobState -ne $request.State -or (!$reconnect -and !$observedRetry -and $job.JobState -notin 'Suspended','Queued') -or
+    if ($job.JobState -ne $request.State -or (!$reconnect -and !$observedRetry -and $job.JobState -notin 'Suspended','Queued','TransientError') -or
         [decimal]$job.BytesTransferred -lt [decimal]$request.Received -or [decimal]$job.BytesTotal -ne [decimal]$request.Total -or
         [decimal]$job.BytesTransferred -ge [decimal]$job.BytesTotal -or
         (!$reconnect -and ([decimal]$job.BytesTransferred -ne [decimal]$request.Received -or
@@ -135,8 +135,7 @@ try {
             return
         }
     }
-    if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or
-        @(Get-CimInstance Win32_Process -Filter "Name='TiWorker.exe' OR Name='TrustedInstaller.exe' OR Name='MRT.exe'").Count) {
+    if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or (Test-DcServicing231)) {
         Reply 'Пропущено · обнаружена установка или обслуживание Windows.'
         return
     }
@@ -153,26 +152,32 @@ try {
             throw 'Каталог попыток BITS является ссылкой.'
         }
         $marker=Join-Path $controls ($id.ToString('N')+'.attempt')
-        $limitMarker=Join-Path $controls ($id.ToString('N')+'.retry')
-        if (Test-Path -LiteralPath $limitMarker) { Reply 'Две автоматические попытки исчерпаны. Доступны диагностика и ручное восстановление BITS.'; return }
-        if (Test-Path -LiteralPath $marker) {
-            if ((Get-Item -LiteralPath $marker -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
-                Reply 'Пропущено · отметка предыдущей попытки BITS является ссылкой.'; return
+        # The GUID mutex also covers legacy marker migration and the byte checkpoint.
+        $previousBytes=-1L
+        $nextNumber=1
+        foreach ($checkpoint in @($marker,(Join-Path $controls ($id.ToString('N')+'.retry')))) {
+            if (!(Test-Path -LiteralPath $checkpoint)) { continue }
+            if ((Get-Item -LiteralPath $checkpoint -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw 'Отметка предыдущей попытки BITS является ссылкой.'
             }
-            [long]$firstBytes=0
-            if (![long]::TryParse([IO.File]::ReadAllText($marker),[ref]$firstBytes) -or $firstBytes -lt 0 -or
-                [decimal]$job.BytesTransferred -le $firstBytes) {
-                Reply 'Автоматическая попытка уже была. Рост после неё не подтверждён. Доступны диагностика и ручное восстановление BITS.'; return
-            }
-            $marker=$limitMarker
-            $attemptNumber=2
-        } else { $attemptNumber=1 }
-        $handle=[IO.File]::Open($marker,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+            $saved=[IO.File]::ReadAllText($checkpoint).Trim()
+            if ($saved -notmatch '^([0-9]+)(?:,([0-9]+))?$') { throw 'Повреждена отметка BITS.' }
+            $previousBytes=[Math]::Max($previousBytes,[long]$Matches[1])
+            $number=if ($Matches[2]) { [int]$Matches[2] } elseif ($checkpoint -eq $marker) { 1 } else { 2 }
+            $nextNumber=[Math]::Max($nextNumber,($number+1))
+        }
+        if ([decimal]$job.BytesTransferred -le $previousBytes) {
+            $attemptNumber=$nextNumber-1
+            Reply 'Автоматическая попытка уже была. Рост после неё не подтверждён.'
+            return
+        }
+        $attemptNumber=$nextNumber
+        $temp231=Join-Path $controls ([guid]::NewGuid().ToString('N')+'.tmp')
         try {
-            $bytes=[Text.Encoding]::ASCII.GetBytes(([long]$job.BytesTransferred).ToString([Globalization.CultureInfo]::InvariantCulture))
-            $handle.Write($bytes,0,$bytes.Length)
-            $handle.Flush($true)
-        } finally { $handle.Dispose() }
+            [IO.File]::WriteAllText($temp231,([string]$job.BytesTransferred+','+$attemptNumber),[Text.Encoding]::ASCII)
+            if ([IO.File]::Exists($marker)) { [IO.File]::Replace($temp231,$marker,($temp231+'.bak')); [IO.File]::Delete($temp231+'.bak') }
+            else { [IO.File]::Move($temp231,$marker) }
+        } finally { if ([IO.File]::Exists($temp231)) { [IO.File]::Delete($temp231) } }
         $active=@($transfers | ForEach-Object { $_.JobId.ToString('N') })
         Get-ChildItem -LiteralPath $controls -File | Where-Object {
             $_.Extension -in '.attempt','.retry' -and

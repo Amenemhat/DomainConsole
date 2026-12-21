@@ -2,7 +2,7 @@ using DomainConsole.Shared;
 
 namespace DomainConsole;
 
-public sealed record ServicingProcess221(int Id, string Started, long CpuTicks);
+public sealed record ServicingProcess221(int Id, string Started, long CpuTicks,long IoBytes=0);
 public sealed record ClientActivity221(string Title, string Detail, string Glyph, bool Busy, bool WaitingForDownload = false);
 
 public partial class MainWindow {
@@ -19,7 +19,7 @@ public partial class MainWindow {
   if(compatible&&previous!=null&&DateTimeOffset.TryParse(live.InstallerObservedUtc221,out var observed)&&
      DateTimeOffset.TryParse(previous.InstallerObservedUtc221,out var prior)&&observed>prior&&observed-prior<=TimeSpan.FromSeconds(110)&&
      live.Servicing221.Any(process=>previous.Servicing221.Any(old=>old.Id==process.Id&&old.Started==process.Started&&
-      process.CpuTicks-old.CpuTicks>=TimeSpan.TicksPerSecond/10)))servicingAt=observed;
+      (process.CpuTicks-old.CpuTicks>=TimeSpan.TicksPerSecond/10||process.IoBytes-old.IoBytes>=1048576))))servicingAt=observed;
   backgroundUpdates[host]=live;
   activityContext221[host]=(target,servicingAt);
   return true;
@@ -35,6 +35,7 @@ public partial class MainWindow {
   if(live.InstallerBusy&&InstallerReadAfter221(live,now,since))
    return new("Установщик Windows Update занят","Операция WUA подтверждена · пакет и процент установки недоступны.","Install",true);
 
+  if(live.ServicingActive231)return new("Обслуживание Windows · CBS","В журнале CBS подтверждено выполнение операции.","Working",true);
   var downloads=live.Downloads.Where(d=>d.SystemOwned&&Guid.TryParse(d.Id,out _)).ToList();
   var transferring=downloads.FirstOrDefault(d=>d.State=="Transferring"&&stalled?.Invoke(d)!=true);
   if(transferring!=null)return new("Скачивание Windows Update · BITS"+Progress(transferring),

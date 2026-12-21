@@ -89,7 +89,7 @@ public partial class MainWindow {
    fresh=new(){BootUtc=fresh.BootUtc,CollectedUtc=DateTimeOffset.UtcNow.AddMilliseconds(1).ToString("o"),Required=false};ApplyClientSnapshot(host,fresh);
    await ContinueAfterReboot(host,watch,target,_=>Task.FromResult(new LiveUpdateActivity{InstallerBusy=true}));
    Assert51(queue.Count==0&&!watch.Done,"busy WUA delays post-boot scan");
-   await ContinueAfterReboot(host,watch,target,_=>Task.FromResult(new LiveUpdateActivity()));
+   await ContinueAfterReboot(host,watch,target,_=>Task.FromResult(ReadyFixture231()));
    Assert51(queue.Count==1&&queue.Peek().Job.Steps.Single().Kind=="UpdateScan"&&!queue.Peek().Job.AutomaticChild31,"one explicit post-boot scan with Auto OFF and no installation");
    var follow=queue.Peek().Job;watch=Store.Clone(watch);rebootWatches[host]=watch;RestoreFollowupQueues();RestoreFollowupQueues();
    Assert51(queue.Count==1&&History.Count(j=>j.Id==follow.Id)==1,"restart restores the same follow-up without duplicates");

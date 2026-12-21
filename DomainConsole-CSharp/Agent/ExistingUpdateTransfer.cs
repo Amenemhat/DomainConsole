@@ -45,6 +45,20 @@ $snapshot
    public UpdateObservationTimeout(string message) : base(message) {}
   }
 
+  // This wait only observes an external transfer. Never abort a WUA operation here.
+  static bool StalledAfterResume231(ExistingUpdateTransfer item,string root,DateTime now){
+   if(!item.SystemOwned||item.Files!=1||item.State!="Queued"||!Guid.TryParse(item.Id,out var id))return false;
+   try{
+    var mark=new FileInfo(Path.Combine(root,"BitsResume",id.ToString("N")+".attempt"));
+    if(!mark.Exists||mark.Length>64||(mark.Attributes&FileAttributes.ReparsePoint)!=0)return false;
+    var age=now-mark.LastWriteTimeUtc;
+    if(age<TimeSpan.FromMinutes(3)||age>TimeSpan.FromMinutes(30))return false;
+    var fields=File.ReadAllText(mark.FullName).Split(',');
+    return fields.Length==2&&long.TryParse(fields[0],out var bytes)&&bytes==item.Bytes&&
+           int.TryParse(fields[1],out var attempt)&&attempt>0;
+   }catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+  }
+
   static ExistingUpdateTransfer[] ReadUpdateTransfers(string prefix) {
    if (fixtureCom54 != null)
     return fixtureTransfers54 == null ? Array.Empty<ExistingUpdateTransfer>() : fixtureTransfers54();
@@ -174,6 +188,9 @@ $snapshot
       var continued = wait.Elapsed + (readinessBudget < TimeSpan.FromMinutes(25) ? TimeSpan.FromMinutes(25) : readinessBudget);
       limit = continued < maximumTransferWait ? continued : maximumTransferWait;
      }
+     if (downloading && matches.Length==1 && previous?.Id==matches[0].Id && previous.Bytes==matches[0].Bytes &&
+         StalledAfterResume231(matches[0],Path.GetDirectoryName(Folder),DateTime.UtcNow))
+      throw new UpdateObservationTimeout("Ожидание передачи BITS завершено. После возобновления нет роста байтов. Требуется проверка службы BITS.");
      if (wait.Elapsed >= limit) throw new UpdateObservationTimeout(downloading || staleTransfer
       ? "Ожидание передачи BITS завершено. Проверьте последнее состояние и ошибки выбранной загрузки в фоновой активности."
       : "Истекло время ожидания Windows Update. Результат не подтверждён; проверьте обновления повторно.");

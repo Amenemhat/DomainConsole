@@ -45,6 +45,9 @@ namespace DomainConsole.Shared {
   public List<InstalledUpdate45> OfferedUpdates210 {get;set;}=null!;
   public bool AutoInstallNoMatch209 {get;set;}
   public bool SearchCompleted217 {get;set;}
+  public string AbortRequested230 {get;set;}="";
+  public string NextObservation230 {get;set;}="";
+  public bool SearchSettled230 {get;set;}
   public string SearchStarted225 {get;set;}="";
   public string SearchDeadline225 {get;set;}="";
   public bool ReportDeferredForReboot203 {get;set;}

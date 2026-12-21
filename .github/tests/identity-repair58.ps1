@@ -18,6 +18,11 @@ $prefix=@'
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=New-Object Text.UTF8Encoding($false)
 $env:COMPUTERNAME='fixture'
+$env:windir=$PSScriptRoot
+if ($env:CASE58 -eq 'cbs-active') {
+ $null=New-Item -ItemType Directory -Force -Path (Join-Path $env:windir 'Logs\CBS')
+ [IO.File]::WriteAllText((Join-Path $env:windir 'Logs\CBS\CBS.log'),([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss')+' Info CBS Exec: Processing started'))
+}
 $env:ProgramData=$PSScriptRoot
 $global:trace58=New-Object 'System.Collections.Generic.List[string]'
 $global:fixtureId58='22222222-2222-2222-2222-222222222222'
@@ -53,7 +58,7 @@ function Get-BitsTransfer {param([switch]$AllUsers,$ErrorAction)
  if(!$AllUsers){throw 'Expected all-user BITS observation'}
  if($env:CASE58 -eq 'bits-error'){throw 'BITS_FIXTURE_FAILURE'}
  if($env:CASE58 -eq 'bits-active'){[pscustomobject]@{DisplayName='WU Client Download';JobState='Queued'}}
- if($env:CASE58 -eq 'success'){[pscustomobject]@{DisplayName='Other app';JobState='Transferring'}}
+ if($env:CASE58 -in 'success','installer-process'){[pscustomobject]@{DisplayName='Other app';JobState='Transferring'}}
 }
 function Get-ItemProperty {param($Path,$ErrorAction,$Name)
  if($Name -eq 'MachineGuid'){return [pscustomobject]@{MachineGuid=$(if($env:CASE58 -eq 'wrong-installation'){'66666666-6666-6666-6666-666666666666'}else{'55555555-5555-5555-5555-555555555555'})}}
@@ -77,7 +82,7 @@ function New-ItemProperty {throw 'Unexpected write of a WSUS registration value'
 function Request-FixtureRegistration58 {
  Invoke-Fixture58 'RequestRegistration'
  if($env:CASE58 -eq 'request-fails'){throw 'DETECT_FIXTURE_FAILURE'}
- if($env:CASE58 -eq 'success'){$global:fixtureId58='33333333-3333-3333-3333-333333333333'}
+ if($env:CASE58 -in 'success','installer-process'){$global:fixtureId58='33333333-3333-3333-3333-333333333333'}
 }
 function Report-FixtureRegistration58 {
  if($global:fixtureId58 -ne '33333333-3333-3333-3333-333333333333'){throw 'A report was requested without a new ID'}
@@ -98,7 +103,7 @@ $fixtureSession58|Add-Member ScriptMethod CreateUpdateSearcher {$fixtureSearcher
 '@
 $root=Join-Path $env:RUNNER_TEMP ('identity58-'+[guid]::NewGuid().ToString('N'))
 New-Item $root -ItemType Directory|Out-Null
-foreach($case in @('wrong-name','wrong-machine','wrong-installation','wrong-adapter','adapter-unavailable','wrong-server','wrong-report-server','wrong-policy','invalid-id','busy','bits-active','bits-error','installer-process','already-changed','backup-fails','stop-fails','stop-and-start-fail','id-changed-before-removal','remove-fails','after-delete','request-fails','no-new-id','native-registers','native-registers-busy','delayed-registration','success','fallback-registers','fallback-busy')){
+foreach($case in @('installer-process','wrong-name','wrong-machine','wrong-installation','wrong-adapter','adapter-unavailable','wrong-server','wrong-report-server','wrong-policy','invalid-id','busy','bits-active','bits-error','cbs-active','already-changed','backup-fails','stop-fails','stop-and-start-fail','id-changed-before-removal','remove-fails','after-delete','request-fails','no-new-id','native-registers','native-registers-busy','delayed-registration','success','fallback-registers','fallback-busy')){
  $folder=Join-Path $root $case;New-Item $folder -ItemType Directory|Out-Null
  $file=Join-Path $folder 'case.ps1';$state=Join-Path $folder 'state.json'
  $suffix=@'
@@ -118,15 +123,15 @@ foreach($case in @('wrong-name','wrong-machine','wrong-installation','wrong-adap
  if(!$process.WaitForExit(20000)){$process.Kill();throw "Fixture timed out: $case"}
  $output=$stdout.Result+"`n"+$stderr.Result
  $data=Get-Content $state -Raw|ConvertFrom-Json
- $expectedSuccess=$case -in @('already-changed','native-registers','delayed-registration','success','fallback-registers')
+ $expectedSuccess=$case -in @('already-changed','native-registers','delayed-registration','success','fallback-registers','installer-process')
  if(($process.ExitCode -eq 0) -ne $expectedSuccess){throw "Unexpected result for ${case}: $output"}
- if($case -in @('wrong-name','wrong-machine','wrong-installation','wrong-server','wrong-report-server','wrong-policy','invalid-id','busy','bits-active','bits-error','installer-process','already-changed') -and $data.Trace.Count -ne 0){throw "Guard changed state: $case"}
+ if($case -in @('wrong-name','wrong-machine','wrong-installation','wrong-server','wrong-report-server','wrong-policy','invalid-id','busy','bits-active','bits-error','cbs-active','already-changed') -and $data.Trace.Count -ne 0){throw "Guard changed state: $case"}
  if($case -in @('wrong-adapter','adapter-unavailable') -and ($data.Trace.Count -ne 0 -or $output -notmatch 'DC_IDENTITY_NOT_STARTED')){throw "Adapter check did not block the reset: $case"}
  if($case -eq 'backup-fails' -and ($data.Trace -contains 'Stop')){throw 'Backup failure reached service stop'}
  if($case -in @('stop-fails','remove-fails','after-delete') -and ($data.Service -ne 'Running' -or $data.Trace -notcontains 'Start')){throw "Service not restored: $case"}
  if($case -eq 'stop-and-start-fail' -and ($output -notmatch 'STOP_FIXTURE_FAILURE' -or $output -notmatch 'START_FIXTURE_FAILURE')){throw 'Primary or restoration failure was lost'}
  $resetTrace='Backup,Stop,Remove-SusClientId,Remove-SusClientIdValidation,Start'
- if($case -in @('success','delayed-registration') -and (($data.Trace -join ',') -ne "$resetTrace,RequestRegistration,Report" -or $data.Id -ne '33333333-3333-3333-3333-333333333333')){throw 'Repair did not request registration once and report the new ID'}
+ if($case -in @('success','delayed-registration','installer-process') -and (($data.Trace -join ',') -ne "$resetTrace,RequestRegistration,Report" -or $data.Id -ne '33333333-3333-3333-3333-333333333333')){throw 'Repair did not request registration once and report the new ID'}
  if($case -eq 'native-registers' -and (($data.Trace -join ',') -ne "$resetTrace,RequestRegistration,WaitAuthorization,Search,Report" -or $data.WaitReads -ne 0 -or !$data.Id)){throw 'The new ID must be used in one reauthorization and one managed search before reporting'}
  if($case -eq 'native-registers-busy' -and (($data.Trace -join ',') -ne $resetTrace -or !$data.Id -or $output -match 'DC_IDENTITY_NOT_STARTED')){throw 'A busy installer must keep the new ID without a search or a second reset'}
  if($case -eq 'fallback-registers' -and (($data.Trace -join ',') -ne "$resetTrace,RequestRegistration,Start,Search,Report" -or $data.WaitReads -ne 60 -or !$data.Id)){throw 'The managed fallback repeated the reset, missed its limits or failed to report the new ID'}
@@ -140,7 +145,7 @@ foreach($case in @('wrong-name','wrong-machine','wrong-installation','wrong-adap
  if($case -eq 'id-changed-before-removal' -and ($data.Id -ne '33333333-3333-3333-3333-333333333333' -or ($data.Validation -join ',') -ne '4,5' -or ($data.Trace -join ',') -ne 'Backup,Stop,Start' -or $data.Service -ne 'Running')){throw 'An ID registered while stopping wuauserv was overwritten or the service was left stopped'}
  if($case -eq 'after-delete' -and $data.Id -ne '33333333-3333-3333-3333-333333333333'){throw ('Partial repair lost new identity: '+($data|ConvertTo-Json -Compress)+'; '+$output)}
  if($case -eq 'request-fails' -and (($data.Trace -join ',') -ne "$resetTrace,RequestRegistration" -or $data.WaitReads -ne 0 -or $data.Service -ne 'Running')){throw 'An unsuccessful authorization request was repeated or sent a report'}
- if($case -in @('busy','bits-active','bits-error','installer-process') -and $output -notmatch 'DC_IDENTITY_NOT_STARTED'){throw "Missing readiness outcome for $case"}
+ if($case -in @('busy','bits-active','bits-error','cbs-active') -and $output -notmatch 'DC_IDENTITY_NOT_STARTED'){throw "Missing readiness outcome for $case"}
  $expectedErrors=@{'stop-fails'='STOP_FIXTURE_FAILURE';'remove-fails'='REMOVE_FIXTURE_FAILURE';'after-delete'='INTERRUPTED_AFTER_DELETE';'request-fails'='DETECT_FIXTURE_FAILURE'}
  if($expectedErrors.ContainsKey($case) -and $output -notmatch $expectedErrors[$case]){throw ('Failure point was not reached: '+$case+'; '+$output)}
  Write-Output "PASS identity repair: $case"

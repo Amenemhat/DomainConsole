@@ -584,10 +584,10 @@
                   <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
                       <TextBlock Text="Восстановление" Style="{StaticResource SettingsHeading}"/>
-                      <CheckBox x:Name="AutomaticDownloadRecovery" Style="{StaticResource SettingsCheck}" ToolTip="Требуется включённое «Авто». До двух попыток на задание, вторая — после подтверждённого роста."><TextBlock Text="Продолжать скачивание при простое BITS" TextWrapping="Wrap"/></CheckBox>
+                      <CheckBox x:Name="AutomaticDownloadRecovery" Style="{StaticResource SettingsCheck}" ToolTip="Требуется включённое «Авто». При каждой подтверждённой остановке — одно возобновление. После роста байтов контроль продолжается."><TextBlock Text="Продолжать скачивание при простое BITS" TextWrapping="Wrap"/></CheckBox>
                       <DockPanel Style="{StaticResource SettingsRow}">
-                        <TextBox x:Name="DownloadWaitBox" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="10"/>
-                        <Label Target="{Binding ElementName=DownloadWaitBox}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Время без движения, мин (10–180)" TextWrapping="Wrap"/></Label>
+                        <TextBox x:Name="DownloadWaitBox" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="5"/>
+                        <Label Target="{Binding ElementName=DownloadWaitBox}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Время без движения, мин (5–180)" TextWrapping="Wrap"/></Label>
                       </DockPanel>
                       <CheckBox x:Name="AutomaticReportRepair" Style="{StaticResource SettingsCheck}" ToolTip="После завершения обновлений, при старом отчёте и подтверждённой старой очереди."><TextBlock Text="Восстанавливать отчётность по подтверждённой рекомендации" TextWrapping="Wrap"/></CheckBox>
                     </StackPanel>

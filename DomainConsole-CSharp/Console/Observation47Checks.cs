@@ -101,7 +101,7 @@ public partial class MainWindow {
      if(phase=="queue")pending=CheckOldReport(row,report,async _=>{await Delay();return client;});
      else if(phase=="recovery"){
       ScheduleReportRecovery(row,report,client);if(!reportRecoveries.TryGetValue(host,out var recovery))throw new Exception("Recovery fixture was not admitted");recovery.Next=default;
-      pending=AdvanceReportRecovery(async _=>{await Delay();return report;},_=>{nextCalls++;return Task.FromResult(client);},_=>Task.FromResult(new LiveUpdateActivity()),false);
+      pending=AdvanceReportRecovery(async _=>{await Delay();return report;},_=>{nextCalls++;return Task.FromResult(client);},_=>Task.FromResult(ReadyFixture231()),false);
      }else pending=ExplainServerFailures(row,report,async (_,_,_)=>{if(phase=="events")await Delay();return new();},async (_,_)=>{if(phase=="history")await Delay();else nextCalls++;return "{\"History\":[]}";});
      if(!entered)throw new Exception("Report details fixture never entered "+phase);
      if(change=="client")ConnectionStore.Profiles[host].Address="192.0.2.72";

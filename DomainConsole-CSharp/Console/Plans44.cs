@@ -4,7 +4,7 @@ namespace DomainConsole;
 public partial class MainWindow {
  const string PostBootReadinessPhase="После перезагрузки: ожидание готовности";
  static DateTimeOffset? PostBootReadinessDeadline(MaintenancePlan plan){
-  if(plan.Done||plan.ObservedReboot203&&!plan.BootFlagsCleared203||plan.Phase!=PostBootReadinessPhase)return null;
+  if(plan.Done||plan.RecoverySearch230||plan.ObservedReboot203&&!plan.BootFlagsCleared203||plan.Phase!=PostBootReadinessPhase)return null;
   var ready=plan.ReadyAfter!=default?plan.ReadyAfter:
    DateTimeOffset.TryParse(plan.StartedUtc,out var started)?started:DateTimeOffset.MinValue;
   return ready.AddMinutes(10);
@@ -12,8 +12,23 @@ public partial class MainWindow {
  void NormalizePlan44(MaintenancePlan p){var root=History.FirstOrDefault(j=>j.Id==p.PlanId37)??History.FirstOrDefault(j=>j.Id==p.JobId);if(root!=null&&DateTimeOffset.TryParse(root.Created,out var created)&&(!DateTimeOffset.TryParse(p.StartedUtc,out var started)||created<started)){p.StartedUtc=created.ToString("o");p.DeadlineUtc44=created.AddDays(2).ToString("o");}}
  static bool PlanExpired44(MaintenancePlan p,DateTimeOffset now){if(!DateTimeOffset.TryParse(p.StartedUtc,out var start)||start>now.AddMinutes(1))return true;var deadline=start.AddDays(2);if(DateTimeOffset.TryParse(p.DeadlineUtc44,out var saved)&&saved<deadline)deadline=saved;return now>=deadline;}
  void ReconcilePlan44(string host,string id,PollResult data){if(!maintenancePlans.TryGetValue(host,out var p)||p.Done||p.JobId!=id||data.State==null)return;var state=data.State;if(IsCurrentExecution(state.Status)||state.Status=="Queued")return;
+  if(p.RecoveryJob230==id){
+   p.Done=true;
+   p.Phase=state.Status=="Completed"?"Контрольный поиск завершён":"Контрольный поиск остановлен";
+   p.Detail=state.ReportRequested?"Запрошен свежий отчёт WSUS":state.Error;
+   SaveMaintenance();return;
+  }
   if(p.PostBootFallbackJobId==id){FinishPostBootSearch(p,state.Status);SaveMaintenance();return;}
   if(p.Phase==PostBootReadinessPhase)return;
+  if(state.Status=="Failed"&&state.SearchSettled230&&state.Ended.Length>0&&p.Install&&AutoServiceEnabled){
+   if(p.RecoverySearch230)return;
+   p.RecoverySearch230=true;p.SearchAfterBoot49=true;
+   p.Phase=state.RebootEvidence?.Required==true?"Ожидается перезагрузка":"Проверка готовности после отмены WUA";
+   p.BootUtc=data.BootUtc;p.Next=DateTimeOffset.UtcNow;
+   p.Detail="Прежний поиск завершён · проверим установщик и флаги перед контрольным поиском";
+   SaveMaintenance();return;
+  }
+  if(state.StopStatus=="Unconfirmed230"&&InterruptedByBoot(state,data))p.RecoverySearch230=true;
   if(state.Status=="InterventionRequired"&&state.HasUpdateSteps&&InactiveEvidence(data)&&
      (state.Deferred52||InterruptedByBoot(state,data)||state.ExecutorPid37>0&&!string.IsNullOrEmpty(state.ExecutorStarted37)&&DateTimeOffset.TryParse(state.Updated,out var interruptedAt47)&&DateTimeOffset.UtcNow-interruptedAt47>TimeSpan.FromMinutes(2)||!string.IsNullOrEmpty(state.Ended)&&state.Error.StartsWith("DC_INTERRUPTED46:",StringComparison.Ordinal))){
    if(p.RecoveryCheck47)return;

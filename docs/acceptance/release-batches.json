@@ -1184,6 +1184,25 @@
         "227.package"
       ],
       "acceptance": "0.59.4.json"
+    },
+    {
+      "version": "0.59.5",
+      "priority": "P0",
+      "title": "Занятость Windows, продолжение BITS и отмена WUA",
+      "status": "pending",
+      "issues": [
+        230,
+        231
+      ],
+      "condition_ids": [
+        "230.observe",
+        "230.resume",
+        "231.gate",
+        "231.protection",
+        "231.bits",
+        "231.ui"
+      ],
+      "acceptance": "0.59.5.json"
     }
   ],
   "mandatory_scenarios_each_release": [

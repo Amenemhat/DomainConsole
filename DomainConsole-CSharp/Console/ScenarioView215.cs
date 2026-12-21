@@ -32,6 +32,7 @@ public partial class MainWindow {
    var target=HostJobs39(row.Host).FirstOrDefault(x=>x.Job.Id==run.JobId).Target;
    if(target!=null&&ActiveTarget(target)){
     var state=target.State;
+    if(state?.StopStatus=="Unconfirmed230")return AbortSummary230(state,now);
     string stage=state?.Stage.Length>0?state.Stage:ComputerRow.StatusText(target.Status);
     if(state!=null&&DateTimeOffset.TryParse(state.SearchStarted225,out var started)&&
        DateTimeOffset.TryParse(state.SearchDeadline225,out var deadline)&&

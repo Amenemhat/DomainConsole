@@ -2,7 +2,8 @@
 $ErrorActionPreference='Stop'
 $raw=[IO.File]::ReadAllText($Template)
 function Import-Module {}
-function Get-CimInstance { param($ClassName,$Filter) }
+function Get-CimInstance { param($ClassName,$Filter) if ($ClassName -eq 'Win32_Process') { [pscustomobject]@{Name='TiWorker.exe'} } }
+$env:windir=Join-Path $env:TEMP ('bits-fixture-'+[guid]::NewGuid().ToString('N'))
 function Get-ItemProperty {
     param($LiteralPath)
     @{UseWUServer=1;WUServer='http://wsus.fixture.invalid:8530'}
@@ -33,6 +34,7 @@ function Resume-BitsTransfer {
     if(!$Asynchronous){throw 'synchronous Resume'}
     $script:calls+='Resume'
     if($script:case -eq 'denied'){throw 'access denied'}
+    if($script:case -eq 'finish'){$BitsJob.BytesTransferred=$BitsJob.BytesTotal;$BitsJob.JobState='Transferred'}
     if($script:case -eq 'growth'){$BitsJob.BytesTransferred+=5}
 }
 function Start-Sleep { param($Seconds) }
@@ -99,6 +101,7 @@ try {
     $request.Automatic=$true
     $request.ModifiedUtc=$at.ToString('o')
     $request.ManualJobAgeMinutes=0
+    $script:job.CreationTime=$at.AddHours(-92)
     $script:case='automatic'
     $script:reads=0
     $script:calls=@()
@@ -122,10 +125,29 @@ try {
     $retry=& $autoScript | ConvertFrom-Json
     $last=& $autoScript | ConvertFrom-Json
     if(!$retry.AwaitGrowth -or $retry.Attempt -ne 2 -or $last.AwaitGrowth -or
-       $last.Message -notmatch 'Две автоматические попытки исчерпаны' -or ($script:calls -join ',') -ne 'Suspend,Resume,Suspend,Resume'){
+       $last.Message -notmatch 'уже была' -or ($script:calls -join ',') -ne 'Suspend,Resume,Suspend,Resume'){
         throw "The second attempt or the persisted limit was incorrect. $($retry.Message) / $($last.Message)"
     }
-    Write-Output 'PASS two bounded BITS attempts, update revision and offset timestamps'
+    $script:job.BytesTransferred+=3
+    $request.Received=$script:job.BytesTransferred
+    $literal="'"+($request | ConvertTo-Json -Depth 6 -Compress).Replace("'","''")+"'"
+    $autoScript=[ScriptBlock]::Create($raw.Replace("'{}'",$literal))
+    $third=& $autoScript | ConvertFrom-Json
+    $same=& $autoScript | ConvertFrom-Json
+    if (!$third.AwaitGrowth -or $third.Attempt -ne 3 -or $same.AwaitGrowth -or $script:calls.Count -ne 6) {
+        throw "Failed to distinguish a new stall from a duplicate: $($third.Message)"
+    }
+    $script:job.BytesTransferred++
+    $request.Received=$script:job.BytesTransferred
+    $script:case='finish'
+    $literal="'"+($request | ConvertTo-Json -Depth 6 -Compress).Replace("'","''")+"'"
+    $autoScript=[ScriptBlock]::Create($raw.Replace("'{}'",$literal))
+    $done=& $autoScript | ConvertFrom-Json
+    $late=& $autoScript | ConvertFrom-Json
+    if ($done.Attempt -ne 4 -or $script:calls.Count -ne 8 -or $script:job.BytesTransferred -ne $script:job.BytesTotal -or $late.Attempt -ne 0) {
+        throw "Did not finish multi-day transfer or retried after completion: $($done.Message)"
+    }
+    Write-Output 'PASS four distinct BITS stalls to completion and duplicate suppression, update revision and offset timestamps'
 }finally{
     $env:ProgramData=$previousRoot
     if(Test-Path -LiteralPath $fixtureRoot){Remove-Item -LiteralPath $fixtureRoot -Recurse -Force}

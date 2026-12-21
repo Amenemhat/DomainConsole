@@ -119,10 +119,13 @@ try {
     $before = [DateTime]::MinValue
     try { $before = $wsus.GetComputerTarget($id.ToString()).LastReportedStatusTime.ToUniversalTime() } catch {}
     $script = Get-Content DomainConsole-CSharp/Console/WsusRecovery217.cs -Raw -Encoding UTF8
-    $body = [regex]::Match($script,'(?s)RestartGroup217="""\s*(.*?)\s*"""')
+    $body = [regex]::Match($script,'(?s)RestartGroup217=Readiness231.ServicingScript\+"""\s*(.*?)\s*"""')
     if (!$body.Success) { throw 'The production group restart script was not found.' }
     $names = @('UsoSvc','wuauserv','BITS','CryptSvc')
-    $restartSource = '$names=@(''UsoSvc'',''wuauserv'',''BITS'',''CryptSvc'');' + $body.Groups[1].Value
+    $shared = Get-Content DomainConsole-CSharp/Shared/Readiness231.cs -Raw -Encoding UTF8
+    $probe = [regex]::Match($shared,'(?s)ServicingScript = """\s*(.*?)\s*"""')
+    if (!$probe.Success) { throw 'Shared readiness check missing' }
+    $restartSource = $probe.Groups[1].Value + "`n" + '$names=@(''UsoSvc'',''wuauserv'',''BITS'',''CryptSvc'');' + $body.Groups[1].Value
     $restartStep = @{Kind='WsusRestart217'; Name='Group restart'; Code=$restartSource}
     $blockedState = (Invoke-ScenarioRestart @($restartStep,$searchStep) 60000).State
     if ($blockedState.Status -ne 'Failed' -or $blockedState.Results.Count -ne 1 -or
