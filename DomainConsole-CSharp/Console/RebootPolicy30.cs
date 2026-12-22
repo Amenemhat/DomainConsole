@@ -3,12 +3,16 @@ namespace DomainConsole;
 public static class RebootSnapshotPolicy {
  public static bool Coherent255(RebootSnapshot s){
   if(s.UptimeSeconds<0)return false;
-  if(!DateTimeOffset.TryParse(s.BootUtc,out var boot))return true;
+  if(!DateTimeOffset.TryParse(s.BootUtc,out var boot))return string.IsNullOrWhiteSpace(s.BootUtc);
+  if(!DateTimeOffset.TryParse(s.CollectedUtc,out var collected)||collected<boot)return false;
+  if(DateTimeOffset.TryParse(s.UptimeReceivedUtc,out var received)&&boot-received>TimeSpan.FromMinutes(1))return false;
+  if(s.ProbeVersion>=2&&DateTimeOffset.TryParse(s.ClientUtc,out var client)&&
+     (Math.Abs((collected-client).TotalMinutes)>2||s.UptimeSeconds is {} uptime&&Math.Abs((client-boot).TotalSeconds-uptime)>120))return false;
   foreach(var value in new[]{s.ClientUtc,s.CollectedUtc,s.UptimeCollectedUtc})
-   if(DateTimeOffset.TryParse(value,out var at)&&at<boot)return false;
+   if(!string.IsNullOrEmpty(value)&&(!DateTimeOffset.TryParse(value,out var at)||at<boot))return false;
   return true;
  }
- public static string ClockError255(RebootSnapshot s)=>"Проверьте время клиента · загрузка "+Display36.Date(s.BootUtc)+" · снимок "+Display36.Date(s.CollectedUtc)+" · сохранены прежние сведения";
+ public static string ClockError255(RebootSnapshot s)=>"Проверьте время клиента · загрузка "+Display36.Date(s.BootUtc)+" · снимок "+Display36.Date(s.CollectedUtc)+" · часы клиента "+Display36.Date(s.ClientUtc)+" · получение "+Display36.Date(s.UptimeReceivedUtc)+" · сохранены прежние сведения";
 
  public static bool NewBoot(RebootSnapshot? old,RebootSnapshot next)=>Coherent255(next)&&old!=null&&DateTimeOffset.TryParse(old.BootUtc,out var before)&&DateTimeOffset.TryParse(next.BootUtc,out var after)&&after>before;
  public static bool SupersedesPositive(RebootSnapshot? old,RebootSnapshot next){if(!Coherent255(next))return false;var stamp=old?.Required==true?old.CollectedUtc:old?.PreservedRequired==true?old.PreservedUtc:"";return DateTimeOffset.TryParse(stamp,out var at)&&DateTimeOffset.TryParse(next.BootUtc,out var boot)&&boot>at;}

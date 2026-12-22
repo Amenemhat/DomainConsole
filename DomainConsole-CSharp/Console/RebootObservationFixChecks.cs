@@ -5,7 +5,7 @@ namespace DomainConsole;
 public partial class MainWindow {
  void VerifyRebootObservationFix(){
   var now=DateTimeOffset.UtcNow;var oldBoot=now.AddDays(-2).ToString("o");var watch=new RebootWatch{Confirmed=true,RequestedUtc=now.AddMinutes(-30).ToString("o"),ExpectedUtc=now.AddMinutes(-29),BeforeBootUtc=oldBoot};
-  var snapshot=new RebootSnapshot{BootUtc=oldBoot,Required=true};ObserveWatchBoot(watch,snapshot,now);if(!watch.Overdue||!watch.Phase.Contains("не перезагрузился")||RebootReturned(watch,snapshot))throw new Exception("Old boot hidden by normal waiting");
+  var snapshot=new RebootSnapshot{BootUtc=oldBoot,Required=true,CollectedUtc=now.ToString("o")};ObserveWatchBoot(watch,snapshot,now);if(!watch.Overdue||!watch.Phase.Contains("не перезагрузился")||RebootReturned(watch,snapshot))throw new Exception("Old boot hidden by normal waiting");
   snapshot.BootUtc=now.AddMinutes(-10).ToString("o");snapshot.Required=null;ObserveWatchBoot(watch,snapshot,now);if(watch.Overdue||!RebootReturned(watch,snapshot))throw new Exception("New boot incorrectly depends on reboot flags");
   snapshot.BootUtc="";ObserveWatchBoot(watch,snapshot,now);if(!watch.Phase.Contains("прочитать не удалось"))throw new Exception("Missing boot reported unchanged");
   var row=Computers.Last();var prior=rebootWatches.GetValueOrDefault(row.Host);try{

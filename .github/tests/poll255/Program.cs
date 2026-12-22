@@ -52,6 +52,7 @@ var marker=Path.Combine(root,"fixture-counts.txt");
 var net=System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties();
 long startSegments=net.GetTcpIPv4Statistics().SegmentsSent;
 Sample();
+long baselineMiB=peak/1048576;
 var initial=workers.ToDictionary(x=>x.Key,x=>x.Value);
 if(slow){
  // Prime one existing run with slow real worker commands. The two independent readers use the production Get/Read path.
@@ -106,7 +107,7 @@ var count=File.ReadAllLines(log).Length;
 if(results.Select(r=>r.CollectedUtc).Distinct().Count()!=1||results[0].CollectedUtc.Length==0||
  ids.Count!=1||peakAgent>0||count>(slow?9:5))throw new Exception($"Unexpected runs {ids.Count}, requests {count}, agents {peakAgent}");
 var calls=slow?File.ReadAllText(marker):"";
-var obj=new{slow,partial,calls,segments=net.GetTcpIPv4Statistics().SegmentsSent-startSegments,
+var obj=new{slow,partial,calls,baselineMiB,segments=net.GetTcpIPv4Statistics().SegmentsSent-startSegments,
  getBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42("Get")),
  readBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42("Read")),
  files=Directory.GetFiles(root).Length,version=typeof(RemoteService).Assembly.GetName().Version!.ToString(),readers=25,requests=count,runs=ids.Count,

@@ -98,7 +98,7 @@ public partial class MainWindow {
     activity=new("Активность BITS и установщика WUA сейчас не обнаружена", "Последний результат обновления требует проверки.","Warning",false);
   }
   if(activity==null&&!currentSnapshot){
-   if(backgroundReading is { } reading&&reading.Host.Equals(row.Host,StringComparison.OrdinalIgnoreCase)&&CurrentEndpoint(reading)&&CurrentIdentity(reading))
+   if(backgroundReading.TryGetValue(row.Host,out var reading)&&CurrentEndpoint(reading)&&CurrentIdentity(reading))
     activity=new("Проверяем BITS и установщик Windows Update","Опрос текущей активности клиента выполняется.","Info",false);
    else if(error&&readFailures34.TryGetValue(row.Host+"|фоновая активность",out var failure)&&failure.Last>=since)
     activity=new("Текущее состояние Windows Update не подтверждено",failure.Error,"Warning",false);

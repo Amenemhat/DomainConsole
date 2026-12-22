@@ -17,7 +17,7 @@ public sealed partial class RemoteService {
    using var detach=new CancellationTokenSource();
    var first=completions[0].Target;
    var abandoned=LiveUpdates(first,detach.Token);
-   var all=completions.SelectMany(pair=>Enumerable.Range(0,6).Select(i=>ObserveActivity255(pair.Target,CancellationToken.None,i==0?"BITS":"Карточка"))).ToArray();
+   var all=completions.SelectMany(pair=>Enumerable.Range(0,6).Select(i=>ObserveActivity255(pair.Target,CancellationToken.None,i==0?"BITS":i==1?"Сценарий WSUS":"Карточка"))).ToArray();
    detach.Cancel();
    try{await abandoned;throw new Exception("Reader cancellation ignored");}catch(OperationCanceledException){}
    var json=JsonSerializer.Serialize(new{Activity=new {CollectedUtc=DateTime.UtcNow.ToString("o"),InstallerRead221=true}});
@@ -51,6 +51,13 @@ public partial class MainWindow {
   if(RebootSnapshotPolicy.Coherent255(early))throw new Exception("Accepted snapshot before startup");
   early.CollectedUtc="2026-01-02T04:09:00Z";
   if(!RebootSnapshotPolicy.Coherent255(early))throw new Exception("Offset mishandled");
+  early.CollectedUtc="";
+  if(RebootSnapshotPolicy.Coherent255(early))throw new Exception("Missing collection timestamp confirmed a boot");
+  early.BootUtc="2026-01-02T23:59:00+03:00";early.CollectedUtc="2026-01-03T00:02:00+03:00";
+  early.ClientUtc="2026-01-02T21:02:00Z";early.UptimeSeconds=180;early.ProbeVersion=2;
+  if(!RebootSnapshotPolicy.Coherent255(early)||RebootSnapshotPolicy.NewBoot(early,Store.Clone(early)))throw new Exception("Duplicate boot at midnight");
+  early.UptimeReceivedUtc="2026-01-02T18:00:00Z";
+  if(RebootSnapshotPolicy.Coherent255(early))throw new Exception("Boot after receipt");
   var test=new ClientEvent31{Operation36="link",Kind="Warning",Text="A task was canceled.",Details="A task was canceled. password=private255"};
   var copy=EventCopyText36(new[]{test});
   if(copy.Contains("private255")||!copy.Contains("A task was canceled."))throw new Exception("Cause missing or secret copied");

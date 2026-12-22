@@ -84,18 +84,18 @@ public partial class MainWindow {
  readonly Dictionary<string,string> preflightErrors=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,LiveUpdateActivity> backgroundUpdates=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,DateTimeOffset> backgroundReads=new(StringComparer.OrdinalIgnoreCase);
- TargetRecord? backgroundReading;
+ readonly Dictionary<string,TargetRecord> backgroundReading=new(StringComparer.OrdinalIgnoreCase);
  public static bool FreshActivity(LiveUpdateActivity live)=>FreshWaitSample207(live.CollectedUtc,DateTimeOffset.UtcNow);
  async Task RefreshBackground(){
-  if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")=="1"||TransportBudget41.Paused||closing||backgroundReading!=null||
-     MainTabs.SelectedItem!=WsusTab||ComputerGrid.SelectedItem is not ComputerRow row||row.Target.AdDisabled||LostObservation51(row.Host))return;
+  if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")=="1"||TransportBudget41.Paused||closing||
+     MainTabs.SelectedItem!=WsusTab||ComputerGrid.SelectedItem is not ComputerRow row||row.Target.AdDisabled||backgroundReading.ContainsKey(row.Host)||LostObservation51(row.Host))return;
   var target=ConnectionStore.Capture(row.Target);
   if(!CurrentEndpoint(target)||!CurrentIdentity(target)||!ConnectionStore.CanConnect(target)||!ActivityDue255(row.Host,target)||RoutineReportOnly255(row))return;
   var now=DateTimeOffset.UtcNow;
   if(!ActivityReadDue221(backgroundReads.GetValueOrDefault(row.Host),now)||
      !ActivityReadDue221(LastActivityRead221(row.Host),now))return;
   backgroundReads[row.Host]=now;
-  backgroundReading=target;
+  backgroundReading[row.Host]=target;
   var generation=PollingControl43.Token;
   bool Current()=>!closing&&!generation.IsCancellationRequested&&!TransportBudget41.Paused&&CurrentEndpoint(target)&&CurrentIdentity(target);
   void Display(){if(closing)return;RefreshOutcomes();if(IsCurrent(row))UpdateWsusStage();}
@@ -121,7 +121,7 @@ public partial class MainWindow {
    AcceptActivity221(row,target,live);
   }catch(OperationCanceledException) when(!Current()){}
   catch(Exception ex){if(Current()){ReadFailed34(row.Host,"фоновая активность",ex);}}
-  finally{backgroundReading=null;Display();}
+  finally{backgroundReading.Remove(row.Host);Display();}
  }
  internal static bool ActivityReadDue221(DateTimeOffset last,DateTimeOffset now)=>last==default||now-last>=TimeSpan.FromSeconds(50);
  DateTimeOffset LastActivityRead221(string host){
