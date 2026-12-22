@@ -1,0 +1,113 @@
+using DomainConsole;
+using DomainConsole.Shared;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Diagnostics;
+using System.Collections.Concurrent;
+using System.Text.Json;
+using System.IO;
+if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true")throw new Exception();
+bool candidate=typeof(RemoteService).Assembly.GetName().Version!.Build==8;
+PollingControl43.Resume();
+static TargetRecord Host(int index)=>new(){Host=$"queue{index}.fixture.invalid"};
+static string Code(int i)=>"# DC-ENDPOINT41:"+TransportBudget41.Key(Host(i))+"\n";
+var service=new RemoteService();
+// No DNS requests for synthetic endpoints: route all collection factories to an in-process transport.
+var flights=(ConcurrentDictionary<string,Lazy<Task<string>>>)typeof(RemoteService).GetField("snapshotFlights42",BindingFlags.NonPublic|BindingFlags.Static)!.GetValue(null)!;
+long peak=0;int sends=0,current=0;int waits=0;
+long started=Stopwatch.GetTimestamp();
+for(int epoch=0;epoch<12;epoch++){
+ var all=new List<Task<LiveUpdateActivity>>();
+ var release=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+ for(int j=0;j<401;j++){
+  int i=j;
+  var t=Host(i);
+  flights[TransportBudget41.Key(t)]=new Lazy<Task<string>>(()=>TransportBudget41.Run(Code(i),CancellationToken.None,async ct=>{
+   Interlocked.Increment(ref sends);
+   int n=Interlocked.Increment(ref current);
+   lock(flights)peak=Math.Max(peak,n);
+   if(i==0)await release.Task;
+   await Task.Delay(12,ct);
+   Interlocked.Decrement(ref current);
+   return JsonSerializer.Serialize(new{Activity=new {CollectedUtc=DateTime.UtcNow.ToString("o"),InstallerRead221=true}});
+  }));
+  using var detach=new CancellationTokenSource();
+  var removed=service.LiveUpdates(t,detach.Token);
+  for(int k=0;k<6;k++)all.Add(service.LiveUpdates(t));
+  detach.Cancel();
+  try{await removed;}catch(OperationCanceledException){waits++;}
+ }
+ await Task.WhenAll(all.Skip(6)).WaitAsync(TimeSpan.FromSeconds(15));
+ if(all[0].IsCompleted)throw new Exception("Slow client not held");
+ release.TrySetResult(true);
+ if((await Task.WhenAll(all)).Any(a=>!a.InstallerRead221))throw new Exception("No installer sample");
+ await Task.Delay(40);
+ if(sends!=(epoch+1)*401||current!=0||peak>10||flights.Count!=0)throw new Exception($"Fan out, leaked capacity or flights: {sends}/{current}/{peak}/{flights.Count}");
+}
+Console.WriteLine($"PASS 12 rounds of 401 logical targets, six readers + detach. {sends} admissions, {waits} detached, peak {peak}, {current} remaining, {flights.Count} flights, wall {Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms");
+int entered=0;
+var hold=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+var occupied=new List<Task<string>>();
+using(PollingControl43.Read()){
+ for(int i=0;i<10;i++)occupied.Add(TransportBudget41.Run(Code(i),CancellationToken.None,t=>{entered++;return hold.Task;}));
+ if(entered!=10)throw new Exception("Pool not saturated");
+ using var limited=new CancellationTokenSource(250);
+ var waiting=TransportBudget41.Run(Code(500),limited.Token,_=>throw new Exception("Cancelled queue sent payload"));
+ try{await waiting;throw new Exception("Cancellation missed");}catch(OperationCanceledException){}
+ foreach(string lane in new[]{"now-probe","now-install","now-result","control","stop195-fixture"}){
+  using var manual=PollingControl43.Manual56(lane);
+  var clock=Stopwatch.StartNew();
+  var result=await TransportBudget41.Run(Code(0),CancellationToken.None,t=>Task.FromResult(clock.Elapsed.TotalMilliseconds.ToString("F3"))).WaitAsync(TimeSpan.FromSeconds(2));
+  Console.WriteLine($"PASS {lane} local handoff {result} ms with 10/10 occupied, no wait for background");
+ }
+}
+hold.SetResult("done");await Task.WhenAll(occupied);
+using(PollingControl43.Read()){
+ var until=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+ var active=TransportBudget41.Run(Code(0),CancellationToken.None,_=>until.Task);
+ int delivered=0;
+ for(int i=0;i<14;i++){
+  try{await TransportBudget41.Run(Code(0),CancellationToken.None,_=>{delivered++;return Task.FromResult("unexpected");});throw new Exception("Duplicate sent");}
+  catch(PollWait42 busy)when(busy.Kind=="Busy"){}
+ }
+ until.SetResult("done");await active;
+ await TransportBudget41.Run(Code(0),CancellationToken.None,_=>{delivered++;return Task.FromResult("sent");});
+ if(delivered!=1)throw new Exception();
+ Console.WriteLine("PASS 14 busy responses, no delivery until release, one afterwards");
+}
+if(!candidate)return;
+var target=Host(0);
+foreach(string why in new[]{"operator","disconnected","pause"}){
+ using var r=PollingControl43.Read();
+ var sent=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+ var task=TransportBudget41.Run(Code(0),PollingControl43.Token,async t=>{sent.SetResult(true);await Task.Delay(8000,t);return "unexpected";});
+ await sent.Task;
+ if(why=="operator")TransportBudget41.CancelBackground56(target);
+ if(why=="disconnected")TransportBudget41.CancelEndpoint54(target);
+ if(why=="pause")PollingControl43.Pause();
+ try{await task;throw new Exception("Cancellation failed: "+why);}catch(OperationCanceledException){}
+ Console.WriteLine("PASS separate cancellation "+why);
+}
+try{await service.LiveUpdates(target);throw new Exception("Background read resumed");}catch(OperationCanceledException){}
+PollingControl43.Resume();
+var link=new ClientConnectionState();var at=DateTimeOffset.UtcNow;
+link.Observe38(true,"",at,at);
+foreach(var d in new[]{25,106,188})link.Observe38(false,d==106?"The operation was canceled.":"A task was canceled.",at.AddSeconds(d),at.AddSeconds(d));
+if(link.Lost38||link.Failures38!=0||link.LastSuccess!=at)throw new Exception("Cancellation damaged link");
+var listener=new TcpListener(IPAddress.Loopback,0);
+listener.Start();var ep=(IPEndPoint)listener.LocalEndpoint;listener.Stop();
+foreach(int d in new[]{200,232,264}){
+ using var c=new TcpClient();
+ try{await c.ConnectAsync(ep);throw new Exception("Unexpected external listener");}catch(SocketException ex){link.Observe38(false,ex.Message,at.AddSeconds(d),at.AddSeconds(d));}
+}
+if(!link.Lost38)throw new Exception("Real refusal ignored");
+listener=new TcpListener(ep);listener.Start();
+try{
+ foreach(int d in new[]{280,300}){
+  using var c=new TcpClient();await c.ConnectAsync(ep);using var accepted=await listener.AcceptTcpClientAsync();
+  link.Observe38(true,"",at.AddSeconds(d),at.AddSeconds(d));
+ }
+}finally{listener.Stop();}
+if(link.Lost38||link.Observe38(false,"stale",at,at.AddSeconds(400)))throw new Exception("Recovery or late reply failure");
+Console.WriteLine("PASS loopback refusal and recovery, three cancellations, stale result, simulated event timestamps");
