@@ -1,6 +1,7 @@
 name: Check group polling and manual actions
 on:
   push:
+    paths: ['.github/tests/group/**']
     branches: ['qa/poll-0.59.8']
 permissions:
   contents: read

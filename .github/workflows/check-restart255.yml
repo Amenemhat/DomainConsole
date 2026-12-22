@@ -1,0 +1,33 @@
+name: Check queue restart and isolated warnings
+on:
+  push:
+    branches: ['qa/poll-0.59.8']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 89f504417523b52f16eb53da413d82dff45c8560
+          path: candidate
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify the WPF state in two different processes
+        shell: pwsh
+        run: |
+          git -C candidate rev-parse HEAD
+          $dest='candidate/.github/tests/restart'
+          New-Item $dest -ItemType Directory -Force|Out-Null
+          Copy-Item .github/tests/poll255/Compare.csproj $dest
+          Copy-Item .github/tests/restart/Program.cs $dest
+          dotnet build "$dest/Compare.csproj" -c Release
+          if($LASTEXITCODE){throw 'Build failed'}
+          foreach($mode in 'write','read'){
+            & "$dest/bin/Release/net10.0-windows/Compare.exe" $mode
+            if($LASTEXITCODE){throw 'Test failed'}
+          }
