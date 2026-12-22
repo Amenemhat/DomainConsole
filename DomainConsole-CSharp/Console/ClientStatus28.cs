@@ -9,7 +9,19 @@ public partial class MainWindow {
  readonly Dictionary<string,string> statusLimitations=new(StringComparer.OrdinalIgnoreCase);
  Task<RebootSnapshot?> ReadClientStatus(ComputerRow row,CancellationToken token=default,bool force=false){if(PollingControl43.BackgroundPaused56){readOutcome45[row.Host]="Опрос выключен";return Task.FromResult<RebootSnapshot?>(null);}if(!force&&LostObservation51(row.Host)){readOutcome45[row.Host]="Связь потеряна; ожидается проверка доступности";return Task.FromResult<RebootSnapshot?>(null);}if(statusReads.TryGetValue(row.Host,out var pending)&&(!force||RemoteService.Collecting255(ConnectionStore.Capture(row.Target))||forced255.Contains(row.Host)))return pending;if(!force&&(!RemoteService.SnapshotDue42(ConnectionStore.Capture(row.Target))||!ReadDue34(row.Host+"|флаги и аптайм"))){readOutcome45[row.Host]="Отложено: защитная пауза сборщика";return Task.FromResult<RebootSnapshot?>(null);}
   if(!force&&rebootSnapshots.TryGetValue(row.Host,out var cached)&&DateTimeOffset.TryParse(cached.UptimeReceivedUtc,out var at)&&DateTimeOffset.UtcNow>=at&&DateTimeOffset.UtcNow-at<Limits234.Seconds("cache")&&cached.UptimeSeconds.HasValue&&ConnectionFresh(row.Host)){readOutcome45[row.Host]="Кэш: недавняя успешная проверка";return Task.FromResult<RebootSnapshot?>(cached);}
-  if(force)forced255.Add(row.Host);var task=force&&!RemoteService.Collecting255(ConnectionStore.Capture(row.Target))?ReadClientCore(row,token,(t,c)=>remote.ReadRebootState(t,c,fresh58:true)):ReadClientCore(row,token);statusReads[row.Host]=task;return task;
+  return TrackStatus255(row,token,force);
+ }
+ Task<RebootSnapshot?> TrackStatus255(ComputerRow row,CancellationToken token,bool force){
+  if(force)forced255.Add(row.Host);
+  var task=force&&!RemoteService.Collecting255(ConnectionStore.Capture(row.Target))?ReadClientCore(row,token,(t,c)=>remote.ReadRebootState(t,c,fresh58:true)):ReadClientCore(row,token);
+  statusReads[row.Host]=task;
+  _=ForgetStatus255(row.Host,task);
+  return task;
+ }
+ async Task ForgetStatus255(string host,Task<RebootSnapshot?> task){
+  try{await task;}finally{
+   if(ReferenceEquals(statusReads.GetValueOrDefault(host),task)){statusReads.Remove(host);forced255.Remove(host);}
+  }
  }
  async Task<RebootSnapshot?> ReadClientCore(ComputerRow row,CancellationToken token,Func<TargetRecord,CancellationToken,Task<RebootSnapshot>>? readOverride47=null){readOutcome45[row.Host]="Проверка не завершена";var target=ConnectionStore.Capture(row.Target);var generation=PollingControl43.Token;bool Current47()=>!closing&&!PollingControl43.BackgroundPaused56&&!token.IsCancellationRequested&&!generation.IsCancellationRequested&&CurrentEndpoint(target)&&CurrentIdentity(target);var started38=DateTimeOffset.UtcNow;await Task.Yield();try{
   if(row.Target.AdDisabled||!Current47())return null;var address=ConnectionStore.Address(target);if(address.Length>0&&!ConnectionStore.CanConnect(target)){statusLimitations[row.Host]="Нет учётных данных для IP; подключение не проверено";readOutcome45[row.Host]="Пропущено: нет учётных данных для IP";return null;}
@@ -19,7 +31,7 @@ public partial class MainWindow {
   try{result=await (readOverride47!=null?readOverride47(target,token):remote.ReadRebootState(target,token,activity221:live=>activity=live));}
   finally{if(Current47()&&activity!=null)AcceptActivity221(row,target,activity);}
   if(!Current47())return null;ReadSucceeded34(row.Host,"флаги и аптайм");ConnectionSucceeded(row.Host,started38);if(result.Error.Length>0)statusLimitations[row.Host]=result.Error;else statusLimitations.Remove(row.Host);ApplyClientSnapshot(row.Host,result);readOutcome45[row.Host]=result.Required==null?"Неполная проверка: флаги не уточнены":"Проверено";return result;
- }catch(OperationCanceledException){if(!Current47())return null;readOutcome45[row.Host]="Проверка отменена";return null;}catch(RebootProbeException ex){if(!Current47())return null;readOutcome45[row.Host]="Неполная проверка: сборщик не вернул результат";ConnectionSucceeded(row.Host,started38);RecordStatusDiagnostic(row.Host,new(){CollectedUtc=DateTime.UtcNow.ToString("o"),Error=ex.Message});return null;}catch(Exception ex){if(!Current47())return null;readOutcome45[row.Host]="Ошибка: "+ShortConnectionError(ex.Message);if(!token.IsCancellationRequested){if(IsReadFailure34(ex))ReadFailed34(row.Host,"флаги и аптайм",ex);else{ConnectionFailed(row.Host,ex.Message,started38);statusLimitations[row.Host]=ShortConnectionError(ex.Message);}}return null;}finally{statusReads.Remove(row.Host);forced255.Remove(row.Host);}}
+ }catch(OperationCanceledException){if(!Current47())return null;readOutcome45[row.Host]="Проверка отменена";return null;}catch(RebootProbeException ex){if(!Current47())return null;readOutcome45[row.Host]="Неполная проверка: сборщик не вернул результат";ConnectionSucceeded(row.Host,started38);RecordStatusDiagnostic(row.Host,new(){CollectedUtc=DateTime.UtcNow.ToString("o"),Error=ex.Message});return null;}catch(Exception ex){if(!Current47())return null;readOutcome45[row.Host]="Ошибка: "+ShortConnectionError(ex.Message);if(!token.IsCancellationRequested){if(IsReadFailure34(ex))ReadFailed34(row.Host,"флаги и аптайм",ex);else{ConnectionFailed(row.Host,ex.Message,started38);statusLimitations[row.Host]=ShortConnectionError(ex.Message);}}return null;}}
  bool CurrentEndpoint(TargetRecord target){
   if(ConnectionStore.Disconnected54(target.Host))return false;
   if(!target.ConnectionSnapshot)return true;

@@ -16,7 +16,7 @@ public sealed class ClientEvent31 {
  [System.Text.Json.Serialization.JsonIgnore] public string Glyph38=>Kind switch {"Success"=>"Success","Warning"=>"Warning","Error"=>"Error",_=>"Info"};
  [System.Text.Json.Serialization.JsonIgnore] public bool PausedProbe41=>Kind is "Error" or "Warning"&&Details.Contains("DC_PROBE_PAUSED:",StringComparison.Ordinal);
  [System.Text.Json.Serialization.JsonIgnore] public bool ShortTransport40=>PausedProbe41||(Operation36.StartsWith("read-",StringComparison.Ordinal)||Operation36=="poll42")&&(Kind is "Error" or "Warning")&&(Details.Contains("WinRM",StringComparison.OrdinalIgnoreCase)||Details.Contains("WSMan",StringComparison.OrdinalIgnoreCase))||Operation36=="link"&&Kind is "Error" or "Warning"||Text.StartsWith("Этап WinRM/аутентификации:")||Text.StartsWith("Ошибка WinRM/аутентификации");
- [System.Text.Json.Serialization.JsonIgnore] public string VisibleTitle40=>PausedProbe41?"Служебный опрос приостановлен":ShortTransport40?MainWindow.ConnectionBrief31(Details.Length>0?Details:Text):Text;
+ [System.Text.Json.Serialization.JsonIgnore] public string VisibleTitle40=>PausedProbe41?"Служебный опрос приостановлен":ShortTransport40?MainWindow.ConnectionBrief31(Details.Length>0?Details:Text):Safe253(Text);
  [System.Text.Json.Serialization.JsonIgnore] public string Body38=>Display36.Text(VisibleTitle40)+(Technical253.Length>0?"\n"+Technical253:"")+(Repeats>1?" · повторов: "+Repeats+" · с "+Display36.Date(FirstAt):"");
  [System.Text.Json.Serialization.JsonIgnore] public string Technical253 {
   get{
