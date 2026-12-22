@@ -6,7 +6,7 @@ using System.Windows;
 static class RestartTest {
  [STAThread] static void Main(string[] args){
   if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true")throw new Exception();
-  Application.ResourceAssembly=typeof(MainWindow).Assembly;
+
   var app=new App();app.InitializeComponent();Theme.Apply(0,false);
   Environment.SetEnvironmentVariable("DOMAINCONSOLE_PAUSE_SMOKE43","1");
   const string host="audit.fixture.invalid";
