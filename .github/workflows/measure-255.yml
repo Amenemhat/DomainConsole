@@ -1,0 +1,38 @@
+name: Measure collector and transport separately
+on:
+  push:
+    branches: ['qa/poll-0.59.8']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: be3fd6e5a4faa2f2a2ced51ad39ab537efba7410
+          path: stable
+      - uses: actions/checkout@v4
+        with:
+          ref: 89f504417523b52f16eb53da413d82dff45c8560
+          path: candidate
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Measure both versions on the same VM
+        shell: pwsh
+        run: |
+          foreach($folder in 'stable','candidate'){
+            git -C $folder rev-parse HEAD
+            $dest="$folder/.github/tests/poll255"
+            New-Item $dest -ItemType Directory -Force|Out-Null
+            Copy-Item .github/tests/poll255/Compare.csproj $dest -Force
+            Copy-Item .github/tests/measure/Program.cs $dest -Force
+            dotnet build "$dest/Compare.csproj" -c Release
+            if($LASTEXITCODE){throw 'Build failed'}
+          }
+          Move-Item stable candidate/previous
+          Set-Location candidate
+          ./.github/tests/poll255/run.ps1
