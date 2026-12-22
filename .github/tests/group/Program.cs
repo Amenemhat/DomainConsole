@@ -111,3 +111,37 @@ try{
 }finally{listener.Stop();}
 if(link.Lost38||link.Observe38(false,"stale",at,at.AddSeconds(400)))throw new Exception("Recovery or late reply failure");
 Console.WriteLine("PASS loopback refusal and recovery, three cancellations, stale result, simulated event timestamps");
+
+var flags=BindingFlags.NonPublic|BindingFlags.Static;
+var copyFn=typeof(MainWindow).GetMethod("EventCopyText36",flags)!;
+string Copy(IEnumerable<ClientEvent31> list)=>(string)copyFn.Invoke(null,new object[]{list})!;
+var events=new List<ClientEvent31>();
+foreach(string reason in new[]{"A task was canceled.","Превышено время операции подключения или чтения.","Канал занят. Команда не передана.","0x80070005 Access is denied"}){
+ var ev=new ClientEvent31{Operation36="link",Kind="Warning",Text=reason,Details=""};
+ if(!Copy(new[]{ev}).Contains(reason))throw new Exception("Lost original error");
+ if(ev.VisibleTitle40.Contains("доступе")!=reason.Contains("80070005"))throw new Exception("Incorrect access classification");
+ events.Add(ev);
+}
+var stored=Store.Clone(events);
+var groupEvent=new ClientEvent31{Text="Группа",Kind="Warning",Repeats=4,Occurrences36=stored};
+var excerpt=Copy(stored.Take(2));var grouped=Copy(new[]{groupEvent});
+if(stored.Any(e=>!grouped.Contains(e.Text)||!Copy(stored).Contains(e.Text))||excerpt.Contains("80070005"))throw new Exception("Selection or grouping lost context");
+var filter=typeof(MainWindow).GetMethod("EventMatches47",flags)!;
+if(stored.Count(e=>(bool)filter.Invoke(null,new object[]{e,2})!)!=4||stored.Any(e=>(bool)filter.Invoke(null,new object[]{e,0})!))throw new Exception("Filtered service events mismatch");
+Console.WriteLine("PASS empty Details, four cause types, round trip, selected/all/grouped/service filter output");
+var classify=typeof(MainWindow).GetMethod("IsReadFailure34",flags)!;
+var countBefore=Process.GetProcessesByName("powershell").Length;
+for(int attempt=0;attempt<3;attempt++){
+ using var read=PollingControl43.Read();
+ using var deadline=new CancellationTokenSource(20000);
+ var clock=Stopwatch.StartNew();
+ try{await PowerShellBridge.Execute(Code(0)+"Start-Sleep -Seconds 90",deadline.Token);throw new Exception("No timeout");}
+ catch(TimeoutException ex){
+  if(!(bool)classify.Invoke(null,new object[]{ex})!)throw new Exception("Timeout became a connection error");
+  Console.WriteLine($"PASS timeout {attempt+1}, {clock.ElapsedMilliseconds} ms, read failure only");
+ }
+}
+if(Process.GetProcessesByName("powershell").Length>countBefore)throw new Exception("Orphaned shell");
+var good=await PowerShellBridge.Execute(Code(0)+"Write-Output 'recovered'");
+if(good.Trim()!="recovered")throw new Exception("Retry blocked");
+Console.WriteLine("PASS three local 20s timeout cases, no remaining shells, successful next read");
