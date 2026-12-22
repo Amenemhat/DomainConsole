@@ -1,4 +1,10 @@
-# DomainConsole 0.59.7
+# DomainConsole 0.59.8
+
+[Скачать 0.59.8 для Windows x64](https://github.com/Amenemhat/DomainConsole/releases/download/v0.59.8/DomainConsole-0.59.8-Windows-x64.zip) • [Релиз и SHA-256](https://github.com/Amenemhat/DomainConsole/releases/tag/v0.59.8) • [Описание изменений](docs/releases/0.59.8.md) • [Приёмка](docs/acceptance/0.59.8.json) • [Замеры опроса](docs/acceptance/0.59.8-polling.json)
+
+Консоль объединяет чтения флагов и активности. В стандартных настройках наблюдение BITS больше не обрывается на 18-й секунде. Занятый канал и таймаут чтения учитываются отдельно от потери связи. Данные WSUS читаются при отключённом прямом доступе к клиенту. При обновлении сохраните Data, замените консоль и папку Agent вместе. Требуется .NET Desktop Runtime 10 x64.
+
+## DomainConsole 0.59.7
 
 [Скачать 0.59.7 для Windows x64](https://github.com/Amenemhat/DomainConsole/releases/download/v0.59.7/DomainConsole-0.59.7-Windows-x64.zip) • [Релиз и SHA-256](https://github.com/Amenemhat/DomainConsole/releases/tag/v0.59.7) • [Протокол приёмки](docs/acceptance/0.59.7.json) • [Отклик интерфейса, управление заданиями и проверка обновления](docs/releases/0.59.7.md). При обновлении сохраните Data и замените консоль вместе с Agent.
 
