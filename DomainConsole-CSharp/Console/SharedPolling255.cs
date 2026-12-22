@@ -15,19 +15,26 @@ public sealed partial class RemoteService {
   try{return await LiveUpdates(target,token);}
   finally{Sample255.Request.Value=previous;}
  }
+ internal static bool HasCache255(TargetRecord t)=>snapshotCache42.TryGetValue(TransportBudget41.Key(t),out var cached)&&DateTimeOffset.UtcNow<cached.Until;
  internal static bool Collecting255(TargetRecord target)=>snapshotFlights42.ContainsKey(TransportBudget41.Key(target));
 }
 
-internal sealed class Sample255(string key) {
+internal sealed class Sample255(string key,string? operation=null) {
  internal static readonly AsyncLocal<Sample255?> Active=new();
  internal static readonly AsyncLocal<string?> Request=new();
- readonly string source=Request.Value??"Состояние клиента";
+ readonly string source=operation??Request.Value??"Состояние клиента";
  readonly Stopwatch clock=Stopwatch.StartNew();
  readonly Dictionary<string,long> ms=new();
  readonly string id=Guid.NewGuid().ToString("N");
  bool flags;
  int sends;
  internal string Stage="Очередь";
+ internal string? CancelCause;
+ internal static readonly System.Collections.Concurrent.ConcurrentDictionary<CancellationTokenSource,Sample255> Running=new();
+ internal static void Cancel(CancellationTokenSource source,string cause){
+  if(Running.TryGetValue(source,out var sample))Interlocked.CompareExchange(ref sample.CancelCause,cause,null);
+  try{source.Cancel();}catch(ObjectDisposedException){}
+ }
  internal bool FirstFlags(){if(flags)return false;flags=true;return true;}
  sealed class Scope(Sample255? prior):IDisposable{public void Dispose()=>Active.Value=prior;}
  internal IDisposable Attach(){var old=Active.Value;Active.Value=this;return new Scope(old);}
@@ -53,12 +60,12 @@ internal sealed class Sample255(string key) {
  }
  internal string Finish(string result){
   var text=$"{result} · {source} · {Stage} · {clock.ElapsedMilliseconds} мс · запросов передано в PowerShell {sends}";
-  if(result!="Получен снимок"||clock.Elapsed>=Limits234.Seconds("activity")){
+  if(result is not ("Получен снимок" or "Получен результат")||clock.Elapsed>=Limits234.Seconds("activity")){
    var data=new{Id=id,At=DateTimeOffset.UtcNow,Source=source,Result=result,Stage,Requests=sends,ElapsedMs=clock.ElapsedMilliseconds,
-    SnapshotSeconds=Limits234.Get("snapshot"),ProbeSeconds=Limits234.Get("probe"),SlowSeconds=Limits234.Get("activity"),Milliseconds=new Dictionary<string,long>(ms)};
+    ReadSeconds=Limits234.Get("read"),SnapshotSeconds=Limits234.Get("snapshot"),ProbeSeconds=Limits234.Get("probe"),SlowSeconds=Limits234.Get("activity"),Milliseconds=new Dictionary<string,long>(ms)};
    try{Directory.CreateDirectory(Path.Combine(Store.Root,"Diagnostics"));Store.Write("Diagnostics/timing-"+key+".json",data);}catch(IOException){}catch(UnauthorizedAccessException){}
   }
-  return text;
+  return text+(ms.Count==0?"":" · "+string.Join(", ",ms.Select(p=>p.Key+" "+p.Value+" мс")));
  }
 }
 

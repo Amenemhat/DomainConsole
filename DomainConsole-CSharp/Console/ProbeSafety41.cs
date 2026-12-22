@@ -82,16 +82,16 @@ public static class TransportBudget41 {
  static readonly Capacity234 stopSlots195=Capacity234.For("stop");
  static readonly Dictionary<string,HashSet<CancellationTokenSource>> background56=new();
  static readonly object activeGate54=new();static readonly Dictionary<string,HashSet<CancellationTokenSource>> active54=new();
- public static void CancelEndpoint54(TargetRecord target){CancellationTokenSource[] reads;lock(activeGate54)reads=active54.TryGetValue(Key(target),out var found)?found.ToArray():Array.Empty<CancellationTokenSource>();foreach(var read in reads)try{read.Cancel();}catch(ObjectDisposedException){}}
+ public static void CancelEndpoint54(TargetRecord target){CancellationTokenSource[] reads;lock(activeGate54)reads=active54.TryGetValue(Key(target),out var found)?found.ToArray():Array.Empty<CancellationTokenSource>();foreach(var read in reads)Sample255.Cancel(read,"Подключение отключено или изменена цель");}
 
- public static void CancelBackground56(TargetRecord target){CancellationTokenSource[] reads;lock(activeGate54)reads=background56.TryGetValue(Key(target),out var found)?found.ToArray():Array.Empty<CancellationTokenSource>();foreach(var read in reads)try{read.Cancel();}catch(ObjectDisposedException){}}
+ public static void CancelBackground56(TargetRecord target){CancellationTokenSource[] reads;lock(activeGate54)reads=background56.TryGetValue(Key(target),out var found)?found.ToArray():Array.Empty<CancellationTokenSource>();foreach(var read in reads)Sample255.Cancel(read,"Оператор отменил фоновое чтение");}
  public static bool Paused {get;set;}=Store.Read("poll-paused41.json",false);
  public static string Key(TargetRecord t)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Identity40.EndpointKey(t)+"|"+ConnectionStore.Ssl(t)+"|"+ConnectionStore.Generation54(t))));
  public static void Reset(TargetRecord t){string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DomainConsole","Transport41",Key(t)+".blocked");if(File.Exists(file))File.Delete(file);}
  public static async Task<string> Run(string code,CancellationToken token,Func<CancellationToken,Task<string>> execute){
   var match=System.Text.RegularExpressions.Regex.Match(code,@"# DC-ENDPOINT41:([A-F0-9]{64})");
   var admission=RebootAdmission.Current.Value;if(!match.Success){admission?.Enter();return await execute(token);}
-  string endpoint54=match.Groups[1].Value;using var linked54=CancellationTokenSource.CreateLinkedTokenSource(token);lock(activeGate54){if(!active54.TryGetValue(endpoint54,out var runs)){runs=new();active54[endpoint54]=runs;}runs.Add(linked54);if(!PollingControl43.IsManual56&&PollingControl43.IsRead){if(!background56.TryGetValue(endpoint54,out var bg)){bg=new();background56[endpoint54]=bg;}bg.Add(linked54);}}token=linked54.Token;bool waiting56=false;
+  string endpoint54=match.Groups[1].Value;using var linked54=CancellationTokenSource.CreateLinkedTokenSource(token);lock(activeGate54){if(Sample255.Active.Value is {} trace)Sample255.Running[linked54]=trace;if(!active54.TryGetValue(endpoint54,out var runs)){runs=new();active54[endpoint54]=runs;}runs.Add(linked54);if(!PollingControl43.IsManual56&&PollingControl43.IsRead){if(!background56.TryGetValue(endpoint54,out var bg)){bg=new();background56[endpoint54]=bg;}bg.Add(linked54);}}token=linked54.Token;bool waiting56=false;
   try{
   bool manual=PollingControl43.IsManual56||code.Contains("# DC-MANUAL41\n",StringComparison.Ordinal);
   if(Paused&&!manual&&(PollingControl43.IsRead||code.Contains("# DC-READ42",StringComparison.Ordinal)))throw new IOException("DC_PROBE_PAUSED: служебные подключения приостановлены в этой консоли");
@@ -147,6 +147,6 @@ public static class TransportBudget41 {
   }
   }catch(OperationCanceledException) when(manual&&!token.IsCancellationRequested&&admission?.Token.IsCancellationRequested!=true){throw Busy234();}
   try{using(gate){admission?.Enter();token.ThrowIfCancellationRequested();if(Paused&&!manual&&PollingControl43.IsRead)throw new OperationCanceledException("Опрос выключен");Sample255.Active.Value?.Sent(wait56.ElapsedMilliseconds);string label=manual&&!PollingControl43.IsRead?"Ручное действие: передача запроса":code.Contains("# DC-HISTORY48")?"Чтение истории Windows Update":code.Contains("$dcJobId34=")?"Чтение состояния задания":code.Contains("# DC-READ42")?"Чтение флагов и активности":code.Contains("whoami;hostname")?"Проверка связи":"Получение данных WSUS";if(PollingControl43.IsRead||manual)PollingControl43.Show(match.Groups[1].Value,label);waiting56=false;return await execute(token);}}finally{if(PollingControl43.IsRead||manual)PollingControl43.Show(match.Groups[1].Value,"");Leave();}
-  }finally{if(waiting56)PollingControl43.Show(endpoint54,"");lock(activeGate54){if(background56.TryGetValue(endpoint54,out var bg)){bg.Remove(linked54);if(bg.Count==0)background56.Remove(endpoint54);}if(active54.TryGetValue(endpoint54,out var runs)){runs.Remove(linked54);if(runs.Count==0)active54.Remove(endpoint54);}}}
+  }finally{if(waiting56)PollingControl43.Show(endpoint54,"");lock(activeGate54){Sample255.Running.TryRemove(linked54,out _);if(background56.TryGetValue(endpoint54,out var bg)){bg.Remove(linked54);if(bg.Count==0)background56.Remove(endpoint54);}if(active54.TryGetValue(endpoint54,out var runs)){runs.Remove(linked54);if(runs.Count==0)active54.Remove(endpoint54);}}}
  }
 }

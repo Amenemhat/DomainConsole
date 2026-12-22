@@ -19,7 +19,7 @@ public sealed partial class RemoteService {
   using var read=PollingControl43.Read();
   using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token);deadline.CancelAfter(Limits234.Seconds("repairTime"));
   try{
-  if(snapshotCancellation47.TryGetValue(key,out var oldCancel)){try{oldCancel.Cancel();}catch(ObjectDisposedException){}}
+  if(snapshotCancellation47.TryGetValue(key,out var oldCancel)){Sample255.Cancel(oldCancel,"Запрошено восстановление сборщика");}
   if(snapshotFlights42.TryGetValue(key,out var old)&&old.IsValueCreated){try{await old.Value.WaitAsync(TimeSpan.FromSeconds(15),deadline.Token);}catch(TimeoutException){throw new IOException("Прежнее подключение ещё не завершено. Второй сборщик не запущен; повторите после освобождения подключения.");}catch(OperationCanceledException) when(!deadline.IsCancellationRequested){}catch(PollWait42){}catch(Exception) when(old.Value.IsCompleted&&!deadline.IsCancellationRequested){} }
   string bundle;
   while(true){

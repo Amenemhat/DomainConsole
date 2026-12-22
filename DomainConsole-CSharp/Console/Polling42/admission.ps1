@@ -113,9 +113,11 @@ try{
   if($run -and $run.NextUtc){$left=([DateTime]::Parse($run.NextUtc).ToUniversalTime()-[DateTime]::UtcNow).TotalSeconds;if($left -gt 0){Reply 'Cooldown' $run.Error ([int][Math]::Ceiling($left));return}}
   if($mode -eq 'Read'){Reply 'Idle' 'Предыдущий запуск завершён; новый не создавался' 0;return}
   # No live instance, protected admission and execution gates held: safe migration.
+  if($upgrade){
   [IO.File]::WriteAllText($script,@@COLLECTOR@@,(New-Object Text.UTF8Encoding($true)))
   [IO.File]::WriteAllText((Join-Path $path 'Reboot.ps1'),@@REBOOT@@,(New-Object Text.UTF8Encoding($true)))
   [IO.File]::WriteAllText((Join-Path $path 'Activity.ps1'),@@ACTIVITY@@,(New-Object Text.UTF8Encoding($true)))
+  }
   foreach($file in @('result.json','state.json','cancel.flag','error.txt','Reboot.json','Activity.json','Reboot.error','Activity.error','Reboot.cancel','Activity.cancel','blocked.flag')){Remove-Item -LiteralPath (Join-Path $path $file) -Force -ErrorAction SilentlyContinue}
   if($run){$history=@(Read-Json 'history.json')|Where-Object {$_};$history=@($history|Select-Object -Last 15)+@($run);ConvertTo-Json -InputObject @($history) -Depth 8 -Compress|Set-Content -LiteralPath (Join-Path $path 'history.json') -Encoding UTF8}
   $failures=if($run){[int]$run.Failures}else{0}

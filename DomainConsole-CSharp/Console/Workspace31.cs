@@ -10,7 +10,7 @@ public sealed class ClientEvent31 {
  [System.Text.Json.Serialization.JsonIgnore] public List<ClientEvent31> Occurrences36 {get;set;}=new();
  public string Operation36 {get;set;}="";
  [System.Text.Json.Serialization.JsonIgnore] public bool Selected36 {get;set;}
- [System.Text.Json.Serialization.JsonIgnore] public string OccurrenceText36=>Repeats<=1?"":string.Join(Environment.NewLine,Occurrences36.Select(e=>Display36.Date(e.At,true)+" · "+e.VisibleTitle40));
+ [System.Text.Json.Serialization.JsonIgnore] public string OccurrenceText36=>Repeats<=1?"":string.Join(Environment.NewLine,Occurrences36.Select(e=>Display36.Date(e.At,true)+" · "+e.VisibleTitle40+(e.Technical253.Length>0?"\n"+e.Technical253:"")));
  [System.Text.Json.Serialization.JsonIgnore] public string Time38=>DateTimeOffset.TryParse(At,out var time)?time.ToLocalTime().Date==DateTime.Now.Date?time.ToLocalTime().ToString("HH:mm"):time.ToLocalTime().ToString("dd.MM HH:mm"):"—";
  [System.Text.Json.Serialization.JsonIgnore] public Brush GlyphBrush39=>Kind=="Warning"?Theme.Brush("AttentionIcon39"):Brush;
  [System.Text.Json.Serialization.JsonIgnore] public string Glyph38=>Kind switch {"Success"=>"Success","Warning"=>"Warning","Error"=>"Error",_=>"Info"};
@@ -21,6 +21,7 @@ public sealed class ClientEvent31 {
  [System.Text.Json.Serialization.JsonIgnore] public string Technical253 {
   get{
    var raw=Details.Length>0?Details:Text;
+   if(Details.Length>0&&Text.Length>0&&Text!=VisibleTitle40&&!Details.Contains(Text))raw=Text+"\n"+Details;
    if(raw.Length==0||raw==VisibleTitle40)return "";
    return Safe253(raw);
   }
