@@ -1,6 +1,7 @@
 name: Measure collector and transport separately
 on:
   push:
+    paths: ['.github/tests/measure/**']
     branches: ['qa/poll-0.59.8']
 permissions:
   contents: read

@@ -23,10 +23,12 @@ for(int epoch=0;epoch<12;epoch++){
  for(int j=0;j<401;j++){
   int i=j;
   var t=Host(i);
+  var joined=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
   flights[TransportBudget41.Key(t)]=new Lazy<Task<string>>(()=>TransportBudget41.Run(Code(i),CancellationToken.None,async ct=>{
    Interlocked.Increment(ref sends);
    int n=Interlocked.Increment(ref current);
    lock(flights)peak=Math.Max(peak,n);
+   await joined.Task;
    if(i==0)await release.Task;
    await Task.Delay(12,ct);
    Interlocked.Decrement(ref current);
@@ -35,7 +37,7 @@ for(int epoch=0;epoch<12;epoch++){
   using var detach=new CancellationTokenSource();
   var removed=service.LiveUpdates(t,detach.Token);
   for(int k=0;k<6;k++)all.Add(service.LiveUpdates(t));
-  detach.Cancel();
+  detach.Cancel();joined.SetResult(true);
   try{await removed;}catch(OperationCanceledException){waits++;}
  }
  await Task.WhenAll(all.Skip(6)).WaitAsync(TimeSpan.FromSeconds(15));
