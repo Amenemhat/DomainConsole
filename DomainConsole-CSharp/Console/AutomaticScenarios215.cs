@@ -493,12 +493,10 @@ public partial class MainWindow {
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
   if(!reportOnly&&!HasScenarioSearchSlot223())return Wait("Поиск Windows Update · заняты все места","search");
   var target=ConnectionStore.Capture(row.Target);
-  if(!reportOnly&&RemoteService.SnapshotDue42(target)&&ActivityReadDue221(LastActivityRead221(row.Host),DateTimeOffset.UtcNow)){
+  if(!reportOnly&&ActivityDue255(row.Host,target)&&ActivityReadDue221(LastActivityRead221(row.Host),DateTimeOffset.UtcNow)){
    progress("Проверяем текущую загрузку и установщик Windows Update");
    try{
-    using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
-    deadline.CancelAfter(Limits234.Seconds("activity"));
-    var snapshotActivity=await remote.LiveUpdates(target,deadline.Token);
+    var snapshotActivity=await remote.ObserveActivity255(target,token,"Сценарий WSUS");
     if(current())AcceptActivity221(row,target,snapshotActivity);
    }catch(Exception ex) when(!App.IsRenderFailure(ex)&&!token.IsCancellationRequested){
     // The native job has its own installer admission check.

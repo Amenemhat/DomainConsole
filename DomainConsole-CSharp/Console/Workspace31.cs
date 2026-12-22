@@ -16,8 +16,17 @@ public sealed class ClientEvent31 {
  [System.Text.Json.Serialization.JsonIgnore] public string Glyph38=>Kind switch {"Success"=>"Success","Warning"=>"Warning","Error"=>"Error",_=>"Info"};
  [System.Text.Json.Serialization.JsonIgnore] public bool PausedProbe41=>Kind is "Error" or "Warning"&&Details.Contains("DC_PROBE_PAUSED:",StringComparison.Ordinal);
  [System.Text.Json.Serialization.JsonIgnore] public bool ShortTransport40=>PausedProbe41||(Operation36.StartsWith("read-",StringComparison.Ordinal)||Operation36=="poll42")&&(Kind is "Error" or "Warning")&&(Details.Contains("WinRM",StringComparison.OrdinalIgnoreCase)||Details.Contains("WSMan",StringComparison.OrdinalIgnoreCase))||Operation36=="link"&&Kind is "Error" or "Warning"||Text.StartsWith("Этап WinRM/аутентификации:")||Text.StartsWith("Ошибка WinRM/аутентификации");
- [System.Text.Json.Serialization.JsonIgnore] public string VisibleTitle40=>PausedProbe41?"Служебный опрос приостановлен":ShortTransport40?"Ошибка WinRM/аутентификации":Text;
- [System.Text.Json.Serialization.JsonIgnore] public string Body38=>Display36.Text(VisibleTitle40)+(!ShortTransport40&&Details.Length>0&&Details!=Text?"\n"+Display36.Text(Details):"")+(Repeats>1?" · повторов: "+Repeats+" · с "+Display36.Date(FirstAt):"");
+ [System.Text.Json.Serialization.JsonIgnore] public string VisibleTitle40=>PausedProbe41?"Служебный опрос приостановлен":ShortTransport40?MainWindow.ConnectionBrief31(Details.Length>0?Details:Text):Text;
+ [System.Text.Json.Serialization.JsonIgnore] public string Body38=>Display36.Text(VisibleTitle40)+(Technical253.Length>0?"\n"+Technical253:"")+(Repeats>1?" · повторов: "+Repeats+" · с "+Display36.Date(FirstAt):"");
+ [System.Text.Json.Serialization.JsonIgnore] public string Technical253 {
+  get{
+   var raw=Details.Length>0?Details:Text;
+   if(raw.Length==0||raw==VisibleTitle40)return "";
+   return Safe253(raw);
+  }
+ }
+ internal static string Safe253(string raw)=>System.Text.RegularExpressions.Regex.Replace(raw,
+  @"(?im)(password|пароль|secret|access_token|authorization|credential|bearer)(\s*[:=]\s*|\s+)[^\r\n]+","$1$2[скрыто]");
  public int Repeats {get;set;}=1;public string FirstAt {get;set;}="";public string At {get;set;}=DateTime.UtcNow.ToString("o");public string Kind {get;set;}="Info";public string Text {get;set;}="";public string Details {get;set;}="";
  [System.Text.Json.Serialization.JsonIgnore] public string Display=>Display36.Date(At)+"  "+VisibleTitle40+(Repeats>1?" · повторов: "+Repeats+" · с "+Display36.Date(FirstAt):"");
  [System.Text.Json.Serialization.JsonIgnore] public Brush Brush=>Theme.Tone(Kind);
@@ -39,7 +48,20 @@ public partial class MainWindow {
  }
  static List<ClientEvent31> ReadEvents31(string host,int limit){var result=new List<ClientEvent31>();var folder=EventFolder31(host);if(!Directory.Exists(folder))return result;foreach(var file in Directory.GetFiles(folder,"*.jsonl").OrderByDescending(f=>Path.GetFileName(f))){foreach(var line in File.ReadLines(file).TakeLast(limit).Reverse()){try{var e=JsonSerializer.Deserialize<ClientEvent31>(line);if(e!=null){if(e.Details==e.Text)e.Details="";result.Add(e);}}catch(JsonException){}if(result.Count>=limit)return result;}}return result;}
 
- public static string ConnectionBrief31(string error){if(error.Contains("WinRM",StringComparison.OrdinalIgnoreCase)||error.Contains("WSMan",StringComparison.OrdinalIgnoreCase))return "Ошибка WinRM/аутентификации";if(string.IsNullOrWhiteSpace(error))return "Причина не получена";if(AccessError(error))return "Отказано в доступе WinRM; проверьте права и учётную запись";if(error.Contains("отмен",StringComparison.OrdinalIgnoreCase)||error.Contains("canceled",StringComparison.OrdinalIgnoreCase)||error.Contains("вовремя",StringComparison.OrdinalIgnoreCase))return "Нет ответа за время проверки; выполнение задания этим не отменено";var text=error.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()??"Нет ответа";return text.Length>140?text[..140]+"…":text;}
+ public static string ConnectionBrief31(string error){
+  if(string.IsNullOrWhiteSpace(error))return "Причина не получена";
+  if(error.Contains("DC_PROBE_PAUSED:"))return "Служебный опрос приостановлен";
+  if(AccessError(error))return "Отказано в доступе WinRM";
+  if(ClientConnectionState.LocalFailure246(error)){
+   if(error.Contains("Превышено время"))return "Истекло время подключения или чтения";
+   if(error.Contains("занят")||error.Contains("фоновое подключение"))return "Канал занят · запрос не отправлен";
+   return "Ожидание отменено · выполнение задания этим не отменено";
+  }
+  if(error.Contains("timeout",StringComparison.OrdinalIgnoreCase)||error.Contains("вовремя"))return "Превышено время ожидания ответа";
+  if(error.Contains("WinRM",StringComparison.OrdinalIgnoreCase)||error.Contains("WSMan",StringComparison.OrdinalIgnoreCase))return "Ошибка подключения WinRM";
+  if(error.Contains("CLIXML"))return "Ошибка PowerShell";
+  var first=ClientEvent31.Safe253(error).Split('\r','\n')[0];return first.Length>140?first[..140]+"…":first;
+ }
  readonly Dictionary<string,Task<bool>> connectionReads=new(StringComparer.OrdinalIgnoreCase);
  async Task<bool> CheckConnectionObserved47(ComputerRow row,Func<TargetRecord,Task<string>>? check=null){
   string key=TransportBudget41.Key(ConnectionStore.Capture(row.Target));
@@ -58,14 +80,20 @@ public partial class MainWindow {
   var prior=link?.Lost38==true?RelevantActive61(HostJobs39(row.Host)):default;
   try{
    await (check??remote.CheckConnection)(target);if(!Current47())return false;
-   ConnectionSucceeded(row.Host,started,true);
+   ReadSucceeded34(row.Host,"проверка связи");ConnectionSucceeded(row.Host,started,true);
    if(prior.Target!=null&&ActiveTarget(prior.Target)&&TransferStage(prior.Target.State)&&CurrentIdentity(prior.Target)&&CurrentEndpoint(prior.Target)){
     var original=new ComputerRow(prior.Target,prior.Job.Id);
     if(!ObservationStopped51(original)&&!ObservationExpired51(original))await Poll(original,afterLink:true);
    }
    return true;
   }
-  catch(Exception ex){if(Current47())ConnectionFailed(row.Host,ex.Message,started);return false;}
+  catch(Exception ex){
+   if(Current47()){
+    if(IsReadFailure34(ex))ReadFailed34(row.Host,"проверка связи",ex);
+    else ConnectionFailed(row.Host,ex.Message,started);
+   }
+   return false;
+  }
  }
  async void HeaderLink_Click(object sender,RoutedEventArgs e){using var manual56=PollingControl43.Manual56("control");if(PollingControl43.BackgroundPaused56){Notify("Опрос выключен. Включите его рядом с настройками.");return;}if(ComputerGrid.SelectedItem is not ComputerRow row||!manualLinkReads31.Add(row.Host))return;var generation=PollingControl43.Token;LinkBusy60.Visibility=Visibility.Visible;HeaderLinkText.Text="Проверка…";try{if(!await EnsureEndpointCredentials(new(){row})||generation.IsCancellationRequested||PollingControl43.BackgroundPaused56)return;if(await CheckConnectionObserved47(row))await ReadClientStatus(row,force:true);}catch(OperationCanceledException) when(generation.IsCancellationRequested||PollingControl43.BackgroundPaused56){return;}catch(Exception ex){if(!generation.IsCancellationRequested&&CurrentHost(row.Host))Notify(ShortConnectionError(ex.Message));}finally{manualLinkReads31.Remove(row.Host);LinkBusy60.Visibility=Visibility.Hidden;HeaderLink.IsEnabled=true;RefreshOutcomes();if(IsCurrent(row))UpdateWsusStage();}}
  async void HeaderAddress_Click(object sender,RoutedEventArgs e){if(ComputerGrid.SelectedItem is ComputerRow row)await EditConnection(row,"");}
@@ -93,7 +121,7 @@ public partial class MainWindow {
    checks.Add(Check234(row));
   }
   int minutes=LinkMinutes31;
-  foreach(var row in Computers.Where(r=>!links234.Contains(r.Host)&&!fast.Contains(r)&&!r.Target.AdDisabled&&!ConnectionStore.Disconnected54(r.Host)).Where(r=>!clientConnections.TryGetValue(r.Host,out var fresh42)||DateTimeOffset.UtcNow-fresh42.LastSuccess>=TimeSpan.FromMinutes(2)).Where(r=>!clientConnections.TryGetValue(r.Host,out var c)||DateTimeOffset.UtcNow-c.LastAttempt>(c.Error.Length>0||c.Lost38?TimeSpan.FromSeconds(Limits234.Back(c.Failures38)):TimeSpan.FromMinutes(minutes))).Where(r=>NeedsRoutineClientDiagnosis(r,AssessClient41(r).Kind)).OrderBy(r=>clientConnections.GetValueOrDefault(r.Host)?.LastAttempt??DateTimeOffset.MinValue).Take(available-fast.Count).ToList()){if(closing||TransportBudget41.Paused||generation.IsCancellationRequested)return;checks.Add(Check234(row));}if(checks.Count>0){await Task.WhenAll(checks);RefreshOutcomes();}}
+  foreach(var row in Computers.Where(r=>!links234.Contains(r.Host)&&ReadDue34(r.Host+"|проверка связи")&&!fast.Contains(r)&&!r.Target.AdDisabled&&!ConnectionStore.Disconnected54(r.Host)).Where(r=>!clientConnections.TryGetValue(r.Host,out var fresh42)||DateTimeOffset.UtcNow-fresh42.LastSuccess>=TimeSpan.FromMinutes(2)).Where(r=>!clientConnections.TryGetValue(r.Host,out var c)||DateTimeOffset.UtcNow-c.LastAttempt>(c.Error.Length>0||c.Lost38?TimeSpan.FromSeconds(Limits234.Back(c.Failures38)):TimeSpan.FromMinutes(minutes))).Where(r=>NeedsRoutineClientDiagnosis(r,AssessClient41(r).Kind)).OrderBy(r=>clientConnections.GetValueOrDefault(r.Host)?.LastAttempt??DateTimeOffset.MinValue).Take(available-fast.Count).ToList()){if(closing||TransportBudget41.Paused||generation.IsCancellationRequested)return;checks.Add(Check234(row));}if(checks.Count>0){await Task.WhenAll(checks);RefreshOutcomes();}}
  void AutoService_Changed(object sender,RoutedEventArgs e){if(!IsLoaded)return;AutoServiceEnabled=AutoServiceToggle.IsChecked==true;Store.Write("auto-service31.json",AutoServiceEnabled);if(!AutoServiceEnabled){foreach(var p in maintenancePlans.Values.Where(p=>!p.Done)){p.Done=true;p.Phase="Автоматическое продолжение выключено";foreach(var id in new[]{p.JobId,p.NextJobId}){var job=History.FirstOrDefault(j=>j.Id==id&&j.AutomaticChild31);if(job==null)continue;foreach(var t in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null))t.Status="Cancelled";}}var keep=queue.Where(q=>q.Target.Status!="Cancelled").ToList();queue.Clear();foreach(var q in keep)queue.Enqueue(q);foreach(var w in rebootWatches.Values){if(w.ExplicitScan51)continue;w.Scan=false;var origin=History.FirstOrDefault(j=>j.Id==w.JobId);if(origin!=null)origin.ScanAfterReboot=false;var followup=History.FirstOrDefault(j=>j.Id==w.FollowupId);if(followup!=null)foreach(var t in followup.Targets.Where(t=>t.Status=="Queued"&&t.State==null))t.Status="Cancelled";}var watchKeep49=queue.Where(q=>q.Target.Status!="Cancelled").ToList();queue.Clear();foreach(var q in watchKeep49)queue.Enqueue(q);QueueWrite236("reboot-watches.json",rebootWatches);SaveMaintenance();Save();}RefreshAttentionButton();Notify(AutoServiceEnabled?"Автообслуживание включено для новых действий WSUS":"Будущие автоматические шаги выключены. Начатые операции продолжаются.");}
  void RestoreAutoMaintenance31(){if(!AutoServiceEnabled)return;foreach(var entry in rebootWatches.Where(x=>x.Value.Done&&x.Value.Scan&&x.Value.FollowupId.Length>0)){if(maintenancePlans.ContainsKey(entry.Key))continue;var job=History.FirstOrDefault(j=>j.Id==entry.Value.FollowupId);var target=job?.Targets.FirstOrDefault(t=>t.Host.Equals(entry.Key,StringComparison.OrdinalIgnoreCase));if(target?.State?.UpdatesRemaining>0&&target.Status=="Completed"&&DateTimeOffset.TryParse(target.State.Ended,out var ended)&&DateTimeOffset.UtcNow-ended<TimeSpan.FromDays(2)&&History.FirstOrDefault(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(entry.Key,StringComparison.OrdinalIgnoreCase)))?.Id==job!.Id)BeginMaintenance(job);}}
  void RefreshHeader31(ComputerRow row){RefreshPlan44(row.Host);RefreshIdentity58(row.Host);
@@ -135,7 +163,7 @@ public partial class MainWindow {
  void EventHistory_Click(object sender,RoutedEventArgs e)=>EventHistoryGroup32.IsExpanded=!EventHistoryGroup32.IsExpanded;
  void EventHistory32_Changed(object sender,RoutedEventArgs e){if(!IsLoaded||e.OriginalSource!=EventHistoryGroup32)return;Store.Write("event-history-expanded38.json",EventHistoryGroup32.IsExpanded);ArrangeIdentity34();HeaderRecent31.Visibility=Visibility.Collapsed;historyReset35=true;if(ComputerGrid.SelectedItem is ComputerRow row)RefreshEventHistory32(row.Host);}
  void EventFilter32_Changed(object sender,RoutedEventArgs e){if(IsLoaded)Store.Write("event-filter50.json",Math.Clamp(EventFilter47.SelectedIndex,0,3));if(IsLoaded&&ComputerGrid.SelectedItem is ComputerRow row){historyEventsKey32="";historyReset35=true;RefreshEventHistory32(row.Host);}}
- static string EventCopyText36(IEnumerable<ClientEvent31> items)=>string.Join(Environment.NewLine+Environment.NewLine,items.Select(x=>Display36.Text(x.Display)+(!x.ShortTransport40&&x.Details.Length>0?"\n"+Display36.Text(x.Details):"")+(x.Repeats>1?"\nПовторения:\n"+x.OccurrenceText36:"")));
+ static string EventCopyText36(IEnumerable<ClientEvent31> items)=>string.Join(Environment.NewLine+Environment.NewLine,items.Select(x=>Display36.Text(x.Display)+(x.Technical253.Length>0?"\n"+x.Technical253:"")+(x.Repeats>1?"\nПовторения:\n"+x.OccurrenceText36:"")));
  void EventSelection36_Changed(object sender,RoutedEventArgs e){if(EventCopySelected36==null)return;int count=EventList32.SelectedItems.Count;EventCopySelected36.ToolTip="Копировать выбранные события ("+count+")";EventCopySelected36.IsEnabled=count>0;}
 
  void EventSelect36_Mouse(object sender,System.Windows.Input.MouseButtonEventArgs e){var element=e.OriginalSource as DependencyObject;while(element!=null&&element!=EventList32){if(element is FrameworkElement f&&f.DataContext is ClientEvent31 item){EventList32.SelectedItem=item;break;}element=VisualTreeHelper.GetParent(element);}}

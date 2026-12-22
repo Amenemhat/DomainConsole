@@ -12,7 +12,7 @@ public sealed partial class RemoteService {
  public async Task<List<OverviewReply>> WsusOverview(WsusSettings settings,List<string> hosts,CancellationToken token){using var read43=PollingControl43.Read();
   using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(90));
   var names=hosts.ToDictionary(h=>h,ConnectionStore.WsusName,StringComparer.OrdinalIgnoreCase);string body=OverviewScript(settings,names.Values.Where(n=>n.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
-  var json=await PowerShellBridge.Execute(Invoke(settings.Host,body),timeout.Token);
+  var json=await PowerShellBridge.Execute("# DC-REPORT252\n"+Invoke(settings.Host,body),timeout.Token);
   var replies=JsonSerializer.Deserialize<List<OverviewReply>>(json,Store.Options)??throw new Exception("Пустой ответ обзора WSUS");return hosts.Select(h=>{if(names[h].Length==0)return new OverviewReply{Host=h,Error="Имя клиента ещё не подтверждено для WSUS"};var found=replies.FirstOrDefault(r=>r.Host.Equals(names[h],StringComparison.OrdinalIgnoreCase));if(found==null)return new OverviewReply{Host=h,Error="Нет ответа WSUS для клиента"};var copy=Store.Clone(found);copy.Host=h;return copy;}).ToList();
  }
  public static string OverviewScript(WsusSettings settings,List<string> hosts)=>

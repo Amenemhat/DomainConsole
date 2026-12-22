@@ -114,6 +114,9 @@ public partial class MainWindow {
   string body=status.Title+"\n"+status.Details;
   if(main>=0){
    var operation=SeparateWsusOutcome213(sections[main].Body,status);
+   var live=ActiveWork60(row.Host,true);
+   if(live.Target!=null&&ObservationGap60(live.Job,live.Target,DateTimeOffset.UtcNow) is {Busy:false,Interrupted:true} gap&&
+     operation.StartsWith("Выполняется",StringComparison.Ordinal))operation=gap.Text;
    sections[main]=("Главное",body);
    if(operation.Length>0&&operation!=body)sections.Insert(main+1,("Результат отдельной операции",operation));
   }else sections.Insert(0,("Главное",body));

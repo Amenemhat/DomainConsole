@@ -243,7 +243,8 @@ public partial class MainWindow {
    bool install=toInstall.Count>0;
    if(!install&&!needsReview)return null;
    progress?.Invoke("Проверяем занятость установщика Windows");
-   var activity=await remote.LiveUpdates(target);
+   if(!manual&&!ActivityDue255(row.Host,target))return null;
+   var activity=await remote.ObserveActivity255(target,PollingControl43.Token,"Ожидание установки");
    if(!Current()||!Enabled())return null;
    AcceptActivity221(row,target,activity);
    var admission=Admission231.Check(install?Action231.Install:Action231.Search,activity,DateTimeOffset.UtcNow);

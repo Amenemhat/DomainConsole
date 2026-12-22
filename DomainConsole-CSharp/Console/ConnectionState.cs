@@ -12,7 +12,17 @@ public sealed class ClientConnectionState {
   if(!InLinkGrace(now)||RecoveryChecks>=3)return false;
   return now-LossConfirmedUtc>=TimeSpan.FromSeconds(RecoveryChecks switch{0=>30,1=>90,_=>210})&&(RecoveryChecks==0||now-LastAttempt>=TimeSpan.FromSeconds(RecoveryChecks==1?60:120));
  }
+ public static bool LocalFailure246(string error)=>error.Contains("canceled",StringComparison.OrdinalIgnoreCase)||
+  error.Contains("cancelled",StringComparison.OrdinalIgnoreCase)||error.Contains("Превышено время операции подключения или чтения")||
+  error.Contains("фоновое подключение к этому ПК")||error.Contains("Канал занят")||error.Contains("Опрос выключен")||
+  error.Contains("DC_PROBE_PAUSED:")||error.Contains("повтор не создан")||error.Contains("Ожидание отменено");
+ public void Restore246(){
+  if(!LocalFailure246(Error))return;
+  Lost38=false;Failures38=Recovery38=RecoveryChecks=0;Error="";
+  FailureObservedSince=LossConfirmedUtc=LastFailureCounted38=LastRecoveryCounted38=default;
+ }
  public bool Observe38(bool success,string error,DateTimeOffset started,DateTimeOffset now){
+  if(!success&&LocalFailure246(error))return false;
   if(started<EvidenceStarted38)return false;EvidenceStarted38=started;LastAttempt=now;
   if(success){if(LossConfirmedUtc!=default)LastRestoredUtc=now;LossConfirmedUtc=default;RecoveryChecks=0;LastSuccess=now;Error="";Failures38=0;FailureObservedSince=default;if(Lost38){if(LastRecoveryCounted38==default||now-LastRecoveryCounted38>=TimeSpan.FromSeconds(10)){Recovery38++;LastRecoveryCounted38=now;}if(Recovery38>=2){Lost38=false;Recovery38=0;LastRecoveryCounted38=default;}}return true;}
   Error=error;Recovery38=0;LastRecoveryCounted38=default;if(FailureObservedSince==default)FailureObservedSince=now;
@@ -29,6 +39,9 @@ public partial class MainWindow {
  static bool StateFresh(DomainConsole.Shared.RemoteState? state)=>state!=null&&DateTimeOffset.TryParse(state.Updated,out var at)&&DateTimeOffset.UtcNow-at<TimeSpan.FromSeconds(90);
  bool ConnectionFresh(string host)=>clientConnections.TryGetValue(host,out var value)&&liveConnections.Contains(host)&&!value.Lost38&&DateTimeOffset.UtcNow-value.LastSuccess<TimeSpan.FromSeconds(90);
  void ConnectionSucceeded(string host,DateTimeOffset started=default,bool verifiedEndpoint52=false){var now=DateTimeOffset.UtcNow;var value=clientConnections.GetValueOrDefault(host)??new();var previousSuccess52=value.LastSuccess;bool returning52=value.Error.Length>0||value.Lost38;bool wasLost50=value.Lost38;bool wasAccess50=value.Kind38(now)=="Access";if(!value.Observe38(true,"",started==default?now:started,now))return;if(verifiedEndpoint52){value.Lost38=false;value.Recovery38=0;value.LastRecoveryCounted38=default;if(statusLimitations.GetValueOrDefault(host,"").StartsWith("Нет учётных",StringComparison.Ordinal))statusLimitations.Remove(host);}clientConnections[host]=value;if(returning52)ResumeConnection52(host,previousSuccess52,now);RecordConnectionTransition50(host,wasLost50,wasAccess50,value);Event31(host,"link","connected","Связь WinRM подтверждена","Success");liveConnections.Add(host);QueueWrite236("client-connections.json",clientConnections);RefreshOutcomes();}
- void ConnectionFailed(string host,string message,DateTimeOffset started=default){if(message.Contains("повтор не создан",StringComparison.Ordinal)){statusLimitations[host]="Фоновое чтение уже выполняется; прежняя доступность сохранена";return;}if(message.Contains("DC_PROBE_PAUSED:",StringComparison.Ordinal)){statusLimitations[host]="Опрос приостановлен; прежняя доступность сохранена";return;}var now=DateTimeOffset.UtcNow;var value=clientConnections.GetValueOrDefault(host)??new();bool wasLost50=value.Lost38;bool wasAccess50=value.Kind38(now)=="Access";if(!value.Observe38(false,message,started==default?now:started,now))return;clientConnections[host]=value;RecordConnectionTransition50(host,wasLost50,wasAccess50,value);Event31(host,"link",message,ConnectionBrief31(message),"Warning",message);liveConnections.Add(host);QueueWrite236("client-connections.json",clientConnections);RefreshOutcomes();}
+ void ConnectionFailed(string host,string message,DateTimeOffset started=default){if(ClientConnectionState.LocalFailure246(message)){
+  statusLimitations[host]=ConnectionBrief31(message);
+  Event31(host,"read-link246",message,"Проверка связи не завершена","Warning",message);return;
+ }if(message.Contains("повтор не создан",StringComparison.Ordinal)){statusLimitations[host]="Фоновое чтение уже выполняется; прежняя доступность сохранена";return;}if(message.Contains("DC_PROBE_PAUSED:",StringComparison.Ordinal)){statusLimitations[host]="Опрос приостановлен; прежняя доступность сохранена";return;}var now=DateTimeOffset.UtcNow;var value=clientConnections.GetValueOrDefault(host)??new();bool wasLost50=value.Lost38;bool wasAccess50=value.Kind38(now)=="Access";if(!value.Observe38(false,message,started==default?now:started,now))return;clientConnections[host]=value;RecordConnectionTransition50(host,wasLost50,wasAccess50,value);Event31(host,"link",message,ConnectionBrief31(message),"Warning",message);liveConnections.Add(host);QueueWrite236("client-connections.json",clientConnections);RefreshOutcomes();}
  string ConnectionDescription(string host){var row=Computers.FirstOrDefault(r=>r.Host.Equals(host,StringComparison.OrdinalIgnoreCase))??new(new(){Host=host});return LinkHint(row).Split('\n')[0]+(clientConnections.TryGetValue(host,out var c)&&c.LastSuccess!=default?" · ответ "+Age(DateTimeOffset.UtcNow-c.LastSuccess)+" назад":"");}
 }

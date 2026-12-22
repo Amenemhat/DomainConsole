@@ -75,7 +75,7 @@ public partial class MainWindow {
    if(PendingExit240(pending.Target.State))await ShowManualJobs56(row);
    return;
   }
-  if(steps234.Contains(row.Host)||reviews234.Contains(row.Host)||bits234.Contains(row.Host)||!immediate234.Add(row.Host)){
+  if(steps234.Contains(row.Host)||reviews234.Contains(row.Host)||!immediate234.Add(row.Host)){
    Notify(row.Name+" · уже выполняется · "+ScenarioSummary215(row));return;
   }
   try{

@@ -9,7 +9,7 @@ public partial class MainWindow {
  readonly Dictionary<string,RebootWatch> rebootWatches=new(Store.Read("reboot-watches.json",new Dictionary<string,RebootWatch>()),StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,RebootSnapshot> rebootSnapshots=new(Store.Read("reboot-snapshots.json",new Dictionary<string,RebootSnapshot>()),StringComparer.OrdinalIgnoreCase);
 
- static bool RebootReturned(RebootWatch watch,RebootSnapshot snapshot)=>DateTimeOffset.TryParse(watch.RequestedUtc,out var sent)&&DateTimeOffset.TryParse(snapshot.BootUtc,out var boot)&&boot>sent&&(!DateTimeOffset.TryParse(watch.BeforeBootUtc,out var before)||boot>before);
+ static bool RebootReturned(RebootWatch watch,RebootSnapshot snapshot)=>RebootSnapshotPolicy.Coherent255(snapshot)&&DateTimeOffset.TryParse(watch.RequestedUtc,out var sent)&&DateTimeOffset.TryParse(snapshot.BootUtc,out var boot)&&boot>sent&&(!DateTimeOffset.TryParse(watch.BeforeBootUtc,out var before)||boot>before);
  static bool ObservedAfter(RebootSnapshot snapshot,string stamp)=>DateTimeOffset.TryParse(snapshot.CollectedUtc,out var observed)&&DateTimeOffset.TryParse(stamp,out var earlier)&&observed>=earlier;
  string RebootReason(ComputerRow row){var view=RebootViewFor40(row);return view.Required==true?"Требуется перезагрузка. "+view.Details:"";}
  void WatchReboot(RemoteJob job,string host,int delaySeconds){rebootWatches[host]=new(){JobId=job.Id,RequestedUtc=job.Created,Next=DateTimeOffset.UtcNow.AddSeconds(delaySeconds+15),Until=DateTimeOffset.UtcNow+Limits234.Hours("bootHours")};QueueWrite236("reboot-watches.json",rebootWatches);}
@@ -18,7 +18,7 @@ public partial class MainWindow {
 }
 public sealed partial class RemoteService {
  public Task<RebootSnapshot> ReadRebootState(string host)=>ReadRebootState(new TargetRecord{Host=host});
- public async Task<RebootSnapshot> ReadRebootState(TargetRecord target,CancellationToken cancellation=default,string rebootJobId="",bool fresh58=false,Action<LiveUpdateActivity>? activity221=null){using var read43=PollingControl43.Read();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellation,PollingControl43.Token);timeout.CancelAfter(Limits234.Seconds("snapshot")+TimeSpan.FromSeconds(5));string connected40="";if(!Local(target)){var captured=ConnectionStore.Capture(target);var address=ConnectionStore.Address(captured);using var tcp=new System.Net.Sockets.TcpClient();using var quick=CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);quick.CancelAfter(TimeSpan.FromSeconds(3));try{await tcp.ConnectAsync(address.Length>0?address:target.Host,ConnectionStore.Ssl(captured)?5986:5985,quick.Token);connected40=(tcp.Client.RemoteEndPoint as System.Net.IPEndPoint)?.Address.ToString()??"";}catch(OperationCanceledException) when(!cancellation.IsCancellationRequested){throw new TimeoutException("Клиент не ответил на проверку подключения вовремя. Это не отменяет переданное задание.");}catch(System.Net.Sockets.SocketException ex){throw new IOException("Нет соединения с WinRM (сетевая ошибка "+ex.SocketErrorCode+").",ex);}}string json;
+ public async Task<RebootSnapshot> ReadRebootState(TargetRecord target,CancellationToken cancellation=default,string rebootJobId="",bool fresh58=false,Action<LiveUpdateActivity>? activity221=null){using var read43=PollingControl43.Read();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellation,PollingControl43.Token);timeout.CancelAfter(Limits234.Seconds("snapshot")+TimeSpan.FromSeconds(5));string connected40="";if(!Local(target)&&(fresh58||!Collecting255(target))){var captured=ConnectionStore.Capture(target);var address=ConnectionStore.Address(captured);using var tcp=new System.Net.Sockets.TcpClient();using var quick=CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);quick.CancelAfter(TimeSpan.FromSeconds(3));try{await tcp.ConnectAsync(address.Length>0?address:target.Host,ConnectionStore.Ssl(captured)?5986:5985,quick.Token);connected40=(tcp.Client.RemoteEndPoint as System.Net.IPEndPoint)?.Address.ToString()??"";}catch(OperationCanceledException) when(!cancellation.IsCancellationRequested){throw new TimeoutException("Клиент не ответил на проверку подключения вовремя. Это не отменяет переданное задание.");}catch(System.Net.Sockets.SocketException ex){throw new IOException("Нет соединения с WinRM (сетевая ошибка "+ex.SocketErrorCode+").",ex);}}string json;
   if(fresh58)json=await PowerShellBridge.Execute(Invoke(target,ManualRebootScript59),timeout.Token);
   else if(activity221==null)json=await SnapshotPart42(target,"Reboot",timeout.Token);
   else {
@@ -26,7 +26,7 @@ public sealed partial class RemoteService {
    activity221(ReadBundledActivity221(bundle.RootElement));
    json=bundle.RootElement.GetProperty("Reboot").GetRawText();
   }
-  var snapshot=ParseData34<RebootSnapshot>(json,"флаги перезагрузки и аптайм");if(rebootJobId.Length>0){if(!Guid.TryParse(rebootJobId,out _))throw new ArgumentException("Некорректный ID перезагрузки");var receipt=await PowerShellBridge.Execute(Invoke(target,"$p=Join-Path $env:ProgramData "+PowerShellBridge.Literal("DomainConsoleCSharp/"+rebootJobId+"/reboot-plan.json")+";if(Test-Path -LiteralPath $p){Get-Content -LiteralPath $p -Raw -Encoding UTF8}else{'null'}"),timeout.Token);snapshot.RebootPlan=JsonSerializer.Deserialize<RebootPlan>(receipt,Store.Options);}if(snapshot.CollectedUtc.Length==0)throw new RebootProbeException("Диагностический снимок клиента не получен: "+json);snapshot.Address40=connected40;snapshot.AddressReceived40=DateTime.UtcNow.ToString("o");snapshot.AddressKey40=Identity40.EndpointKey(target);return snapshot;}
+  var snapshot=ParseData34<RebootSnapshot>(json,"флаги перезагрузки и аптайм");if(rebootJobId.Length>0){if(!Guid.TryParse(rebootJobId,out _))throw new ArgumentException("Некорректный ID перезагрузки");var receipt=await PowerShellBridge.Execute(Invoke(target,"$p=Join-Path $env:ProgramData "+PowerShellBridge.Literal("DomainConsoleCSharp/"+rebootJobId+"/reboot-plan.json")+";if(Test-Path -LiteralPath $p){Get-Content -LiteralPath $p -Raw -Encoding UTF8}else{'null'}"),timeout.Token);snapshot.RebootPlan=JsonSerializer.Deserialize<RebootPlan>(receipt,Store.Options);}if(snapshot.CollectedUtc.Length==0)throw new RebootProbeException("Диагностический снимок клиента не получен: "+json);if(!RebootSnapshotPolicy.Coherent255(snapshot))throw new RebootProbeException(RebootSnapshotPolicy.ClockError255(snapshot));snapshot.Address40=connected40;snapshot.AddressReceived40=DateTime.UtcNow.ToString("o");snapshot.AddressKey40=Identity40.EndpointKey(target);return snapshot;}
  internal static LiveUpdateActivity ReadBundledActivity221(JsonElement bundle){
   try{
    if(bundle.TryGetProperty("Activity",out var activity))return ParseData34<LiveUpdateActivity>(activity.GetRawText(),"фоновая активность");
@@ -34,10 +34,14 @@ public sealed partial class RemoteService {
   return new(){Limitation="Сборщик не вернул снимок активности Windows Update"};
  }
  public const string RebootStateScript=ControlProbe37+UserProbeScript37+IdentityProbe58+"""
+$wmi255=[Diagnostics.Stopwatch]::StartNew()
 $os=Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+$wmi255.Stop()
 $clientNow=[DateTime]::UtcNow;$uptime=($clientNow-$os.LastBootUpTime.ToUniversalTime()).TotalSeconds;if($uptime -lt 0){$uptime=$null}
 $sources=@();$errors=@();$pendingFiles=@()
+$wua255=[Diagnostics.Stopwatch]::StartNew()
 try{if((New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired){$sources+='Windows Update API'}}catch{$errors+=('WUA: '+$_.Exception.Message)}
+$wua255.Stop()
 $root=$null
 try{
  $view=if([Environment]::Is64BitOperatingSystem){[Microsoft.Win32.RegistryView]::Registry64}else{[Microsoft.Win32.RegistryView]::Registry32}
@@ -60,7 +64,7 @@ try{
  }
  $policy209=@{AUOptions=$au209.AUOptions;NoAutoUpdate=$au209.NoAutoUpdate;Day=$au209.ScheduledInstallDay;Hour=$au209.ScheduledInstallTime;Maintenance=$au209.AutomaticMaintenanceEnabled;WeekMask=$weeks209;TimeZoneId=[TimeZoneInfo]::Local.Id}
 }catch{}
-@{UpdatePolicy209=$policy209;Identity58=$dcIdentity58;ControlRead37=$dcControlRead37;Control37=$dcControl37;ExternalJobs37=@($dcExternal37);Users37=@($dcUsers37);UsersComplete37=$dcUsersComplete37;UserError37=$dcUserError37;RebootPlan=$plan;ClientUtc=$clientNow.ToString('o');UptimeSeconds=$uptime;BootUtc=$os.LastBootUpTime.ToUniversalTime().ToString('o');CollectedUtc=[DateTime]::UtcNow.ToString('o');Required=$required;Sources=@($sources);ProbeVersion=2;PendingFileOperations=@($pendingFiles);Error=($errors -join '; ')}|ConvertTo-Json -Depth 8 -Compress
+@{WmiMs255=$wmi255.ElapsedMilliseconds;WuaMs255=$wua255.ElapsedMilliseconds;UpdatePolicy209=$policy209;Identity58=$dcIdentity58;ControlRead37=$dcControlRead37;Control37=$dcControl37;ExternalJobs37=@($dcExternal37);Users37=@($dcUsers37);UsersComplete37=$dcUsersComplete37;UserError37=$dcUserError37;RebootPlan=$plan;ClientUtc=$clientNow.ToString('o');UptimeSeconds=$uptime;BootUtc=$os.LastBootUpTime.ToUniversalTime().ToString('o');CollectedUtc=[DateTime]::UtcNow.ToString('o');Required=$required;Sources=@($sources);ProbeVersion=2;PendingFileOperations=@($pendingFiles);Error=($errors -join '; ')}|ConvertTo-Json -Depth 8 -Compress
 
 """;
 }

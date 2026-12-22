@@ -22,7 +22,15 @@ function Read-Json($name){
  if($file.Length -gt 1048576){throw 'Снимок служебного опроса превышает 1 МБ'}
  try{return Get-Content -LiteralPath $f -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop}catch{return $null}
 }
-function Reply($status,$reason,$seconds,$snapshot=$null){@{Status=$status;Reason=$reason;RetrySeconds=$seconds;Snapshot=$snapshot;Run=$run;State=(Read-Json 'state.json')}|ConvertTo-Json -Depth 28 -Compress}
+function Reply($status,$reason,$seconds,$snapshot=$null){
+ $currentState=Read-Json 'state.json'
+ $reply=@{ConnectMs255=$connectMs255;Status=$status;Reason=$reason;RetrySeconds=$seconds;Snapshot=$snapshot;Run=$run;State=$currentState}
+ if($status -eq 'Busy' -and $mode -eq 'Read' -and $run.Id -and $currentState.Id -eq $run.Id -and $currentState.Phase -eq 'Activity'){
+  $partial=Read-Json 'Reboot.json'
+  if($partial -and $partial.CollectedUtc){$reply.PartialReboot255=$partial}
+ }
+ $reply|ConvertTo-Json -Depth 28 -Compress
+}
 function Is-LockContention($exception){($exception.GetBaseException().HResult -band 0xffff) -in @(32,33)}
 function Save-Run{$run|ConvertTo-Json -Depth 6 -Compress|Set-Content -LiteralPath (Join-Path $path 'run.tmp') -Encoding UTF8;Move-Item -LiteralPath (Join-Path $path 'run.tmp') -Destination (Join-Path $path 'run.json') -Force}
 $repairGate=$null;$lock=$null;$run=$null

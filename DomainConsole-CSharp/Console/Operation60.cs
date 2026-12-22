@@ -21,7 +21,7 @@ public partial class MainWindow {
  Work60? ObservationGap60(RemoteJob job,TargetRecord target,DateTimeOffset now){
   var row=new ComputerRow(target,job.Id);
   if(!IsCurrentExecution(target.Status)||!CurrentIdentity(target)||!CurrentEndpoint(target))return null;
-  if(ObservationStopped51(row)||ObservationExpired51(job.Created,now))return LastObservation60(row,"Ожидание результата завершено",false);
+  if(ObservationStopped51(row)||ObservationExpired51(job.Created,now))return LastObservation60(row,"Результат неизвестен · ожидание завершено",false);
   if(TransportBudget41.Paused&&!ManualJob56(job.Id))return LastObservation60(row,"Опрос приостановлен",false);
   if(LostObservation51(row.Host))
    return InterruptedTransfer(clientConnections.GetValueOrDefault(row.Host),target.State,now,target.OutputReceivedUtc58)

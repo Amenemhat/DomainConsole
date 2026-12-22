@@ -69,7 +69,7 @@ public partial class MainWindow {
   var reason=!CurrentEndpoint(target)||!CurrentIdentity(target)?"Изменилась цель":
    !ConnectionStore.CanConnect(target)?"Проверьте параметры подключения":
    ForeignControl37(row.Host)?"Другая консоль управляет заданием":
-   !RemoteService.SnapshotDue42(target)?"Ожидается обновление данных сборщика":"";
+   !ActivityDue255(row.Host,target)?"Ожидается обновление данных сборщика":"";
   if(reason.Length==0){skipped241.Remove(row.Host);return true;}
   skipped241[row.Host]=reason;
   bitsPolls219[row.Host]=DateTimeOffset.UtcNow+Limits234.Seconds("retry");
@@ -97,19 +97,17 @@ public partial class MainWindow {
   var target=ConnectionStore.Capture(row.Target);
 
   if(!CurrentEndpoint(target)||!CurrentIdentity(target)||!ConnectionStore.CanConnect(target)||
-     ForeignControl37(row.Host)||!RemoteService.SnapshotDue42(target))return;
+     ForeignControl37(row.Host)||!ActivityDue255(row.Host,target))return;
   var token=PollingControl43.Token;
   string scope=ScenarioScope215(row);
-  bool Current()=>AutoInstallAllowed209()&&downloadSettings231.AutomaticRecovery&&scenarios215.GetValueOrDefault(row.Host)?.Paused!=true&&!token.IsCancellationRequested&&
+  bool Current()=>!immediate234.Contains(row.Host)&&AutoInstallAllowed209()&&downloadSettings231.AutomaticRecovery&&scenarios215.GetValueOrDefault(row.Host)?.Paused!=true&&!token.IsCancellationRequested&&
    CurrentEndpoint(target)&&CurrentIdentity(target)&&ScenarioScope215(row)==scope;
   if(!bits234.Add(row.Host))return;
   bitsPolls219[row.Host]=now+Limits234.Seconds("sample");
   try{
    var live=backgroundUpdates.GetValueOrDefault(row.Host);
    if(live==null||ActivityReadDue221(LastActivityRead221(row.Host),now)){
-    using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
-    deadline.CancelAfter(Limits234.Seconds("activity"));
-    live=await remote.LiveUpdates(target,deadline.Token);
+    live=await remote.ObserveActivity255(target,token,"BITS");
     if(!Current())return;
     AcceptActivity221(row,target,live);
    }

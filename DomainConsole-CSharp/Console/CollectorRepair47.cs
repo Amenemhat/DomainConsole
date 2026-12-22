@@ -35,7 +35,7 @@ public sealed partial class RemoteService {
   using var parsed=JsonDocument.Parse(bundle);
   if(!parsed.RootElement.GetProperty("Healthy").GetBoolean()||!parsed.RootElement.GetProperty("Complete").GetBoolean())throw new IOException("Сборщик установлен, но полный свежий результат не получен.");
   var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();
-  snapshotWait42.TryRemove(key,out _);snapshotCache42[key]=(bundle,stamp+Limits234.Seconds("cache"));networkFailures42.TryRemove(key,out _);
+  snapshotWait42.TryRemove(key,out _);snapshotCache42[key]=(bundle,CacheUntil255(stamp,DateTimeOffset.UtcNow));networkFailures42.TryRemove(key,out _);
   return "Сборщик восстановлен · свежий снимок получен: "+Display36.Date(parsed.RootElement.GetProperty("CollectedUtc").GetString()??"");
   }catch(Exception ex){snapshotCache42.TryRemove(key,out _);snapshotWait42[key]=new PollWait42("RepairFailed","Восстановление не подтверждено: "+MainWindow.ShortConnectionError(ex.Message),0);throw;}
  }

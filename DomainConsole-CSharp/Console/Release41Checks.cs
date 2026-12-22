@@ -16,7 +16,7 @@ public partial class MainWindow {
 
  void VerifyRelease41(){
   AwaitUi39(VerifyTransportBudget41());VerifyRelease42();
-  var readError=new ClientEvent31{Operation36="read-фоновая активность",Kind="Warning",Details="Этап WinRM/аутентификации: RAW_READ_FAILURE"};if(readError.Body38!="Ошибка WinRM/аутентификации")throw new Exception("Read event leaks full WinRM error");
+  var readError=new ClientEvent31{Operation36="read-фоновая активность",Kind="Warning",Details="Этап WinRM/аутентификации: RAW_READ_FAILURE"};if(!readError.Body38.Contains("RAW_READ_FAILURE")||!EventCopyText36(new[]{readError}).Contains("RAW_READ_FAILURE"))throw new Exception("Read event lost WinRM cause");
   foreach(var item in new[]{("192.0.2.4","192.0.2.4"),("::ffff:192.0.2.4","192.0.2.4"),("::ffff:c000:204","192.0.2.4"),("2001:db8::4",""),("invalid","")})if(ClientReadiness41.IPv4(item.Item1)!=item.Item2)throw new Exception("IPv4 display normalization failed");
   var now=DateTimeOffset.UtcNow;var report=new WsusReport{NeededCount=0,RequiredComplete=true,LastReportedUtc=now.AddMinutes(-1).ToString("o"),LastSyncUtc=now.AddMinutes(-2).ToString("o"),LastSyncResult="Succeeded",TaskEndedUtc=now.ToString("o")};var proof=new RebootView40(false,true,now.ToString("o"),Array.Empty<string>(),"");
   ClientAssessment41 Evaluate(WsusReport? r=null,RebootView40? p=null,bool active=false,bool searched=true,bool saved=false)=>ClientReadiness41.Evaluate(r??report,saved,true,p??proof,new(){Status="Completed",Ended=now.ToString("o"),ReportRequested=true},active,searched,0,now.AddMinutes(-2).ToString("o"),"",now,24);

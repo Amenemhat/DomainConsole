@@ -97,13 +97,13 @@ public partial class MainWindow {
   var ssl=activeWsus.Ssl;
   var generation=PollingControl43.Token;
   var serverTarget=ConnectionStore.Capture(new TargetRecord{Host=activeWsus.Host.Trim()});
-  var clientTarget=ConnectionStore.Capture(operatorRead201?new TargetRecord{Host=row.Host}:row.Target);
+  var clientTarget=ConnectionStore.Capture(row.Target);
   var lookupName=ConnectionStore.WsusName(row.Host);
   string? BlockReason(){
    if(closing)return "Чтение WSUS отменено · консоль закрывается";
    if(PollingControl43.BackgroundPaused56||generation.IsCancellationRequested)return "Чтение WSUS отменено · опрос остановлен";
    if(ticket!=source242||server!=OverviewServer||ssl!=activeWsus.Ssl||!CurrentEndpoint(serverTarget))return "Чтение WSUS отменено · сервер или его подключение изменились";
-   bool currentClient=operatorRead201?CurrentIdentity(clientTarget)&&lookupName.Equals(ConnectionStore.WsusName(row.Host),StringComparison.OrdinalIgnoreCase):CurrentEndpoint(clientTarget);
+   bool currentClient=CurrentIdentity(clientTarget)&&lookupName.Equals(ConnectionStore.WsusName(row.Host),StringComparison.OrdinalIgnoreCase)&&clientTarget.DirectoryId==row.Target.DirectoryId;
    return currentClient?null:"Чтение WSUS отменено · подключение или имя клиента изменилось";
   }
   var outcome=new ReportRead201(false,"Не удалось прочитать отчёт WSUS");
@@ -145,7 +145,7 @@ public partial class MainWindow {
   }catch(Exception ex){
    if(outcome.Success)throw;
    if(BlockReason() is {} cancelled)return outcome=new(false,cancelled);
-   ApplyOverviewReply53(row,new(){Error=ex.Message},OverviewServer);
+   ApplyOverviewReply53(row,new(){Error="Сервер WSUS "+server+" · "+ex.Message},OverviewServer);
    PersistReportCache58();
    if(!serverReports.ContainsKey(row.Host))serverReports[row.Host]="Не удалось прочитать данные сервера WSUS: "+ex.Message;
    RefreshOutcomes();

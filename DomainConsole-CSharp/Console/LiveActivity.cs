@@ -6,13 +6,16 @@ public sealed class BackgroundDownload {public bool SystemOwned {get;set;}public
 public sealed partial class RemoteService {
  const string InstallerProbe221=Readiness231.ServicingScript+"""
 $installerBusy=$false;$installerRead=$false;$install=@();$servicing=@();$limitation='';$processNote=''
+$wua255=[Diagnostics.Stopwatch]::StartNew()
 try{$installerBusy=[bool](New-Object -ComObject Microsoft.Update.Installer).IsBusy;$installerRead=$true}catch{$limitation+='; WUA: '+$_.Exception.Message}
+$wua255.Stop();$wmi255=[Diagnostics.Stopwatch]::StartNew()
 try{
  $install=@(Get-CimInstance Win32_Process -Filter "Name='TiWorker.exe' OR Name='TrustedInstaller.exe' OR Name='MRT.exe'" -ErrorAction Stop)
  $servicing=@($install|Where-Object {$_.Name -in @('TiWorker.exe','TrustedInstaller.exe') -and $_.CreationDate -is [DateTime]}|ForEach-Object {
   @{Id=[int]$_.ProcessId;Started=$_.CreationDate.ToUniversalTime().ToString('o');CpuTicks=([long]$_.UserModeTime+[long]$_.KernelModeTime);IoBytes=([long]$_.ReadTransferCount+[long]$_.WriteTransferCount)}
  })
 }catch{$processNote='Процессы обслуживания: '+$_.Exception.Message}
+$wmi255.Stop()
 $servicingActive231=$false;$servicingError231=''
 try{$servicingActive231=Test-DcServicing231}catch{$servicingError231=$_.Exception.Message}
 $installerAt=[DateTime]::UtcNow.ToString('o')
@@ -29,6 +32,7 @@ foreach($proc in @(Get-CimInstance Win32_Process -Filter "Name='DomainConsole.Ag
  $state=$null;if(Test-Path (Join-Path $folder 'status.json')){try{$state=Get-Content (Join-Path $folder 'status.json') -Raw -Encoding UTF8|ConvertFrom-Json}catch{$state=$null}}
  if($job.OutputChannel -eq 'WSUS' -and (!$state -or !$state.Ended -or $state.DiagnosticStatus -in @('Pending','Running','LegacyRunning'))){$jobs+= $id}
 }
+$bits255=[Diagnostics.Stopwatch]::StartNew()
 $downloads=@();$limitation+=($scanWarnings -join '; ')
 $bitsState=''
 try{$bitsState=[string](Get-Service -Name BITS -ErrorAction Stop).Status}catch{$limitation+='; Служба BITS: '+$_.Exception.Message}
@@ -38,6 +42,7 @@ if($bitsState -in @('StopPending','StartPending','PausePending','ContinuePending
 }else{
 try {Import-Module BitsTransfer -ErrorAction Stop;foreach($b in @(Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object {$_.DisplayName -eq 'WU Client Download'})){try{$total=$null;if($null -ne $b.BytesTotal -and [decimal]$b.BytesTotal -lt [decimal][long]::MaxValue){$total=[long]$b.BytesTotal};$files=@($b.FileList);$file=$files|Select-Object -First 1;$owner=[string]$b.OwnerAccount;try{$system=([Security.Principal.NTAccount]::new($owner).Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-18')}catch{$system=$false};$downloads+=@{SystemOwned=$system;Files=$files.Count;Id=[string]$b.JobId;State=[string]$b.JobState;Received=[long]$b.BytesTransferred;Total=$total;Priority=[string]$b.Priority;CreatedUtc=(Dc-Time $b.CreationTime);ModifiedUtc=(Dc-Time $b.ModificationTime);RemoteName=[string]$file.RemoteName;LocalName=[string]$file.LocalName;Accelerated=(Test-Path (Join-Path (Join-Path $root 'Controls') ('priority-'+$b.JobId+'.json')));Error=[string]$b.ErrorDescription;Code='0x'+([int]$b.Error.ErrorCode).ToString('X8')}}catch{$limitation+='BITS '+$b.JobId+': '+$_.Exception.Message+'; '}}}catch{$limitation+='; BITS: '+$_.Exception.Message}
 }
+$bits255.Stop()
 $busy=$installerBusy -or $servicingActive231 -or @($downloads|Where-Object {$_.State -in @('Connecting','Transferring')}).Count -gt 0
 $policySource=[string](Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction SilentlyContinue).WUServer
 $useWsus=(Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -ErrorAction SilentlyContinue).UseWUServer
@@ -45,7 +50,7 @@ $bitsPolicy=Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\BITS' -E
 $policyNotes=@('EnableBITSMaxBandwidth','MaxTransferRateOnSchedule','MaxTransferRateOffSchedule','MaxBandwidthValidFrom','MaxBandwidthValidTo'|ForEach-Object {
  if($null -ne $bitsPolicy -and $bitsPolicy.PSObject.Properties[$_]){$_+'='+$bitsPolicy.PSObject.Properties[$_].Value}
 })
-@{PolicySource=$policySource;UseWsus=($useWsus -eq 1);CollectedUtc=[DateTime]::UtcNow.ToString('o');InstallerBusy=$installerBusy;InstallerRead221=$installerRead;InstallerObservedUtc221=$installerAt;Servicing221=@($servicing);ServicingActive231=$servicingActive231;ServicingError231=$servicingError231;BitsService221=$bitsState;Busy=$busy;Jobs=@($jobs);Downloads=@($downloads);Limitation=$limitation;InstallationEvidence=$evidence;BitsPolicy219=($policyNotes -join ', ')}|ConvertTo-Json -Depth 5 -Compress
+@{WuaMs255=$wua255.ElapsedMilliseconds;WmiMs255=$wmi255.ElapsedMilliseconds;BitsMs255=$bits255.ElapsedMilliseconds;PolicySource=$policySource;UseWsus=($useWsus -eq 1);CollectedUtc=[DateTime]::UtcNow.ToString('o');InstallerBusy=$installerBusy;InstallerRead221=$installerRead;InstallerObservedUtc221=$installerAt;Servicing221=@($servicing);ServicingActive231=$servicingActive231;ServicingError231=$servicingError231;BitsService221=$bitsState;Busy=$busy;Jobs=@($jobs);Downloads=@($downloads);Limitation=$limitation;InstallationEvidence=$evidence;BitsPolicy219=($policyNotes -join ', ')}|ConvertTo-Json -Depth 5 -Compress
 """;
  public Task<LiveUpdateActivity> LiveUpdates(TargetRecord target)=>LiveUpdates(target,CancellationToken.None);
  public async Task<LiveUpdateActivity> LiveUpdates(TargetRecord target,CancellationToken cancellation){using var read43=PollingControl43.Read();if(Local(target))RequireLocalAdmin();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellation);timeout.CancelAfter(Limits234.Seconds("snapshot")+TimeSpan.FromSeconds(5));
@@ -85,7 +90,7 @@ public partial class MainWindow {
   if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")=="1"||TransportBudget41.Paused||closing||backgroundReading!=null||
      MainTabs.SelectedItem!=WsusTab||ComputerGrid.SelectedItem is not ComputerRow row||row.Target.AdDisabled||LostObservation51(row.Host))return;
   var target=ConnectionStore.Capture(row.Target);
-  if(!CurrentEndpoint(target)||!CurrentIdentity(target)||!ConnectionStore.CanConnect(target)||!RemoteService.SnapshotDue42(target)||!ReadDue34(row.Host+"|фоновая активность"))return;
+  if(!CurrentEndpoint(target)||!CurrentIdentity(target)||!ConnectionStore.CanConnect(target)||!ActivityDue255(row.Host,target)||RoutineReportOnly255(row))return;
   var now=DateTimeOffset.UtcNow;
   if(!ActivityReadDue221(backgroundReads.GetValueOrDefault(row.Host),now)||
      !ActivityReadDue221(LastActivityRead221(row.Host),now))return;
@@ -97,14 +102,14 @@ public partial class MainWindow {
   try{
    if(IsCurrent(row))UpdateWsusStage();
    LiveUpdateActivity? live=null;
-   try{live=await remote.LiveUpdates(target);}
+   try{live=await remote.ObserveActivity255(target,generation,"Карточка WSUS");}
    catch(PollWait42 wait) when(Current()&&wait.Next==DateTimeOffset.MaxValue){
     ReadFailed34(row.Host,"фоновая активность",wait);
     return;
    }
-   catch(Exception ex) when(Current()){ReadFailed34(row.Host,"фоновая активность",ex);}
+   catch(Exception ex) when(Current()){ReadFailed34(row.Host,"фоновая активность",ex);return;}
    if(!Current())return;
-   if(live==null||live.InstallerObservedUtc221.Length==0&&live.Limitation.Length>0){
+   if(live!=null&&live.InstallerObservedUtc221.Length==0&&live.Limitation.Length>0){
     try{live=await remote.ReadInstaller221(target,generation);}
     catch(Exception ex) when(Current()){
      live??=new();
@@ -113,7 +118,7 @@ public partial class MainWindow {
    }
    if(!Current())return;
    if(live==null)return;
-   if(AcceptActivity221(row,target,live)&&live.InstallerObservedUtc221.Length>0)ConnectionSucceeded(row.Host,now);
+   AcceptActivity221(row,target,live);
   }catch(OperationCanceledException) when(!Current()){}
   catch(Exception ex){if(Current()){ReadFailed34(row.Host,"фоновая активность",ex);}}
   finally{backgroundReading=null;Display();}

@@ -53,7 +53,7 @@ public partial class MainWindow {
  }
  void RecordConnectionTransition50(string host,bool wasLost,bool wasAccess,ClientConnectionState value){
   bool access=value.Kind38(DateTimeOffset.UtcNow)=="Access";
-  if(access&&!wasAccess)Event31(host,"link-state50","access","Ошибка WinRM/аутентификации","Warning");
+  if(access&&!wasAccess)Event31(host,"link-state50","access","Отказано в доступе WinRM","Warning");
   else if(!wasLost&&value.Lost38)Event31(host,"link-state50","lost","Потеря связи подтверждена","Warning","Клиентские задания этим не остановлены.");
   else if((wasLost||wasAccess)&&!value.Lost38&&!access&&value.Error.Length==0)Event31(host,"link-state50","restored","Связь восстановлена","Success");
  }

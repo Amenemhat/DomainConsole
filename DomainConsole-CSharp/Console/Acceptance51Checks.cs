@@ -54,7 +54,7 @@ public partial class MainWindow {
    Assert51(viewer.VisibleText().Contains("LAST51"),"copy includes output "+operation.Item2+"/"+status);
   }
   var sourceCases=new[]{"WinRM timeout","Не удалось разрешить имя сервера","Access is denied","Отказано в доступе","#< CLIXML <Objs/>"};
-  foreach(string cause in sourceCases){var e=new ClientEvent31{Operation36="link",Kind="Error",Text=cause,Details=cause};Assert51(e.Body38=="Ошибка WinRM/аутентификации"&&!EventCopyText36(new[]{e}).Contains(cause)&&Store.Clone(e).Details==cause,"transport visible/raw separation "+cause);}
+  foreach(string cause in sourceCases){var e=new ClientEvent31{Operation36="link",Kind="Error",Text=cause,Details=cause};Assert51(e.Body38.Contains(cause)&&EventCopyText36(new[]{e}).Contains(cause)&&Store.Clone(e).Details==cause,"transport visible/raw separation "+cause);}
  }
  async Task VerifyLogDownload51(){
   var target=new TargetRecord{Host="logs51.fixture.invalid",ConnectionSnapshot=true,ConnectionAddress="192.0.2.51"};var row=new ComputerRow(target,"job51");
