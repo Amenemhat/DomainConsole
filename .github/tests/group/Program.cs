@@ -132,18 +132,31 @@ var filter=typeof(MainWindow).GetMethod("EventMatches47",flags)!;
 if(stored.Count(e=>(bool)filter.Invoke(null,new object[]{e,2})!)!=4||stored.Any(e=>(bool)filter.Invoke(null,new object[]{e,0})!))throw new Exception("Filtered service events mismatch");
 Console.WriteLine("PASS empty Details, four cause types, round trip, selected/all/grouped/service filter output");
 var classify=typeof(MainWindow).GetMethod("IsReadFailure34",flags)!;
+void LogShells(){
+ foreach(var child in Process.GetProcessesByName("powershell")){
+  using(child)try{Console.WriteLine($"Shell present: pid {child.Id}, start {child.StartTime.ToUniversalTime():o}, working set {child.WorkingSet64}");}catch(InvalidOperationException){}
+ }
+}
+LogShells();
+var owned=new HashSet<int>();
 var countBefore=Process.GetProcessesByName("powershell").Length;
 for(int attempt=0;attempt<3;attempt++){
  using var read=PollingControl43.Read();
  using var deadline=new CancellationTokenSource(20000);
  var clock=Stopwatch.StartNew();
- try{await PowerShellBridge.Execute(Code(0)+"Start-Sleep -Seconds 90",deadline.Token);throw new Exception("No timeout");}
+ string file=Path.Combine(AppContext.BaseDirectory,"fixture-"+attempt+".txt");
+ try{await PowerShellBridge.Execute(Code(0)+"[IO.File]::WriteAllText("+PowerShellBridge.Literal(file)+",[string]$PID);Start-Sleep -Seconds 90",deadline.Token);throw new Exception("No timeout");}
  catch(TimeoutException ex){
   if(!(bool)classify.Invoke(null,new object[]{ex})!)throw new Exception("Timeout became a connection error");
+  var pid=int.Parse(File.ReadAllText(file));owned.Add(pid);Console.WriteLine($"Timed out PID {pid}");LogShells();
   Console.WriteLine($"PASS timeout {attempt+1}, {clock.ElapsedMilliseconds} ms, read failure only");
  }
 }
-if(Process.GetProcessesByName("powershell").Length>countBefore)throw new Exception("Orphaned shell");
+await Task.Delay(1500);LogShells();
+foreach(var child in Process.GetProcessesByName("powershell")){
+ using(child)if(owned.Contains(child.Id)&&!child.HasExited)throw new Exception("Orphaned owned shell "+child.Id);
+}
+if(owned.Count!=3)throw new Exception("Missing fixture launch");
 var good=await PowerShellBridge.Execute(Code(0)+"Write-Output 'recovered'");
 if(good.Trim()!="recovered")throw new Exception("Retry blocked");
 Console.WriteLine("PASS three local 20s timeout cases, no remaining shells, successful next read");
