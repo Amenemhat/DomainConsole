@@ -77,7 +77,17 @@ public partial class MainWindow {
      await pending;
      if(serverReports[host]!="retained report"||reportCache.ContainsKey(host)||overviewErrors.ContainsKey(host))throw new Exception("Obsolete WSUS response changed saved report or error");
     }
-   }finally{activeWsus=previousWsus;serverReports.Remove(host);reportCache.Remove(host);overviewErrors.Remove(host);reportReading.Remove(host);}
+    PollingControl43.Resume();
+    ConnectionStore.Profiles[host]=new(){Disconnected54=true,Address="192.0.2.61",Identity="fixture"};
+    var offline=new ComputerRow(new TargetRecord{Host=host});
+    var reported=DateTimeOffset.UtcNow.AddHours(-11).ToString("o");
+    var gate252=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+    int reads252=0;
+    var batch252=Enumerable.Range(0,14).Select(_=>FetchWsusReport(offline,(_,_)=>{reads252++;return gate252.Task;},true)).ToArray();
+    gate252.SetResult(System.Text.Json.JsonSerializer.Serialize(new{LastReportedUtc=reported,RequiredComplete=true}));
+    if((await Task.WhenAll(batch252)).Any(r=>!r.Success)||reads252!=1||reportCache[host].Report.LastReportedUtc!=reported)
+     throw new Exception("WSUS read required direct connection, changed report time or duplicated requests");
+   }finally{activeWsus=previousWsus;serverReports.Remove(host);reportCache.Remove(host);overviewErrors.Remove(host);reportReading.Remove(host);reportSeverity.Remove(host);}
   }finally{if(saved==null)ConnectionStore.Profiles.Remove(host);else ConnectionStore.Profiles[host]=saved;clientConnections.Remove(host);liveConnections.Remove(host);rebootSnapshots.Remove(host);readFailures34.Remove(host+"|результат задания");if(paused)PollingControl43.Pause();else PollingControl43.Resume();}
  }
  async Task VerifyObsoleteReportDetails47(){

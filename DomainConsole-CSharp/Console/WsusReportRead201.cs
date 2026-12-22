@@ -103,7 +103,9 @@ public partial class MainWindow {
    if(closing)return "Чтение WSUS отменено · консоль закрывается";
    if(PollingControl43.BackgroundPaused56||generation.IsCancellationRequested)return "Чтение WSUS отменено · опрос остановлен";
    if(ticket!=source242||server!=OverviewServer||ssl!=activeWsus.Ssl||!CurrentEndpoint(serverTarget))return "Чтение WSUS отменено · сервер или его подключение изменились";
-   bool currentClient=CurrentIdentity(clientTarget)&&lookupName.Equals(ConnectionStore.WsusName(row.Host),StringComparison.OrdinalIgnoreCase)&&clientTarget.DirectoryId==row.Target.DirectoryId;
+   // Read WSUS even with direct access disabled, but never apply the reply to a changed profile.
+   var currentProfile=ConnectionStore.Capture(new TargetRecord{Host=row.Host});
+   bool currentClient=Identity40.EndpointKey(currentProfile)==Identity40.EndpointKey(clientTarget)&&CurrentIdentity(clientTarget)&&lookupName.Equals(ConnectionStore.WsusName(row.Host),StringComparison.OrdinalIgnoreCase)&&clientTarget.DirectoryId==row.Target.DirectoryId;
    return currentClient?null:"Чтение WSUS отменено · подключение или имя клиента изменилось";
   }
   var outcome=new ReportRead201(false,"Не удалось прочитать отчёт WSUS");
