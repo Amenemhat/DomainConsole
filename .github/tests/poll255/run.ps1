@@ -14,7 +14,7 @@ try {
  $id=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography').MachineGuid
  $folder=Join-Path $env:ProgramData 'DomainConsoleCSharp\Snapshot41'
  $seq=0
- $rows=foreach($version in 'previous','.','previous','.') {
+ $rows=foreach($version in 'previous','.','previous','.','previous','.') {
   $seq++
   $last='none'
   if(Test-Path "$folder\run.json"){$last=(Get-Content "$folder\run.json" -Raw|ConvertFrom-Json).Id}
@@ -25,7 +25,8 @@ try {
   }
   $out=Join-Path $env:RUNNER_TEMP "sample-$seq.json"
   $exe=Resolve-Path "$version/.github/tests/poll255/bin/Release/net10.0-windows/Compare.exe"
-  $secret | & $exe.Path "$env:COMPUTERNAME\$account" $id $last $out | Out-Host
+  $mode=if($seq -gt 4){'slow'}else{'normal'}
+  $secret | & $exe.Path "$env:COMPUTERNAME\$account" $id $last $out $mode | Out-Host
   if ($LASTEXITCODE) {throw "Sample $seq failed"}
   $tasks=@(Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41')
   if ($tasks.Count -ne 1 -or $tasks[0].State -in 'Running','Queued') {throw 'Collector not settled'}
@@ -34,6 +35,10 @@ try {
   Get-Content $out -Raw|ConvertFrom-Json
  }
  if($rows[1].requests+$rows[3].requests -gt $rows[0].requests+$rows[2].requests){throw 'WinRM request count increased'}
+ if($rows[5].requests -gt $rows[4].requests -or $rows[5].calls -ne $rows[4].calls -or $rows[5].calls -notmatch 'B' -or $rows[5].readBytes -ge $rows[4].readBytes){throw 'Additional work or missing sources during slow collection'}
+ Start-Sleep 3
+ if(Get-Process -Name DomainConsole.Agent,Compare -ErrorAction SilentlyContinue){throw 'Orphaned sample process'}
+ Write-Output 'PASS single run and identical telemetry calls with a slow client and two console processes.'
 }finally{
  Set-Item WSMan:\localhost\Client\TrustedHosts $trusted -Force
  if($null -eq $old){Remove-ItemProperty $reg -Name LocalAccountTokenFilterPolicy -ErrorAction SilentlyContinue}

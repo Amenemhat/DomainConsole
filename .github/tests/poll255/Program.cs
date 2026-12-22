@@ -9,13 +9,21 @@ using DomainConsole.Shared;
 // Only used on the ephemeral test VM. Neither build gets a production client list.
 if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true")throw new InvalidOperationException();
 using var secret=new SecureString();
-foreach(char c in Console.ReadLine()!)secret.AppendChar(c);
+var password=Console.ReadLine()!;
+foreach(char c in password)secret.AppendChar(c);
 const string address="127.0.0.1";
 ConnectionStore.SetCredential(address,false,args[0],secret);
 var target=new TargetRecord{Host="sample.fixture.invalid",ConnectionSnapshot=true,ConnectionAddress=address,
  ConnectionIdentity=args[1],ConnectionName=Environment.MachineName,ConnectionAuth="Specific"};
 var service=new RemoteService();
 string log=Path.Combine(AppContext.BaseDirectory,"poll-network43.txt");
+bool slow=args.Length>4&&args[4]=="slow";
+if(args.Length>4&&args[4]=="peer"){
+ target.Host="alias.fixture.invalid";
+ var peer=await service.LiveUpdates(target);
+ File.WriteAllText(args[3],peer.CollectedUtc);
+ return;
+}
 if(File.Exists(log))File.Delete(log);
 Environment.SetEnvironmentVariable("DOMAINCONSOLE_PAUSE_SMOKE43","1");
 var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"DomainConsoleCSharp","Snapshot41");
@@ -40,25 +48,68 @@ void Sample(){
   var id=json.RootElement.GetProperty("Id").GetString();if(id!=args[2])ids.Add(id);
  }catch(Exception e) when(e is IOException or JsonException){}
 }
+var marker=Path.Combine(root,"fixture-counts.txt");
+var net=System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties();
+long startSegments=net.GetTcpIPv4Statistics().SegmentsSent;
 Sample();
 var initial=workers.ToDictionary(x=>x.Key,x=>x.Value);
+if(slow){
+ // Prime one existing run with slow real worker commands. The two independent readers use the production Get/Read path.
+ if(File.Exists(marker))File.Delete(marker);
+ string Measured(string script,int delay){
+  string Prefix(string name,string cmd)=>"[IO.File]::AppendAllText('"+marker+"','"+name+"');"+cmd;
+  return "Start-Sleep -Seconds "+delay+";"+script
+   .Replace("$os=Get-CimInstance Win32_OperatingSystem",Prefix("M","$os=Get-CimInstance Win32_OperatingSystem"))
+   .Replace("$install=@(Get-CimInstance Win32_Process",Prefix("M","$install=@(Get-CimInstance Win32_Process"))
+   .Replace("foreach($proc in @(Get-CimInstance Win32_Process",Prefix("M","foreach($proc in @(Get-CimInstance Win32_Process"))
+   .Replace("$installerBusy=[bool](New-Object -ComObject Microsoft.Update.Installer)",Prefix("U","$installerBusy=[bool](New-Object -ComObject Microsoft.Update.Installer)"))
+   .Replace("if((New-Object -ComObject Microsoft.Update.SystemInfo)",Prefix("U","if((New-Object -ComObject Microsoft.Update.SystemInfo)"))
+   .Replace("foreach($b in @(Get-BitsTransfer",Prefix("B","foreach($b in @(Get-BitsTransfer"));
+ }
+ string script=RemoteService.SnapshotScript42("Get",Measured(RemoteService.RebootStateScript,9),Measured(RemoteService.LiveUpdateScript,7));
+ var response=await PowerShellBridge.Execute(RemoteService.SessionCode(target)+"try{Invoke-Command -Session $s -ScriptBlock {\n"+script+"\n}}finally{Remove-PSSession $s}");
+ if(!response.Contains("Busy"))throw new Exception("Could not start slow collector");
+}
 using var cancel=new CancellationTokenSource(500);
 var clock=Stopwatch.StartNew();
 var first=service.LiveUpdates(target,cancel.Token);
 var others=Enumerable.Range(0,12).Select(_=>service.LiveUpdates(target)).ToArray();
 var group=Task.WhenAll(others);
-while(!group.IsCompleted){Sample();await Task.Delay(150);}
+Process? alias=null;
+int partial=0;
+void OnPartial(TargetRecord t,string part){if(JsonDocument.Parse(part).RootElement.GetProperty("CollectedUtc").GetString()!.Length>0)partial++;}
+var hook=typeof(RemoteService).GetEvent("Partial255",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+hook?.GetAddMethod(true)!.Invoke(service,new object[]{(Action<TargetRecord,string>)OnPartial});
+while(!group.IsCompleted){
+ Sample();
+ if(slow&&alias==null&&clock.ElapsedMilliseconds>=4300){
+  var launch=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false,RedirectStandardInput=true};
+  foreach(var a in new[]{args[0],args[1],args[2],args[3]+".peer","peer"})launch.ArgumentList.Add(a);
+  alias=Process.Start(launch)!;
+  alias.StandardInput.WriteLine(password);alias.StandardInput.Close();
+ }
+ await Task.Delay(150);
+}
 var results=await group;
 try{await first;throw new Exception("Test reader did not detach");}catch(OperationCanceledException){}
 for(int i=0;i<12;i++){
  var cached=await service.LiveUpdates(target);
  if(cached.CollectedUtc!=results[0].CollectedUtc)throw new Exception("Cache miss during immediate reread");
 }
+if(slow){
+ if(alias==null||clock.Elapsed.TotalSeconds<18||!alias.WaitForExit(35000)||alias.ExitCode!=0||
+   File.ReadAllText(args[3]+".peer")!=results[0].CollectedUtc)throw new Exception("Slow cross-console join failed");
+ if(hook!=null&&partial!=1)throw new Exception("Missing or repeated early result: "+partial);
+}
 Sample();
 var count=File.ReadAllLines(log).Length;
 if(results.Select(r=>r.CollectedUtc).Distinct().Count()!=1||results[0].CollectedUtc.Length==0||
- ids.Count!=1||peakAgent>0||count>5)throw new Exception($"Unexpected runs {ids.Count}, requests {count}, agents {peakAgent}");
-var obj=new{version=typeof(RemoteService).Assembly.GetName().Version!.ToString(),readers=25,requests=count,runs=ids.Count,
+ ids.Count!=1||peakAgent>0||count>(slow?9:5))throw new Exception($"Unexpected runs {ids.Count}, requests {count}, agents {peakAgent}");
+var calls=slow?File.ReadAllText(marker):"";
+var obj=new{slow,partial,calls,segments=net.GetTcpIPv4Statistics().SegmentsSent-startSegments,
+ getBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42("Get")),
+ readBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42("Read")),
+ files=Directory.GetFiles(root).Length,version=typeof(RemoteService).Assembly.GetName().Version!.ToString(),readers=25,requests=count,runs=ids.Count,
  elapsedMs=clock.ElapsedMilliseconds,peakPs,peakAgent,peakWsm,peakMiB=peak/1048576,
  psStarts=workers.Count(x=>x.Value.name=="powershell"&&!initial.ContainsKey(x.Key)),
  cpuMs=workers.Sum(x=>Math.Max(0,x.Value.ticks-initial.GetValueOrDefault(x.Key).ticks))/10000,
