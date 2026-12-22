@@ -1,0 +1,30 @@
+name: Compare bounded Windows polling
+on:
+  push:
+    branches: ['release/0.59.8']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: be3fd6e5a4faa2f2a2ced51ad39ab537efba7410
+          path: previous
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build identical client-load harnesses
+        shell: pwsh
+        run: |
+          Copy-Item .github/tests/poll255 previous/.github/tests/poll255 -Recurse
+          dotnet build previous/.github/tests/poll255/Compare.csproj -c Release
+          if ($LASTEXITCODE) {throw 'Baseline build failed'}
+          dotnet build .github/tests/poll255/Compare.csproj -c Release
+          if ($LASTEXITCODE) {throw 'Candidate build failed'}
+      - name: Sample both versions on the same disposable client
+        shell: pwsh
+        run: ./.github/tests/poll255/run.ps1

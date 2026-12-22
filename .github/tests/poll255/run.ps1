@@ -1,0 +1,42 @@
+$ErrorActionPreference='Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable CI only' }
+Enable-PSRemoting -SkipNetworkProfileCheck -Force
+$account='dcProbe'+[guid]::NewGuid().ToString('N').Substring(0,8)
+$secret=[guid]::NewGuid().ToString('N')+'9!aB'
+$reg='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+$old=(Get-ItemProperty $reg).LocalAccountTokenFilterPolicy
+$trusted=(Get-Item WSMan:\localhost\Client\TrustedHosts).Value
+try {
+ New-LocalUser $account -Password (ConvertTo-SecureString $secret -AsPlainText -Force) | Out-Null
+ Add-LocalGroupMember -Group (Get-LocalGroup -SID 'S-1-5-32-544').Name -Member $account
+ New-ItemProperty $reg -Name LocalAccountTokenFilterPolicy -Value 1 -PropertyType DWord -Force | Out-Null
+ Set-Item WSMan:\localhost\Client\TrustedHosts 'localhost,127.0.0.1' -Force
+ $id=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography').MachineGuid
+ $folder=Join-Path $env:ProgramData 'DomainConsoleCSharp\Snapshot41'
+ $seq=0
+ $rows=foreach($version in 'previous','.','previous','.') {
+  $seq++
+  $last='none'
+  if(Test-Path "$folder\run.json"){$last=(Get-Content "$folder\run.json" -Raw|ConvertFrom-Json).Id}
+  if(Test-Path "$folder\result.json"){
+   $r=Get-Content "$folder\result.json" -Raw|ConvertFrom-Json
+   $r.CollectedUtc=[DateTime]::UtcNow.AddMinutes(-3).ToString('o')
+   $r|ConvertTo-Json -Depth 30|Set-Content "$folder\result.json" -Encoding utf8
+  }
+  $out=Join-Path $env:RUNNER_TEMP "sample-$seq.json"
+  $exe=Resolve-Path "$version/.github/tests/poll255/bin/Release/net10.0-windows/Compare.exe"
+  $secret | & $exe.Path "$env:COMPUTERNAME\$account" $id $last $out | Out-Host
+  if ($LASTEXITCODE) {throw "Sample $seq failed"}
+  $tasks=@(Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41')
+  if ($tasks.Count -ne 1 -or $tasks[0].State -in 'Running','Queued') {throw 'Collector not settled'}
+  $result=Get-Content "$folder\result.json" -Raw|ConvertFrom-Json
+  if(!$result.Complete){throw "Incomplete collection $($result.Error)"}
+  Get-Content $out -Raw|ConvertFrom-Json
+ }
+ if($rows[1].requests+$rows[3].requests -gt $rows[0].requests+$rows[2].requests){throw 'WinRM request count increased'}
+}finally{
+ Set-Item WSMan:\localhost\Client\TrustedHosts $trusted -Force
+ if($null -eq $old){Remove-ItemProperty $reg -Name LocalAccountTokenFilterPolicy -ErrorAction SilentlyContinue}
+ else{Set-ItemProperty $reg -Name LocalAccountTokenFilterPolicy -Value $old}
+ Remove-LocalUser $account -ErrorAction SilentlyContinue
+}
