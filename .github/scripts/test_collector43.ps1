@@ -104,13 +104,22 @@ $repairJobs=@()
 try{
  foreach($connection in @($Session,$second)){$repairJobs+=Invoke-Command -Session $connection -AsJob -ScriptBlock {param($code);& ([ScriptBlock]::Create($code))} -ArgumentList $repairCode}
  $repairJobs|Wait-Job -Timeout 110|Out-Null
- $replies=@(foreach($job in $repairJobs){if($job.State -ne 'Completed'){throw 'Concurrent recovery did not finish'};Receive-Job $job -ErrorAction Stop|ConvertFrom-Json})
+ $replies=@(foreach($job in $repairJobs){if($job.State -ne 'Completed'){
+   $failure060=@($job.ChildJobs|ForEach-Object {$_.JobStateInfo.Reason.Message; $_.Error|ForEach-Object {$_.Exception.Message}}) -join ' '
+   throw ('Concurrent recovery did not finish: '+$failure060)
+  };Receive-Job $job -ErrorAction Stop|ConvertFrom-Json})
  if(!($replies|Where-Object {$_.Status -eq 'Recovered'})){throw 'No recovery confirmed'}
  if($replies|Where-Object {$_.Status -notin @('Recovered','Busy')}){throw 'Unexpected competing recovery result'}
+ if(Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue){throw 'Recovery recreated the retired Snapshot41 task'}
+ $task='DomainConsoleCSharp-Maintenance'
+ $dispatcher=Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction Stop
+ if($dispatcher.Actions.Count -ne 1 -or $dispatcher.Actions[0].Arguments -ne 'run "$(Arg0)"' -or
+    !(Get-Content (Join-Path $path 'run.json') -Raw|ConvertFrom-Json).Dispatcher060){throw 'Full recovery did not use the single common dispatcher'}
  $registered=(Get-ScheduledTaskInfo $task).LastRunTime
  $record=Get-Content (Join-Path (Split-Path $path) 'repair48.json') -Raw|ConvertFrom-Json
  $joined=Invoke-Command -Session $second -ScriptBlock {param($code);& ([ScriptBlock]::Create($code))} -ArgumentList $repairCode|ConvertFrom-Json
  if($joined.Status -ne 'Recovered' -or !$joined.Joined -or !$joined.Snapshot.Complete -or $joined.Snapshot.Id -ne $record.SnapshotId){throw 'Second console did not join fresh recovery result'}
+ if(Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue){throw 'Repeated recovery registered a second task'}
  if((Get-ScheduledTaskInfo $task).LastRunTime -ne $registered){throw 'Second recovery restarted the collector'}
  Write-Output 'Collector48: two independent WinRM shells share one recovery and one fresh snapshot; repeated recovery does not reinstall.'
 }finally{$repairJobs|Remove-Job -Force -ErrorAction SilentlyContinue;Remove-PSSession $second}

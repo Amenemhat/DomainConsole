@@ -37,7 +37,7 @@ public sealed partial class RemoteService {
   var hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.IO.File.ReadAllBytes(agent))).ToLowerInvariant();
   var finish=SharedRegistration060(hash,Store.Read("retention.json",new RetentionSettings()))+
     ";$input060="+PowerShellBridge.Literal(input)+";\n"+BitsDispatch060;
-  return await DeployAgent47(target,agent,hash,finish,timeout.Token);
+  return await DeployAgent47(target,agent,hash,finish,timeout.Token,dispatcherOnly060:true);
  }
  internal const string BitsDispatch060="""
 $path=Join-Path $root 'BitsControl187'

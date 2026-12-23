@@ -189,7 +189,11 @@ try {
     $requested = [DateTimeOffset]::Parse($result.ReportRequestedUtc54).UtcDateTime
     Write-Host ('Baseline report {0:o}, search started {1:o}, client requested {2:o}, client result {3}' -f $before,$began,$requested,$result.ReportRequestStatus)
     $diagnostic = $env:DC_DIAGNOSTIC_2025 -eq 'yes'
-    $deadline = [DateTime]::UtcNow.AddMinutes($(if($diagnostic){10}else{4}))
+    # Record the 10-minute outcome separately. Continue server-side observation only.
+    # No extra client search, report command or service restart.
+    $tenMinutes060 = [DateTime]::UtcNow.AddMinutes(10)
+    $reported060 = $false
+    $deadline = [DateTime]::UtcNow.AddMinutes($(if($diagnostic){20}else{4}))
     do {
         $client = $null
         try { $client = $wsus.GetComputerTarget($id.ToString()) } catch {}
@@ -200,7 +204,11 @@ try {
                 return
             }
         }
-        Start-Sleep 5
+        if($diagnostic -and !$reported060 -and [DateTime]::UtcNow -ge $tenMinutes060){
+            Write-Host 'No confirmation within 10 minutes. Continue server observation without any new client action.'
+            $reported060=$true
+        }
+        if($diagnostic){Start-Sleep 15}else{Start-Sleep 5}
     } while ([DateTime]::UtcNow -lt $deadline)
     if ($client) { Write-Host ('Last report {0:o}, sync {1:o}' -f $client.LastReportedStatusTime,$client.LastSyncTime) }
     else { Write-Host 'No WSUS target returned for this disposable computer identity' }

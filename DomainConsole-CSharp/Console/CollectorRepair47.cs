@@ -28,7 +28,14 @@ public sealed partial class RemoteService {
   while(true){
    deadline.Token.ThrowIfCancellationRequested();
    try{
-    var raw=await PowerShellBridge.Execute("# DC-MANUAL41\n"+Invoke(target,RepairScript48()),deadline.Token);
+    string raw;
+    if(Local(target))raw=await PowerShellBridge.Execute("# DC-MANUAL41\n"+Invoke(target,RepairScript48()),deadline.Token);
+    else{
+     var agent=Path.Combine(AppContext.BaseDirectory,"Agent","DomainConsole.Agent.exe");
+     var hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(agent))).ToLowerInvariant();
+     string repair=SharedRegistration060(hash,Store.Read("retention.json",new RetentionSettings()))+";\n"+RepairScript48();
+     raw=await DeployAgent47(target,agent,hash,repair,deadline.Token,dispatcherOnly060:true,repair060:true);
+    }
     using var reply=JsonDocument.Parse(raw);var status=reply.RootElement.GetProperty("Status").GetString();
     if(status=="Busy"){await Task.Delay(2000,deadline.Token);continue;}
     if(status!="Recovered")throw new IOException("Восстановление сборщика не подтверждено");
