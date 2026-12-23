@@ -24,6 +24,9 @@ public static class ClientReadiness41 {
   }
   if(report!=null&&Criteria45.Resolved45(report,state)&&state?.Status is "Completed" or "VerifiedAfterReboot")return Result("Warning","Ожидается отчёт WSUS после успешной установки","Прежняя ошибка сопоставлена с успешной установкой того же обновления; серверное подтверждение ещё не получено");
   if(state?.Status=="Failed"&&ResultPresentation36.IdentityReadiness(state.Error) is string readiness)return Result("Warning",readiness,"Перерегистрацию можно повторить после устранения указанной причины");
+  if(state is {StopStatus:"Forced",Ended.Length:>0})
+   return Result("Error","Исполнитель завершён принудительно · результат Windows Update неизвестен",
+    "Последний этап · "+state.Stage+" · "+Display36.Date(state.Ended));
   if(state?.Status is "Failed" or "CompletedWithErrors" or "InterventionRequired" or "SubmissionUnknown")return Result("Error","Ошибка · "+ResultPresentation36.BriefFailure(state.Error.Length>0?state.Error:ComputerRow.StatusText(state.Status)),"Проверьте причину в журнале задания"+(reboot.Required==true?"\nТребуется перезагрузка · "+reboot.Details:""));
   if(report!=null&&found&&ReportPresentation35.Tone(report.LastReportedUtc,now,hours)!="Success"&&reboot.Expired)return Result("Unknown","Текущее состояние не подтверждено",reboot.Details+"\nПо прежнему отчёту к установке: "+(report.NeededCount?.ToString()??"?"));
   if(report?.FailedCount>0)return Result("Error","Ошибок по отчёту WSUS: "+report.FailedCount,"Откройте причины в отчёте WSUS"+(reboot.Required==true?"\nТребуется перезагрузка · "+reboot.Details:""));

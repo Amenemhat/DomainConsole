@@ -61,6 +61,22 @@ try {
  if($rows[6].requests -gt $rows[7].requests -or $rows[6].calls -ne $rows[7].calls -or $rows[6].files -ne $rows[5].files){throw 'Slow repeat created additional work'}
  Start-Sleep 3
  if(Get-Process -Name DomainConsole.Agent,Compare -ErrorAction SilentlyContinue){throw 'Orphaned sample process'}
+ if($peer060){
+  $peer=New-PSSession -ComputerName 127.0.0.1 -Credential $credential -Authentication Negotiate -ErrorAction Stop
+  try{
+   foreach($version in 'previous','.'){
+    $exe=Resolve-Path "$version/.github/tests/poll255/bin/Release/net10.0-windows/Compare.exe"
+    $before=@(Get-Process wsmprovhost -ErrorAction SilentlyContinue).Count
+    $secret| & $exe.Path "$env:COMPUTERNAME\$account" $id none none stop060
+    if($LASTEXITCODE -or (Invoke-Command -Session $peer -ScriptBlock {'untouched'}) -ne 'untouched'){throw 'Stop affected the other console'}
+    Start-Sleep 3
+    $after=@(Get-Process wsmprovhost -ErrorAction SilentlyContinue).Count
+    Write-Output "$version WinRM processes at start $before and after cancellation $after"
+    if($version -eq '.' -and $after -gt $before){throw 'Abandoned WinRM session'}
+    if($version -eq 'previous' -and $after -gt $before){Start-Sleep 65}
+   }
+  }finally{Remove-PSSession $peer}
+ }
  Write-Output 'PASS single run and identical telemetry calls with a slow client and two console processes.'
 }finally{
  Set-Item WSMan:\localhost\Client\TrustedHosts $trusted -Force

@@ -35,9 +35,13 @@ public static partial class PowerShellBridge {
   var start=new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,StandardInputEncoding=new UTF8Encoding(false),RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
   start.Environment.Remove("PSModulePath"); // Windows PowerShell must build its own module path, not inherit PowerShell 7 modules.
   start.ArgumentList.Add("-NoLogo");start.ArgumentList.Add("-NoProfile");start.ArgumentList.Add("-NonInteractive");start.ArgumentList.Add("-EncodedCommand");start.ArgumentList.Add(Convert.ToBase64String(Encoding.Unicode.GetBytes("[Console]::OutputEncoding=New-Object Text.UTF8Encoding($false);$OutputEncoding=[Console]::OutputEncoding;$dcStream=New-Object IO.MemoryStream;[Console]::OpenStandardInput().CopyTo($dcStream);$dcInput=(New-Object Text.UTF8Encoding($false,$true)).GetString($dcStream.ToArray()).TrimStart([char]0xFEFF);& ([ScriptBlock]::Create($dcInput))")));
+  var signalName060=@"Local\DomainConsole.Read."+Guid.NewGuid().ToString("N");
+  using var signal060=code.Contains("$env:DC_CANCEL060",StringComparison.Ordinal)?
+   new EventWaitHandle(false,EventResetMode.ManualReset,signalName060):null;
+  if(signal060!=null)start.Environment["DC_CANCEL060"]=signalName060;
   using var p=Process.Start(start)??throw new Exception("Не удалось запустить встроенный PowerShell.");
   var stdout=p.StandardOutput.ReadToEndAsync(token);var stderr=p.StandardError.ReadToEndAsync(token);
-  try{await p.StandardInput.WriteAsync(wrapped.AsMemory(),token);p.StandardInput.Close();await p.WaitForExitAsync(token);}catch(Exception transport060){try{p.StandardInput.Close();}catch{}try{using var grace42=new CancellationTokenSource(TimeSpan.FromMilliseconds(750));try{await p.WaitForExitAsync(grace42.Token);}catch(OperationCanceledException){p.Kill(true);using var killed42=new CancellationTokenSource(TimeSpan.FromSeconds(5));await p.WaitForExitAsync(killed42.Token);}}catch{}try{await Task.WhenAll(stdout,stderr).WaitAsync(TimeSpan.FromSeconds(1));}catch{}if(transport060 is not OperationCanceledException)throw;if(PollingControl43.IsRead&&(PollingControl43.BackgroundPaused56||PollingControl43.Cancelled))throw new OperationCanceledException("Опрос выключен",token);throw new TimeoutException("Превышено время операции подключения или чтения. Удалённые задания обслуживания не остановлены.");}var output=await stdout;var error=await stderr;
+  try{await p.StandardInput.WriteAsync(wrapped.AsMemory(),token);p.StandardInput.Close();await p.WaitForExitAsync(token);}catch(Exception transport060){signal060?.Set();try{p.StandardInput.Close();}catch{}try{using var grace42=new CancellationTokenSource(TimeSpan.FromMilliseconds(signal060==null?750:2500));try{await p.WaitForExitAsync(grace42.Token);}catch(OperationCanceledException){p.Kill(true);using var killed42=new CancellationTokenSource(TimeSpan.FromSeconds(5));await p.WaitForExitAsync(killed42.Token);}}catch{}try{await Task.WhenAll(stdout,stderr).WaitAsync(TimeSpan.FromSeconds(1));}catch{}if(transport060 is not OperationCanceledException)throw;if(signal060!=null&&token.IsCancellationRequested)throw;if(PollingControl43.IsRead&&(PollingControl43.BackgroundPaused56||PollingControl43.Cancelled))throw new OperationCanceledException("Опрос выключен",token);throw new TimeoutException("Превышено время операции подключения или чтения. Удалённые задания обслуживания не остановлены.");}var output=await stdout;var error=await stderr;
   if(p.ExitCode!=0){SaveTransportError34(error,output);var plain=PlainError(error);throw new Exception(string.IsNullOrWhiteSpace(plain)?"PowerShell завершился с кодом "+p.ExitCode+"; сообщение об ошибке не получено.":plain);}return output.Trim();
  }
 }
@@ -81,7 +85,7 @@ public sealed partial class RemoteService {
  public async Task<PollResult> Poll(TargetRecord target,string id,bool includeOutput=true){using var read43=PollingControl43.Read();using var pollTimeout=new CancellationTokenSource();if(!Guid.TryParse(id,out _))throw new ArgumentException("Некорректный ID задания.");string prefix="$dcJobId34="+PowerShellBridge.Literal(id)+";$includeOutput34="+(includeOutput?"$true":"$false")+";$p=Join-Path (Join-Path $env:ProgramData 'DomainConsoleCSharp') $dcJobId34;";var sample=new Sample255(TransportBudget41.Key(target)+"-job","Чтение результата задания"){ReadDeadline=pollTimeout};
   using var timing=sample.Attach();
   try{
-   var json=await PowerShellBridge.Execute(Invoke(target,prefix+PollScript34),pollTimeout.Token);
+   var json=await PowerShellBridge.Execute(InvokeRead060(target,prefix+PollScript34),pollTimeout.Token);
    sample.Stage="Разбор результата";
    var result=ParseData34<PollResult>(json,"результат задания");
    sample.Finish("Получен результат");return result;
@@ -240,8 +244,11 @@ if($mode -in @('executor','download')){
  $state=$final
  if(!$state.Ended){$state.Status='InterventionRequired';$state.Ended=[DateTime]::UtcNow.ToString('o')}
  $state.Updated=[DateTime]::UtcNow.ToString('o')
+ $state|Add-Member NoteProperty StageEnded $state.Ended -Force
+ $state|Add-Member NoteProperty Progress $null -Force
+ $state|Add-Member NoteProperty ActivityMessage '' -Force
  $state|Add-Member NoteProperty StopStatus 'Forced' -Force
- $state|Add-Member NoteProperty StopMessage 'Агент консоли остановлен; исход операции Windows Update не подтверждён.' -Force
+ $state|Add-Member NoteProperty StopMessage 'Исполнитель завершён принудительно. Результат Windows Update неизвестен.' -Force
  if(!$state.Error){$state.Error='Собственный агент завершён принудительно. Исход переданной Windows Update операции не подтверждён; проверьте установщик и результаты перед повтором.'}
  $tmp=$statePath+'.'+[guid]::NewGuid()+'.tmp'
  try{[IO.File]::WriteAllText($tmp,($state|ConvertTo-Json -Depth 90),(New-Object Text.UTF8Encoding($false)));[IO.File]::Replace($tmp,$statePath,($tmp+'.bak'))}finally{if(Test-Path $tmp){Remove-Item $tmp -Force}}

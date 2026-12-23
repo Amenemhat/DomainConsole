@@ -43,6 +43,29 @@ if(args.Length>4&&args[4]=="clean"){
  Console.WriteLine("CLEAN remote read requests=1 complete="+record.GetProperty("Complete"));
  return;
 }
+if(args[4]=="stop060"){
+ var invoke=typeof(RemoteService).GetMethod("InvokeRead060",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)
+  ??typeof(RemoteService).GetMethod("Invoke",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,null,new[]{typeof(TargetRecord),typeof(string)},null)!;
+ var started=Stopwatch.StartNew();
+ var marker060=Path.Combine(root,"cancel060.txt");
+ var prefix060="$f=Join-Path $env:ProgramData 'DomainConsoleCSharp\\Snapshot41\\cancel060.txt';";
+ for(int n=0;n<3;n++){
+  File.Delete(marker060);
+  using var timer060=new CancellationTokenSource(25000);
+  var script060=(string)invoke.Invoke(service,new object[]{target,prefix060+"[IO.File]::WriteAllText($f,'ready');Start-Sleep -Seconds 40"})!;
+  var read060=PowerShellBridge.Execute(script060,timer060.Token);
+  while(!File.Exists(marker060)&&!read060.IsCompleted)await Task.Delay(50);
+  if(!File.Exists(marker060)){await read060;throw new Exception("No remote read to stop");}
+  timer060.Cancel();
+  try{await read060;throw new Exception("Stop did not cancel pending request");}
+  catch(Exception e) when(e is TimeoutException or OperationCanceledException){}
+  var probe060=(string)invoke.Invoke(service,new object[]{target,"'OK060'"})!;
+  if((await PowerShellBridge.Execute(probe060))!="OK060")throw new Exception("Replacement did not run");
+ }
+ File.Delete(marker060);
+ Console.WriteLine($"PASS 3 active WinRM stops and replacements: {started.ElapsedMilliseconds} ms");
+ return;
+}
 var workers=new Dictionary<int,(string name,long ticks,ulong io)>();
 var ids=new HashSet<string>();
 long peak=0;int peakPs=0,peakAgent=0,peakWsm=0;
@@ -124,7 +147,7 @@ if(results.Select(r=>r.CollectedUtc).Distinct().Count()!=1||results[0].Collected
  ids.Count!=1||peakAgent>0||count>(slow?9:5))throw new Exception($"Unexpected runs {ids.Count}, requests {count}, agents {peakAgent}");
 var calls=slow?File.ReadAllText(marker):"";
 var obj=new{slow,partial,calls,baselineMiB,segments=net.GetTcpIPv4Statistics().SegmentsSent-startSegments,
- getBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42(typeof(RemoteService).Assembly.GetName().Version!.Build>=9?"Shared":"Get")),
+ getBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42(typeof(RemoteService).Assembly.GetName().Version!>=new Version(0,59,9)?"Shared":"Get")),
  readBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42("Read")),
  files=Directory.GetFiles(root).Length,version=typeof(RemoteService).Assembly.GetName().Version!.ToString(),readers=25,requests=count,runs=ids.Count,
  elapsedMs=clock.ElapsedMilliseconds,peakPs,peakAgent,peakWsm,peakMiB=peak/1048576,

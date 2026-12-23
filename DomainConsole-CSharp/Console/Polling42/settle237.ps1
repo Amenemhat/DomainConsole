@@ -86,9 +86,17 @@ try{
   }finally{$lease.Dispose()}
  }elseif(TimedOut237 $s){
   if($agents.Count){
+   $shared060=$false
+   if(!$tasks.Count -and (Test-Path -LiteralPath (Join-Path $p 'shared060.flag'))){
+    $tasks=@(Get-ScheduledTask -TaskPath '\' -TaskName 'DomainConsoleCSharp-Maintenance' -ErrorAction Stop)
+    $shared060=$true
+    if($tasks.Count -ne 1 -or $tasks[0].Principal.UserId -notin @('SYSTEM','S-1-5-18','NT AUTHORITY\SYSTEM') -or
+       $tasks[0].Actions[0].Arguments -ne 'run "$(Arg0)"' -or
+       $agents[0].CommandLine -notlike ('* run "'+$p+'"')){Reply237 'Held' 'Общий исполнитель не подтверждён';return}
+   }
    if($agents.Count -ne 1 -or $tasks.Count -ne 1){Reply237 'Held' 'Нет точного соответствия задания и процесса';return}
    $t=$tasks[0];$a=$agents[0]
-   if(@($t.Actions).Count -ne 1 -or $t.Actions[0].Arguments -ne ('run "'+$p+'"') -or
+   if(@($t.Actions).Count -ne 1 -or (!$shared060 -and $t.Actions[0].Arguments -ne ('run "'+$p+'"')) -or
       !$a.CommandLine -or $a.ProcessId -ne $s.ExecutorPid37 -or $a.ExecutablePath -ne $t.Actions[0].Execute -or
       $a.ExecutablePath -ne $c.AgentPath37 -or !$s.ExecutorStarted37){Reply237 'Held' 'Принадлежность агента не подтверждена';return}
    $ex=Get-Process -Id $a.ProcessId -ErrorAction Stop
@@ -136,7 +144,7 @@ try{
   $s|Add-Member NoteProperty Progress $null -Force
   $s.Stage='Наблюдение BITS завершено по таймауту'
   Write237 $status $s
- }elseif((!$manualRepair -and $s.Error -notlike 'Ожидание передачи BITS завершено*' -and $s.Error -notlike 'Регистрация прервана*') -or !$s.Ended -or $s.Status -notin @('Completed','CompletedWithErrors','Failed','Cancelled','InterventionRequired','VerifiedAfterReboot') -or
+ }elseif((!$manualRepair -and $s.StopStatus -notin @('Forced','Unconfirmed230') -and $s.Error -notlike 'Ожидание передачи BITS завершено*' -and $s.Error -notlike 'Регистрация прервана*') -or !$s.Ended -or $s.Status -notin @('Completed','CompletedWithErrors','Failed','Cancelled','InterventionRequired','VerifiedAfterReboot') -or
          $s.DiagnosticStatus -in @('Running','Pending','LegacyRunning') -or $s.RestoreStatus -in @('Pending','InterventionRequired') -or
          $s.ServiceRecoveryError47 -or $s.RebootRequired -or $agents.Count){
   Reply237 'Held' 'Есть незавершённая операция. Проверьте задание и блокировки';return

@@ -36,6 +36,14 @@ public sealed partial class RemoteService {
     .Replace("Version=[int]$package.Version};Save-Run","Version=[int]$package.Version;Dispatcher060=[bool]$dispatch060};Save-Run")
     .Replace("  Start-ScheduledTask -TaskName $name -TaskPath '\\'","  if($dispatch060){$null=$dispatch060.Run('snapshot060-'+$run.Id)}else{Start-ScheduledTask -TaskName $name -TaskPath '\\'}");
   }
+  if(mode is "Shared" or "Direct" or "Read"){
+   // These modes cannot inspect or reset. Do not send the management-only branches on every read.
+   int from=admission.IndexOf("  if($mode -eq 'Inspect'){Reply 'Inspected'",StringComparison.Ordinal);
+   int to=admission.IndexOf("  if($run -and !$run.Accounted -and",from,StringComparison.Ordinal);
+   admission=admission.Remove(from,to-from);
+   admission=string.Join("\n",admission.Split('\n').Where(line=>!line.TrimStart().StartsWith("#")&&
+    !line.TrimStart().StartsWith("if($mode -eq 'Inspect'){@{Status=")).Select(line=>line.TrimEnd()));
+  }
   if(mode=="Read"){
    // Read always returns before installation. Keep manifest verification, omit all three payloads.
    int first=admission.IndexOf("  # No live instance",StringComparison.Ordinal);
@@ -53,14 +61,14 @@ public sealed partial class RemoteService {
  string Read42(TargetRecord t,string script){
   if(Local(t))return "# DC-READ42\n"+Invoke(t,script);
   ConnectionStore.EnsureCurrent54(t);
-  return "# DC-READ42\n"+SessionCode(ConnectionStore.Capture(t))+
-    "try{Invoke-Command -Session $s -ScriptBlock {param($connectMs255)\n"+script+
-    "\n} -ArgumentList $dcConnectWatch.ElapsedMilliseconds -ErrorAction Stop}finally{Remove-PSSession $s}";
+  return "# DC-READ42\n"+SessionCode(ConnectionStore.Capture(t))+ReadPipeline060("param($connectMs255)\n"+script,true);
  }
  public async Task<string> SnapshotPart42(TargetRecord target,string part,CancellationToken token=default,bool fresh259=false){
   using var json=JsonDocument.Parse(await SnapshotBundle42(target,token,fresh259));
   return json.RootElement.GetProperty(part).GetRawText();
  }
+ static readonly object joinGate060=new();
+ static readonly Dictionary<Lazy<Task<string>>,int> subscribers060=new();
  async Task<string> SnapshotBundle42(TargetRecord target,CancellationToken token,bool fresh259=false){
   token.ThrowIfCancellationRequested();
   var key=TransportBudget41.Key(target);
@@ -69,10 +77,24 @@ public sealed partial class RemoteService {
    throw new PollWait42("Repairing","Выполняется адресное восстановление сборщика",10);
   if(!fresh259&&snapshotCache42.TryGetValue(key,out var cached)&&DateTimeOffset.UtcNow<cached.Until)return cached.Json;
   if(!fresh259&&snapshotWait42.TryGetValue(key,out var waiting)&&DateTimeOffset.UtcNow<waiting.Next)throw waiting;
-  var flight=snapshotFlights42.GetOrAdd(key,_=>new Lazy<Task<string>>(()=>Collect42(target,key,fresh259:fresh259),LazyThreadSafetyMode.ExecutionAndPublication));
-  _ = flight.Value.ContinueWith(_=>snapshotFlights42.TryRemove(new KeyValuePair<string,Lazy<Task<string>>>(key,flight)),TaskScheduler.Default);
+  Lazy<Task<string>> flight;
+  lock(joinGate060){
+   flight=snapshotFlights42.GetOrAdd(key,_=>new Lazy<Task<string>>(()=>Collect42(target,key,fresh259:fresh259),LazyThreadSafetyMode.ExecutionAndPublication));
+   subscribers060[flight]=subscribers060.GetValueOrDefault(flight)+1;
+  }
   try{return await flight.Value.WaitAsync(token);}
-  finally{if(flight.IsValueCreated&&flight.Value.IsCompleted)snapshotFlights42.TryRemove(new KeyValuePair<string,Lazy<Task<string>>>(key,flight));}
+  finally{
+   CancellationTokenSource? last=null;
+   lock(joinGate060){
+    if(--subscribers060[flight]==0){
+     subscribers060.Remove(flight);
+     if(snapshotFlights42.TryRemove(new KeyValuePair<string,Lazy<Task<string>>>(key,flight))&&
+        token.IsCancellationRequested&&flight.IsValueCreated&&!flight.Value.IsCompleted)
+       snapshotCancellation47.TryGetValue(key,out last);
+    }
+   }
+   if(last!=null)Sample255.Cancel(last,"Нет ожидающих читателей");
+  }
  }
  async Task<string> Collect42(TargetRecord target,string key,CancellationToken repairToken=default,bool fresh259=false){
   using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token,repairToken);deadline.CancelAfter(Limits234.Seconds("snapshot"));string initial=Local(target)?"Direct":"Shared";string mode=initial;bool retried=false;
@@ -84,7 +106,9 @@ public sealed partial class RemoteService {
     if(status=="Idle"&&mode=="Read"&&!retried){retried=true;mode=initial;continue;}
     var wait=new PollWait42(status,reason,status=="Idle"?Math.Max(1,Limits234.Get("back1")):root.GetProperty("RetrySeconds").GetInt32());snapshotWait42[key]=wait;throw wait;
    }}catch(PollWait42 wait53){trace.Finish(wait53.Kind);snapshotWait42[key]=wait53;throw;}catch(OperationCanceledException) when(PollingControl43.BackgroundPaused56||PollingControl43.Cancelled){trace.Finish("Опрос выключен");throw;}
-  catch(OperationCanceledException) when(trace.CancelCause=="Остановлено оператором"){throw;}
+  catch(Exception ex) when((ex is OperationCanceledException or TimeoutException)&&trace.CancelCause is ("Остановлено оператором" or "Нет ожидающих читателей")){
+   trace.Finish(trace.CancelCause);throw new OperationCanceledException(trace.CancelCause,ex,deadline.Token);
+  }
   catch(Exception ex) when(deadline.IsCancellationRequested||ex is OperationCanceledException or TimeoutException){
    string reason=trace.CancelCause??(deadline.IsCancellationRequested?"Истёк срок общего сбора "+Limits234.Get("snapshot")+" с":"Истёк срок запроса "+Limits234.Get("probe")+" с");
    var detail=trace.Finish(reason);

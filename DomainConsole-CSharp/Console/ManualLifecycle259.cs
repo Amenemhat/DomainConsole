@@ -52,11 +52,12 @@ public partial class MainWindow {
   Event31(host,"stop259",epoch259[host].ToString(),"Работа консоли остановлена","Info",
    "Обычный опрос с "+ScenarioTime215(quiet259[host])+" · ручные команды доступны");
  }
+ static bool Stoppable060(TargetRecord t)=>ActiveTarget(t)||t.Status!="LaunchRejected"&&PendingExit240(t.State);
  bool CanStop060(ComputerRow row){
   var host=row.Host;
   if(stopping259.ContainsKey(host)||row.Target.AdDisabled||ForeignControl37(host))return false;
   if(ManualPreparationPending(host)||CanStopReportWait(host))return true;
-  if(HostJobs39(host).Any(x=>ActiveTarget(x.Target)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&
+  if(HostJobs39(host).Any(x=>Stoppable060(x.Target)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&
      !commandStops195.ContainsKey(StopKey195(x.Job.Id,host))))return true;
   return !Quiet259(host)&&(steps234.Contains(host)||reviews234.Contains(host)||bits234.Contains(host)||
     backgroundReading.ContainsKey(host)||waitingInstall234.ContainsKey(host)||
@@ -75,7 +76,7 @@ public partial class MainWindow {
   stopping259.Add(host,result.Task);
   bool ok=false;
   try{
-   var active=HostJobs39(host).Where(x=>ActiveTarget(x.Target)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&
+   var active=HostJobs39(host).Where(x=>Stoppable060(x.Target)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&
       (!replacing||IsWsusJob(x.Job))).ToArray();
    if(Quiet259(host)&&!ManualPreparationPending(host)&&!CanStopReportWait(host)){
     if(active.Length==0)return ok=true;
@@ -99,8 +100,8 @@ public partial class MainWindow {
     try{
      var reply=await RequestStop195(job,target,"now",cancel??remote.Cancel);
      if(reply.Status=="Cancelled"&&ActiveTarget(target))CompleteLocalCancellation(host,job.Id,reply.Message);
-     else if(ActiveTarget(target)&&reply.Status.Length>0&&reply.Status!="Pending")await Poll(new ComputerRow(target,job.Id),true);
-     var confirmed=!ActiveTarget(target);
+     else if(Stoppable060(target)&&reply.Status.Length>0&&reply.Status!="Pending")await Poll(new ComputerRow(target,job.Id),true);
+     var confirmed=!Stoppable060(target);
      if(!confirmed)commandStops195[key]=(DateTimeOffset.UtcNow,"В консоли остановлено · завершение на клиенте не подтверждено");
      Event31(host,"stop195",job.Id,confirmed?"Завершение подтверждено":"Остановка не подтверждена",confirmed?"Info":"Warning",reply.Message,scope:job.Id);
      return confirmed;
@@ -108,9 +109,9 @@ public partial class MainWindow {
      commandStops195[key]=(DateTimeOffset.UtcNow,"Остановка не подтверждена · "+ShortConnectionError(ex.Message));
      Event31(host,"stop195",job.Id,"Остановка не подтверждена","Warning",ex.Message,scope:job.Id);
      return false;
-    }finally{stoppingJobs.Remove(key);if(!ActiveTarget(target))commandStops195.Remove(key);}
+    }finally{stoppingJobs.Remove(key);if(!Stoppable060(target))commandStops195.Remove(key);}
    }
-   ok=(await Task.WhenAll(active.Where(x=>ActiveTarget(x.Target)).Select(x=>StopOne(x.Job,x.Target)))).All(x=>x);
+   ok=(await Task.WhenAll(active.Where(x=>Stoppable060(x.Target)).Select(x=>StopOne(x.Job,x.Target)))).All(x=>x);
    if(!ok)Notify(row.Name+" · в консоли остановлено. Завершение на клиенте не подтверждено.");
    return ok;
   }finally{

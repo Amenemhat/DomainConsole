@@ -43,6 +43,35 @@ public sealed partial class RemoteService {
   if(ip&&!bind){code+="try{$dcIdentity=Invoke-Command -Session $s -ScriptBlock {"+IdentityScript+"} -ErrorAction Stop;if($dcIdentity.Identity -ne "+PowerShellBridge.Literal(ConnectionStore.Identity(t))+(t.ConnectionName.Length>0?" -or $dcIdentity.ComputerName -ne "+PowerShellBridge.Literal(t.ConnectionName):"")+"){throw 'По адресу отвечает другой компьютер. Выполнение отменено; проверьте привязку IP.'}}catch{Remove-PSSession $s;throw};";}
   return code;
  }
+ // Stop only this pipeline on the existing session. No second connection or remote process lookup.
+ static string ReadPipeline060(string script,bool connect=false)=>"""
+$pipe060=$null
+$event060=$null
+try{
+ $event060=[Threading.EventWaitHandle]::OpenExisting($env:DC_CANCEL060)
+ if($event060.WaitOne(0)){return}
+ $pipe060=[PowerShell]::Create()
+ $pipe060.Runspace=$s.Runspace
+ $null=$pipe060.AddScript(
+""" +PowerShellBridge.Literal(script)+")\n"+(connect?"$null=$pipe060.AddArgument($dcConnectWatch.ElapsedMilliseconds)\n":"")+"""
+ $pending060=$pipe060.BeginInvoke()
+ if([Threading.WaitHandle]::WaitAny([Threading.WaitHandle[]]@($pending060.AsyncWaitHandle,$event060)) -eq 1){
+  $null=$pipe060.BeginStop($null,$null)
+  $null=$pending060.AsyncWaitHandle.WaitOne(1200)
+  return
+ }
+ $answer060=$pipe060.EndInvoke($pending060)
+ if($pipe060.Streams.Error.Count){throw $pipe060.Streams.Error[0]}
+ $answer060
+}finally{
+ try{if($pipe060){$pipe060.Dispose()}}finally{
+  if($event060){$event060.Dispose()}
+  Remove-PSSession $s -ErrorAction SilentlyContinue
+ }
+}
+""";
+ string InvokeRead060(TargetRecord target,string body)=>Local(target)?Invoke(target,body):
+   SessionCode(ConnectionStore.Capture(target))+ReadPipeline060(body);
  string Invoke(TargetRecord target,string body){ConnectionStore.EnsureCurrent54(target);return Local(target)?"# DC-ENDPOINT41:"+TransportBudget41.Key(target)+"\n& { "+body+" }":SessionCode(ConnectionStore.Capture(target))+"try{Invoke-Command -Session $s -ScriptBlock { "+body+" } -ErrorAction Stop}finally{Remove-PSSession $s}";}
  string Invoke(string host,string body)=>Invoke(new TargetRecord{Host=host},body);
  public async Task<ConnectionIdentity> ProbeEndpoint(TargetRecord t,Action<string>? progress=null){using var read49=PollingControl43.Read();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token);timeout.CancelAfter(TimeSpan.FromSeconds(40));string destination=ConnectionStore.Address(t);if(destination.Length==0)destination=t.Host;var clock=System.Diagnostics.Stopwatch.StartNew();string network=await ProbeNetwork49(destination,ConnectionStore.Ssl(t),timeout.Token,progress);progress?.Invoke(network+"\nPSSession/аутентификация (открытие до 12 с): "+ConnectionStore.AccountLabel(t)+"…");

@@ -86,7 +86,23 @@ namespace DomainConsole.Agent {
   }
   static dynamic SearchWithRetry(dynamic search){var begun=DateTime.UtcNow;searchDeadline37=begun.AddMinutes(Math.Max(1,Math.Min(120,Job.SearchTimeoutMinutes37)));State.AbortRequested230="";State.SearchSettled230=false;State.NextObservation230="";State.SearchStarted225=begun.ToString("o");State.SearchDeadline225=searchDeadline37.ToString("o");for(int attempt=0;;attempt++){if(DateTime.UtcNow>=searchDeadline37)throw new SearchTimeout37("Превышен общий срок поиска; новая попытка не запускалась.");if(Cancelled())throw new OperationCanceledException("Поиск отменён администратором.");State.SearchAttempt259=attempt+1;State.SearchLimit259=1+SearchRetries237;Stage((Job.UpdateSource54=="WindowsUpdate"?"Windows Update":Job.UpdateSource54=="WSUS"?"WSUS":"Windows Update · по политике")+" · поиск обновлений · попытка "+(attempt+1)+" / "+(1+SearchRetries237));try{return AsyncSearch(search);}catch(Exception ex){if(Cancelled())throw new OperationCanceledException("Поиск отменён администратором.");if(unchecked((uint)ex.HResult)!=0x80244010||attempt>=SearchRetries237)throw;int seconds=Math.Max(1,Math.Min(10000,Job.SearchWait237[Math.Min(attempt,2)]));Log("0x80244010: достигнут лимит обменов с WSUS за один поиск. Кэш сохраняется; повтор через "+seconds+" сек.");Stage("WSUS · ожидание повторного поиска");for(int remaining=seconds;remaining>0;remaining--){if(DateTime.UtcNow>=searchDeadline37)throw new SearchTimeout37("Превышен общий срок поиска; повтор не запускался.");if(Cancelled())throw new OperationCanceledException("Повторный поиск отменён администратором.");State.ActivityMessage="Лимит обменов WSUS (0x80244010). Повтор через "+remaining+" сек · следующая попытка "+(attempt+2)+" / "+(1+SearchRetries237);Pulse259();Thread.Sleep(1000);}}}}
   static string ExecutionLane()=>(Job.AllowUpdateConflict||Job.IndependentControl||ManualCommands56(Job))?@"Global\DomainConsoleCSharp.Execution.Override."+Job.Id:@"Global\DomainConsoleCSharp.Execution."+(Job.Steps.Count>0&&Job.Steps.All(s=>s.Kind=="ClientDiagnostics"||s.Kind=="DeliveryDiagnostics"||s.Kind=="Diagnostics"||s.Code.Contains("$dcUpdateWizard=$true"))?"Diagnostics":(Job.QueueAfterWsus||Job.OutputChannel=="WSUS"||Job.MicrosoftSource||Job.ExclusiveMaintenance||Job.Steps.Any(s=>s.Kind=="Updates"||s.Kind=="UpdateScan"||s.Kind=="CacheCleanup"||s.Kind=="ReportRecovery")?"WSUS":"Commands"));
-  static dynamic AsyncSearch(dynamic search){var callback=new UpdateCallback();dynamic operation=search.BeginSearch("IsInstalled=0 and IsHidden=0 and DeploymentAction='Installation'",callback,null);try{WaitUpdate(operation,"Поиск");return search.EndSearch(operation);}catch(TimeoutException){try{search.EndSearch(operation);}catch{}throw;}finally{operation.CleanUp();GC.KeepAlive(callback);}}
+  static void MarkAction060(string action){
+   State.LastAction060=action;State.ActionUtc060=DateTime.UtcNow.ToString("o");
+  }
+  static dynamic AsyncSearch(dynamic search){
+   if(Cancelled())throw new OperationCanceledException();
+   var callback=new UpdateCallback();
+   MarkAction060("Вызов BeginSearch · попытка "+State.SearchAttempt259);
+   dynamic operation=search.BeginSearch("IsInstalled=0 and IsHidden=0 and DeploymentAction='Installation'",callback,null);
+   MarkAction060("Начало поиска подтверждено WUA · попытка "+State.SearchAttempt259);
+   try{
+    try{WaitUpdate(operation,"Поиск");}
+    catch(TimeoutException){if((bool)operation.IsCompleted)try{search.EndSearch(operation);}catch{}throw;}
+    MarkAction060("Получение результата EndSearch");
+    var result=search.EndSearch(operation);
+    MarkAction060("Результат поиска получен");return result;
+   }finally{operation.CleanUp();GC.KeepAlive(callback);}
+  }
   sealed class DownloadProgressTimeout223 : TimeoutException {
    public DownloadProgressTimeout223() : base("Прогресс фоновой загрузки WSUS не подтверждён. WUA подтвердил завершение операции."){}
   }

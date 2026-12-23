@@ -390,6 +390,9 @@ async Task SendOne(RemoteJob job,TargetRecord target,RebootAdmission? admission=
   return heading;
  }
  static string PresentResult(string host,PollResult data){var state=data.State!;var sections=new List<string>{"## Итог задания\nКомпьютер: "+host+"\nСостояние: "+ComputerRow.StatusText(state.Status)+"\nНачало: "+LocalDateConverter.Format(state.Started)+"\nЗавершение: "+LocalDateConverter.Format(state.Ended)+(state.Error.Length>0?"\nОшибка: "+state.Error:"")};
+  if(!string.IsNullOrEmpty(state.LastAction060))sections[0]+="\nПоиск · "+state.LastAction060+" · "+Display36.Date(state.ActionUtc060)+
+   "\nСтатус обновлён "+Display36.Date(state.Updated);
+  if(state.StopStatus=="Forced"&&state.Ended.Length>0)sections[0]+="\nИсполнитель завершён принудительно. Результат Windows Update неизвестен.";
   if(state.ExecutorPid37>0)sections[0]+="\nИсполнитель "+(string.IsNullOrWhiteSpace(state.AgentVersion060)?"(версия не сообщена)":state.AgentVersion060)+
    " · PID "+state.ExecutorPid37+" · запуск "+Display36.Date(state.ExecutorStarted37);
   if(state.Status=="Completed"&&!state.HasUpdateSteps)sections[0]+="\nДиагностический итог: "+(data.Client?.TcpConnected54==false?"TCP-подключение к источнику обновлений не установлено; проверьте маршрут и прокси в выводе.":"Команда выполнена; результат — в выводе.");

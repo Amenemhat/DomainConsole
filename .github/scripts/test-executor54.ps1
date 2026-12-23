@@ -53,8 +53,27 @@ try {
  $result=& ([scriptblock]::Create($script))|ConvertFrom-Json
  $saved=Get-Content $status -Raw -Encoding UTF8|ConvertFrom-Json
  if(!(Test-Path $flag) -or !$download.WaitForExit(5000) -or $result.Status -ne 'InterventionRequired' -or $saved.StopStatus -ne 'Forced' -or $saved.Results.Count -ne 1 -or $sentinel.HasExited){throw 'Download did not cancel and escalate to only its own agent'}
+ Remove-Item $flag -Force
+ $scan060=Start-Process $exe -ArgumentList ('run "'+$p+'"') -PassThru
+ $mode='now';$confirmStop259=$true;$confirmMs259=15000
+ $script:disabled54=$false
+ $state.Stage='Создание сеанса Windows Update Agent'
+ $state.ExecutorPid37=$scan060.Id
+ $state.ExecutorStarted37=$scan060.StartTime.ToUniversalTime().ToString('o')
+ $state|ConvertTo-Json -Depth 10|Set-Content $status -Encoding UTF8
+ New-Item (Join-Path $p 'shared060.flag') -ItemType File|Out-Null
+ function Get-ScheduledTask {param($TaskPath,$TaskName)
+  if($TaskName -eq 'DomainConsoleCSharp-Maintenance'){
+   [pscustomobject]@{State='Running';Principal=@{UserId='SYSTEM'};Actions=@([pscustomobject]@{Execute=$exe;Arguments='run "$(Arg0)"'})}
+  }
+ }
+ $result=& ([scriptblock]::Create($script))|ConvertFrom-Json
+ $saved=Get-Content $status -Raw -Encoding UTF8|ConvertFrom-Json
+ if(!$scan060.WaitForExit(5000) -or $sentinel.HasExited -or $script:disabled54 -or $saved.StopStatus -ne 'Forced' -or
+    !$saved.Ended -or !$saved.StageEnded -or $result.Status -ne 'InterventionRequired'){throw 'Shared dispatcher stop affected the wrong job or did not terminate'}
+ 'PASS one stop for a stalled search, shared task and independent executor preserved.'
  'PASS: bounded download cancellation, install protection, verified executor ownership and partial results.'
 }finally{
- foreach($owned in @($process,$sentinel,$download)|Where-Object {$_}){if(!$owned.HasExited){$owned.Kill();$null=$owned.WaitForExit(5000)};$owned.Dispose()}
+ foreach($owned in @($process,$sentinel,$download,$scan060)|Where-Object {$_}){if(!$owned.HasExited){$owned.Kill();$null=$owned.WaitForExit(5000)};$owned.Dispose()}
  Remove-Item $fixture -Recurse -Force
 }

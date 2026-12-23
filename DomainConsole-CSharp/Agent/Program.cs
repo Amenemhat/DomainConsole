@@ -149,6 +149,7 @@ namespace DomainConsole.Agent {
   static int Updates(string prefix,bool scanOnly=false){
    if(Cancelled())throw new OperationCanceledException();
    Stage("Проверка источника обновлений");
+   MarkAction060("Чтение политики");
    var policyRead060=Task.Run(()=>ReadUpdatePolicy54());
    var policyWait060=Stopwatch.StartNew();
    while(!((IAsyncResult)policyRead060).AsyncWaitHandle.WaitOne(1000)){
@@ -173,6 +174,7 @@ namespace DomainConsole.Agent {
     // cannot validate that route and delayed cancellation before BeginSearch.
    }
    if(Cancelled())return 0;Stage("Создание сеанса Windows Update Agent");
+   MarkAction060("Создание сеанса и поисковика WUA");
    var opened060=OpenSearch060(selected);
    dynamic session=opened060.Item1,search=opened060.Item2;
    if(Cancelled())return 0;
