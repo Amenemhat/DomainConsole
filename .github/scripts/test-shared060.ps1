@@ -30,10 +30,16 @@ try{
   do{
    Start-Sleep -Milliseconds 300
    $status=Join-Path $path 'status.json'
-   if(Test-Path $status){
-    try{$state=Get-Content $status -Raw -Encoding UTF8|ConvertFrom-Json}catch [IO.IOException]{continue}
-    if($state.Ended -and $runner.GetInstances(0).Count -eq 0){break}
-   }
+   # Read one generation of the status while allowing the agent to replace it.
+   $stream=$null
+   $reader=$null
+   try{
+    $stream=[IO.File]::Open($status,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+    $reader=[IO.StreamReader]::new($stream,[Text.Encoding]::UTF8)
+    $state=$reader.ReadToEnd()|ConvertFrom-Json
+   }catch [IO.IOException]{continue}
+   finally{if($reader){$reader.Dispose()}elseif($stream){$stream.Dispose()}}
+   if($state.Ended -and $runner.GetInstances(0).Count -eq 0){break}
   }while([datetime]::UtcNow -lt $until)
   if($state.Id -ne $id -or $state.Status -ne 'Completed' -or !$state.Ended -or $state.AgentVersion060 -ne '0.60.0.0' -or
     !(Select-String -Path "$path\step-1.out" -SimpleMatch 'S-1-5-18')){throw ("Missing SYSTEM result for $id "+($state|ConvertTo-Json -Depth 4))}
