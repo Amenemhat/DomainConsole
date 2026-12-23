@@ -1,4 +1,14 @@
-# DomainConsole 0.59.8
+# DomainConsole 0.59.9
+
+[Скачать 0.59.9 для Windows x64](https://github.com/Amenemhat/DomainConsole/releases/download/v0.59.9/DomainConsole-0.59.9-Windows-x64.zip) • [Релиз и SHA-256](https://github.com/Amenemhat/DomainConsole/releases/tag/v0.59.9) • [Описание изменений](docs/releases/0.59.9.md) • [Приёмка](docs/acceptance/0.59.9.json) • [Замеры опроса](docs/acceptance/0.59.9-polling.json)
+
+«Остановить» прерывает работу консоли с выбранным ПК и запрашивает завершение собственных заданий. Новую проверку можно принять сразу. При конфликте она запускается один раз после подтверждения завершения прежней операции. По умолчанию автоматическое обслуживание возвращается через 15 минут. Явная пауза сохраняется. После исчерпания серии попыток следующая оценка назначается через 6, 12 и затем 24 часа.
+
+Обычный опрос не регистрирует новых задач. Для полного доступа к WUA на удалённом ПК используется уже установленный Snapshot41, если он есть. Без него сведения WinRM могут быть неполными. Автономные задания по-прежнему могут использовать Планировщик.
+
+При обновлении сохраните Data, замените консоль и папку Agent вместе. Требуется .NET Desktop Runtime 10 x64.
+
+## DomainConsole 0.59.8
 
 [Скачать 0.59.8 для Windows x64](https://github.com/Amenemhat/DomainConsole/releases/download/v0.59.8/DomainConsole-0.59.8-Windows-x64.zip) • [Релиз и SHA-256](https://github.com/Amenemhat/DomainConsole/releases/tag/v0.59.8) • [Описание изменений](docs/releases/0.59.8.md) • [Приёмка](docs/acceptance/0.59.8.json) • [Замеры опроса](docs/acceptance/0.59.8-polling.json)
 
