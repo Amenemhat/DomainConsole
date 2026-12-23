@@ -36,6 +36,13 @@ public sealed partial class RemoteService {
     .Replace("Version=[int]$package.Version};Save-Run","Version=[int]$package.Version;Dispatcher060=[bool]$dispatch060};Save-Run")
     .Replace("  Start-ScheduledTask -TaskName $name -TaskPath '\\'","  if($dispatch060){$null=$dispatch060.Run('snapshot060-'+$run.Id)}else{Start-ScheduledTask -TaskName $name -TaskPath '\\'}");
   }
+  if(mode=="Read"){
+   // Read always returns before installation. Keep manifest verification, omit all three payloads.
+   int first=admission.IndexOf("  # No live instance",StringComparison.Ordinal);
+   int last=admission.LastIndexOf(" }finally{if($execution)",StringComparison.Ordinal);
+   admission=admission.Remove(first,last-first);
+   collect=r=a="";
+  }
   if(mode is "Shared" or "Direct" or "Read"){
    // These modes cannot inspect or reset. Do not send the management-only branches on every read.
    int from=admission.IndexOf("  if($mode -eq 'Inspect'){Reply 'Inspected'",StringComparison.Ordinal);
@@ -43,13 +50,6 @@ public sealed partial class RemoteService {
    admission=admission.Remove(from,to-from);
    admission=string.Join("\n",admission.Split('\n').Where(line=>!line.TrimStart().StartsWith("#")&&
     !line.TrimStart().StartsWith("if($mode -eq 'Inspect'){@{Status=")).Select(line=>line.TrimEnd()));
-  }
-  if(mode=="Read"){
-   // Read always returns before installation. Keep manifest verification, omit all three payloads.
-   int first=admission.IndexOf("  # No live instance",StringComparison.Ordinal);
-   int last=admission.LastIndexOf(" }finally{if($execution)",StringComparison.Ordinal);
-   admission=admission.Remove(first,last-first);
-   collect=r=a="";
   }
   return admission.Replace("@@FAILURES@@",Limits234.Get("failures").ToString())
    .Replace("@@BACK1@@",Limits234.Get("back1").ToString()).Replace("@@BACK2@@",Limits234.Get("back2").ToString())

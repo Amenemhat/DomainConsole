@@ -29,7 +29,14 @@ try{
  if($mode -eq 'Enable'){if(Test-Path -LiteralPath $disabled){Remove-Item -LiteralPath $disabled -Force -ErrorAction Stop};if(Test-Path -LiteralPath $disabled){throw 'Запрет установки не снят'};@{Status='Enabled';Reason='Запрет установки снят; сборщик будет проверен и установлен при следующем разрешённом опросе'}|ConvertTo-Json -Compress;return}
  $name='DomainConsoleCSharp-Snapshot41';$task=Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
  $exe=Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe';$script=Join-Path $path 'collect.ps1'
- if(!$task -and (Test-Path -LiteralPath (Join-Path $path 'collect.ps1'))){$body=[IO.File]::ReadAllText((Join-Path $path 'collect.ps1'));if($body -notlike '*DcReadJob42*' -and $body -notlike '*$dcRebootJobId*'){throw 'Принадлежность файлов без задачи не подтверждена; сохранены'}}
+ if(!$task -and (Test-Path -LiteralPath (Join-Path $path 'collect.ps1'))){$body=[IO.File]::ReadAllText((Join-Path $path 'collect.ps1'));$known060=$false
+  if($body -like '*CollectMs255*' -and $body -like '*execution.lock*' -and $body -like '*BeginInvoke*'){
+   $meta060=Join-Path $path 'package43.json'
+   PlainPath $meta060
+   $known060=(Get-Content $meta060 -Raw -Encoding UTF8|ConvertFrom-Json).Collector -eq ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($body)))).Replace('-','')
+   if($known060){PlainPath (Join-Path $path 'cancel.flag');[IO.File]::WriteAllText((Join-Path $path 'cancel.flag'),'cancel')}
+  }
+  if(!$known060 -and $body -notlike '*DcReadJob42*' -and $body -notlike '*$dcRebootJobId*'){throw 'Принадлежность файлов без задачи не подтверждена; сохранены'}}
  $dcArguments43='-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$script+'"'
  if($task){
   $sid=[string]$task.Principal.UserId;try{if($sid -ne 'S-1-5-18'){$sid=(New-Object Security.Principal.NTAccount($sid)).Translate([Security.Principal.SecurityIdentifier]).Value}}catch{$sid='unknown'}

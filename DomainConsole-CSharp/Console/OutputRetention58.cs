@@ -16,6 +16,23 @@ public partial class MainWindow {
    var eligible=History.SelectMany(j=>j.Targets.Select(t=>(Job:j,Target:t))).Where(x=>!ActiveTarget(x.Target)&&x.Target.State!=null&&x.Target.State.DiagnosticStatus is not ("Pending" or "Running" or "LegacyRunning")&&x.Target.State.RestoreStatus is not ("Pending" or "InterventionRequired")&&!IdentityConflict58(x.Target.Host)&&DateTimeOffset.TryParse(x.Target.State.Ended,out _)).ToList();
    var snapshot=eligible.Select(x=>(Key:x.Job.Id+"|"+x.Target.Host,Host:x.Target.Host,At:DateTimeOffset.Parse(x.Target.State!.Ended),Output:x.Target.Output,Folder:Path.Combine(Store.Root,"Logs",x.Target.Host+"_"+x.Job.Id),Archived:archivedJobs.Contains(x.Job.Id+x.Target.Host))).ToList();
    var removal=await Task.Run(()=>{
+    var diagnostic060=Path.Combine(Store.Root,"Diagnostics");
+    foreach(var folder060 in new[]{Store.Root,diagnostic060}){
+     if(!Directory.Exists(folder060)||File.GetAttributes(folder060).HasFlag(FileAttributes.ReparsePoint))continue;
+     var now060=DateTime.UtcNow;
+     foreach(var file060 in Directory.EnumerateFiles(folder060).Where(x=>x.EndsWith(".tmp",StringComparison.OrdinalIgnoreCase)||
+        folder060==diagnostic060&&x.EndsWith(".json",StringComparison.OrdinalIgnoreCase))){
+      try{
+       string name060=Path.GetFileName(file060);
+       bool temp060=System.Text.RegularExpressions.Regex.IsMatch(name060,@"^[a-zA-Z0-9._-]+\.json\.[0-9a-f]{32}\.tmp$");
+       if(!temp060&&!System.Text.RegularExpressions.Regex.IsMatch(name060,@"^(read|poll42|timing)-[a-fA-F0-9]{64}(-job)?\.json$"))continue;
+       if(File.GetLastWriteTimeUtc(file060)>=now060.AddDays(temp060?-2:-30)||
+          File.GetAttributes(file060).HasFlag(FileAttributes.ReparsePoint))continue;
+       using(var test060=File.Open(file060,FileMode.Open,FileAccess.Read,FileShare.None)){}
+       File.Delete(file060);
+      }catch(IOException){}catch(UnauthorizedAccessException){}
+     }
+    }
     var logs060=Path.Combine(Store.Root,"Logs");
     if(Directory.Exists(logs060)&&!File.GetAttributes(logs060).HasFlag(FileAttributes.ReparsePoint)){
      foreach(var dir in Directory.EnumerateDirectories(logs060,".staging-*").Take(32)){

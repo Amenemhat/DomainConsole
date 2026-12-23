@@ -38,7 +38,9 @@ namespace DomainConsole.Agent {
     var controlFile=Path.Combine(root,"control37.json");if(File.Exists(controlFile)){var control=Json.Deserialize<ControlRecord37>(File.ReadAllText(controlFile));if(control!=null&&control.OwnerId.Length>0&&control.AgentPath37.Length>0)binaries.Add(control.AgentPath37);}
     int copiedDays=7,uncopiedDays=30;var config=Path.Combine(root,"retention.json");if(File.Exists(config)){dynamic values=Json.DeserializeObject(File.ReadAllText(config));copiedDays=Math.Max(1,Math.Min(365,(int)values["CopiedDays"]));uncopiedDays=Math.Max(copiedDays,Math.Min(365,(int)values["UncopiedDays"]));}
     using(var controlGate=new System.Threading.Mutex(false,@"Global\DomainConsoleCSharp.Coordination37")){bool owns=false;try{try{owns=controlGate.WaitOne(1000);}catch(System.Threading.AbandonedMutexException){owns=true;}if(owns&&!unknown060&&File.Exists(controlFile)){var control=Json.Deserialize<ControlRecord37>(File.ReadAllText(controlFile));if(control.PlanId.Length==0&&control.JobIds.Count>0&&control.JobIds.All(id=>{var path=Path.Combine(root,id,"status.json");return File.Exists(path)&&Finished(Json.Deserialize<RemoteState>(File.ReadAllText(path)))&&!active.Any(cmd=>cmd.IndexOf(Path.Combine(root,id),StringComparison.OrdinalIgnoreCase)>=0);})){File.WriteAllText(controlFile,Json.Serialize(new ControlRecord37()));}}}finally{if(owns)controlGate.ReleaseMutex();}}
+    var held060=File.Exists(controlFile)?new HashSet<string>(Json.Deserialize<ControlRecord37>(File.ReadAllText(controlFile)).JobIds,StringComparer.OrdinalIgnoreCase):new HashSet<string>();
     if(!unknown060)foreach(var path in Directory.GetDirectories(root)){Guid id;if(!Guid.TryParseExact(Path.GetFileName(path),"D",out id)||!Safe(path))continue;try{var statePath=Path.Combine(path,"status.json");var jobPath=Path.Combine(path,"job.json");if(!File.Exists(statePath)||!File.Exists(jobPath))continue;var state=Json.Deserialize<RemoteState>(File.ReadAllText(statePath));var job=Json.Deserialize<RemoteJob>(File.ReadAllText(jobPath));if(!Safe(statePath)||!Safe(jobPath)||File.Exists(Path.Combine(path,"restore060.flag"))||state.Id!=id.ToString()||job.Id!=id.ToString()||!Finished(state)||active.Any(s=>s.IndexOf(path,StringComparison.OrdinalIgnoreCase)>=0))continue;var main="DomainConsoleCSharp-"+id;var recovery=new[]{"DomainConsoleCSharp-Restore-"+id,"DomainConsoleCSharp-Verify-"+id};if(recovery.Any(refs.ContainsKey)||running.Contains(main))continue;     DateTimeOffset ended;if(!DateTimeOffset.TryParse(state.Ended,out ended))continue;bool validAck=false;int days=uncopiedDays;var ack=Path.Combine(path,"archived.json");if(File.Exists(ack)){var values=Json.Deserialize<Dictionary<string,string>>(File.ReadAllText(ack));DateTimeOffset saved;if(values.ContainsKey("StateHash")&&values["StateHash"]==Hash(statePath)&&values.ContainsKey("SavedUtc")&&DateTimeOffset.TryParse(values["SavedUtc"],out saved)){validAck=true;ended=saved;days=copiedDays;}}
+     if(held060.Contains(state.Id))continue;
      if(state.Status=="InterventionRequired"&&(!validAck||!string.IsNullOrEmpty(state.ServiceRecoveryError47)||
        Json.Deserialize<Dictionary<string,string>>(File.ReadAllText(ack))["StateHash"]!=Hash(statePath)||
        File.Exists(controlFile)&&Json.Deserialize<ControlRecord37>(File.ReadAllText(controlFile)).JobIds.Contains(state.Id))){
@@ -54,7 +56,17 @@ if(refs.ContainsKey(main)){
      if(DateTimeOffset.UtcNow-ended>TimeSpan.FromDays(days)){// refuse any nested reparse points, including files
       if(!NoLinks(path)){report.Add("Пропущена папка с ссылками "+id);continue;}Directory.Delete(path,true);report.Add("Удалены истёкшие журналы "+id);}
     }catch(Exception ex){report.Add(Path.GetFileName(path)+": "+ex.Message);}}
-    var cache=Path.Combine(root,"Agent");if(!unknown060&&Directory.Exists(cache)&&Safe(cache)){foreach(var path in Directory.GetDirectories(cache)){if(!Regex.IsMatch(Path.GetFileName(path),"^[0-9a-f]{64}$")||!Safe(path))continue;var exe=Path.Combine(path,"DomainConsole.Agent.exe");if(binaries.Contains(exe)||refs.Values.Contains(exe,StringComparer.OrdinalIgnoreCase))continue;if(!File.Exists(exe)||!Safe(exe)||Directory.GetFileSystemEntries(path).Length!=1||
+    var cache=Path.Combine(root,"Agent");if(!unknown060&&Directory.Exists(cache)&&Safe(cache)){foreach(var path in Directory.GetDirectories(cache)){if(!Regex.IsMatch(Path.GetFileName(path),"^[0-9a-f]{64}$")||!Safe(path))continue;var exe=Path.Combine(path,"DomainConsole.Agent.exe");
+      foreach(var item in Directory.EnumerateFiles(path,"DomainConsole.Agent.exe.*.tmp")){
+       if(Regex.IsMatch(Path.GetFileName(item),@"^DomainConsole\.Agent\.exe\.[0-9a-f-]{36}\.tmp$")&&Safe(item)&&File.GetLastWriteTimeUtc(item)<DateTime.UtcNow.AddDays(-2)){
+        using(var free=File.Open(item,FileMode.Open,FileAccess.Read,FileShare.None)){}
+        File.Delete(item);
+       }
+      }
+      if(!Directory.EnumerateFileSystemEntries(path).Any()&&Directory.GetLastWriteTimeUtc(path)<DateTime.UtcNow.AddDays(-2)){
+       Directory.Delete(path,false);continue;
+      }
+      if(binaries.Contains(exe)||refs.Values.Contains(exe,StringComparer.OrdinalIgnoreCase))continue;if(!File.Exists(exe)||!Safe(exe)||Directory.GetFileSystemEntries(path).Length!=1||
        File.GetLastWriteTimeUtc(exe)>DateTime.UtcNow.AddMinutes(-10)||!Hash(exe).Equals(Path.GetFileName(path),StringComparison.OrdinalIgnoreCase))continue;
       File.Delete(exe);Directory.Delete(path,false);report.Add("Удалена неиспользуемая версия агента "+Path.GetFileName(path));}}
     var bits=Path.Combine(root,"BitsControl187");
@@ -69,7 +81,21 @@ if(refs.ContainsKey(main)){
    var review=create("InterventionRequired",40,"NotRequested","NotRequested");
    var archivedReview=create("InterventionRequired",40,"NotRequested","NotRequested");
    File.WriteAllText(Path.Combine(archivedReview,"archived.json"),Json.Serialize(new Dictionary<string,string>{{"SavedUtc",DateTime.UtcNow.AddDays(-15).ToString("o")},{"StateHash",Hash(Path.Combine(archivedReview,"status.json"))}}));
+   var cache060=Path.Combine(root,"Agent");
+   Directory.CreateDirectory(cache060);
+   string Copy060(string label){
+    var stage=Path.Combine(cache060,Guid.NewGuid().ToString("N"));
+    File.WriteAllText(stage,label);
+    var dir=Path.Combine(cache060,Hash(stage).ToLowerInvariant());Directory.CreateDirectory(dir);
+    var file=Path.Combine(dir,"DomainConsole.Agent.exe");File.Move(stage,file);
+    File.SetLastWriteTimeUtc(file,DateTime.UtcNow.AddDays(-3));
+    return file;
+   }
+   string retired060=Copy060("retired"),protected060=Copy060("protected"),bad060=Copy060("bad");
+   File.WriteAllText(Path.Combine(Path.GetDirectoryName(protected060),"local.txt"),"KEEP");
+   File.AppendAllText(bad060,"changed");File.SetLastWriteTimeUtc(bad060,DateTime.UtcNow.AddDays(-3));
    if(Run(root)!=0)throw new Exception("Cleanup failed");
+   if(File.Exists(retired060)||!File.Exists(protected060)||!File.Exists(bad060))throw new Exception("Agent version cleanup guard failed");
    if(!Directory.Exists(review)||Directory.Exists(archivedReview))throw new Exception("Intervention archive protection failed");if(Directory.Exists(expired)||Directory.Exists(copied)||!Directory.Exists(fresh)||File.Exists(Path.Combine(fresh,"DomainConsole.Agent.exe"))||!File.Exists(Path.Combine(fresh,"result.out"))||!Directory.Exists(active)||!Directory.Exists(diagnostic)||!Directory.Exists(recovery)||!Directory.Exists(reboot)||!Directory.Exists(linked)||!File.Exists(Path.Combine(outside,"sentinel")))throw new Exception("Retention/active/recovery/junction protection failed");Console.WriteLine("Cleanup age, archives, legacy binaries, active diagnostics, reboot/recovery and junction protection passed.");return 0;
   }
   static System.Diagnostics.Process ProcessStart(string exe,string arguments){return System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe,arguments){UseShellExecute=false,CreateNoWindow=true});}

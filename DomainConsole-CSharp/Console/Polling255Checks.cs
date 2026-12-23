@@ -29,6 +29,9 @@ public sealed partial class RemoteService {
     if(body259.Contains("Register-ScheduledTask")||body259.Contains("ProcessStartInfo")||body259.Contains("@@REBOOT@@"))
      throw new Exception("Scheduled registration or child process in snapshot path "+path259);
    }
+   string read060=SnapshotScript42("Read");
+   if(read060.Contains("Start-ScheduledTask")||!read060.Contains("if($mode -eq 'Read'){Reply 'Idle'")||
+      !SnapshotScript42("Shared").Contains("$dispatch060.Run('snapshot060-'"))throw new Exception("Unexpected polling dispatch");
    if(SnapshotScript42("Read").Length>=SnapshotScript42("Get").Length||SnapshotScript42("Read").Contains("BeginInvoke()"))throw new Exception("Redundant collector payload during read");
    if(all.Take(6).Any(t=>t.IsCompleted)||starts!=24)throw new Exception("Slow client aborted or duplicated a shared read");
    completions[0].Source.SetResult(json);
