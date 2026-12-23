@@ -99,10 +99,17 @@ try {
     Restart-Service wuauserv -Force
     New-Item $gate -ItemType File -Force | Out-Null
     $first = Start-ScenarioJob @($searchStep)
+    $releaseStamps = @{}
     $released = $false
     $deadline = [DateTime]::UtcNow.AddMinutes(5)
     while (!$first.Process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
         $status = Read-State $first
+        if ($status.SearchAttempt259 -and !$released -and !$status.StopStatus) {
+            if ($status.SearchAttempt259 -ne 1 -or $status.SearchLimit259 -lt 1 -or !$status.StageStarted) {
+                throw 'Missing or inconsistent time and attempt counters.'
+            }
+            $releaseStamps[$status.Updated] = $true
+        }
         if (!$released -and $status.StopStatus -in @('AbortRequested','AwaitingSafePoint')) {
             Remove-Item $gate
             $released = $true
@@ -116,6 +123,8 @@ try {
     }
     Write-Host 'The real WUA search reached its deadline and reached a terminal state.'
 
+    Write-Host ('Distinct running search timestamps sampled every two seconds on a one-minute stall: ' + $releaseStamps.Count)
+    if ($releaseStamps.Count -lt 2 -or $releaseStamps.Count -gt 12) { throw 'Heartbeat missing or repeated too often' }
     $before = [DateTime]::MinValue
     try { $before = $wsus.GetComputerTarget($id.ToString()).LastReportedStatusTime.ToUniversalTime() } catch {}
     $script = Get-Content DomainConsole-CSharp/Console/WsusRecovery217.cs -Raw -Encoding UTF8
@@ -178,7 +187,9 @@ try {
     Write-Host 'The repeated search succeeded with the same WSUS identity.'
     $began = [DateTimeOffset]::Parse($result.Results[0].Started).UtcDateTime
     $requested = [DateTimeOffset]::Parse($result.ReportRequestedUtc54).UtcDateTime
-    $deadline = [DateTime]::UtcNow.AddMinutes(4)
+    Write-Host ('Baseline report {0:o}, search started {1:o}, client requested {2:o}, client result {3}' -f $before,$began,$requested,$result.ReportRequestStatus)
+    $diagnostic = $env:DC_DIAGNOSTIC_2025 -eq 'yes'
+    $deadline = [DateTime]::UtcNow.AddMinutes($(if($diagnostic){10}else{4}))
     do {
         $client = $null
         try { $client = $wsus.GetComputerTarget($id.ToString()) } catch {}
@@ -191,6 +202,14 @@ try {
         }
         Start-Sleep 5
     } while ([DateTime]::UtcNow -lt $deadline)
+    if ($client) { Write-Host ('Last report {0:o}, sync {1:o}' -f $client.LastReportedStatusTime,$client.LastSyncTime) }
+    else { Write-Host 'No WSUS target returned for this disposable computer identity' }
+    $lines=Get-ChildItem "$env:SystemDrive\inetpub\logs\LogFiles" -Filter '*.log' -Recurse -ErrorAction SilentlyContinue |
+        Get-Content -Tail 200 | Where-Object { $_ -match '/(ReportingWebService|ClientWebService)/' }
+    foreach($line in @($lines|Select-Object -Last 10)){
+        $parts=$line -split ' '
+        Write-Host ('Fixture IIS {0} {1} {2} {3} status {4}' -f $parts[0],$parts[1],$parts[3],$parts[4],$parts[-4])
+    }
     throw 'The real server did not confirm a fresh report after the repeated search.'
 } finally {
     Remove-Item $gate -ErrorAction SilentlyContinue

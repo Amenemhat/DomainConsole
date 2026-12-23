@@ -309,8 +309,16 @@ public partial class MainWindow:Window {
   if(!routineWsus&&!await EnsureEndpointCredentials(selected))return;
   var frozen=selected.Select(r=>new ComputerRow(ConnectionStore.Capture(r.Target))).ToList();
   await SubmitTargets60(job,selected,frozen,beginPlan,accepted223:explicitTarget223==null?null:_=>{
-   if(scenarios215.GetValueOrDefault(explicitTarget223.Host) is {Paused:false}){
-    scenarios215.Remove(explicitTarget223.Host);SaveScenarios215();
+   if(scenarios215.GetValueOrDefault(explicitTarget223.Host) is {Paused:false} previous){
+    if(previous.Scope==ScenarioScope215(explicitTarget223)){
+     var now=DateTimeOffset.UtcNow;
+     var next=NextSeries(previous,now);
+     next.ReportOnly217=false;next.SearchJob217="";
+     scenarios215[explicitTarget223.Host]=next;
+     Event31(explicitTarget223.Host,"series259",now.ToString("o"),"Проверка запущена вручную","Info",
+      "В предыдущей серии попыток "+previous.Attempts+" · "+previous.Detail);
+    }else scenarios215.Remove(explicitTarget223.Host);
+    SaveScenarios215();
    }
   });
  }

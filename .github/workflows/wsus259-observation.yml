@@ -1,0 +1,15 @@
+name: Observe reporting latency on Windows Server 2025
+on:
+  push:
+    branches: ['release/0.59.9']
+    paths:
+      - 'DomainConsole-CSharp/Agent/**'
+      - '.github/tests/wsus217-live.ps1'
+      - '.github/workflows/wsus259-observation.yml'
+permissions:
+  contents: read
+jobs:
+  observe:
+    uses: ./.github/workflows/test-wsus217-role.yml
+    with:
+      diagnostic: true

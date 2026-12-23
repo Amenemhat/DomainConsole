@@ -13,6 +13,12 @@ try {
  Set-Item WSMan:\localhost\Client\TrustedHosts 'localhost,127.0.0.1' -Force
  $id=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography').MachineGuid
  $folder=Join-Path $env:ProgramData 'DomainConsoleCSharp\Snapshot41'
+ # Provision this new account's Windows profile outside both measured intervals.
+ $credential=[pscredential]::new("$env:COMPUTERNAME\$account",(ConvertTo-SecureString $secret -AsPlainText -Force))
+ $fixtureSession=New-PSSession -ComputerName 127.0.0.1 -Credential $credential -Authentication Negotiate -ErrorAction Stop
+ try {
+  if((Invoke-Command -Session $fixtureSession -ScriptBlock { $env:COMPUTERNAME }) -ne $env:COMPUTERNAME){throw 'Wrong disposable endpoint'}
+ } finally { Remove-PSSession $fixtureSession }
  $candidate=Resolve-Path '.github/tests/poll255/bin/Release/net10.0-windows/Compare.exe'
  $secret | & $candidate.Path "$env:COMPUTERNAME\$account" $id 'none' 'none' 'clean'
  if($LASTEXITCODE -or (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue)){throw 'Unexpected task or error during fresh remote read'}
