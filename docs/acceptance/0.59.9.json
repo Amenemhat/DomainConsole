@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "version": "0.59.9",
+  "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1",
+  "run_id": 51293282916,
+  "sha256": "b06ed876b398d715b298f2c8ff978db130791658e09e685ecf43bff8df79d4cc",
+  "reviewer": "Codex, проверка источников и результатов изолированных стендов",
+  "scope": "Шесть условий очередного выпуска #257 и обязательные регрессии. Без закрытия связанных Issues. Дальнейшая миграция самостоятельных заданий, полевой тест Server 2019, точное число обменов WSUS и полная проверка нескольких рабочих консолей остаются открытыми.",
+  "portable": 17646709938,
+  "ui": {
+    "artifact": 17645852481,
+    "images": 307,
+    "views": [
+      "ui-release58-*-*Tab-compact.png",
+      "ui-release58-*-*Tab-wide.png",
+      "ui-operation60-wait-0-1280.png"
+    ]
+  },
+  "wsus_run": 51289591532,
+  "wsus_report_utc": "2026-12-23T08:49:53.7230000Z",
+  "wsus_2025": {
+    "run_id": 51289592241,
+    "report_utc": "2026-12-23T09:00:05.7000000Z",
+    "note": "Наблюдение продолжено до 10 минут. Через 4 минуты подтверждения не было. UsoClient 0x80070057, wuauclt 0. Причинная связь с конкретной командой не установлена."
+  },
+  "polling": "0.59.9-polling.json",
+  "issues": [
+    {
+      "issue": 257,
+      "current_requirement": "Приёмка 0.59.9 · ручное управление, возврат сценариев и снижение нагрузки",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "257.1",
+          "requirement": "#234, #170, #250, #230, #251. Остановка и замена проверки по ПК. Устранить избыточную предварительную пробу перед WUA. Не прерывать работающую установку и системные службы. Отделить приём команды от подтверждения результата.",
+          "scenario": "Остановка и повтор по тому же ПК до получения квитанции, повторный клик, смена поколения. Взаимная изоляция ПК, отмена передачи и команд, защищённый установщик.",
+          "expected": "Одна замена только после подтверждения. Новая команда не зависит от очереди другого компьютера. Удалённая установка и службы не завершаются принудительно.",
+          "actual": "ui-stop259.txt подтвердил единственный допуск после имитации подтверждения выхода и изоляцию ПК. В 401 моделях 400 завершились при одном зависшем. Штатные тесты Windows проверили отмену команд и отказ при подмене PID. Проверен путь агента от политики до сеанса WUA без отдельной пробы DNS/TCP. Не измерялось время физической остановки зависшей ОС.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17645852481 · https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/job/158449671466 · https://github.com/Amenemhat/DomainConsole/blob/1a32f8828ea8575c161d0a12c03d8c00cc95c0a1/DomainConsole-CSharp/Agent/Program.cs",
+          "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1",
+          "result": "passed"
+        },
+        {
+          "condition_id": "257.2",
+          "requirement": "#215, #217, #223. Настраиваемый возврат после остановки, независимая явная пауза. Серии восстановления после исчерпания с сохранением сроков и обнулением рабочих счётчиков.",
+          "scenario": "Граничные моменты после остановки, сохранение ручной паузы и исчерпаний. Четыре очередных серии на виртуальных часах.",
+          "expected": "Автоматический возврат через 15 минут. Паузы 6, 12, 24 и 24 часа с распределением. Сброс рабочих счётчиков и сохранение истории.",
+          "actual": "Выполнены проверки границ времени и клонирования состояния, повторного расчёта без сдвига срока и нулевых счётчиков очередной серии. Проверено сохранение сроков в данных консоли и отделение явной паузы. Многосуточное ожидание моделировалось.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17645852481 · https://github.com/Amenemhat/DomainConsole/blob/1a32f8828ea8575c161d0a12c03d8c00cc95c0a1/DomainConsole-CSharp/Console/AutomaticScenarios215Checks.cs",
+          "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1",
+          "result": "passed"
+        },
+        {
+          "condition_id": "257.3",
+          "requirement": "#113, #248, #255. Обычный снимок в существующем сеансе без служебной задачи и дублирующих процессов, совместное чтение и поддержка уже запущенного сборщика. Сравнить с 0.59.8 на изолированной Windows. Отдельно указать оставшиеся пути SYSTEM.",
+          "scenario": "Чистый WinRM, затем сравнение полного снимка с 0.59.8 и присоединения к прежнему сборщику. Две консоли, повторные чтения и отмена одного подписчика.",
+          "expected": "Без регистрации при чтении, один общий сбор. Существующий Snapshot41 допустим для ограниченных WinRM функций SYSTEM без создания дополнительных задач или дочерних процессов.",
+          "actual": "Чистый опрос выполнил 1 запрос без задания, с явным ограничением WUA. При наличии проверенной задачи сохранена её регистрация. Два обычных цикла дали 6 наблюдаемых стартов PowerShell вместо 10 при четырёх запросах у каждой версии. В медленном режиме 14 запросов у каждой. Agent не запущен. SYSTEM нужен для полного удалённого WUA, отдельных управляющих действий и автономного обслуживания.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51289592188/job/158437116377 · https://github.com/Amenemhat/DomainConsole/blob/1a32f8828ea8575c161d0a12c03d8c00cc95c0a1/DomainConsole-CSharp/Console/Polling42/compact259.ps1",
+          "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1",
+          "result": "passed"
+        },
+        {
+          "condition_id": "257.4",
+          "requirement": "#172, #189, #247, #253. Снизить частоту записи статуса, разделить очередь и фактическое чтение, исключить бессрочный запрет после отказа восстановления.",
+          "scenario": "Минутная задержка WUA, конкурирующее чтение состояния и восстановление опроса.",
+          "expected": "Сократить число повторных записей. Отсчёт времени чтения после очереди. Непереданный запрос не считается потерей связи. Ограниченный повтор восстановления.",
+          "actual": "На обоих стендах за минуту прочитано 6 разных меток состояния при выборке каждые две секунды. Проверены раздельные таймеры, идентификаторы заданий и обработка NotSent по коду. В Windows пройдены проверки восстановления, неполных снимков и ошибок. Это не гарантирует отсутствия внешней блокировки status.json.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51289591532/job/158437117742 · https://github.com/Amenemhat/DomainConsole/actions/runs/51289592241/job/158437117191 · https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/job/158449671466 · https://github.com/Amenemhat/DomainConsole/blob/1a32f8828ea8575c161d0a12c03d8c00cc95c0a1/DomainConsole-CSharp/Console/ProbeSafety41.cs",
+          "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1",
+          "result": "passed"
+        },
+        {
+          "condition_id": "257.5",
+          "requirement": "#215, #252. Разделить время отчёта, синхронизации, состояние поиска и время отдельной попытки. Отсутствие источника счётчика обменов явно показать.",
+          "scenario": "Срок поиска истёк, WUA завершил операцию, повтор с той же идентичностью и запрос отчёта. Раздельное отображение времён.",
+          "expected": "Номер и время попытки, общее время, отдельное подтверждение сервером. Без подмены числа обменов числом опросов.",
+          "actual": "На стендах проверена первая попытка со временем начала. Подтверждение на Server 2022 пришло через 3,235 с, на Server 2025 через 521,070 с. Время синхронизации не использовано как время отчёта. Проверены ветви представления попытки и отсутствия данных об обменах. Счётчик сетевых обменов не получен.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51289591532/job/158437117742 · https://github.com/Amenemhat/DomainConsole/actions/runs/51289592241/job/158437117191 · https://github.com/Amenemhat/DomainConsole/blob/1a32f8828ea8575c161d0a12c03d8c00cc95c0a1/DomainConsole-CSharp/Console/Operation60.cs · https://github.com/Amenemhat/DomainConsole/blob/1a32f8828ea8575c161d0a12c03d8c00cc95c0a1/DomainConsole-CSharp/Console/WsusReport.cs",
+          "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1",
+          "result": "passed"
+        },
+        {
+          "condition_id": "257.6",
+          "requirement": "Проверить точную компактную сборку, регрессии, замеры и контроль публикации. Отдельная приёмка остаётся для полной миграции автономных заданий, двухконсольного управления и полевого подтверждения в исходных задачах.",
+          "scenario": "Публикационный прогон Windows на main, контроль содержимого ZIP, отрисовки и регрессий.",
+          "expected": "Единственный проверенный компактный архив. Все обязательные сценарии пройдены.",
+          "actual": "Успешны все 73 этапа Windows. Проверены хеш, разрешённый состав и обе программы. В наборе 307 снимков WPF, рассмотрены 24 сочетания четырёх режимов, трёх тем и двух размеров. Рабочие ПК не использованы.",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/job/158449671466 · https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17646709938 · https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17645852481",
+          "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1",
+          "result": "passed"
+        }
+      ]
+    }
+  ],
+  "close_issues": [],
+  "scenarios": [
+    {
+      "id": "single-instance",
+      "expected": "Один сбор на группу потребителей и отсутствие дублей запуска.",
+      "actual": "В каждом из восьми измерений один идентификатор сбора. При обычном полном чтении сохранена одна регистрация. Запусков Agent в опросе не обнаружено.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51289592188/job/158437116377",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    },
+    {
+      "id": "two-consoles",
+      "expected": "Два процесса подключаются к одному уже выполняемому сбору, конфликт владения не вызывает повторную отправку.",
+      "actual": "Проверка с другим именем цели и отдельным процессом подтвердила совпадение CollectedUtc. В медленных циклах получен один частичный результат, зафиксирована одинаковая последовательность обращений к WMI/WUA/BITS. Проверка владения выполнена отдельным шагом Windows.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51289592188/job/158437116377 · https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/job/158449671466",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    },
+    {
+      "id": "reboot-mid-operation",
+      "expected": "После разрыва выполнения использовать сохранённые доказательства. Исключить повторное выполнение необратимых шагов.",
+      "actual": "Пройдены остановка тестового процесса Agent и восстановление из сохранённой точки. Квитанции перезагрузки, старые и новые метки загрузки, неполные флаги проверены на моделях. Физическое выключение рабочего ПК не проводилось.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/job/158449671466 · https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17645852481 · ui-release53.txt",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    },
+    {
+      "id": "collector-remove-enable-recover",
+      "expected": "Уважать отключение опроса и ограничивать восстановление принадлежащего консоли сборщика.",
+      "actual": "Проверены отключение, отказ сброса отключённого сборщика, объединение восстановления и чтение актуальных данных после него. На чистом стенде фоновая проверка не зарегистрировала Snapshot41.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/job/158449671466 · https://github.com/Amenemhat/DomainConsole/actions/runs/51289592188/job/158437116377",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    },
+    {
+      "id": "offline-and-reconnect",
+      "expected": "Различать недоступность, отмену и устаревшие данные.",
+      "actual": "Пройдены проверки изменения адреса, сохранённых состояний и повторного соединения, имитация потерянной квитанции и отсечение позднего ответа. Реальные повторные WinRM-сеансы проверены на одном временном сервере.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17645852481 · ui-ip-reconnect52.txt · ui-release54.txt · https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/job/158449671466 · https://github.com/Amenemhat/DomainConsole/actions/runs/51289592188/job/158437116377",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    },
+    {
+      "id": "polling-master-off",
+      "expected": "Сохранённое отключение действует при старте и не блокирует разовую ручную команду.",
+      "actual": "Пройден запуск с сохранённым выключателем. В нагрузочной модели при выключенном опросе зарегистрирована одна ручная отправка. Повторный запуск приложения проверен с данными на диске.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17645852481 · ui-dispatch-234.txt · https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/job/158449671466",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    },
+    {
+      "id": "status-evidence-consistency",
+      "expected": "Отчёт, синхронизация, установщик и признаки перезагрузки сохраняют независимые статусы.",
+      "actual": "Матрица статусов, сохранённый результат и подтверждение загрузки проверены в WPF. На двух стендах прочитан новый серверный отчёт для ожидаемой учётной записи ПК.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17645852481 · ui-status50-matrix.txt · ui-restore-ready55.txt · https://github.com/Amenemhat/DomainConsole/actions/runs/51289591532/job/158437117742 · https://github.com/Amenemhat/DomainConsole/actions/runs/51289592241/job/158437117191",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    },
+    {
+      "id": "ui-all-modes-themes-sizes",
+      "expected": "Проверить реальную отрисовку режимов в трёх темах и двух размерах.",
+      "actual": "307 PNG открыты и проверены на пустое содержимое. Рассмотрены 24 вида команд, истории, WSUS и настроек, отдельно карточка ожидания отчёта. Видны основные действия и состояние ожидания.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17645852481 · ui-operation60.txt",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    },
+    {
+      "id": "selection-scroll-preservation",
+      "expected": "Оставить активными выбор, редактор и прокрутку при обновлении большой истории.",
+      "actual": "WPF подтвердил сохранение фокуса и области просмотра. 450 компьютеров, 1006 заданий и 10000 событий. При имитации ввода-вывода с опросом p95 ввода 13,07 мс и выбора 19,90 мс, повторное обновление без чтений с диска.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17645852481 · ui-tree-keyboard52.txt · ui-release39-performance.txt",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    },
+    {
+      "id": "full-command-output",
+      "expected": "Сохранить текст и ход выполнения команд, включая остановку и ошибку.",
+      "actual": "Проверены журналы и вывод тестовых CMD и PowerShell, ненулевой код завершения, перенаправление прогресса, отмена команд и живой вывод SFC и DISM.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/job/158449671466 · https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17645852481 · ui-recent61.txt",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    },
+    {
+      "id": "cache-reset-failure-and-restoration",
+      "expected": "Не терять ошибку и восстанавливать исходное состояние после неудачи очистки.",
+      "actual": "Проверки границ ошибок очистки, резервирования и восстановления после аварийного завершения оболочки пройдены на стенде. Состояния служб при инъекции ошибок имитировались.",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/job/158449671466 · https://github.com/Amenemhat/DomainConsole/actions/runs/51293282916/artifacts/17648185808",
+      "result": "passed",
+      "commit": "1a32f8828ea8575c161d0a12c03d8c00cc95c0a1"
+    }
+  ],
+  "identical_payload": "Содержимое каждого из четырёх файлов совпадает побайтно с Windows-артефактом 17645169428 ветки выпуска. ZIP проверен по хешу сборки main.",
+  "registry_sha256": "b16740a175a6052f825855954787119aa4cad629af036122873024c843522a1f",
+  "batch_plan_sha256": "f6e1df30ea33e464eae3be03bb367aa213ae85eb573df2a5645c804a71169316",
+  "reviewed_at": "2026-12-23T09:27:28.506942+00:00"
+}
