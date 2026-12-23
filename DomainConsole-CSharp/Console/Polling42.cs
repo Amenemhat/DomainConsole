@@ -46,6 +46,9 @@ public sealed partial class RemoteService {
   }
   if(mode=="Read"){
    // Read always returns before installation. Keep manifest verification, omit all three payloads.
+   int first=admission.IndexOf("  # No live instance",StringComparison.Ordinal);
+   int last=admission.LastIndexOf(" }finally{if($execution)",StringComparison.Ordinal);
+   admission=admission.Remove(first,last-first);
    collect=r=a="";
   }
   return admission.Replace("@@FAILURES@@",Limits234.Get("failures").ToString())
@@ -80,13 +83,13 @@ public sealed partial class RemoteService {
   finally{if(flight.IsValueCreated&&flight.Value.IsCompleted)snapshotFlights42.TryRemove(new KeyValuePair<string,Lazy<Task<string>>>(key,flight));}
  }
  async Task<string> Collect42(TargetRecord target,string key,CancellationToken repairToken=default){
-  using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token,repairToken);deadline.CancelAfter(Limits234.Seconds("snapshot"));string mode="Direct";
+  using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token,repairToken);deadline.CancelAfter(Limits234.Seconds("snapshot"));string mode="Direct";bool retried=false;
   var trace=new Sample255(key);Sample255.Running[deadline]=trace;snapshotCancellation47[key]=deadline;
   using var timing=trace.Attach();
   try{while(true){trace.Stage="Очередь · "+mode;using var request=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);request.CancelAfter(Limits234.Seconds("probe"));var raw=await PowerShellBridge.Execute(Read42(target,SnapshotScript42(mode)),request.Token);trace.Stage="Разбор ответа";using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";
     if(status=="Ready") {deadline.Token.ThrowIfCancellationRequested();string bundle=root.GetProperty("Snapshot").GetRawText();using var parsed=JsonDocument.Parse(bundle);var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();snapshotCache42[key]=(bundle,CacheUntil255(stamp,DateTimeOffset.UtcNow));trace.Stage="Ответ обработан";trace.Finish("Получен снимок");snapshotWait42.TryRemove(key,out _);networkFailures42.TryRemove(key,out _);return bundle;}
     if(status is "Busy" or "Stopping"){ObserveCollector53(key,root,status,reason);mode="Read";await Task.Delay(TimeSpan.FromSeconds(Math.Max(1,Limits234.Get("busy"))),deadline.Token);continue;}
-    if(status=="Idle"&&mode=="Read"){mode="Direct";continue;}
+    if(status=="Idle"&&mode=="Read"&&!retried){retried=true;mode="Direct";continue;}
     var wait=new PollWait42(status,reason,status=="Idle"?Math.Max(1,Limits234.Get("back1")):root.GetProperty("RetrySeconds").GetInt32());snapshotWait42[key]=wait;throw wait;
    }}catch(PollWait42 wait53){trace.Finish(wait53.Kind);snapshotWait42[key]=wait53;throw;}catch(OperationCanceledException) when(PollingControl43.BackgroundPaused56||PollingControl43.Cancelled){trace.Finish("Опрос выключен");throw;}
   catch(OperationCanceledException) when(trace.CancelCause=="Остановлено оператором"){throw;}

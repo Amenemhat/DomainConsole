@@ -37,7 +37,7 @@ try {
   Get-Content $out -Raw|ConvertFrom-Json
  }
  if($rows[1].requests+$rows[3].requests -gt $rows[0].requests+$rows[2].requests){throw 'WinRM request count increased'}
- if($rows[5].requests -gt $rows[4].requests -or $rows[5].calls -ne $rows[4].calls -or $rows[5].calls -notmatch 'B' -or $rows[5].readBytes -gt $rows[4].readBytes){throw 'Additional work or missing sources during slow collection'}
+ if($rows[5].requests -gt $rows[4].requests -or $rows[5].calls -ne $rows[4].calls -or $rows[5].calls -notmatch 'B' -or $rows[5].readBytes -ge $rows[4].readBytes){throw 'Additional work or missing sources during slow collection'}
  if($rows[6].requests -gt $rows[7].requests -or $rows[6].calls -ne $rows[7].calls -or $rows[6].files -ne $rows[5].files){throw 'Slow repeat created additional work'}
  Start-Sleep 3
  if(Get-Process -Name DomainConsole.Agent,Compare -ErrorAction SilentlyContinue){throw 'Orphaned sample process'}

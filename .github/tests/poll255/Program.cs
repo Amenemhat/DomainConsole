@@ -15,6 +15,10 @@ const string address="127.0.0.1";
 ConnectionStore.SetCredential(address,false,args[0],secret);
 var target=new TargetRecord{Host="sample.fixture.invalid",ConnectionSnapshot=true,ConnectionAddress=address,
  ConnectionIdentity=args[1],ConnectionName=Environment.MachineName,ConnectionAuth="Specific"};
+AppDomain.CurrentDomain.FirstChanceException+=(_,e)=>{
+ if(e.Exception.Message.Contains("WinRM")||e.Exception.Message.Contains("WSMan")||e.Exception.Message.Contains("аутентификации"))
+  Console.Error.WriteLine(e.Exception.Message.Replace(password,"***").Split('\n')[0][..Math.Min(580,e.Exception.Message.Replace(password,"***").Split('\n')[0].Length)]);
+};
 var service=new RemoteService();
 string log=Path.Combine(AppContext.BaseDirectory,"poll-network43.txt");
 bool slow=args.Length>4&&args[4]=="slow";
@@ -108,7 +112,7 @@ if(results.Select(r=>r.CollectedUtc).Distinct().Count()!=1||results[0].Collected
  ids.Count!=1||peakAgent>0||count>(slow?9:5))throw new Exception($"Unexpected runs {ids.Count}, requests {count}, agents {peakAgent}");
 var calls=slow?File.ReadAllText(marker):"";
 var obj=new{slow,partial,calls,baselineMiB,segments=net.GetTcpIPv4Statistics().SegmentsSent-startSegments,
- getBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42("Get")),
+ getBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42(typeof(RemoteService).Assembly.GetName().Version!.Build>=9?"Direct":"Get")),
  readBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42("Read")),
  files=Directory.GetFiles(root).Length,version=typeof(RemoteService).Assembly.GetName().Version!.ToString(),readers=25,requests=count,runs=ids.Count,
  elapsedMs=clock.ElapsedMilliseconds,peakPs,peakAgent,peakWsm,peakMiB=peak/1048576,
