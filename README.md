@@ -1,4 +1,14 @@
-# DomainConsole 0.59.9
+# DomainConsole 0.60.0
+
+[Скачать 0.60.0 для Windows x64](https://github.com/Amenemhat/DomainConsole/releases/download/v0.60.0/DomainConsole-0.60.0-Windows-x64.zip) • [Релиз и SHA-256](https://github.com/Amenemhat/DomainConsole/releases/tag/v0.60.0) • [Описание изменений](docs/releases/0.60.0.md) • [Приёмка](docs/acceptance/0.60.0.json) • [Замеры опроса](docs/acceptance/0.60.0-polling.json)
+
+«Остановить» прекращает работу консоли с выбранным компьютером. Повторный клик не продлевает паузу. По умолчанию через 15 минут компьютер снова участвует в общем опросе. Ручные команды доступны во время паузы.
+
+Для заданий, обслуживания, функции BITS и восстановления сборщика используется одна общая задача SYSTEM. Старые занятые задачи и копии агента, нужные для работы или восстановления, защищены. Сроки очистки и ограничения описаны в примечаниях к выпуску.
+
+При обновлении сохраните каталог Data, замените консоль и папку Agent вместе. Требуется .NET Desktop Runtime 10 x64.
+
+## DomainConsole 0.59.9
 
 [Скачать 0.59.9 для Windows x64](https://github.com/Amenemhat/DomainConsole/releases/download/v0.59.9/DomainConsole-0.59.9-Windows-x64.zip) • [Релиз и SHA-256](https://github.com/Amenemhat/DomainConsole/releases/tag/v0.59.9) • [Описание изменений](docs/releases/0.59.9.md) • [Приёмка](docs/acceptance/0.59.9.json) • [Замеры опроса](docs/acceptance/0.59.9-polling.json)
 
