@@ -38,7 +38,10 @@ internal sealed class Sample255(string key,string? operation=null) {
  internal bool FirstFlags(){if(flags)return false;flags=true;return true;}
  sealed class Scope(Sample255? prior):IDisposable{public void Dispose()=>Active.Value=prior;}
  internal IDisposable Attach(){var old=Active.Value;Active.Value=this;return new Scope(old);}
+ internal CancellationTokenSource? ReadDeadline;
+ internal bool WasSent=>sends>0;
  internal void Sent(long queue){
+  ReadDeadline?.CancelAfter(Limits234.Seconds("read"));
   ms["Очередь"]=ms.GetValueOrDefault("Очередь")+queue;sends++;Stage="Запрос PowerShell";
  }
  internal void Record(JsonElement root){

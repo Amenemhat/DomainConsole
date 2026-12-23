@@ -101,7 +101,9 @@ public partial class MainWindow {
    var rule=ScenarioRuleFor215(kind);
    if(rule.Steps.Length==0){await ProbeNow234(row);return;}
    if(run!=null){
-    if(run.Finished||ScenarioExpired215(run,now)){run.Started=now;run.Finished=false;run.RetrySince223=default;run.WaitingSince234=default;}
+    if(run.Finished||ScenarioExpired215(run,now)){
+     scenarios215[row.Host]=run=NextSeries(run,now);SaveScenarios215();
+    }
     if(run.Step>=rule.Steps.Length)run.Step=0;
     run.Next=now;run.JobId="";
    }

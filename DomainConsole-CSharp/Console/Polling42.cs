@@ -20,6 +20,30 @@ public sealed partial class RemoteService {
   string Hash(string v)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(v))).ToLowerInvariant();
   string package=JsonSerializer.Serialize(new{Version=47,Protocol=1,Collector=Hash(collect),Reboot=Hash(r),Activity=Hash(a)});
   string admission=Resource42("admission.ps1");
+  if(mode=="Direct"){
+   // Receive both parts through this session. Keep the existing cross-console
+   // locks and legacy joining protocol, without shipping an installer.
+   int first=admission.IndexOf("  # No live instance",StringComparison.Ordinal);
+   int last=admission.LastIndexOf(" }finally{if($execution)",StringComparison.Ordinal);
+   admission=admission[..first]+"""
+  $run=@{Id=[Guid]::NewGuid().ToString();StartedUtc=[DateTime]::UtcNow.ToString('o');Failures=0;NextUtc='';Error='';Accounted=$true;Version=47}
+  $watch259=[Diagnostics.Stopwatch]::StartNew()
+  $flags259=& {
+"""+(reboot??RebootStateScript)+"\n"+"""
+  } | ConvertFrom-Json -ErrorAction Stop
+  $activity259=& {
+"""+(activity??LiveUpdateScript)+"\n"+"""
+  } | ConvertFrom-Json -ErrorAction Stop
+  if(!$flags259.CollectedUtc -or !$activity259.CollectedUtc){throw 'Неполный ответ проверки состояния'}
+  $result259=@{Id=$run.Id;CollectedUtc=[DateTime]::UtcNow.ToString('o');CollectMs255=$watch259.ElapsedMilliseconds;Reboot=$flags259;Activity=$activity259;Healthy=[bool]$flags259.BootUtc -and !$flags259.Error;Complete=!$flags259.Error -and !$activity259.Limitation;Error=[string]$flags259.Error}
+  $result259|ConvertTo-Json -Depth 25 -Compress|Set-Content -LiteralPath (Join-Path $path 'result.tmp') -Encoding UTF8
+  Move-Item -LiteralPath (Join-Path $path 'result.tmp') -Destination (Join-Path $path 'result.json') -Force
+  Save-Run
+  Reply 'Ready' '' 0 $result259
+  return
+"""+ "\n"+admission[last..];
+   admission=admission.Replace("($mode -eq 'Read' -or !$upgrade)","($mode -in @('Read','Direct') -or !$upgrade)");
+  }
   if(mode=="Read"){
    // Read always returns before installation. Keep manifest verification, omit all three payloads.
    collect=r=a="";
@@ -56,14 +80,16 @@ public sealed partial class RemoteService {
   finally{if(flight.IsValueCreated&&flight.Value.IsCompleted)snapshotFlights42.TryRemove(new KeyValuePair<string,Lazy<Task<string>>>(key,flight));}
  }
  async Task<string> Collect42(TargetRecord target,string key,CancellationToken repairToken=default){
-  using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token,repairToken);deadline.CancelAfter(Limits234.Seconds("snapshot"));string mode="Get";
+  using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token,repairToken);deadline.CancelAfter(Limits234.Seconds("snapshot"));string mode="Direct";
   var trace=new Sample255(key);Sample255.Running[deadline]=trace;snapshotCancellation47[key]=deadline;
   using var timing=trace.Attach();
   try{while(true){trace.Stage="Очередь · "+mode;using var request=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);request.CancelAfter(Limits234.Seconds("probe"));var raw=await PowerShellBridge.Execute(Read42(target,SnapshotScript42(mode)),request.Token);trace.Stage="Разбор ответа";using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";
     if(status=="Ready") {deadline.Token.ThrowIfCancellationRequested();string bundle=root.GetProperty("Snapshot").GetRawText();using var parsed=JsonDocument.Parse(bundle);var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();snapshotCache42[key]=(bundle,CacheUntil255(stamp,DateTimeOffset.UtcNow));trace.Stage="Ответ обработан";trace.Finish("Получен снимок");snapshotWait42.TryRemove(key,out _);networkFailures42.TryRemove(key,out _);return bundle;}
     if(status is "Busy" or "Stopping"){ObserveCollector53(key,root,status,reason);mode="Read";await Task.Delay(TimeSpan.FromSeconds(Math.Max(1,Limits234.Get("busy"))),deadline.Token);continue;}
+    if(status=="Idle"&&mode=="Read"){mode="Direct";continue;}
     var wait=new PollWait42(status,reason,status=="Idle"?Math.Max(1,Limits234.Get("back1")):root.GetProperty("RetrySeconds").GetInt32());snapshotWait42[key]=wait;throw wait;
    }}catch(PollWait42 wait53){trace.Finish(wait53.Kind);snapshotWait42[key]=wait53;throw;}catch(OperationCanceledException) when(PollingControl43.BackgroundPaused56||PollingControl43.Cancelled){trace.Finish("Опрос выключен");throw;}
+  catch(OperationCanceledException) when(trace.CancelCause=="Остановлено оператором"){throw;}
   catch(Exception ex) when(deadline.IsCancellationRequested||ex is OperationCanceledException or TimeoutException){
    string reason=trace.CancelCause??(deadline.IsCancellationRequested?"Истёк срок общего сбора "+Limits234.Get("snapshot")+" с":"Истёк срок запроса "+Limits234.Get("probe")+" с");
    var detail=trace.Finish(reason);

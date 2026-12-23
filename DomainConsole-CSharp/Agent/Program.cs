@@ -25,7 +25,17 @@ namespace DomainConsole.Agent {
   }
   static bool statusWritePending;static DateTime nextStatusWrite;
   static void WriteJson(string name,object value){lock(Gate){var path=FilePath(name);var staging=path+"."+Guid.NewGuid().ToString("N")+".tmp";try{File.WriteAllText(staging,Json.Serialize(value),new UTF8Encoding(true));for(int attempt=0;;attempt++){try{if(File.Exists(path))File.Replace(staging,path,null);else File.Move(staging,path);return;}catch(IOException){if(attempt>=4)throw;Thread.Sleep(50*(attempt+1));}}}finally{if(File.Exists(staging))try{File.Delete(staging);}catch(IOException){}}}}
-  static void Save(){lock(Gate){State.Updated=DateTime.UtcNow.ToString("o");if(statusWritePending&&DateTime.UtcNow<nextStatusWrite)return;try{WriteJson("status.json",State);if(statusWritePending)Log("Запись статуса восстановлена; операция продолжала контролироваться агентом.");statusWritePending=false;}catch(IOException ex){if(!statusWritePending)Log("WARNING: Временно не удалось сохранить статус; операция продолжает выполняться: "+ex.Message);statusWritePending=true;nextStatusWrite=DateTime.UtcNow.AddSeconds(3);}}}
+  static DateTime lastWrite259;
+  static string lastKey259="";
+  static void Pulse259(){
+   lock(Gate){
+    string key=State.Id+"|"+State.Stage+"|"+State.Status+"|"+State.StopStatus+"|"+State.Progress+"|"+State.Error;
+    if(lastKey259==key&&!statusWritePending&&DateTime.UtcNow-lastWrite259<TimeSpan.FromSeconds(10))return;
+    if(statusWritePending&&DateTime.UtcNow<nextStatusWrite)return;
+    lastKey259=key;Save();
+   }
+  }
+  static void Save(){lock(Gate){State.Updated=DateTime.UtcNow.ToString("o");try{WriteJson("status.json",State);lastWrite259=DateTime.UtcNow;if(statusWritePending)Log("Запись статуса восстановлена; операция продолжала контролироваться агентом.");statusWritePending=false;}catch(IOException ex){if(!statusWritePending)Log("WARNING: Временно не удалось сохранить статус; операция продолжает выполняться: "+ex.Message);statusWritePending=true;nextStatusWrite=DateTime.UtcNow.AddSeconds(3);}}}
   static void Log(string message){lock(Gate)File.AppendAllText(FilePath("runner.log"),DateTime.UtcNow.ToString("o")+" "+message+Environment.NewLine,Encoding.UTF8);}
   static void Stage(string value,UpdateWaitPhase waitPhase=UpdateWaitPhase.None){lock(Gate){DateTimeOffset started;if(DateTimeOffset.TryParse(State.StageStarted,out started))Log("Этап завершён: "+State.Stage+"; секунд: "+(int)(DateTimeOffset.UtcNow-started).TotalSeconds);State.Stage=value;State.WaitPhase207=waitPhase;State.StageEnded="";State.StageStarted=DateTime.UtcNow.ToString("o");State.Progress=null;State.ProgressValue="";State.LastOutputUtc="";State.LastProgressUtc="";State.LastMovementUtc=DateTime.UtcNow.ToString("o");State.ActivityMessage="";State.TransferText="";State.ForceCandidatePid=0;Log("Начат этап: "+value);Save();}}
   static int Report(){State.ReportRequested=true;State.ReportRequestedUtc54=DateTime.UtcNow.ToString("o");Save();Stage("WSUS · запрос отправки отчёта");int a=Run("UsoClient.exe","Report","report-uso",30000),b=Run("wuauclt.exe","/reportnow","report-wuauclt",30000);State.ReportRequestStatus="Запросы завершены: UsoClient="+a+", wuauclt="+b+". Это результат команд клиента; получение отчёта проверяется отдельно на сервере.";Log(State.ReportRequestStatus);Save();return a==0||b==0?0:1;}
@@ -125,10 +135,12 @@ namespace DomainConsole.Agent {
    bool useWsus=selected=="WSUS"||(selected=="Policy"&&managed==1);
    State.ManagedSource54=useWsus;Save();
    if(useWsus){Uri address;if(!Uri.TryCreate(source,UriKind.Absolute,out address)||(address.Scheme!="http"&&address.Scheme!="https"))throw new InvalidOperationException("Некорректный адрес WSUS в политике клиента.");
-    Stage("WSUS · DNS и предварительная проверка TCP");try{using(var tcp=new System.Net.Sockets.TcpClient()){var connect=tcp.ConnectAsync(address.DnsSafeHost,address.Port);if(!connect.Wait(5000))throw new System.TimeoutException("Нет ответа TCP за 5 секунд");connect.GetAwaiter().GetResult();Log("TCP доступен: "+source+". HTTP и авторизация проверяются отдельно.");}}catch(Exception ex){Log("Предварительная проверка сети: "+ex.Message+". WUA проверит свой маршрут и прокси.");}}
+    // WUA selects the effective proxy and transport. A second TCP connection here
+    // cannot validate that route and delayed cancellation before BeginSearch.
+   }
    if(Cancelled())return 0;Stage("Создание сеанса Windows Update Agent");
    dynamic session=Com("Microsoft.Update.Session");session.ClientApplicationID="DomainConsole CSharp / "+Job.Id;
-   dynamic search=session.CreateUpdateSearcher();search.ServerSelection=selected=="WSUS"?1:selected=="WindowsUpdate"?2:0;search.Online=true;
+   if(Cancelled())return 0;dynamic search=session.CreateUpdateSearcher();search.ServerSelection=selected=="WSUS"?1:selected=="WindowsUpdate"?2:0;search.Online=true;
    Log("Источник поиска: "+selected+"; политика WSUS: "+managed+"; "+source);
    dynamic result=Job.ExpectedRegistrationId157==Guid.Empty?SearchWithRetry(search):
     SearchForRegistration157((object)search,CheckRegistrationReady157,WaitForRegistrationSearch157);
@@ -312,7 +324,7 @@ namespace DomainConsole.Agent {
     bool bitsTimeout237=false;var diagnostics=new List<string>();using(var mutex=new Mutex(false,ExecutionLane())){
      var admissionClock52=Stopwatch.StartNew();bool owns=false;try{try{while(!(owns=mutex.WaitOne(500))){if(Cancelled()){State.Status="Cancelled";State.Ended=DateTime.UtcNow.ToString("o");Save();return 0;}if(DeferWait52(admissionClock52.Elapsed,"Ожидание собственного исполнителя"))return 0;}}catch(AbandonedMutexException){owns=true;}
       try{ReserveControl37();}catch(Exception coordinationError){State.Status="Failed";State.Error=coordinationError.Message;State.Ended=DateTime.UtcNow.ToString("o");Save();return 1;}
-      State.Status="Running";Save();if(Job.AllowUpdateConflict)Log("Пользователь подтвердил выполнение несмотря на конфликт Windows Update. Ограничения самой ОС сохраняются.");using(var heartbeat=new Timer(o=>{try{if(File.Exists(FilePath("cancel.flag"))&&!File.Exists(FilePath("stop-now.flag"))){State.StopStatus="AfterCurrent";State.StopMessage="Остановка после текущей команды / обновления запрошена";}if(File.Exists(FilePath("stop-now.flag"))&&CurrentKind!="CMD"&&CurrentKind!="PowerShell"){if(State.StopStatus!="AbortRequested"&&State.StopStatus!="ForceRequired"){State.StopStatus="AwaitingSafePoint";State.StopMessage="Остановка запрошена; ожидается безопасная точка встроенной операции";}}Save();}catch{}},null,5000,5000)){
+      State.Status="Running";Save();if(Job.AllowUpdateConflict)Log("Пользователь подтвердил выполнение несмотря на конфликт Windows Update. Ограничения самой ОС сохраняются.");using(var heartbeat=new Timer(o=>{try{if(File.Exists(FilePath("cancel.flag"))&&!File.Exists(FilePath("stop-now.flag"))){State.StopStatus="AfterCurrent";State.StopMessage="Остановка после текущей команды / обновления запрошена";}if(File.Exists(FilePath("stop-now.flag"))&&CurrentKind!="CMD"&&CurrentKind!="PowerShell"){if(State.StopStatus!="AbortRequested"&&State.StopStatus!="ForceRequired"&&State.StopStatus!="Unconfirmed230"&&string.IsNullOrEmpty(State.Ended)){State.StopStatus="AwaitingSafePoint";State.StopMessage="Остановка запрошена; ожидается безопасная точка встроенной операции";}}Pulse259();}catch{}},null,5000,5000)){
        try{
         if(Cancelled()){State.Status="Cancelled";return 0;}
         if(!Job.AllowUpdateConflict&&!ManualCommands56(Job)&&!Job.QueueAfterWsus&&(Job.ExclusiveMaintenance||Job.OutputChannel=="WSUS"))using(var legacyGate=new Mutex(false,@"Global\DomainConsoleCSharp.Execution")){bool legacy=false;try{try{legacy=legacyGate.WaitOne(0);}catch(AbandonedMutexException){legacy=true;}if(!legacy)throw new Exception("На клиенте выполняется задание старого исполнителя. Дождитесь его завершения; разделение очередей доступно для новых заданий.");}finally{if(legacy)legacyGate.ReleaseMutex();}}
@@ -399,7 +411,7 @@ namespace DomainConsole.Agent {
        finally{
         if(State.RestoreStatus=="Pending"){try{Restore();}catch(Exception ex){State.RestoreStatus="InterventionRequired";State.Status="InterventionRequired";State.Error=ex.Message;Log(ex.ToString());}}
         if(!string.IsNullOrEmpty(State.ServiceRecoveryError47)){State.Status="InterventionRequired";if(!State.Error.Contains(State.ServiceRecoveryError47))State.Error+="\n"+State.ServiceRecoveryError47;}
-        if(!bitsTimeout237&&(State.HasUpdateSteps||Job.AutoReboot||Job.Steps.Any(s=>s.TouchesUpdates))){State.RebootEvidence=RebootEvidence.Collect();}if(State.RebootEvidence!=null&&State.RebootEvidence.Required==true){State.RebootRequired=true;if(State.Status=="Completed")State.Status="AwaitingReboot";}
+        if(!Cancelled()&&!bitsTimeout237&&(State.HasUpdateSteps||Job.AutoReboot||Job.Steps.Any(s=>s.TouchesUpdates))){State.RebootEvidence=RebootEvidence.Collect();}if(State.RebootEvidence!=null&&State.RebootEvidence.Required==true){State.RebootRequired=true;if(State.Status=="Completed")State.Status="AwaitingReboot";}
         State.Ended=DateTime.UtcNow.ToString("o");if(State.Status=="Cancelled"){State.StopStatus="Stopped";State.StopMessage="Задание остановлено администратором";}Save();
 
         if(bitsTimeout237){

@@ -5,6 +5,9 @@ using System.Windows;
 using DomainConsole.Shared;
 namespace DomainConsole;
 public sealed partial class RemoteService {
+ internal static void StopSnapshot259(TargetRecord target){
+  if(snapshotCancellation47.TryGetValue(TransportBudget41.Key(target),out var source))Sample255.Cancel(source,"Остановлено оператором");
+ }
  static readonly ConcurrentDictionary<string,Lazy<Task<string>>> collectorRepairs47=new();
  static readonly ConcurrentDictionary<string,CancellationTokenSource> snapshotCancellation47=new();
  public Task<string> RepairCollector47(TargetRecord target){
@@ -37,7 +40,7 @@ public sealed partial class RemoteService {
   var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();
   snapshotWait42.TryRemove(key,out _);snapshotCache42[key]=(bundle,CacheUntil255(stamp,DateTimeOffset.UtcNow));networkFailures42.TryRemove(key,out _);
   return "Сборщик восстановлен · свежий снимок получен: "+Display36.Date(parsed.RootElement.GetProperty("CollectedUtc").GetString()??"");
-  }catch(Exception ex){snapshotCache42.TryRemove(key,out _);snapshotWait42[key]=new PollWait42("RepairFailed","Восстановление не подтверждено: "+MainWindow.ShortConnectionError(ex.Message),0);throw;}
+  }catch(Exception ex){snapshotCache42.TryRemove(key,out _);snapshotWait42[key]=new PollWait42("RepairFailed","Восстановление не подтверждено: "+MainWindow.ShortConnectionError(ex.Message),Math.Max(1,Limits234.Get("back1")));throw;}
  }
 }
 public partial class MainWindow {

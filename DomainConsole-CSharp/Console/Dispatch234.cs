@@ -78,7 +78,7 @@ public partial class MainWindow {
    ReportPresentation35.RefreshHours40=ReportPresentation35.FreshHours;
    var now=DateTimeOffset.UtcNow;
    if(now-lastDispatch234>=TimeSpan.FromSeconds(1)){
-    lastDispatch234=now;
+    lastDispatch234=now;ReturnDue259(now);
     _=Guard(()=>MonitorReboots());_=Guard(()=>AdvanceReportRecovery());_=Guard(()=>AdvanceMaintenance());
     _=Guard(PollBackgroundLinks31);_=Guard(PollUnplannedReboots203);
    }

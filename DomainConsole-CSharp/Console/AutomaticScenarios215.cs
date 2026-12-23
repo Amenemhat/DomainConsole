@@ -19,6 +19,8 @@ public sealed class ClientScenario215 {
  public string JobId {get;set;}="";
  public DateTimeOffset StepStarted {get;set;}
  public bool RetrySearch {get;set;}
+ public int Exhaustions {get;set;}
+ public DateTimeOffset RetrySeriesAt {get;set;}
  public bool Paused {get;set;}
  public bool Finished {get;set;}
  public int LocalFailures217 {get;set;}
@@ -162,9 +164,22 @@ public partial class MainWindow {
   if(!run.Finished&&run.JobId.Length==0){run.Step=0;run.Next=now;}
  }
 
+ static void ScheduleSeries(ClientScenario215 run,DateTimeOffset now,string host){
+  if(run.RetrySeriesAt!=default)return;
+  run.Exhaustions=Math.Min(10000,run.Exhaustions+1);
+  run.RetrySeriesAt=now+Limits234.Hours(run.Exhaustions==1?"series1":run.Exhaustions==2?"series2":"series3")
+   +TimeSpan.FromSeconds(ScenarioSpread223(host));
+ }
+ static ClientScenario215 NextSeries(ClientScenario215 old,DateTimeOffset now)=>new(){
+  Scope=old.Scope,Started=now,Next=now,Extended223=true,Exhaustions=old.Exhaustions,
+  Restarted217=old.Restarted217,ReportOnly217=old.ReportOnly217,SearchJob217=old.ReportOnly217?old.SearchJob217:""
+ };
  void CompleteScenario215(ComputerRow row,ClientScenario215 run,string detail,bool success){
   run.Finished=true;run.Resolved217=success;run.Completed217=DateTimeOffset.UtcNow;
-  run.JobId="";run.StepStarted=default;run.RetrySearch=false;run.ReportOnly217=false;run.Detail=detail;
+  if(success){run.Exhaustions=0;run.RetrySeriesAt=default;run.ReportOnly217=false;}
+  else if(detail.StartsWith("Истёк срок сценария",StringComparison.Ordinal)&&run.PendingJob237.Length==0)
+   ScheduleSeries(run,run.Completed217,row.Host);
+  run.JobId="";run.StepStarted=default;run.RetrySearch=false;run.Detail=detail;
   run.CompletedReport225=ScenarioReportKey225(row);
   SaveScenarios215();
   Event31(row.Host,"scenario215",run.Kind+"|"+run.Started.ToString("o"),
@@ -186,9 +201,27 @@ public partial class MainWindow {
    foreach(var candidate in candidates){
     if(immediate234.Contains(candidate.Host)||steps234.Contains(candidate.Host)||reviews234.Contains(candidate.Host)||bits234.Contains(candidate.Host)||candidate.Target.AdDisabled||ConnectionStore.Disconnected54(candidate.Host))continue;
     var run=scenarios215.GetValueOrDefault(candidate.Host);
+    if(Quiet259(candidate.Host,now))continue;
+    if(run is {Paused:true} && IsLegacyStop259(run)){
+     scenarios215.Remove(candidate.Host);Hold259(candidate.Host,now);upgraded=true;continue;
+    }
     if(run?.Paused==true)continue;
     if(run is {Extended223:false}){UpgradeScenario223(run,now);upgraded=true;}
-    if(run!=null&&(run.Scope!=ScenarioScope215(candidate)||NeedsNewRun217(candidate,run))){scenarios215.Remove(candidate.Host);SaveScenarios215();run=null;}
+    if(run!=null&&run.Scope!=ScenarioScope215(candidate)){scenarios215.Remove(candidate.Host);upgraded=true;run=null;}
+    if(run is {Finished:true,Resolved217:false}){
+     if(run.RetrySeriesAt==default&&run.PendingJob237.Length==0&&
+        (run.Detail.StartsWith("Истёк срок сценария",StringComparison.Ordinal)||run.Detail.StartsWith("Попытки исчерпаны",StringComparison.Ordinal))){
+      ScheduleSeries(run,run.Completed217==default?now:run.Completed217,candidate.Host);upgraded=true;
+     }
+     if(NeedsNewRun217(candidate,run)||run.RetrySeriesAt!=default&&now>=run.RetrySeriesAt){
+      if(HostJobs39(candidate.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target)))continue;
+      if(run.PendingJob237.Length>0&&HostJobs39(candidate.Host).FirstOrDefault(x=>x.Job.Id==run.PendingJob237).Target?.State is not {Ended.Length:>0})continue;
+      var previous=run;
+      scenarios215[candidate.Host]=run=NextSeries(previous,now);upgraded=true;
+      Event31(candidate.Host,"series259",now.ToString("o"),"Повторная оценка сценария","Info",
+       "Предыдущая серия · попыток "+previous.Attempts+" · "+previous.Detail);
+     }
+    }
     var status=ScenarioKind215(candidate,now);
     if(run is {Finished:true,Resolved217:false}&&
        run.Detail.StartsWith("Завершение прежней операции не подтверждено",StringComparison.Ordinal)&&
@@ -209,7 +242,7 @@ public partial class MainWindow {
      }
      if(reportWaiting.GetValueOrDefault(candidate.Host) is {} stopped&&stopped.Id==job.Id&&stopped.Stopped||
         observed.Status=="Cancelled"){
-      run.JobId="";run.StepStarted=default;run.Paused=true;run.Detail="Проверка остановлена";
+      Hold259(candidate.Host,now);scenarios215.Remove(candidate.Host);
       SaveScenarios215();continue;
      }
      RestoreScenarioReportWait215(candidate,job,observed);
@@ -315,8 +348,10 @@ public partial class MainWindow {
   }
   var rule=ScenarioRuleFor215(kind);
   if(run.Kind!=kind){
-   run.Kind=kind;run.Step=0;run.Finished=false;run.RetrySearch=false;run.StepStarted=default;
-   Event31(row.Host,"scenario215",kind+"|"+run.Started.ToString("o"),"Авто · "+rule.Name,"Info",rule.Explanation);
+   bool sameReport=run.Kind is ("Stale" or "WsusIncomplete" or "NoWsus" or "ReportPending")&&
+    kind is ("Stale" or "WsusIncomplete" or "NoWsus" or "ReportPending")&&!run.Finished;
+   run.Kind=kind;if(!sameReport)run.Step=0;run.Finished=false;run.RetrySearch=false;run.StepStarted=default;
+   if(!sameReport)Event31(row.Host,"scenario215",kind+"|"+run.Started.ToString("o"),"Авто · "+rule.Name,"Info",rule.Explanation);
   }
   if(run.Step>=rule.Steps.Length){
    run.Step=0;

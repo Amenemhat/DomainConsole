@@ -5,6 +5,17 @@ namespace DomainConsole;
 public partial class MainWindow {
  static void VerifyAutomaticScenarios215(){
   var now=DateTimeOffset.UtcNow;
+  var series=new ClientScenario215{Started=now,Attempts=4,Operations=7,LocalFailures217=3,Scope="test",Finished=true};
+  foreach(var hours in new[]{6,12,24,24}){
+   ScheduleSeries(series,now,"test");
+   var due=series.RetrySeriesAt;
+   ScheduleSeries(series,now.AddMinutes(1),"test");
+   if(due!=series.RetrySeriesAt||due<now.AddHours(hours)||due>=now.AddHours(hours).AddMinutes(1))
+    throw new Exception("Repeated or unbounded retry series");
+   series=NextSeries(series,due);
+   if(series.Finished||series.Attempts!=0||series.Operations!=0||series.LocalFailures217!=0||series.Scope!="test"||series.RetrySeriesAt!=default)
+    throw new Exception("Retry retained previous counters");
+  }
   var deadline=now+ScenarioLimit215;
   foreach(var (elapsed,next) in new[]{(0,5),(5,15),(15,30),(30,60),(60,120),(23*60,24*60),(24*60,27*60),(69*60,72*60)}){
    if(RetryAt223(now,now.AddMinutes(elapsed),deadline,0)!=now.AddMinutes(next))

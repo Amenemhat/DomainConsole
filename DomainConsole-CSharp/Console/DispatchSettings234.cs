@@ -84,6 +84,10 @@ internal static class Limits234 {
   new("Повторы и сроки","bootHours","Возврат после перезагрузки, ч",48,1),
   new("Повторы и сроки","ready","Готовность служб, мин",10,1),
   new("Повторы и сроки","recovery","Восстановление сценария, ч",72,1),
+  new("Повторы и сроки","stopPause","Возврат после остановки, мин",15,1),
+  new("Повторы и сроки","series1","Пауза после первой серии, ч",6,1),
+  new("Повторы и сроки","series2","Пауза после повторной серии, ч",12,1),
+  new("Повторы и сроки","series3","Пауза после следующих серий, ч",24,1),
   new("Повторы и сроки","first","Первый повтор, мин",5,1),
   new("Повторы и сроки","second","Второй повтор, мин от сбоя",15,1),
   new("Повторы и сроки","third","Третий повтор, мин от сбоя",30,1),
@@ -191,6 +195,7 @@ public partial class MainWindow {
     }
     next.Add(f.Key,value);
    }
+   if(next["series1"]>next["series2"]||next["series2"]>next["series3"]){MessageBox.Show(dialog,"Паузы между сериями должны идти по возрастанию или совпадать.");return;}
    if(next["first"]>=next["second"]||next["second"]>=next["third"]){MessageBox.Show(dialog,"Укажите первые три срока в возрастающем порядке.");return;}
    try{Store.Write(Limits234.FileName,next);Limits234.Apply(next);dialog.DialogResult=true;ResourceReleased234();}
    catch(Exception ex){MessageBox.Show(dialog,ex.Message);}

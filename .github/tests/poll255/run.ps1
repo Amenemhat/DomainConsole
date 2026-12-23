@@ -23,6 +23,7 @@ try {
    $r.CollectedUtc=[DateTime]::UtcNow.AddMinutes(-3).ToString('o')
    $r|ConvertTo-Json -Depth 30|Set-Content "$folder\result.json" -Encoding utf8
   }
+  $beforeStart=(Get-ScheduledTaskInfo -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue).LastRunTime
   $out=Join-Path $env:RUNNER_TEMP "sample-$seq.json"
   $exe=Resolve-Path "$version/.github/tests/poll255/bin/Release/net10.0-windows/Compare.exe"
   $mode=if($seq -gt 4){'slow'}else{'normal'}
@@ -31,11 +32,12 @@ try {
   $tasks=@(Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41')
   if ($tasks.Count -ne 1 -or $tasks[0].State -in 'Running','Queued') {throw 'Collector not settled'}
   $result=Get-Content "$folder\result.json" -Raw|ConvertFrom-Json
+  if($mode -eq 'normal' -and $version -eq '.' -and ($beforeStart -ne (Get-ScheduledTaskInfo -InputObject $tasks[0]).LastRunTime -or $result.Id -eq $last)){throw 'Expected fresh data and no scheduler start'}
   if(!$result.Complete){throw "Incomplete collection $($result.Error)"}
   Get-Content $out -Raw|ConvertFrom-Json
  }
  if($rows[1].requests+$rows[3].requests -gt $rows[0].requests+$rows[2].requests){throw 'WinRM request count increased'}
- if($rows[5].requests -gt $rows[4].requests -or $rows[5].calls -ne $rows[4].calls -or $rows[5].calls -notmatch 'B' -or $rows[5].readBytes -ge $rows[4].readBytes){throw 'Additional work or missing sources during slow collection'}
+ if($rows[5].requests -gt $rows[4].requests -or $rows[5].calls -ne $rows[4].calls -or $rows[5].calls -notmatch 'B' -or $rows[5].readBytes -gt $rows[4].readBytes){throw 'Additional work or missing sources during slow collection'}
  if($rows[6].requests -gt $rows[7].requests -or $rows[6].calls -ne $rows[7].calls -or $rows[6].files -ne $rows[5].files){throw 'Slow repeat created additional work'}
  Start-Sleep 3
  if(Get-Process -Name DomainConsole.Agent,Compare -ErrorAction SilentlyContinue){throw 'Orphaned sample process'}

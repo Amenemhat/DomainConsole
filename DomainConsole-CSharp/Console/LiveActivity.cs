@@ -88,7 +88,7 @@ public partial class MainWindow {
  public static bool FreshActivity(LiveUpdateActivity live)=>FreshWaitSample207(live.CollectedUtc,DateTimeOffset.UtcNow);
  async Task RefreshBackground(){
   if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")=="1"||TransportBudget41.Paused||closing||
-     MainTabs.SelectedItem!=WsusTab||ComputerGrid.SelectedItem is not ComputerRow row||row.Target.AdDisabled||backgroundReading.ContainsKey(row.Host)||LostObservation51(row.Host))return;
+     MainTabs.SelectedItem!=WsusTab||ComputerGrid.SelectedItem is not ComputerRow row||row.Target.AdDisabled||Held259(row.Host)||AgentActive259(row.Host)||backgroundReading.ContainsKey(row.Host)||LostObservation51(row.Host))return;
   var target=ConnectionStore.Capture(row.Target);
   if(!CurrentEndpoint(target)||!CurrentIdentity(target)||!ConnectionStore.CanConnect(target)||!ActivityDue255(row.Host,target)||RoutineReportOnly255(row))return;
   var now=DateTimeOffset.UtcNow;
@@ -97,7 +97,7 @@ public partial class MainWindow {
   backgroundReads[row.Host]=now;
   backgroundReading[row.Host]=target;
   var generation=PollingControl43.Token;
-  bool Current()=>!closing&&!generation.IsCancellationRequested&&!TransportBudget41.Paused&&CurrentEndpoint(target)&&CurrentIdentity(target);
+  bool Current()=>!Held259(row.Host)&&!closing&&!generation.IsCancellationRequested&&!TransportBudget41.Paused&&CurrentEndpoint(target)&&CurrentIdentity(target);
   void Display(){if(closing)return;RefreshOutcomes();if(IsCurrent(row))UpdateWsusStage();}
   try{
    if(IsCurrent(row))UpdateWsusStage();

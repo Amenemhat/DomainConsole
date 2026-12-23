@@ -1,7 +1,7 @@
 name: Compare bounded Windows polling
 on:
   push:
-    branches: ['release/0.59.8']
+    branches: ['release/0.59.9']
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: be3fd6e5a4faa2f2a2ced51ad39ab537efba7410
+          ref: 89f504417523b52f16eb53da413d82dff45c8560
           path: previous
       - uses: actions/setup-dotnet@v4
         with:
@@ -20,7 +20,7 @@ jobs:
       - name: Build identical client-load harnesses
         shell: pwsh
         run: |
-          Copy-Item .github/tests/poll255 previous/.github/tests/poll255 -Recurse
+          Copy-Item .github/tests/poll255/* previous/.github/tests/poll255/ -Force
           dotnet build previous/.github/tests/poll255/Compare.csproj -c Release
           if ($LASTEXITCODE) {throw 'Baseline build failed'}
           dotnet build .github/tests/poll255/Compare.csproj -c Release

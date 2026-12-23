@@ -23,6 +23,7 @@ public partial class MainWindow {
   var run=scenarios215.GetValueOrDefault(row.Host);
   if(run is {RetrySearch:true}&&kind is ("Error" or "SyncError" or "Warning" or "Stale"))kind=run.Kind;
   var rule=ScenarioRuleFor215(kind);
+  if(Quiet259(row.Host,now))return "Остановлено · возврат в общий опрос "+ScenarioTime215(quiet259[row.Host]);
   if(run?.Paused==true)return "Сценарий приостановлен для этого ПК";
   if(kind is "Success" or "WsusHealthy" or "AdDisabled")return rule.Explanation;
   if(ConnectionStore.Disconnected54(row.Host))return "Подключение отключено вручную";
@@ -47,6 +48,9 @@ public partial class MainWindow {
   }
   if(TransportBudget41.Paused)return "Сценарий на паузе · опрос выключен";
   if(!AutoServiceEnabled)return "Сценарий на паузе · «Авто» выключено";
+  if(run is {Finished:true,Resolved217:false}&&run.RetrySeriesAt!=default)
+   return "Серия "+run.Exhaustions+" завершена "+ScenarioTime215(run.Completed217)+" · попыток "+run.Attempts+
+    " · повторная оценка "+ScenarioTime215(run.RetrySeriesAt)+" · "+run.Detail;
   if(kind=="Reboot")return RebootPollSummary203(row,now);
   if(kind!="Working"&&BitsScenarioSummary219(row,now) is {Length:>0} bits)return bits;
   if(run!=null&&run.Scope==ScenarioScope215(row)&&
@@ -110,9 +114,8 @@ public partial class MainWindow {
  }
 
  bool CanCheckScenarioNow223(ComputerRow row)=>!closing&&!App.RecoveryPending57&&!ConnectionStore.Disconnected54(row.Host)&&
-  !row.Target.AdDisabled&&!ManualPreparationPending(row.Host)&&!ForeignControl37(row.Host)&&!IdentityConflict58(row.Host)&&
-  HeaderRebootJob(row)==null&&RebootViewFor40(row).Required!=true&&
-  !HostJobs39(row.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target));
+  !row.Target.AdDisabled&&!ForeignControl37(row.Host)&&!IdentityConflict58(row.Host)&&
+  HeaderRebootJob(row)==null&&RebootViewFor40(row).Required!=true;
 
  void ScenarioDetails215_Click(object s,RoutedEventArgs e){
   if(ComputerGrid.SelectedItem is not ComputerRow currentRow)return;

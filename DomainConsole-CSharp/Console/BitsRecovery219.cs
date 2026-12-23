@@ -80,7 +80,7 @@ public partial class MainWindow {
  async Task AdvanceObservedBits219(){
   if(!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery)return;
   var now=DateTimeOffset.UtcNow;
-  var candidates=Computers.Where(candidate=>!immediate234.Contains(candidate.Host)&&!bits234.Contains(candidate.Host)&&!steps234.Contains(candidate.Host)&&!reviews234.Contains(candidate.Host)&&!candidate.Target.AdDisabled&&!LostObservation51(candidate.Host)&&
+  var candidates=Computers.Where(candidate=>!Held259(candidate.Host)&&!AgentActive259(candidate.Host)&&!immediate234.Contains(candidate.Host)&&!bits234.Contains(candidate.Host)&&!steps234.Contains(candidate.Host)&&!reviews234.Contains(candidate.Host)&&!candidate.Target.AdDisabled&&!LostObservation51(candidate.Host)&&
     !ConnectionStore.Disconnected54(candidate.Host)&&!bitsPending187.Contains(candidate.Host)&&
     scenarios215.GetValueOrDefault(candidate.Host)?.Paused!=true&&
     bitsPolls219.GetValueOrDefault(candidate.Host)<=now&&
