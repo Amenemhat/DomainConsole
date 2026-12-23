@@ -151,7 +151,7 @@ public partial class MainWindow {
      !run.Detail.StartsWith("Завершение прежней операции не подтверждено",StringComparison.Ordinal)||
      !RepeatBitsObservation223(target)||!DateTimeOffset.TryParse(target.State?.Ended,out var ended)||
      (run.PendingJob237.Length>0?target.State!.Id!=run.PendingJob237:ended>run.Completed217))return false;
-  if(ScenarioExpired215(run,now)){run.Started=now;run.RetrySince223=default;}
+  if(ScenarioExpired215(run,now)){run.FirstDue060=run.Started=now;run.RetrySince223=default;}
   run.PendingJob237="";run.Completed217=default;run.Finished=false;run.Step=0;run.Next=now;
   run.Detail="Наблюдение BITS завершено · запланирована повторная проверка";
   return true;
@@ -220,6 +220,7 @@ public partial class MainWindow {
      run.Paused=false;scenarios215[candidate.Host]=run.AfterStop259();Hold259(candidate.Host,now);upgraded=true;continue;
     }
     if(run?.Paused==true)continue;
+    if(run!=null&&run.FirstDue060==default){run.FirstDue060=run.Started==default?now:run.Started;upgraded=true;}
     if(run is {Extended223:false}){UpgradeScenario223(run,now);upgraded=true;}
     if(run!=null&&run.Scope!=ScenarioScope215(candidate)){scenarios215.Remove(candidate.Host);upgraded=true;run=null;}
     if(run is {Finished:true,Resolved217:false}){
@@ -251,7 +252,7 @@ public partial class MainWindow {
      var (job,observed)=HostJobs39(candidate.Host).FirstOrDefault(x=>x.Job.Id==run.JobId);
      if(observed==null){CompleteScenario215(candidate,run,"Сохранённое задание не найдено. Проверьте историю клиента.",false);continue;}
      if(ActiveTarget(observed)){
-      if(ScenarioExpired215(run,now))CompleteScenario215(candidate,run,"Срок наблюдения истёк · проверьте результат задания",false);
+      if(ScenarioExpired215(run,now)){run.PendingJob237=run.JobId;ScheduleSeries(run,now,candidate.Host);CompleteScenario215(candidate,run,"Срок наблюдения истёк · проверьте результат задания",false);}
       continue;
      }
      if(reportWaiting.GetValueOrDefault(candidate.Host) is {} stopped&&stopped.Id==job.Id&&stopped.Stopped||
@@ -269,7 +270,7 @@ public partial class MainWindow {
       run.Detail="Обновляем назначения WSUS перед продолжением";SaveScenarios215();continue;
      }
      if(ScenarioWasDeferred223(observed)){
-      if(ScenarioExpired215(run,now)){CompleteScenario215(candidate,run,"Требуется действие · не удалось получить допуск за срок сценария",false);continue;}
+      if(ScenarioExpired215(run,now)){ScheduleSeries(run,now,candidate.Host);CompleteScenario215(candidate,run,"Требуется действие · не удалось получить допуск за срок сценария",false);continue;}
       run.RetrySearch=true;
       DeferScenario223(run,now,now+Limits234.Seconds("retry"),ScenarioJobError217(observed));
       SaveScenarios215();continue;
@@ -462,7 +463,7 @@ public partial class MainWindow {
  static bool TransientScenarioWait223(PollWait42 wait)=>wait.Kind is "Busy" or "ManualBusy" or "Repairing" or "Cooldown";
  void DelayScenario215(ComputerRow row,ClientScenario215 run,DateTimeOffset now,string detail,bool countFailure=true){
   if(countFailure)run.Attempts++;
-  if(countFailure&&run.Attempts>=Limits234.Get("noProgress060")){
+  if(countFailure&&CountPass060(run,ScenarioReportKey225(row),Limits234.Get("noProgress060"))){
    ScheduleSeries(run,now,row.Host);
    CompleteScenario215(row,run,"Повторы приостановлены · "+detail,false);return;
   }

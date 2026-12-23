@@ -126,6 +126,10 @@ public partial class MainWindow {
   Save();
  }
 
+ // A known future policy window needs no client reads. Invalidate the decision on new evidence.
+ readonly Dictionary<string,(string Evidence,DateTimeOffset At)> policyWait060=new(StringComparer.OrdinalIgnoreCase);
+ bool PolicyDue060(ComputerRow row,DateTimeOffset now)=>!policyWait060.TryGetValue(row.Host,out var w)||
+   w.At<=now||w.Evidence!=ScenarioReportKey225(row);
  async Task AdvanceInstallWaiting209(){
   var now=DateTimeOffset.UtcNow;
   if(!AutoInstallAllowed209()||!Free234("search"))return;
@@ -135,7 +139,7 @@ public partial class MainWindow {
   try{
    rows=Computers.Where(r=>!Held259(r.Host)&&!immediate234.Contains(r.Host)&&!reviews234.Contains(r.Host)&&!steps234.Contains(r.Host)&&!bits234.Contains(r.Host)&&nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
      reportCache.TryGetValue(r.Host,out var cached)&&CanReviewInstall209(r,cached,now)&&!HoldsInstall209(r)&&
-     !ScenarioGovernsInstall215(r,cached,now))
+     !ScenarioGovernsInstall215(r,cached,now)&&PolicyDue060(r,now))
     .OrderBy(r=>nextInstallRead209.GetValueOrDefault(r.Host))
     .Take(Math.Max(0,Limits234.Batch("review",Computers.Count)-reviews234.Count)).ToList();
   }finally{refreshJobs39=previousIndex;}
@@ -203,10 +207,18 @@ public partial class MainWindow {
    }
 
    var reportKey=ApprovalReportKey210(cache);
-   bool beforeWindow=policy.Windows(now,out var previous,out _)&&WsusInstallPolicy209.Missed(previous,watch.FirstSeen,reported,now);
+   policyWait060.Remove(row.Host);
+   bool hasWindow=policy.Windows(now,out var previous,out var nextWindow);
+   bool beforeWindow=hasWindow&&WsusInstallPolicy209.Missed(previous,watch.FirstSeen,reported,now);
    bool mayInstall=boot<=reported&&(policy.ManualInstall||beforeWindow);
    bool needsReview=reviewOnly;
-   if(!mayInstall&&!needsReview)return null;
+   if(!mayInstall&&!needsReview){
+    if(hasWindow&&nextWindow>now){
+     var due=previous.AddHours(2)>now?previous.AddHours(2):nextWindow;
+     policyWait060[row.Host]=(ScenarioReportKey225(row),due);
+    }
+    return null;
+   }
    if(EffectiveUpdateViewFor210(row,cache,now) is {Offers.Count:0})return null;
    var identity=snapshot.Identity58;
    if(identity==null||!identity.Fresh(DateTimeOffset.UtcNow)||!IdentityPolicy58.Usable(identity)||

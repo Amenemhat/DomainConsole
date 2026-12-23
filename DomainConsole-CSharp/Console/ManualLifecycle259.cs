@@ -63,7 +63,7 @@ public partial class MainWindow {
     (maintenancePlans.TryGetValue(host,out var plan)&&!plan.Done)||
     (reportRecoveries.TryGetValue(host,out var recovery)&&!recovery.Done)||
     (rebootWatches.TryGetValue(host,out var watch)&&!watch.Done)||
-    (scenarios215.TryGetValue(host,out var run)&&!run.Paused&&run.Next!=default));
+    (scenarios215.TryGetValue(host,out var run)&&!run.Finished&&!run.Paused&&run.Next!=default));
  }
  async Task<bool> StopClient259(ComputerRow row,bool replacing=false,Func<TargetRecord,string,string,Task<CancellationReply>>? cancel=null){
   var host=row.Host;

@@ -141,7 +141,7 @@ namespace DomainConsole.Agent {
     if(Cancelled())throw new OperationCanceledException();
     if(clock.Elapsed>=TimeSpan.FromSeconds(90)){
      State.Status="InterventionRequired";State.StageEnded=DateTime.UtcNow.ToString("o");
-     throw new TimeoutException("Windows Update не создал сеанс за 90 с. Поиск не запускался.");
+     throw new System.TimeoutException("Windows Update не создал сеанс за 90 с. Поиск не запускался.");
     }
    }
    return task.GetAwaiter().GetResult();
