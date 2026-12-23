@@ -55,6 +55,8 @@ try {
  if(!(Test-Path $flag) -or !$download.WaitForExit(5000) -or $result.Status -ne 'InterventionRequired' -or $saved.StopStatus -ne 'Forced' -or $saved.Results.Count -ne 1 -or $sentinel.HasExited){throw 'Download did not cancel and escalate to only its own agent'}
  Remove-Item $flag -Force
  $scan060=Start-Process $exe -ArgumentList ('run "'+$p+'"') -PassThru
+ $actual060=Get-CimInstance Win32_Process -Filter ("ProcessId="+$scan060.Id)
+ Write-Host ('Isolated fixture command line = ['+$actual060.CommandLine+']')
  $mode='now';$confirmStop259=$true;$confirmMs259=15000
  $script:disabled54=$false
  $state.Stage='Создание сеанса Windows Update Agent'

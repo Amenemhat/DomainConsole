@@ -206,9 +206,12 @@ if($mode -in @('executor','download')){
  if(!$task -and (Test-Path -LiteralPath (Join-Path $p 'shared060.flag'))){
   $task=Get-ScheduledTask -TaskPath '\' -TaskName 'DomainConsoleCSharp-Maintenance' -ErrorAction Stop
   $shared060=$true
-  if($task.Principal.UserId -notin @('SYSTEM','S-1-5-18','NT AUTHORITY\SYSTEM') -or
-     $task.Actions[0].Arguments -ne 'run "$(Arg0)"' -or
-     $owned.Count -ne 1 -or $owned[0].CommandLine -notlike ('* run "'+$p+'"')){throw 'Не подтверждён запуск общего исполнителя.'}
+  if($task.Principal.UserId -notin @('SYSTEM','S-1-5-18','NT AUTHORITY\SYSTEM')){throw 'Общая задача не принадлежит SYSTEM.'}
+  if($task.Actions[0].Arguments -ne 'run "$(Arg0)"'){throw 'Неверное действие общей задачи.'}
+  if($owned.Count -ne 1){throw 'Неоднозначный процесс общего исполнителя.'}
+  $exe060=[regex]::Escape([string]$task.Actions[0].Execute)
+  $dir060=[regex]::Escape($p)
+  if($owned[0].CommandLine -notmatch ('^\s*(?:"'+$exe060+'"|'+$exe060+')\s+run\s+(?:"'+$dir060+'"|'+$dir060+')\s*$')){throw 'Командная строка общего исполнителя не совпала.'}
  }
  if(!$task -or @($task.Actions).Count -ne 1 -or !$state.ExecutorPid37 -or !$state.ExecutorStarted37){throw 'Не получены точные сведения о задаче, PID и времени запуска; принудительное завершение запрещено.'}
  if(!$shared060 -and $task.Actions[0].Arguments -ne ('run "'+$p+'"')){throw 'Назначение задачи не совпало; завершение запрещено.'}

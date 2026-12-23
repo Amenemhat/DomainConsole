@@ -4,6 +4,7 @@ on:
     branches: ['release/0.59.9', 'release/0.60.0']
     paths:
       - 'DomainConsole-CSharp/Agent/**'
+      - 'DomainConsole-CSharp/Console/**'
       - '.github/tests/wsus217-live.ps1'
       - '.github/workflows/wsus259-observation.yml'
 permissions:

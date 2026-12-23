@@ -24,12 +24,16 @@ try{
   $created+=$path
   @{Id=$id;OutputChannel='Commands';Manual56=$true;Steps=@(@{Name='Identity';Kind='CMD';Code='whoami /user'})}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $path 'job.json') -Encoding UTF8
   New-Item (Join-Path $path 'shared060.flag') -ItemType File|Out-Null
+  $state=$null
   $worker=$runner.Run([string]$path)
   $until=[datetime]::UtcNow.AddSeconds(35)
   do{
    Start-Sleep -Milliseconds 300
    $status=Join-Path $path 'status.json'
-   if(Test-Path $status){$state=Get-Content $status -Raw -Encoding UTF8|ConvertFrom-Json;if($state.Ended){break}}
+   if(Test-Path $status){
+    try{$state=Get-Content $status -Raw -Encoding UTF8|ConvertFrom-Json}catch [IO.IOException]{continue}
+    if($state.Ended -and $runner.GetInstances(0).Count -eq 0){break}
+   }
   }while([datetime]::UtcNow -lt $until)
   if($state.Id -ne $id -or $state.Status -ne 'Completed' -or !$state.Ended -or $state.AgentVersion060 -ne '0.60.0.0' -or
     !(Select-String -Path "$path\step-1.out" -SimpleMatch 'S-1-5-18')){throw ("Missing SYSTEM result for $id "+($state|ConvertTo-Json -Depth 4))}
@@ -50,5 +54,10 @@ try{
  Write-Output 'PASS two distinct SYSTEM jobs, same registration, exact IDs, shared BITS refusal without a transfer.'
 }finally{
  Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
- foreach($dir in $created){Remove-Item $dir -Recurse -Force}
+ foreach($dir in $created){
+  for($retry=0;$retry -lt 12 -and (Test-Path $dir);$retry++){
+   try{Remove-Item $dir -Recurse -Force -ErrorAction Stop}catch [IO.IOException]{Start-Sleep -Milliseconds 400}
+  }
+  if(Test-Path $dir){Write-Warning "Fixture directory still in use: $dir"}
+ }
 }

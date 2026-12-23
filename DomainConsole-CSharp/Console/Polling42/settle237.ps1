@@ -92,7 +92,7 @@ try{
     $shared060=$true
     if($tasks.Count -ne 1 -or $tasks[0].Principal.UserId -notin @('SYSTEM','S-1-5-18','NT AUTHORITY\SYSTEM') -or
        $tasks[0].Actions[0].Arguments -ne 'run "$(Arg0)"' -or
-       $agents[0].CommandLine -notlike ('* run "'+$p+'"')){Reply237 'Held' 'Общий исполнитель не подтверждён';return}
+       $agents[0].CommandLine -notmatch ('\s+run\s+(?:"'+[regex]::Escape($p)+'"|'+[regex]::Escape($p)+')\s*$')){Reply237 'Held' 'Общий исполнитель не подтверждён';return}
    }
    if($agents.Count -ne 1 -or $tasks.Count -ne 1){Reply237 'Held' 'Нет точного соответствия задания и процесса';return}
    $t=$tasks[0];$a=$agents[0]

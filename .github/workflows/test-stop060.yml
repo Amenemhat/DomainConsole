@@ -1,0 +1,26 @@
+name: Check targeted Stop independently of WPF
+on:
+  push:
+    branches: ['release/0.60.0']
+    paths:
+      - 'DomainConsole-CSharp/Console/Services.cs'
+      - '.github/scripts/test-executor54.ps1'
+      - '.github/workflows/test-stop060.yml'
+permissions:
+  contents: read
+jobs:
+  stop:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the actual cancellation script against isolated executors
+        shell: powershell
+        run: |
+          $code=[IO.File]::ReadAllText((Resolve-Path DomainConsole-CSharp/Console/Services.cs))
+          $match=[regex]::Match($code,'(?s)public const string CancelScript="""\r?\n(.+?)\r?\n""";')
+          if(!$match.Success){throw 'Cancellation script missing'}
+          $root=Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke'
+          New-Item $root -ItemType Directory -Force|Out-Null
+          [IO.File]::WriteAllText((Join-Path $root 'cancel-executor54.ps1'),$match.Groups[1].Value,[Text.UTF8Encoding]::new($true))
+          & ./.github/scripts/test-executor54.ps1
