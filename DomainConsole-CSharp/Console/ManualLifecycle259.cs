@@ -32,6 +32,8 @@ public partial class MainWindow {
   string host=row.Host;
   epoch259[host]=epoch259.GetValueOrDefault(host)+1;
   Hold259(host,DateTimeOffset.UtcNow);
+  preparing60.Remove(PreparationKey60(host,"WSUS"));
+  preparing60.Remove(PreparationKey60(host,"Commands"));
   if(scenarios215.TryGetValue(host,out var run)){
    scenarios215[host]=run.AfterStop259();SaveScenarios215();
   }
@@ -49,7 +51,7 @@ public partial class MainWindow {
   Event31(host,"stop259",epoch259[host].ToString(),"Работа консоли остановлена","Info",
    "Обычный опрос с "+ScenarioTime215(quiet259[host])+" · ручные команды доступны");
  }
- async Task<bool> StopClient259(ComputerRow row,bool replacing=false){
+ async Task<bool> StopClient259(ComputerRow row,bool replacing=false,Func<TargetRecord,string,string,Task<CancellationReply>>? cancel=null){
   var host=row.Host;
   if(stopping259.TryGetValue(host,out var prior)){
    if(!replacing){epoch259[host]=epoch259.GetValueOrDefault(host)+1;Hold259(host,DateTimeOffset.UtcNow);}
@@ -77,7 +79,7 @@ public partial class MainWindow {
     var key=StopKey195(job.Id,host);
     if(!stoppingJobs.Add(key))return false;
     try{
-     var reply=await RequestStop195(job,target,"now",remote.Cancel);
+     var reply=await RequestStop195(job,target,"now",cancel??remote.Cancel);
      if(reply.Status=="Cancelled"&&ActiveTarget(target))CompleteLocalCancellation(host,job.Id,reply.Message);
      else if(ActiveTarget(target)&&reply.Status.Length>0&&reply.Status!="Pending")await Poll(new ComputerRow(target,job.Id),true);
      var confirmed=!ActiveTarget(target);

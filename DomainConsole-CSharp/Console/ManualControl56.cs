@@ -14,7 +14,7 @@ public sealed partial class RemoteService {
   return check;
  }
  public static string ControlScript56(bool repair=false)=>Resource42("control56.ps1").Replace("@@REPAIR@@",repair?"$true":"$false");
- public async Task<string> InspectControl56(TargetRecord target,bool repair=false){using var manual=PollingControl43.Manual56("control");using var timeout=new CancellationTokenSource(Limits234.Seconds("controlTime"));return await PowerShellBridge.Execute(Invoke(ConnectionStore.Capture(target),repair?GuardControlScript37(ControlScript56(true)):ControlScript56(false)),timeout.Token);}
+ public async Task<string> InspectControl56(TargetRecord target,bool repair=false,bool preparing259=false){using var manual=PollingControl43.Manual56(preparing259?"prepare":"control");using var read=preparing259?PollingControl43.Read():null;using var timeout=new CancellationTokenSource(Limits234.Seconds("controlTime"));return await PowerShellBridge.Execute(Invoke(ConnectionStore.Capture(target),repair?GuardControlScript37(ControlScript56(true)):ControlScript56(false)),timeout.Token);}
 }
 public partial class MainWindow {
  async void ManualResult56_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{

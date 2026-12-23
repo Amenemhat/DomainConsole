@@ -95,7 +95,7 @@ public sealed partial class RemoteService {
  public async Task<CancellationReply> Cancel(TargetRecord target,string id,string mode="after"){
   if(!Guid.TryParse(id,out var jobId))throw new ArgumentException("Некорректное задание.");if(mode is not ("after" or "now" or "force" or "executor" or "download"))throw new ArgumentException("Некорректный режим остановки.");
   using var manual56=PollingControl43.Manual56("stop195-"+jobId.ToString("N"));using var stopTimeout=new CancellationTokenSource(Limits234.Seconds("stopTime"));
-  target=ConnectionStore.Capture(target);string json;try{json=await PowerShellBridge.Execute(Invoke(target,GuardJobControl56(id,"$confirmStop259=$true;"+CancellationScript(id,mode))),stopTimeout.Token);}catch(Exception ex){throw new InvalidOperationException("Остановка не подтверждена. Адрес управления: "+(ConnectionStore.Address(target).Length>0?ConnectionStore.Address(target):target.Host)+". "+ex.Message,ex);}return JsonSerializer.Deserialize<CancellationReply>(json,Store.Options)??throw new Exception("Ответ отмены не получен");
+  target=ConnectionStore.Capture(target);string json;try{json=await PowerShellBridge.Execute(Invoke(target,GuardJobControl56(id,"$confirmStop259=$true;$confirmMs259="+Math.Clamp((long)Limits234.Get("stopTime")*1000-5000,500,25000)+";"+CancellationScript(id,mode))),stopTimeout.Token);}catch(Exception ex){throw new InvalidOperationException("Остановка не подтверждена. Адрес управления: "+(ConnectionStore.Address(target).Length>0?ConnectionStore.Address(target):target.Host)+". "+ex.Message,ex);}return JsonSerializer.Deserialize<CancellationReply>(json,Store.Options)??throw new Exception("Ответ отмены не получен");
  }
  public static string CancellationScript(string id,string mode)=>"$id="+PowerShellBridge.Literal(id)+";$mode="+PowerShellBridge.Literal(mode)+";$stopGrace238="+Limits234.Get("stopGrace")+";"+CancelScript;
  public const string CancelScript="""
@@ -227,7 +227,7 @@ $flag=if($mode -eq 'after'){'cancel.flag'}elseif($mode -eq 'now'){'stop-now.flag
  if($mode -in @('force','now') -and !(Test-Path -LiteralPath (Join-Path $p 'stop-now.flag'))){New-Item (Join-Path $p 'stop-now.flag') -ItemType File -Force -ErrorAction Stop|Out-Null}
 if($confirmStop259 -and $mode -eq 'now' -and $owned.Count -eq 1 -and $state.ExecutorPid37 -eq $owned[0].ProcessId){
  $process=Get-Process -Id $state.ExecutorPid37 -ErrorAction SilentlyContinue
- if(!$process -or ($process.StartTime.ToUniversalTime().ToString('o') -eq $state.ExecutorStarted37 -and $process.WaitForExit(6000))){
+ if(!$process -or ($process.StartTime.ToUniversalTime().ToString('o') -eq $state.ExecutorStarted37 -and $process.WaitForExit($confirmMs259))){
   $done=Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json
   if($done.Id -eq $id -and $done.Ended){Dc-Reply 'Исполнитель завершил работу.' ([string]$done.Status);return}
  }

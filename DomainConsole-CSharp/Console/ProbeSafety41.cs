@@ -97,7 +97,7 @@ public static class TransportBudget41 {
  public static void Reset(TargetRecord t){string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DomainConsole","Transport41",Key(t)+".blocked");if(File.Exists(file))File.Delete(file);}
  public static async Task<string> Run(string code,CancellationToken token,Func<CancellationToken,Task<string>> execute){
   var match=System.Text.RegularExpressions.Regex.Match(code,@"# DC-ENDPOINT41:([A-F0-9]{64})");
-  var admission=RebootAdmission.Current.Value;if(!match.Success){admission?.Enter();return await execute(token);}
+  var admission=RebootAdmission.Current.Value;if(!match.Success){admission?.Enter();if(Sample255.Active.Value?.ReadDeadline!=null)Sample255.Active.Value.Sent(0);return await execute(token);}
   string endpoint54=match.Groups[1].Value;using var linked54=CancellationTokenSource.CreateLinkedTokenSource(token);lock(activeGate54){if(Sample255.Active.Value is {} trace)Sample255.Running[linked54]=trace;if(!active54.TryGetValue(endpoint54,out var runs)){runs=new();active54[endpoint54]=runs;}runs.Add(linked54);if(PollingControl43.IsRead){if(!readers259.TryGetValue(endpoint54,out var readers)){readers=new();readers259[endpoint54]=readers;}readers.Add(linked54);}if(!PollingControl43.IsManual56&&PollingControl43.IsRead){if(!background56.TryGetValue(endpoint54,out var bg)){bg=new();background56[endpoint54]=bg;}bg.Add(linked54);}}token=linked54.Token;bool waiting56=false;
   try{
   bool manual=PollingControl43.IsManual56||code.Contains("# DC-MANUAL41\n",StringComparison.Ordinal);

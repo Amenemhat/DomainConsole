@@ -22,7 +22,7 @@ public partial class MainWindow {
 
  void PauseForStop238(string host,string id){
   if(scenarios215.TryGetValue(host,out var run)&&(run.JobId==id||run.PendingJob237==id||run.SearchJob217==id)){
-   if(!run.Paused){scenarios215.Remove(host);Hold259(host,DateTimeOffset.UtcNow);SaveScenarios215();}
+   scenarios215[host]=run.AfterStop259();Hold259(host,DateTimeOffset.UtcNow);SaveScenarios215();
   }
  }
  async Task StopTarget195(RemoteJob job,TargetRecord target){

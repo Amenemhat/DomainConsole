@@ -64,6 +64,7 @@ public partial class MainWindow {
    DeliveryMayHaveStarted(new IOException("WinRM connection failed before dispatch")))
    throw new Exception("Pre-dispatch and post-dispatch transport failures were conflated");
   await VerifyManualPartialDispatch60(a,b).WaitAsync(TimeSpan.FromSeconds(10));
+  await VerifyStopAndReplace259().WaitAsync(TimeSpan.FromSeconds(10));
   await VerifyStopBeforeReceipt195().WaitAsync(TimeSpan.FromSeconds(10));
   var selected=ComputerGrid.SelectedItem;var tab=MainTabs.SelectedItem;int theme=Theme.Current;
   var row=new ComputerRow(new(){Host="operation60.invalid",Name="OPERATION-60"});
@@ -140,6 +141,37 @@ public partial class MainWindow {
    target.OutputReceivedUtc58="";
    commandStops195.Remove(key);
    History.Remove(completed);
+  }
+ }
+ async Task VerifyStopAndReplace259(){
+  var host="stop259.invalid";
+  var target=new TargetRecord{Host=host,Name=host,Status="Running",State=new(){Stage="Поиск",Status="Running"}};
+  var row=new ComputerRow(target);
+  var job=new RemoteJob{OutputChannel="WSUS",Manual56=true,Steps=new(){new(){Kind="UpdateScan"}},Targets=new(){target}};
+  var remoteDone=new TaskCompletionSource<CancellationReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+  int calls=0;
+  var oldRun=new ClientScenario215{JobId=job.Id,Attempts=3,Exhaustions=2,Started=DateTimeOffset.UtcNow,Extended223=true};
+  scenarios215[host]=oldRun;
+  History.Insert(0,job);
+  try{
+   var stop=StopClient259(row,cancel:(_,_,_)=>{calls++;return remoteDone.Task;});
+   var next=ReplaceCheck259(row);
+   var duplicate=await ReplaceCheck259(row);
+   if(stop.IsCompleted||next.IsCompleted||duplicate||!Held259(host)||Held259("other259.invalid")||
+      ReferenceEquals(oldRun,scenarios215[host])||scenarios215[host].Attempts!=3||scenarios215[host].JobId!=""||calls!=1)
+    throw new Exception("Stop did not isolate the selected target or a replacement ran early");
+   remoteDone.SetResult(new(){Status="Cancelled",Message="Fixture completed"});
+   if(!await stop||!await next||target.Status!="Cancelled"||calls!=1)
+    throw new Exception("Stop did not release exactly one pending check");
+   var until=quiet259[host];
+   ReturnDue259(until.AddTicks(-1));
+   if(!quiet259.ContainsKey(host))throw new Exception("Stop hold ended early");
+   ReturnDue259(until);
+   if(Held259(host)||scenarios215[host].Exhaustions!=2)throw new Exception("Stop hold became permanent or cleared failures");
+   File.WriteAllText(Path.Combine(Path.GetTempPath(),"ui-stop259.txt"),"PASS host isolation, stop in flight, double replacement, verified exit, timed eligibility, preserved counters");
+  }finally{
+   History.Remove(job);scenarios215.Remove(host);quiet259.Remove(host);epoch259.Remove(host);
+   QueueWrite236(QuietFile259,quiet259);SaveScenarios215();Save();
   }
  }
  async Task VerifyManualPartialDispatch60(TargetRecord a,TargetRecord b){

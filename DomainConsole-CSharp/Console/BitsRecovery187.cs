@@ -17,7 +17,8 @@ public sealed partial class RemoteService {
   using var lane=PollingControl43.Manual56("control");
   using var timeout=new CancellationTokenSource(Limits234.Seconds("bitsRead"));
   if(Local(target))RequireLocalAdmin();
-  var json=await PowerShellBridge.Execute(Invoke(target,LiveUpdateScript),timeout.Token);
+  using var read=PollingControl43.Read();
+  var json=await SnapshotPart42(target,"Activity",timeout.Token,fresh259:true);
   return ParseData34<LiveUpdateActivity>(json,"проверка BITS и установщика Windows Update");
  }
 

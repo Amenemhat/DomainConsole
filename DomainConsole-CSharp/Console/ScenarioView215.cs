@@ -23,7 +23,11 @@ public partial class MainWindow {
   var run=scenarios215.GetValueOrDefault(row.Host);
   if(run is {RetrySearch:true}&&kind is ("Error" or "SyncError" or "Warning" or "Stale"))kind=run.Kind;
   var rule=ScenarioRuleFor215(kind);
-  if(Quiet259(row.Host,now))return "Остановлено · возврат в общий опрос "+ScenarioTime215(quiet259[row.Host]);
+  if(Quiet259(row.Host,now)){
+   string hold="Автоопрос приостановлен до "+ScenarioTime215(quiet259[row.Host]);
+   if(run?.Paused==true)return hold+" · сценарий остаётся на ручной паузе";
+   return hold+" · ручные команды доступны";
+  }
   if(run?.Paused==true)return "Сценарий приостановлен для этого ПК";
   if(kind is "Success" or "WsusHealthy" or "AdDisabled")return rule.Explanation;
   if(ConnectionStore.Disconnected54(row.Host))return "Подключение отключено вручную";

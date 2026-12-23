@@ -15,7 +15,7 @@ public sealed partial class RemoteService {
  static string Resource42(string name){using var stream=typeof(RemoteService).Assembly.GetManifestResourceStream("DomainConsole.Polling42."+name)??throw new IOException("Не найден сценарий опроса "+name);using var reader=new StreamReader(stream);return reader.ReadToEnd();}
  static string Worker42(string part,string body)=>"$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';Start-Sleep -Milliseconds 200;$ps=[PowerShell]::Create();try{$null=$ps.AddScript("+PowerShellBridge.Literal("$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';"+body)+");$pending=$ps.BeginInvoke();$stopping=$false;while(!$pending.IsCompleted){if(!$stopping -and ((Test-Path (Join-Path $PSScriptRoot 'cancel.flag')) -or (Test-Path (Join-Path $PSScriptRoot '"+part+".cancel')))){$null=$ps.BeginStop($null,$null);$stopping=$true};Start-Sleep -Milliseconds 100};$data=$ps.EndInvoke($pending);$data|Set-Content -LiteralPath (Join-Path $PSScriptRoot '"+part+".json') -Encoding UTF8}catch{[IO.File]::WriteAllText((Join-Path $PSScriptRoot '"+part+".error'),$_.Exception.Message);exit 1}finally{$ps.Dispose()}";
 
- public static string SnapshotScript42(string mode="Get",string? reboot=null,string? activity=null,string? supervisor=null,bool internalRepair=false){
+ public static string SnapshotScript42(string mode="Get",string? reboot=null,string? activity=null,string? supervisor=null,bool internalRepair=false,bool fresh259=false){
   string collect=supervisor??Resource42("collector.ps1"),r=Worker42("Reboot",reboot??RebootStateScript),a=Worker42("Activity",activity??LiveUpdateScript);
   if(mode is "Direct" or "Shared"){
    collect=Resource42("compact259.ps1");
@@ -43,7 +43,7 @@ public sealed partial class RemoteService {
   }
   return admission.Replace("@@FAILURES@@",Limits234.Get("failures").ToString())
    .Replace("@@BACK1@@",Limits234.Get("back1").ToString()).Replace("@@BACK2@@",Limits234.Get("back2").ToString())
-   .Replace("@@BACK3@@",Limits234.Get("back3").ToString()).Replace("@@CACHE@@",Math.Max(1,Limits234.Get("cache")).ToString()).Replace("@@MODE@@",mode).Replace("@@INTERNAL_REPAIR@@",internalRepair?"$true":"$false").Replace("@@PACKAGE@@","("+PowerShellBridge.Literal(package)+"|ConvertFrom-Json)").Replace("@@COLLECTOR@@",PowerShellBridge.Literal(collect)).Replace("@@REBOOT@@",PowerShellBridge.Literal(r)).Replace("@@ACTIVITY@@",PowerShellBridge.Literal(a));
+   .Replace("@@BACK3@@",Limits234.Get("back3").ToString()).Replace("@@CACHE@@",fresh259?"0":Math.Max(1,Limits234.Get("cache")).ToString()).Replace("@@MODE@@",mode).Replace("@@INTERNAL_REPAIR@@",internalRepair?"$true":"$false").Replace("@@PACKAGE@@","("+PowerShellBridge.Literal(package)+"|ConvertFrom-Json)").Replace("@@COLLECTOR@@",PowerShellBridge.Literal(collect)).Replace("@@REBOOT@@",PowerShellBridge.Literal(r)).Replace("@@ACTIVITY@@",PowerShellBridge.Literal(a));
  }
 
  public static PollWait42? SnapshotWait42(TargetRecord target)=>snapshotWait42.GetValueOrDefault(TransportBudget41.Key(target));
@@ -55,28 +55,28 @@ public sealed partial class RemoteService {
     "try{Invoke-Command -Session $s -ScriptBlock {param($connectMs255)\n"+script+
     "\n} -ArgumentList $dcConnectWatch.ElapsedMilliseconds -ErrorAction Stop}finally{Remove-PSSession $s}";
  }
- public async Task<string> SnapshotPart42(TargetRecord target,string part,CancellationToken token=default){
-  using var json=JsonDocument.Parse(await SnapshotBundle42(target,token));
+ public async Task<string> SnapshotPart42(TargetRecord target,string part,CancellationToken token=default,bool fresh259=false){
+  using var json=JsonDocument.Parse(await SnapshotBundle42(target,token,fresh259));
   return json.RootElement.GetProperty(part).GetRawText();
  }
- async Task<string> SnapshotBundle42(TargetRecord target,CancellationToken token){
+ async Task<string> SnapshotBundle42(TargetRecord target,CancellationToken token,bool fresh259=false){
   token.ThrowIfCancellationRequested();
   var key=TransportBudget41.Key(target);
   // The repair task can finish before its cleanup continuation removes the entry.
   if(collectorRepairs47.TryGetValue(key,out var repair)&&(!repair.IsValueCreated||!repair.Value.IsCompleted))
    throw new PollWait42("Repairing","Выполняется адресное восстановление сборщика",10);
-  if(snapshotCache42.TryGetValue(key,out var cached)&&DateTimeOffset.UtcNow<cached.Until)return cached.Json;
-  if(snapshotWait42.TryGetValue(key,out var waiting)&&DateTimeOffset.UtcNow<waiting.Next)throw waiting;
-  var flight=snapshotFlights42.GetOrAdd(key,_=>new Lazy<Task<string>>(()=>Collect42(target,key),LazyThreadSafetyMode.ExecutionAndPublication));
+  if(!fresh259&&snapshotCache42.TryGetValue(key,out var cached)&&DateTimeOffset.UtcNow<cached.Until)return cached.Json;
+  if(!fresh259&&snapshotWait42.TryGetValue(key,out var waiting)&&DateTimeOffset.UtcNow<waiting.Next)throw waiting;
+  var flight=snapshotFlights42.GetOrAdd(key,_=>new Lazy<Task<string>>(()=>Collect42(target,key,fresh259:fresh259),LazyThreadSafetyMode.ExecutionAndPublication));
   _ = flight.Value.ContinueWith(_=>snapshotFlights42.TryRemove(new KeyValuePair<string,Lazy<Task<string>>>(key,flight)),TaskScheduler.Default);
   try{return await flight.Value.WaitAsync(token);}
   finally{if(flight.IsValueCreated&&flight.Value.IsCompleted)snapshotFlights42.TryRemove(new KeyValuePair<string,Lazy<Task<string>>>(key,flight));}
  }
- async Task<string> Collect42(TargetRecord target,string key,CancellationToken repairToken=default){
+ async Task<string> Collect42(TargetRecord target,string key,CancellationToken repairToken=default,bool fresh259=false){
   using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token,repairToken);deadline.CancelAfter(Limits234.Seconds("snapshot"));string initial=Local(target)?"Direct":"Shared";string mode=initial;bool retried=false;
   var trace=new Sample255(key);Sample255.Running[deadline]=trace;snapshotCancellation47[key]=deadline;
   using var timing=trace.Attach();
-  try{while(true){trace.Stage="Очередь · "+mode;using var request=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);request.CancelAfter(Limits234.Seconds("probe"));var raw=await PowerShellBridge.Execute(Read42(target,SnapshotScript42(mode)),request.Token);trace.Stage="Разбор ответа";using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";
+  try{while(true){trace.Stage="Очередь · "+mode;using var request=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);request.CancelAfter(Limits234.Seconds("probe"));var raw=await PowerShellBridge.Execute(Read42(target,SnapshotScript42(mode,fresh259:fresh259&&mode==initial)),request.Token);trace.Stage="Разбор ответа";using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";
     if(status=="Ready") {deadline.Token.ThrowIfCancellationRequested();string bundle=root.GetProperty("Snapshot").GetRawText();using var parsed=JsonDocument.Parse(bundle);var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();snapshotCache42[key]=(bundle,CacheUntil255(stamp,DateTimeOffset.UtcNow));trace.Stage="Ответ обработан";trace.Finish("Получен снимок");snapshotWait42.TryRemove(key,out _);networkFailures42.TryRemove(key,out _);return bundle;}
     if(status is "Busy" or "Stopping"){ObserveCollector53(key,root,status,reason);mode="Read";await Task.Delay(TimeSpan.FromSeconds(Math.Max(1,Limits234.Get("busy"))),deadline.Token);continue;}
     if(status=="Idle"&&mode=="Read"&&!retried){retried=true;mode=initial;continue;}

@@ -139,6 +139,11 @@ public partial class MainWindow {
   Func<TargetRecord,Task<string>>? inspect=null,Func<string,Task>? dispatch=null,Action<RemoteJob>? accepted223=null){
   // Limit preparation across successive clicks as well as within a batch.
   if(template.Manual56&&template.Steps.Count==1&&template.Steps[0].Kind=="UpdateScan"&&inspect==null){
+   if(frozen.Count>1){
+    // One slow stop must not delay dispatch to other confirmed targets.
+    await Task.WhenAll(frozen.Select(r=>SubmitTargets60(template,new(){selected.Single(s=>s.Host==r.Host)},new(){r},beginPlan,inspect,dispatch,accepted223)));
+    return;
+   }
    var requests=frozen.Select(async r=>{
     if(!CurrentEndpoint(r.Target)||!CurrentIdentity(r.Target)){
      Notify(r.Name+" · адрес или идентификатор компьютера изменился. Обновите карточку.");return false;
@@ -167,12 +172,14 @@ public partial class MainWindow {
     async Task<(bool Accepted,bool Force,bool Wait)> Prepare(){
      if(!Valid())return (false,false,false);
      if(template.OutputChannel=="WSUS"){
-      bool direct=job.Manual56&&inspect==null; if(!direct)await preparationSlots60.WaitAsync();
+      bool direct=job.Manual56&&inspect==null;
+      using var read259=direct?PollingControl43.Read():null;
+      if(!direct)await preparationSlots60.WaitAsync();
       try{
        if(job.WaitForInstaller208)
         await VerifyRoutineWsusEndpoint208(pair.Frozen);
        if(!Valid())return (false,false,false);
-       var repaired=await (inspect??(target=>remote.InspectControl56(target,true)))(pair.Frozen.Target);
+       var repaired=await (inspect??(target=>remote.InspectControl56(target,true,preparing259:direct)))(pair.Frozen.Target);
        if(job.WaitForInstaller208&&(!CurrentEndpoint(pair.Frozen.Target)||!CurrentIdentity(pair.Frozen.Target)))
         throw new InvalidOperationException("Подключение изменилось во время подготовки. Запустите задание заново.");
        using var repairDoc=System.Text.Json.JsonDocument.Parse(repaired);
@@ -191,7 +198,7 @@ public partial class MainWindow {
      await (dispatch??SendQueue)(job.Id);
     }else FailedPreparation("Подготовка не подтверждена или действие отменено пользователем. Прежние задания продолжаются.");
    }catch(Exception ex){FailedPreparation(ex.Message);Notify(pair.Frozen.Name+": "+ShortConnectionError(ex.Message));}
-   finally{preparations234.Remove(Key234(pair.Frozen.Host));if(!preparations234.Any(k=>k.StartsWith(PreparationKey60(pair.Frozen.Host,template.OutputChannel)+"|",StringComparison.OrdinalIgnoreCase)))preparing60.Remove(PreparationKey60(pair.Frozen.Host,template.OutputChannel));RefreshActivity();if(CurrentHost(pair.Frozen.Host))ShowCurrent();}
+   finally{preparations234.Remove(Key234(pair.Frozen.Host));if(epochs[pair.Frozen.Host]==epoch259.GetValueOrDefault(pair.Frozen.Host)&&!preparations234.Any(k=>k.StartsWith(PreparationKey60(pair.Frozen.Host,template.OutputChannel)+"|"+epochs[pair.Frozen.Host]+"|",StringComparison.OrdinalIgnoreCase)))preparing60.Remove(PreparationKey60(pair.Frozen.Host,template.OutputChannel));RefreshActivity();if(CurrentHost(pair.Frozen.Host))ShowCurrent();}
   }));
  }
 }

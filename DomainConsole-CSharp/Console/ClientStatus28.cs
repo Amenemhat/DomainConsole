@@ -23,7 +23,7 @@ public partial class MainWindow {
    if(ReferenceEquals(statusReads.GetValueOrDefault(host),task)){statusReads.Remove(host);forced255.Remove(host);}
   }
  }
- async Task<RebootSnapshot?> ReadClientCore(ComputerRow row,CancellationToken token,Func<TargetRecord,CancellationToken,Task<RebootSnapshot>>? readOverride47=null){readOutcome45[row.Host]="Проверка не завершена";var target=ConnectionStore.Capture(row.Target);var generation=PollingControl43.Token;bool Current47()=>!closing&&!PollingControl43.BackgroundPaused56&&!token.IsCancellationRequested&&!generation.IsCancellationRequested&&CurrentEndpoint(target)&&CurrentIdentity(target);var started38=DateTimeOffset.UtcNow;await Task.Yield();try{
+ async Task<RebootSnapshot?> ReadClientCore(ComputerRow row,CancellationToken token,Func<TargetRecord,CancellationToken,Task<RebootSnapshot>>? readOverride47=null){readOutcome45[row.Host]="Проверка не завершена";var target=ConnectionStore.Capture(row.Target);var generation=PollingControl43.Token;long startEpoch259=epoch259.GetValueOrDefault(row.Host);bool Current47()=>epoch259.GetValueOrDefault(row.Host)==startEpoch259&&!closing&&!PollingControl43.BackgroundPaused56&&!token.IsCancellationRequested&&!generation.IsCancellationRequested&&CurrentEndpoint(target)&&CurrentIdentity(target);var started38=DateTimeOffset.UtcNow;await Task.Yield();try{
   if(row.Target.AdDisabled||!Current47())return null;var address=ConnectionStore.Address(target);if(address.Length>0&&!ConnectionStore.CanConnect(target)){statusLimitations[row.Host]="Нет учётных данных для IP; подключение не проверено";readOutcome45[row.Host]="Пропущено: нет учётных данных для IP";return null;}
   if(!Current47())return null;
   LiveUpdateActivity? activity=null;
