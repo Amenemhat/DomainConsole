@@ -15,10 +15,6 @@ const string address="127.0.0.1";
 ConnectionStore.SetCredential(address,false,args[0],secret);
 var target=new TargetRecord{Host="sample.fixture.invalid",ConnectionSnapshot=true,ConnectionAddress=address,
  ConnectionIdentity=args[1],ConnectionName=Environment.MachineName,ConnectionAuth="Specific"};
-AppDomain.CurrentDomain.FirstChanceException+=(_,e)=>{
- if(e.Exception.Message.Contains("WinRM")||e.Exception.Message.Contains("WSMan")||e.Exception.Message.Contains("аутентификации"))
-  Console.Error.WriteLine(e.Exception.Message.Replace(password,"***").Split('\n')[0][..Math.Min(580,e.Exception.Message.Replace(password,"***").Split('\n')[0].Length)]);
-};
 var service=new RemoteService();
 string log=Path.Combine(AppContext.BaseDirectory,"poll-network43.txt");
 bool slow=args.Length>4&&args[4]=="slow";
@@ -31,6 +27,22 @@ if(args.Length>4&&args[4]=="peer"){
 if(File.Exists(log))File.Delete(log);
 Environment.SetEnvironmentVariable("DOMAINCONSOLE_PAUSE_SMOKE43","1");
 var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"DomainConsoleCSharp","Snapshot41");
+if(args.Length>4&&args[4]=="clean"){
+ // Fresh machine: no SYSTEM task exists. Positive reboot flags remain valid,
+ // missing WUA access cannot be reported as a negative or trigger auto-installation.
+ var live=await service.LiveUpdates(target);
+ using var fresh=JsonDocument.Parse(File.ReadAllText(Path.Combine(root,"result.json")).TrimStart('\uFEFF'));
+ var record=fresh.RootElement;
+ if(!record.GetProperty("Complete").GetBoolean()){
+  var error=record.GetProperty("Error").GetString()!;
+  if(!error.Contains("80070005")||!record.GetProperty("Reboot").GetProperty("BootUtc").GetString()!.Any()||
+    record.GetProperty("Reboot").GetProperty("Required").ValueKind==JsonValueKind.False||!live.Limitation.Contains("80070005"))
+   throw new Exception("Unexplained partial data: "+error);
+ }
+ if(File.ReadAllLines(log).Length!=1)throw new Exception("Fresh read retried unexpectedly");
+ Console.WriteLine("CLEAN remote read requests=1 complete="+record.GetProperty("Complete"));
+ return;
+}
 var workers=new Dictionary<int,(string name,long ticks,ulong io)>();
 var ids=new HashSet<string>();
 long peak=0;int peakPs=0,peakAgent=0,peakWsm=0;
@@ -112,7 +124,7 @@ if(results.Select(r=>r.CollectedUtc).Distinct().Count()!=1||results[0].Collected
  ids.Count!=1||peakAgent>0||count>(slow?9:5))throw new Exception($"Unexpected runs {ids.Count}, requests {count}, agents {peakAgent}");
 var calls=slow?File.ReadAllText(marker):"";
 var obj=new{slow,partial,calls,baselineMiB,segments=net.GetTcpIPv4Statistics().SegmentsSent-startSegments,
- getBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42(typeof(RemoteService).Assembly.GetName().Version!.Build>=9?"Direct":"Get")),
+ getBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42(typeof(RemoteService).Assembly.GetName().Version!.Build>=9?"Shared":"Get")),
  readBytes=System.Text.Encoding.UTF8.GetByteCount(RemoteService.SnapshotScript42("Read")),
  files=Directory.GetFiles(root).Length,version=typeof(RemoteService).Assembly.GetName().Version!.ToString(),readers=25,requests=count,runs=ids.Count,
  elapsedMs=clock.ElapsedMilliseconds,peakPs,peakAgent,peakWsm,peakMiB=peak/1048576,

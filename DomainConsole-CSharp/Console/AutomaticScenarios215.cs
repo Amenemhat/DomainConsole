@@ -32,6 +32,16 @@ public sealed class ClientScenario215 {
  public bool Extended223 {get;set;}
  public DateTimeOffset RetrySince223 {get;set;}
  public bool RetriedTimeout225 {get;set;}
+ // Detach the stopped step so its late continuation fails the reference check.
+ public ClientScenario215 AfterStop259(){
+  var saved=(ClientScenario215)MemberwiseClone();
+  saved.JobId="";saved.StepStarted=default;saved.WaitingSince234=default;saved.WaitingLane234="";
+  if(!saved.Finished){
+   saved.Step=0;saved.Next=default;saved.RetrySearch=false;
+   saved.Detail="После остановки нужна повторная оценка";
+  }
+  return saved;
+ }
  public string CompletedReport225 {get;set;}="";
 }
 
@@ -201,9 +211,9 @@ public partial class MainWindow {
    foreach(var candidate in candidates){
     if(immediate234.Contains(candidate.Host)||steps234.Contains(candidate.Host)||reviews234.Contains(candidate.Host)||bits234.Contains(candidate.Host)||candidate.Target.AdDisabled||ConnectionStore.Disconnected54(candidate.Host))continue;
     var run=scenarios215.GetValueOrDefault(candidate.Host);
-    if(Quiet259(candidate.Host,now))continue;
+    if(Held259(candidate.Host))continue;
     if(run is {Paused:true} && IsLegacyStop259(run)){
-     scenarios215.Remove(candidate.Host);Hold259(candidate.Host,now);upgraded=true;continue;
+     run.Paused=false;scenarios215[candidate.Host]=run.AfterStop259();Hold259(candidate.Host,now);upgraded=true;continue;
     }
     if(run?.Paused==true)continue;
     if(run is {Extended223:false}){UpgradeScenario223(run,now);upgraded=true;}
@@ -213,7 +223,7 @@ public partial class MainWindow {
         (run.Detail.StartsWith("Истёк срок сценария",StringComparison.Ordinal)||run.Detail.StartsWith("Попытки исчерпаны",StringComparison.Ordinal))){
       ScheduleSeries(run,run.Completed217==default?now:run.Completed217,candidate.Host);upgraded=true;
      }
-     if(NeedsNewRun217(candidate,run)||run.RetrySeriesAt!=default&&now>=run.RetrySeriesAt){
+     if(run.RetrySeriesAt!=default?now>=run.RetrySeriesAt:NeedsNewRun217(candidate,run)){
       if(HostJobs39(candidate.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target)))continue;
       if(run.PendingJob237.Length>0&&HostJobs39(candidate.Host).FirstOrDefault(x=>x.Job.Id==run.PendingJob237).Target?.State is not {Ended.Length:>0})continue;
       var previous=run;
@@ -242,7 +252,7 @@ public partial class MainWindow {
      }
      if(reportWaiting.GetValueOrDefault(candidate.Host) is {} stopped&&stopped.Id==job.Id&&stopped.Stopped||
         observed.Status=="Cancelled"){
-      Hold259(candidate.Host,now);scenarios215.Remove(candidate.Host);
+      Hold259(candidate.Host,now);scenarios215[candidate.Host]=run.AfterStop259();
       SaveScenarios215();continue;
      }
      RestoreScenarioReportWait215(candidate,job,observed);
@@ -317,6 +327,7 @@ public partial class MainWindow {
     }
     if(run is {RetrySearch:true}&&status is ("Error" or "SyncError" or "Warning" or "Stale" or "Compare" or "Discrepancy" or "Needed"))
      status=run.Kind;
+    if(run is {Finished:true,Resolved217:false}&&run.RetrySeriesAt>now)continue;
     if(run!=null&&ScenarioExpired215(run,now)&&run.Kind is not ("Success" or "WsusHealthy")){
      if(!run.Finished)CompleteScenario215(candidate,run,"Истёк срок сценария · "+run.Detail,false);
      continue;

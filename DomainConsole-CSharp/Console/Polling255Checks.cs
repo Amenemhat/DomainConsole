@@ -24,6 +24,11 @@ public sealed partial class RemoteService {
    foreach(var pair in completions.Skip(1))pair.Source.SetResult(json);
    await Task.WhenAll(all.Skip(6)).WaitAsync(TimeSpan.FromSeconds(4));
    await Task.Delay(1200);
+   foreach(string path259 in new[]{"Direct","Shared","Read"}){
+    string body259=SnapshotScript42(path259);
+    if(body259.Contains("Register-ScheduledTask")||body259.Contains("ProcessStartInfo")||body259.Contains("@@REBOOT@@"))
+     throw new Exception("Scheduled registration or child process in snapshot path "+path259);
+   }
    if(SnapshotScript42("Read").Length>=SnapshotScript42("Get").Length||SnapshotScript42("Read").Contains("BeginInvoke()"))throw new Exception("Redundant collector payload during read");
    if(all.Take(6).Any(t=>t.IsCompleted)||starts!=24)throw new Exception("Slow client aborted or duplicated a shared read");
    completions[0].Source.SetResult(json);

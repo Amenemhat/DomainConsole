@@ -13,6 +13,9 @@ try {
  Set-Item WSMan:\localhost\Client\TrustedHosts 'localhost,127.0.0.1' -Force
  $id=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography').MachineGuid
  $folder=Join-Path $env:ProgramData 'DomainConsoleCSharp\Snapshot41'
+ $candidate=Resolve-Path '.github/tests/poll255/bin/Release/net10.0-windows/Compare.exe'
+ $secret | & $candidate.Path "$env:COMPUTERNAME\$account" $id 'none' 'none' 'clean'
+ if($LASTEXITCODE -or (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue)){throw 'Unexpected task or error during fresh remote read'}
  $seq=0
  $rows=foreach($version in 'previous','.','previous','.','previous','.','.','previous') {
   $seq++
@@ -23,6 +26,7 @@ try {
    $r.CollectedUtc=[DateTime]::UtcNow.AddMinutes(-3).ToString('o')
    $r|ConvertTo-Json -Depth 30|Set-Content "$folder\result.json" -Encoding utf8
   }
+  $taskXml=if($version -eq '.' -and $seq -le 4){Export-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41'}
   $beforeStart=(Get-ScheduledTaskInfo -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue).LastRunTime
   $out=Join-Path $env:RUNNER_TEMP "sample-$seq.json"
   $exe=Resolve-Path "$version/.github/tests/poll255/bin/Release/net10.0-windows/Compare.exe"
@@ -32,10 +36,11 @@ try {
   $tasks=@(Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41')
   if ($tasks.Count -ne 1 -or $tasks[0].State -in 'Running','Queued') {throw 'Collector not settled'}
   $result=Get-Content "$folder\result.json" -Raw|ConvertFrom-Json
-  if($mode -eq 'normal' -and $version -eq '.' -and ($beforeStart -ne (Get-ScheduledTaskInfo -InputObject $tasks[0]).LastRunTime -or $result.Id -eq $last)){throw 'Expected fresh data and no scheduler start'}
+  if($mode -eq 'normal' -and $version -eq '.' -and ($taskXml -ne (Export-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41') -or $result.Id -eq $last -or $beforeStart -eq (Get-ScheduledTaskInfo -InputObject $tasks[0]).LastRunTime)){throw 'Expected one fresh full SYSTEM read with the same task registration'}
   if(!$result.Complete){throw "Incomplete collection $($result.Error)"}
   Get-Content $out -Raw|ConvertFrom-Json
  }
+ if($rows[1].psStarts+$rows[3].psStarts -ge $rows[0].psStarts+$rows[2].psStarts){throw 'No reduction in process starts'}
  if($rows[1].requests+$rows[3].requests -gt $rows[0].requests+$rows[2].requests){throw 'WinRM request count increased'}
  if($rows[5].requests -gt $rows[4].requests -or $rows[5].calls -ne $rows[4].calls -or $rows[5].calls -notmatch 'B' -or $rows[5].readBytes -ge $rows[4].readBytes){throw 'Additional work or missing sources during slow collection'}
  if($rows[6].requests -gt $rows[7].requests -or $rows[6].calls -ne $rows[7].calls -or $rows[6].files -ne $rows[5].files){throw 'Slow repeat created additional work'}

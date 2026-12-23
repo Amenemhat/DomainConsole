@@ -34,6 +34,8 @@ public sealed class WsusReport {
    "Последний отчёт клиента: "+Date(LastReportedUtc)+" · "+ReportPresentation35.Age(LastReportedUtc)};
   if(LastSyncUtc.Length>0||LastSyncResult.Length>0)
    lines.Add("Последнее соединение с WSUS: "+Date(LastSyncUtc)+(LastSyncResult.Length>0?" · "+SyncLabel(LastSyncResult):""));
+  if(DateTimeOffset.TryParse(LastSyncUtc,out var sync)&&DateTimeOffset.TryParse(LastReportedUtc,out var report)&&sync>report)
+   lines.Add("После последнего соединения новый отчёт пока не получен.");
   if(FailedCount>0)lines.Add("Ошибок по отчёту WSUS: "+FailedCount);
   if(InstalledPendingRebootCount>0)lines.Add("Требуют перезагрузки по отчёту WSUS: "+InstalledPendingRebootCount);
   if(offers==null&&!reviewing&&ApprovedDownloadedCount>0)lines.Add("Из них скачано: "+ApprovedDownloadedCount);

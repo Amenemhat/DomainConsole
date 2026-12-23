@@ -57,7 +57,10 @@ public partial class MainWindow {
      CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.State is {Stage.Length:>0,Ended.Length:>0}).Target;
     if(predecessor!=null)stage="Ожидаем следующий этап · последний: "+predecessor.State!.Stage;
    }
-   string since=state?.Started??live.Job.Created;
+   bool search=state!=null&&stage.Contains(" · поиск обновлений",StringComparison.Ordinal);
+   string since=search&&state!.StageStarted.Length>0?state.StageStarted:state?.Started??live.Job.Created;
+   if(search&&state!.SearchLimit259>0&&live.Job.UpdateSource54!="WindowsUpdate")
+    stage+=" · обмены WSUS — нет данных";
    return new(stage+(DateTimeOffset.TryParse(since,out var at)?" · "+Age(now-at):""),true,StatusReceiptFresh(live.Target)?state?.Progress:null,Fast:row.Target.Status=="Running"&&StatusReceiptFresh(live.Target)&&TransferStage(state));
   }
   if(!wsus)return null;
@@ -137,7 +140,10 @@ public partial class MainWindow {
   // Limit preparation across successive clicks as well as within a batch.
   if(template.Manual56&&template.Steps.Count==1&&template.Steps[0].Kind=="UpdateScan"&&inspect==null){
    var requests=frozen.Select(async r=>{
-    if(!CurrentEndpoint(r.Target)||!CurrentIdentity(r.Target)||ForeignControl37(r.Host))return false;
+    if(!CurrentEndpoint(r.Target)||!CurrentIdentity(r.Target)){
+     Notify(r.Name+" · адрес или идентификатор компьютера изменился. Обновите карточку.");return false;
+    }
+    if(ForeignControl37(r.Host)){Notify(r.Name+" · управление у другой консоли. Проверка не запущена.");return false;}
     if(stopping259.ContainsKey(r.Host)||ManualPreparationPending(r.Host)||CanStopReportWait(r.Host)||
        HostJobs39(r.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target)))
      return await ReplaceCheck259(r);

@@ -100,6 +100,9 @@ public partial class MainWindow {
    if(run!=null&&(run.Scope!=ScenarioScope215(row)||NeedsNewRun217(row,run)))run=null;
    assessment=assessment with{Title=OfferReviewHeadline225(run,AutoInstallAllowed209())};
   }
+  if(cache?.Found==true&&DateTimeOffset.TryParse(cache.Report.LastReportedUtc,out var reported259)&&
+     DateTimeOffset.TryParse(rebootSnapshots.GetValueOrDefault(row.Host)?.BootUtc,out var boot259)&&reported259<boot259)
+   assessment=assessment with{Details="Отчёт WSUS получен до последней загрузки Windows.\n"+assessment.Details};
   return row.Target.AdDisabled?new("AdDisabled","Учётная запись компьютера отключена в AD",assessment.Title+"\n"+assessment.Details):assessment;
  }
  static string OfferReviewHeadline225(ClientScenario215? run,bool automatic)=>

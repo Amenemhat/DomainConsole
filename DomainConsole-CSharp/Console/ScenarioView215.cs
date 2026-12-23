@@ -40,7 +40,9 @@ public partial class MainWindow {
        (stage.Contains(" · поиск обновлений",StringComparison.Ordinal)||stage=="WSUS · ожидание повторного поиска")){
      if(now>=deadline)return "Срок поиска истёк · ждём завершения операции Windows перед повтором";
      var caption=run.RetriedTimeout225?"Повторная проверка обновлений":"Проверяем применимость на клиенте";
-     return caption+" · начато "+ScenarioTime215(started)+" · срок "+ScenarioTime215(deadline);
+     string attempt=state.SearchAttempt259>0&&stage.Contains(" · поиск обновлений")&&DateTimeOffset.TryParse(state.StageStarted,out var at)
+       ?" · попытка "+state.SearchAttempt259+"/"+state.SearchLimit259+" · "+Age(now-at):"";
+     return caption+attempt+" · с начала поиска "+Age(now-started)+" · срок "+ScenarioTime215(deadline);
     }
     var progress=state!=null&&StatusReceiptFresh(target)&&state.Progress>0?" · "+state.Progress+"%":"";
     return "Контрольный поиск · "+stage+progress;

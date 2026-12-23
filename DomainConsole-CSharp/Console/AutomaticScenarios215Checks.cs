@@ -16,6 +16,11 @@ public partial class MainWindow {
    if(series.Finished||series.Attempts!=0||series.Operations!=0||series.LocalFailures217!=0||series.Scope!="test"||series.RetrySeriesAt!=default)
     throw new Exception("Retry retained previous counters");
   }
+  var paused=new ClientScenario215{JobId="old",Paused=true,StepStarted=now,Attempts=3,Exhaustions=2,RetrySeriesAt=now.AddHours(12),Finished=true};
+  var held=paused.AfterStop259();
+  if(ReferenceEquals(held,paused)||!held.Paused||held.JobId!=""||held.StepStarted!=default||
+     held.Attempts!=3||held.Exhaustions!=2||held.RetrySeriesAt!=paused.RetrySeriesAt||Limits234.Minutes("stopPause")!=TimeSpan.FromMinutes(15))
+   throw new Exception("Stop lost the explicit pause or retry history");
   var deadline=now+ScenarioLimit215;
   foreach(var (elapsed,next) in new[]{(0,5),(5,15),(15,30),(30,60),(60,120),(23*60,24*60),(24*60,27*60),(69*60,72*60)}){
    if(RetryAt223(now,now.AddMinutes(elapsed),deadline,0)!=now.AddMinutes(next))

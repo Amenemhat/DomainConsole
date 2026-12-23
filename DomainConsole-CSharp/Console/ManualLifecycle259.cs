@@ -32,8 +32,8 @@ public partial class MainWindow {
   string host=row.Host;
   epoch259[host]=epoch259.GetValueOrDefault(host)+1;
   Hold259(host,DateTimeOffset.UtcNow);
-  if(scenarios215.TryGetValue(host,out var run)&&!run.Paused){
-   scenarios215.Remove(host);SaveScenarios215();
+  if(scenarios215.TryGetValue(host,out var run)){
+   scenarios215[host]=run.AfterStop259();SaveScenarios215();
   }
   if(reportWaiting.TryGetValue(host,out var report)){
    report.Stopped=true;wsusChecked.Add(report.Id+host);

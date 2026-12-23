@@ -57,6 +57,8 @@ namespace DomainConsole.Shared {
   public string AbortRequested230 {get;set;}="";
   public string NextObservation230 {get;set;}="";
   public bool SearchSettled230 {get;set;}
+  public int SearchAttempt259 {get;set;}
+  public int SearchLimit259 {get;set;}
   public string SearchStarted225 {get;set;}="";
   public string SearchDeadline225 {get;set;}="";
   public bool ReportDeferredForReboot203 {get;set;}
