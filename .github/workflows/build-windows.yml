@@ -150,6 +150,9 @@ jobs:
         shell: powershell
         run: |
           & ./.github/scripts/test_maintenance47.ps1 -Template (Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke/maintenance47.ps1') -Root (Join-Path $env:RUNNER_TEMP 'DomainConsole-maintenance47')
+      - name: Verify shared SYSTEM dispatch and cache cleanup
+        shell: powershell
+        run: ./.github/scripts/test-shared060.ps1
       - name: Verify persisted master OFF before startup timers
         shell: pwsh
         run: |

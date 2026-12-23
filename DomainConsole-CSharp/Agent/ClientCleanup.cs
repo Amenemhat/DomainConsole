@@ -16,6 +16,25 @@ namespace DomainConsole.Agent {
   public static int Run(string root){root=Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);if(!Directory.Exists(root)||!Safe(root))return 2;var report=new List<string>();
    try{CacheCleanup31.Run(root);var active=new List<string>();var binaries=new HashSet<string>(StringComparer.OrdinalIgnoreCase);using(var query=new ManagementObjectSearcher("SELECT ExecutablePath,CommandLine FROM Win32_Process WHERE Name='DomainConsole.Agent.exe'"))using(var processes=query.Get()){foreach(ManagementObject process in processes){active.Add((string)process["CommandLine"]??"");var exe=(string)process["ExecutablePath"];if(exe!=null)binaries.Add(exe);}}
     dynamic scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));scheduler.Connect();dynamic folder=scheduler.GetFolder("\\");dynamic tasks=folder.GetTasks(1);var refs=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);var running=new HashSet<string>(StringComparer.OrdinalIgnoreCase);for(int i=1;i<=tasks.Count;i++){dynamic task=tasks.Item(i);string name=task.Name;try{dynamic action=task.Definition.Actions.Item(1);string exe=action.Path;string args=action.Arguments;if(exe!=null&&Path.GetFullPath(exe).StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)&&Path.GetFileName(exe).Equals("DomainConsole.Agent.exe",StringComparison.OrdinalIgnoreCase)){refs[name]=exe;if((int)task.State==4)running.Add(name);}}catch{if(name.StartsWith("DomainConsoleCSharp-",StringComparison.Ordinal))throw;}}
+    foreach(var legacyName in new[]{"Snapshot41","ManualReboot59","BitsControl187"}){
+     var name="DomainConsoleCSharp-"+legacyName;
+     if(!Path.GetFullPath(root).Equals(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"DomainConsoleCSharp"),StringComparison.OrdinalIgnoreCase))continue;
+     try{
+      dynamic task=folder.GetTask(name);
+      var dir=Path.Combine(root,legacyName);
+      if(!Directory.Exists(dir)||!Safe(dir)||!Safe(root)||task.Definition.Actions.Count!=1||task.Definition.Triggers.Count!=0||
+         (int)task.State!=3||task.GetInstances(0).Count!=0)continue;
+      dynamic action=task.Definition.Actions.Item(1);
+      string user=task.Definition.Principal.UserId;
+      if(!new[]{"S-1-5-18","SYSTEM",@"NT AUTHORITY\SYSTEM"}.Contains(user,StringComparer.OrdinalIgnoreCase))continue;
+      var args="-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""+Path.Combine(dir,"collect.ps1")+"\"";
+      if(!string.Equals((string)action.Arguments,args,StringComparison.OrdinalIgnoreCase)||
+         !string.Equals((string)action.Path,Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe"),StringComparison.OrdinalIgnoreCase))continue;
+      using(var gate=File.Open(Path.Combine(dir,"admission.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
+       if((int)task.State==3&&task.GetInstances(0).Count==0){folder.DeleteTask(name,0);report.Add("Удалено прежнее задание "+name);}
+      }
+     }catch(FileNotFoundException){}catch(System.Runtime.InteropServices.COMException){}catch(IOException){}
+    }
     var controlFile=Path.Combine(root,"control37.json");if(File.Exists(controlFile)){var control=Json.Deserialize<ControlRecord37>(File.ReadAllText(controlFile));if(control!=null&&control.OwnerId.Length>0&&control.AgentPath37.Length>0)binaries.Add(control.AgentPath37);}
     int copiedDays=7,uncopiedDays=30;var config=Path.Combine(root,"retention.json");if(File.Exists(config)){dynamic values=Json.DeserializeObject(File.ReadAllText(config));copiedDays=Math.Max(1,Math.Min(365,(int)values["CopiedDays"]));uncopiedDays=Math.Max(copiedDays,Math.Min(365,(int)values["UncopiedDays"]));}
     using(var controlGate=new System.Threading.Mutex(false,@"Global\DomainConsoleCSharp.Coordination37")){bool owns=false;try{try{owns=controlGate.WaitOne(1000);}catch(System.Threading.AbandonedMutexException){owns=true;}if(owns&&File.Exists(controlFile)){var control=Json.Deserialize<ControlRecord37>(File.ReadAllText(controlFile));if(control.PlanId.Length==0&&control.JobIds.Count>0&&control.JobIds.All(id=>{var path=Path.Combine(root,id,"status.json");return File.Exists(path)&&Finished(Json.Deserialize<RemoteState>(File.ReadAllText(path)))&&!active.Any(cmd=>cmd.IndexOf(Path.Combine(root,id),StringComparison.OrdinalIgnoreCase)>=0);})){File.WriteAllText(controlFile,Json.Serialize(new ControlRecord37()));}}}finally{if(owns)controlGate.ReleaseMutex();}}
@@ -25,12 +44,23 @@ namespace DomainConsole.Agent {
        File.Exists(controlFile)&&Json.Deserialize<ControlRecord37>(File.ReadAllText(controlFile)).JobIds.Contains(state.Id))){
        report.Add("Защищён результат для разбора "+state.Id+" · байт "+new FileInfo(statePath).Length);continue;
      }
-if(refs.ContainsKey(main)){folder.DeleteTask(main,0);refs.Remove(main);report.Add("Удалено завершённое задание "+id);}
+if(refs.ContainsKey(main)){
+      dynamic legacyTask=folder.GetTask(main);
+      if(legacyTask.Definition.Actions.Count!=1||legacyTask.GetInstances(0).Count!=0||
+        !string.Equals((string)legacyTask.Definition.Actions.Item(1).Arguments,"run \""+path+"\"",StringComparison.OrdinalIgnoreCase)||
+        !new[]{"S-1-5-18","SYSTEM",@"NT AUTHORITY\SYSTEM"}.Contains((string)legacyTask.Definition.Principal.UserId,StringComparer.OrdinalIgnoreCase))continue;
+      folder.DeleteTask(main,0);refs.Remove(main);report.Add("Удалено завершённое задание "+id);}
      var legacy=Path.Combine(path,"DomainConsole.Agent.exe");if(File.Exists(legacy)&&!binaries.Contains(legacy)&&!refs.Values.Contains(legacy,StringComparer.OrdinalIgnoreCase)){File.Delete(legacy);report.Add("Удалена лишняя копия агента "+id);}
      if(DateTimeOffset.UtcNow-ended>TimeSpan.FromDays(days)){// refuse any nested reparse points, including files
       if(!NoLinks(path)){report.Add("Пропущена папка с ссылками "+id);continue;}Directory.Delete(path,true);report.Add("Удалены истёкшие журналы "+id);}
     }catch(Exception ex){report.Add(Path.GetFileName(path)+": "+ex.Message);}}
-    var cache=Path.Combine(root,"Agent");if(Directory.Exists(cache)&&Safe(cache)){foreach(var path in Directory.GetDirectories(cache)){if(!Regex.IsMatch(Path.GetFileName(path),"^[0-9a-f]{64}$")||!Safe(path))continue;var exe=Path.Combine(path,"DomainConsole.Agent.exe");if(binaries.Contains(exe)||refs.Values.Contains(exe,StringComparer.OrdinalIgnoreCase))continue;if(!NoLinks(path))continue;Directory.Delete(path,true);report.Add("Удалена неиспользуемая версия агента "+Path.GetFileName(path));}}
+    var cache=Path.Combine(root,"Agent");if(Directory.Exists(cache)&&Safe(cache)){foreach(var path in Directory.GetDirectories(cache)){if(!Regex.IsMatch(Path.GetFileName(path),"^[0-9a-f]{64}$")||!Safe(path))continue;var exe=Path.Combine(path,"DomainConsole.Agent.exe");if(binaries.Contains(exe)||refs.Values.Contains(exe,StringComparer.OrdinalIgnoreCase))continue;if(!File.Exists(exe)||!Safe(exe)||Directory.GetFileSystemEntries(path).Length!=1||
+       File.GetLastWriteTimeUtc(exe)>DateTime.UtcNow.AddMinutes(-10)||!Hash(exe).Equals(Path.GetFileName(path),StringComparison.OrdinalIgnoreCase))continue;
+      File.Delete(exe);Directory.Delete(path,false);report.Add("Удалена неиспользуемая версия агента "+Path.GetFileName(path));}}
+    var bits=Path.Combine(root,"BitsControl187");
+    if(Directory.Exists(bits)&&Safe(bits))foreach(var path in Directory.EnumerateFiles(bits).Where(x=>Regex.IsMatch(Path.GetFileName(x),@"^[0-9a-f]{32}\.(request|reply(\.error|\.tmp)?)$")).Take(128)){
+     if(Safe(path)&&File.GetLastWriteTimeUtc(path)<DateTime.UtcNow.AddDays(-1))File.Delete(path);
+    }
     File.WriteAllText(Path.Combine(root,"cleanup-last.log"),DateTimeOffset.UtcNow.ToString("o")+Environment.NewLine+string.Join(Environment.NewLine,report));return 0;
    }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
   }

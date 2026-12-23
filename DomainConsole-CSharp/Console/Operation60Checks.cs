@@ -155,6 +155,9 @@ public partial class MainWindow {
   History.Insert(0,job);
   try{
    var stop=StopClient259(row,cancel:(_,_,_)=>{calls++;return remoteDone.Task;});
+   var deadline=quiet259[host];
+   var same=StopClient259(row);
+   if(same.IsCompleted||quiet259[host]!=deadline||CanStop060(row))throw new Exception("Repeated Stop renewed the pause or left the button enabled");
    var next=ReplaceCheck259(row);
    var duplicate=await ReplaceCheck259(row);
    if(stop.IsCompleted||next.IsCompleted||duplicate||!Held259(host)||Held259("other259.invalid")||

@@ -90,11 +90,16 @@ namespace DomainConsole.Agent {
    return exit47;
   }
   static void StartupTask(string suffix,string mode){
+   if(File.Exists(FilePath("shared060.flag"))&&suffix=="Restore"){
+    File.WriteAllText(FilePath("restore060.flag"),DateTime.UtcNow.ToString("o"));return;
+   }
    var executable=Path.Combine(Folder,"DomainConsole.Agent.exe");var action=Quote(executable)+" "+mode+" "+Quote(Folder);
    int code=Run("schtasks.exe","/Create /TN "+Quote("DomainConsoleCSharp-"+suffix+"-"+Job.Id)+" /TR "+Quote(action)+" /SC ONSTART /RU SYSTEM /RL HIGHEST /F","scheduler");
    if(code!=0)throw new Exception("Cannot register startup recovery task: "+code);
   }
-  static void DeleteTask(string suffix){Run("schtasks.exe","/Delete /TN "+Quote("DomainConsoleCSharp-"+suffix+"-"+Job.Id)+" /F","scheduler");}
+  static void DeleteTask(string suffix){
+   if(File.Exists(FilePath("shared060.flag"))){if(suffix=="Restore")File.Delete(FilePath("restore060.flag"));return;}
+   Run("schtasks.exe","/Delete /TN "+Quote("DomainConsoleCSharp-"+suffix+"-"+Job.Id)+" /F","scheduler");}
   static void EnableMicrosoft(){
    var list=new List<RegistrySnapshot>();
    foreach(var pair in new[]{new[]{@"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate","DoNotConnectToWindowsUpdateInternetLocations"},new[]{@"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU","UseWUServer"}}){
@@ -124,6 +129,23 @@ namespace DomainConsole.Agent {
    using(var au=Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU")){if(au!=null)managed=Convert.ToInt32(au.GetValue("UseWUServer",0));}
    return Tuple.Create(source,managed,blocked);
   }
+  // Only COM object creation runs on the pool. It never submits a search or mutates job state.
+  static Tuple<object,object> OpenSearch060(string selected){
+   var task=Task.Run(()=>{
+    dynamic session=Com("Microsoft.Update.Session");session.ClientApplicationID="DomainConsole CSharp / "+Job.Id;
+    dynamic search=session.CreateUpdateSearcher();search.ServerSelection=selected=="WSUS"?1:selected=="WindowsUpdate"?2:0;search.Online=true;
+    return Tuple.Create((object)session,(object)search);
+   });
+   var clock=Stopwatch.StartNew();
+   while(!((IAsyncResult)task).AsyncWaitHandle.WaitOne(1000)){
+    if(Cancelled())throw new OperationCanceledException();
+    if(clock.Elapsed>=TimeSpan.FromSeconds(90)){
+     State.Status="InterventionRequired";State.StageEnded=DateTime.UtcNow.ToString("o");
+     throw new TimeoutException("Windows Update не создал сеанс за 90 с. Поиск не запускался.");
+    }
+   }
+   return task.GetAwaiter().GetResult();
+  }
   static int Updates(string prefix,bool scanOnly=false){
    Stage("Проверка источника обновлений");var policy=ReadUpdatePolicy54();string source=policy.Item1;int managed=policy.Item2,blocked=policy.Item3;
    string selected=Job.UpdateSource54??"Policy";
@@ -139,8 +161,9 @@ namespace DomainConsole.Agent {
     // cannot validate that route and delayed cancellation before BeginSearch.
    }
    if(Cancelled())return 0;Stage("Создание сеанса Windows Update Agent");
-   dynamic session=Com("Microsoft.Update.Session");session.ClientApplicationID="DomainConsole CSharp / "+Job.Id;
-   if(Cancelled())return 0;dynamic search=session.CreateUpdateSearcher();search.ServerSelection=selected=="WSUS"?1:selected=="WindowsUpdate"?2:0;search.Online=true;
+   var opened060=OpenSearch060(selected);
+   dynamic session=opened060.Item1,search=opened060.Item2;
+   if(Cancelled())return 0;
    Log("Источник поиска: "+selected+"; политика WSUS: "+managed+"; "+source);
    dynamic result=Job.ExpectedRegistrationId157==Guid.Empty?SearchWithRetry(search):
     SearchForRegistration157((object)search,CheckRegistrationReady157,WaitForRegistrationSearch157);
@@ -308,6 +331,10 @@ namespace DomainConsole.Agent {
    if(args.Length==2&&args[0]=="cache-smoke34")return CacheCleanup31.Smoke34(args[1]);
    if(args.Length==2&&args[0]=="cache-cleanup")return CacheCleanup31.Run(args[1]);
    if(args.Length==2&&args[0]=="cache-delete")return CacheCleanup31.Delete(args[1]);
+   if(args.Length>=1&&args[0]=="run"){
+    if(args.Length==1||string.IsNullOrEmpty(args[1])||args[1]=="$(Arg0)")return Maintenance060();
+    if(args.Length==2&&args[1].StartsWith("bits060-",StringComparison.Ordinal))return Bits060(args[1].Substring(8));
+   }
    if(args.Length==2&&args[0]=="cleanup")return ClientCleanup.Run(args[1]);
    if(args.Length==2&&args[0]=="diagnostic-smoke")return DiagnosticSmoke(args[1]);
    if(args.Length==2&&args[0]=="output-smoke")return VerifyOutput(args[1]);
@@ -320,7 +347,7 @@ namespace DomainConsole.Agent {
     }
     if(args[0]!="run")return 2;
     if(File.Exists(FilePath("status.json"))){var previous=Json.Deserialize<RemoteState>(File.ReadAllText(FilePath("status.json")));if(previous.Status!="Queued")return 0;}
-    State=new RemoteState{ExecutorPid37=Process.GetCurrentProcess().Id,ExecutorStarted37=Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("o"),HasUpdateSteps=Job.Steps.Any(s=>s.Kind=="Updates"||s.Kind=="UpdateScan"),SchemaVersion=28,SupportsWuaCancel=true,SupportsImmediateStop=true,Id=Job.Id,Total=Job.Steps.Count,Started=DateTime.UtcNow.ToString("o"),Status="Queued",Stage="Ожидание других заданий"};Save();
+    State=new RemoteState{AgentVersion060=typeof(Program).Assembly.GetName().Version.ToString(),ExecutorPid37=Process.GetCurrentProcess().Id,ExecutorStarted37=Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("o"),HasUpdateSteps=Job.Steps.Any(s=>s.Kind=="Updates"||s.Kind=="UpdateScan"),SchemaVersion=28,SupportsWuaCancel=true,SupportsImmediateStop=true,Id=Job.Id,Total=Job.Steps.Count,Started=DateTime.UtcNow.ToString("o"),Status="Queued",Stage="Ожидание других заданий"};Save();
     bool bitsTimeout237=false;var diagnostics=new List<string>();using(var mutex=new Mutex(false,ExecutionLane())){
      var admissionClock52=Stopwatch.StartNew();bool owns=false;try{try{while(!(owns=mutex.WaitOne(500))){if(Cancelled()){State.Status="Cancelled";State.Ended=DateTime.UtcNow.ToString("o");Save();return 0;}if(DeferWait52(admissionClock52.Elapsed,"Ожидание собственного исполнителя"))return 0;}}catch(AbandonedMutexException){owns=true;}
       try{ReserveControl37();}catch(Exception coordinationError){State.Status="Failed";State.Error=coordinationError.Message;State.Ended=DateTime.UtcNow.ToString("o");Save();return 1;}
@@ -397,12 +424,16 @@ namespace DomainConsole.Agent {
           Log(ex.Message);
          }
          catch(CommandStopUnconfirmed195 ex){stepResult.ExitCode=1;stepResult.Error=State.Error=ex.Message;State.Status="InterventionRequired";Log(ex.Message);}
+         catch(OperationCanceledException) when(Cancelled()){
+          stepResult.ExitCode=1;stepResult.Error="Остановлено администратором";State.Status="Cancelled";
+          State.StageEnded=DateTime.UtcNow.ToString("o");Save();
+         }
          catch(Exception ex){stepResult.ExitCode=1;stepResult.Error=ex.Message+" [HRESULT 0x"+ex.HResult.ToString("X8")+"]";State.Error=stepResult.Error;Log(ex.ToString());}
          if(stepResult.ExitCode!=0&&File.Exists(FilePath(prefix+".failure.txt")))stepResult.Error=File.ReadAllText(FilePath(prefix+".failure.txt"));
          if(stepResult.ExitCode!=0&&!Cancelled()){if(string.IsNullOrWhiteSpace(stepResult.Error))stepResult.Error=!string.IsNullOrWhiteSpace(State.Error)&&(step.Kind=="Updates"||step.Kind=="UpdateScan")?State.Error:"Код завершения: "+ExecutionDiagnosis.Code(stepResult.ExitCode)+". "+ExecutionDiagnosis.Explain(stepResult.ExitCode);State.Error=stepResult.Error;ApplyRecommendation(stepResult.Error);Log(stepResult.Error);}
          stepResult.Ended=DateTime.UtcNow.ToString("o");State.StageEnded=stepResult.Ended;lock(Gate){State.Results.Add(stepResult);}Save();
          if(stepResult.ExitCode!=0&&(!Job.ContinueOnError||ServiceRecovery47.Protected(step.Kind))&&!Cancelled()&&State.Status!="InterventionRequired"){State.Status="Failed";Save();}
-         if((step.Kind=="Updates"||step.Kind=="UpdateScan")&&stepResult.ExitCode!=0){diagnostics.Add(prefix);State.DiagnosticStatus="Pending";Save();}
+         if((step.Kind=="Updates"||step.Kind=="UpdateScan")&&stepResult.ExitCode!=0&&!Cancelled()&&State.Status!="InterventionRequired"){diagnostics.Add(prefix);State.DiagnosticStatus="Pending";Save();}
          if(stepResult.ExitCode!=0&&(!Job.ContinueOnError||ServiceRecovery47.Protected(step.Kind)||State.Status=="InterventionRequired"))break;
         }
         if(Cancelled()&&State.Status!="InterventionRequired")State.Status="Cancelled";
@@ -412,7 +443,7 @@ namespace DomainConsole.Agent {
         if(State.RestoreStatus=="Pending"){try{Restore();}catch(Exception ex){State.RestoreStatus="InterventionRequired";State.Status="InterventionRequired";State.Error=ex.Message;Log(ex.ToString());}}
         if(!string.IsNullOrEmpty(State.ServiceRecoveryError47)){State.Status="InterventionRequired";if(!State.Error.Contains(State.ServiceRecoveryError47))State.Error+="\n"+State.ServiceRecoveryError47;}
         if(!Cancelled()&&!bitsTimeout237&&(State.HasUpdateSteps||Job.AutoReboot||Job.Steps.Any(s=>s.TouchesUpdates))){State.RebootEvidence=RebootEvidence.Collect();}if(State.RebootEvidence!=null&&State.RebootEvidence.Required==true){State.RebootRequired=true;if(State.Status=="Completed")State.Status="AwaitingReboot";}
-        State.Ended=DateTime.UtcNow.ToString("o");if(State.Status=="Cancelled"){State.StopStatus="Stopped";State.StopMessage="Задание остановлено администратором";}Save();
+        State.Ended=DateTime.UtcNow.ToString("o");if(State.Status=="Cancelled"){State.StageEnded=State.Ended;State.DiagnosticStatus="NotRequested";State.StopStatus="Stopped";State.StopMessage="Задание остановлено администратором";}Save();
 
         if(bitsTimeout237){
          lock(Gate){WriteJson("status.json",State);}
@@ -426,8 +457,11 @@ namespace DomainConsole.Agent {
       }
      }finally{if(owns)mutex.ReleaseMutex();}
     }
-    foreach(var prefix in diagnostics)CollectUpdateDiagnostics(prefix);
-    ClientCleanup.RemoveLaunchTask(Job.Id);
+    foreach(var prefix in diagnostics){
+     if(Cancelled()){if(State.DiagnosticStatus=="Pending"){State.DiagnosticStatus="NotRequested";Save();}break;}
+     CollectUpdateDiagnostics(prefix);
+    }
+    if(!File.Exists(FilePath("shared060.flag")))ClientCleanup.RemoveLaunchTask(Job.Id);
     return 0;
    }catch(Exception ex){try{Log(ex.ToString());}catch{}Console.Error.WriteLine(ex);return 1;}
   }

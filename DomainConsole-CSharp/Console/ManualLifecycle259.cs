@@ -15,6 +15,7 @@ public partial class MainWindow {
  static bool IsLegacyStop259(ClientScenario215 run)=>run.Detail=="Проверка остановлена"||
   run.Detail.StartsWith("Остановка запрошена вручную",StringComparison.Ordinal);
  void Hold259(string host,DateTimeOffset now){
+  if(Quiet259(host,now))return;
   quiet259[host]=now+Limits234.Minutes("stopPause");
   QueueWrite236(QuietFile259,quiet259);
  }
@@ -51,10 +52,23 @@ public partial class MainWindow {
   Event31(host,"stop259",epoch259[host].ToString(),"Работа консоли остановлена","Info",
    "Обычный опрос с "+ScenarioTime215(quiet259[host])+" · ручные команды доступны");
  }
+ bool CanStop060(ComputerRow row){
+  var host=row.Host;
+  if(stopping259.ContainsKey(host)||row.Target.AdDisabled||ForeignControl37(host))return false;
+  if(ManualPreparationPending(host)||CanStopReportWait(host))return true;
+  if(HostJobs39(host).Any(x=>ActiveTarget(x.Target)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&
+     !commandStops195.ContainsKey(StopKey195(x.Job.Id,host))))return true;
+  return !Quiet259(host)&&(steps234.Contains(host)||reviews234.Contains(host)||bits234.Contains(host)||
+    backgroundReading.ContainsKey(host)||waitingInstall234.ContainsKey(host)||
+    (maintenancePlans.TryGetValue(host,out var plan)&&!plan.Done)||
+    (reportRecoveries.TryGetValue(host,out var recovery)&&!recovery.Done)||
+    (rebootWatches.TryGetValue(host,out var watch)&&!watch.Done)||
+    (scenarios215.TryGetValue(host,out var run)&&!run.Paused&&run.Next!=default));
+ }
  async Task<bool> StopClient259(ComputerRow row,bool replacing=false,Func<TargetRecord,string,string,Task<CancellationReply>>? cancel=null){
   var host=row.Host;
   if(stopping259.TryGetValue(host,out var prior)){
-   if(!replacing){epoch259[host]=epoch259.GetValueOrDefault(host)+1;Hold259(host,DateTimeOffset.UtcNow);}
+   // Concurrent stop and replacement share the same acknowledgement.
    return await prior;
   }
   var result=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -63,6 +77,10 @@ public partial class MainWindow {
   try{
    var active=HostJobs39(host).Where(x=>ActiveTarget(x.Target)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&
       (!replacing||IsWsusJob(x.Job))).ToArray();
+   if(Quiet259(host)&&!ManualPreparationPending(host)&&!CanStopReportWait(host)){
+    if(active.Length==0)return ok=true;
+    if(!replacing&&active.All(x=>commandStops195.ContainsKey(StopKey195(x.Job.Id,host))))return false;
+   }
    if(replacing&&active.Any(x=>x.Target.State is {} s&&(s.WaitPhase207==UpdateWaitPhase.Install||s.Stage.StartsWith("Установка",StringComparison.Ordinal)))){
     Notify("Windows устанавливает обновление. Повторный поиск не запущен.");return false;
    }

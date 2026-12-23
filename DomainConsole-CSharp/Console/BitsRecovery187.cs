@@ -33,8 +33,37 @@ public sealed partial class RemoteService {
    download.ModifiedUtc,live.PolicySource,Automatic=automatic,Proof=proof,Operation=operation,ManualJobAgeMinutes=manualJobAgeMinutes,
    Observed219=observed219
   });
-  return await PowerShellBridge.Execute(Invoke(target,BitsSystemScript187(input)),timeout.Token);
+  var agent=System.IO.Path.Combine(AppContext.BaseDirectory,"Agent","DomainConsole.Agent.exe");
+  var hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.IO.File.ReadAllBytes(agent))).ToLowerInvariant();
+  var finish=SharedRegistration060(hash,Store.Read("retention.json",new RetentionSettings()))+
+    ";$input060="+PowerShellBridge.Literal(input)+";\n"+BitsDispatch060;
+  return await DeployAgent47(target,agent,hash,finish,timeout.Token);
  }
+ internal const string BitsDispatch060="""
+$path=Join-Path $root 'BitsControl187'
+if(!(Test-Path -LiteralPath $path)){New-Item $path -ItemType Directory -ErrorAction Stop|Out-Null}
+if((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Недопустимый путь BITS'}
+$key=[guid]::NewGuid().ToString('N')
+$request=Join-Path $path ($key+'.request')
+$reply=Join-Path $path ($key+'.reply')
+$gate=[IO.File]::Open((Join-Path $path 'admission.lock'),'OpenOrCreate','ReadWrite','None')
+try{
+ [IO.File]::WriteAllText($request,$input060)
+ $scheduler=New-Object -ComObject Schedule.Service
+ $scheduler.Connect()
+ $worker=$scheduler.GetFolder('\').GetTask('DomainConsoleCSharp-Maintenance').Run('bits060-'+$key)
+ $clock=[Diagnostics.Stopwatch]::StartNew()
+ do{
+  if([IO.File]::Exists($reply)){[IO.File]::ReadAllText($reply);return}
+  if([IO.File]::Exists($reply+'.error')){throw [IO.File]::ReadAllText($reply+'.error')}
+  Start-Sleep -Milliseconds 250
+ }while($clock.Elapsed.TotalSeconds -lt 42)
+ throw 'Нет результата BITS за отведённое время. Следующий запуск автоматически не создаётся.'
+}finally{
+ $gate.Dispose()
+ foreach($item in @($request,$reply,($reply+'.error'),($reply+'.tmp'))){try{[IO.File]::Delete($item)}catch{}}
+}
+""";
 }
 
 public partial class MainWindow {

@@ -1,0 +1,46 @@
+$ErrorActionPreference='Stop'
+if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Disposable CI only'}
+$name='DomainConsoleCSharp-Maintenance'
+if(Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue){throw 'Existing dispatcher'}
+$root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
+$smoke=Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke'
+$source=(Resolve-Path './Publish/Agent/DomainConsole.Agent.exe').Path
+$hash=(Get-FileHash $source).Hash.ToLowerInvariant()
+$cache=Join-Path $root ('Agent\'+$hash)
+New-Item $cache -ItemType Directory -Force|Out-Null
+Copy-Item $source $cache -Force
+$register=[ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'shared060.ps1')).Replace('HASH060',$hash))
+$created=@()
+try{
+ & $register
+ $service=New-Object -ComObject Schedule.Service
+ $service.Connect()
+ $runner=$service.GetFolder('\').GetTask($name)
+ $xml=Export-ScheduledTask -TaskName $name
+ foreach($round in 1,2){
+  $id=[guid]::NewGuid().ToString()
+  $path=Join-Path $root $id
+  New-Item $path -ItemType Directory|Out-Null
+  $created+=$path
+  @{Id=$id;OutputChannel='Commands';Manual56=$true;Steps=@(@{Name='Identity';Kind='CMD';Code='whoami /user'})}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $path 'job.json') -Encoding UTF8
+  New-Item (Join-Path $path 'shared060.flag') -ItemType File|Out-Null
+  $worker=$runner.Run([string]$path)
+  $until=[datetime]::UtcNow.AddSeconds(35)
+  do{
+   Start-Sleep -Milliseconds 300
+   $status=Join-Path $path 'status.json'
+   if(Test-Path $status){$state=Get-Content $status -Raw -Encoding UTF8|ConvertFrom-Json;if($state.Ended){break}}
+  }while([datetime]::UtcNow -lt $until)
+  if($state.Id -ne $id -or $state.Status -ne 'Completed' -or !$state.Ended -or $state.AgentVersion060 -ne '0.60.0.0' -or
+    !(Select-String -Path "$path\step-1.out" -SimpleMatch 'S-1-5-18')){throw ("Missing SYSTEM result for $id "+($state|ConvertTo-Json -Depth 4))}
+  & $register
+  if((Export-ScheduledTask -TaskName $name) -ne $xml -or (Get-ScheduledTask -TaskName "DomainConsoleCSharp-$id" -ErrorAction SilentlyContinue)){throw 'Task churn'}
+ }
+ $input060='{"Id":"invalid"}'
+ $response=& ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'bits060.ps1'))))|ConvertFrom-Json
+ if(!$response.Message -or $response.AwaitGrowth -or (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-BitsControl187' -ErrorAction SilentlyContinue)){throw 'BITS dispatch failed'}
+ Write-Output 'PASS two distinct SYSTEM jobs, same registration, exact IDs, shared BITS refusal without a transfer.'
+}finally{
+ Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
+ foreach($dir in $created){Remove-Item $dir -Recurse -Force}
+}

@@ -50,6 +50,7 @@ namespace DomainConsole.Shared {
  }
  public enum UpdateWaitPhase {None,Download,Install}
  public class RemoteState {
+  public string AgentVersion060 {get;set;}="";
   public UpdateWaitPhase WaitPhase207 {get;set;}
   public List<InstalledUpdate45> OfferedUpdates210 {get;set;}=null!;
   public bool RefreshScope234 {get;set;}public bool AutoInstallNoMatch209 {get;set;}
