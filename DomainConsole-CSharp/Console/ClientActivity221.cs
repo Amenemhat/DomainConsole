@@ -107,6 +107,10 @@ public partial class MainWindow {
   }
   if(activity==null)return status;
 
+  // Observing a process or an in-flight read is not an update result.
+  if(!activity.Busy&&activity.Glyph=="Info"&&
+     (activity.Title=="Обнаружены процессы обслуживания Windows"||!currentSnapshot))
+   return status with {Details=status.Details+"\n"+activity.Detail,Activity221=activity};
   string source=currentSnapshot?"Снимок клиента · "+Display36.Date(live!.CollectedUtc):"";
   string detail=string.Join("\n",new[]{activity.Detail,source,error?"Предыдущий результат · "+status.Title:""}.Where(text=>text.Length>0));
   if(criteria45.TryGetValue(row.Host,out var criteria)){

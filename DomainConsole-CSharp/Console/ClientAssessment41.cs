@@ -93,6 +93,10 @@ public partial class MainWindow {
    bool expired=ReportWaitExpired61(pending61);
    assessment=new(expired?"Warning":"ReportPending",expired?"Отчёт WSUS задерживается · срок ожидания истёк":"Клиентская часть завершена · ожидается подтверждение WSUS", "Результат клиентской операции сохранён. Срок ожидания: "+Display36.Date(pending61.Until.ToString("o"))+".\n"+assessment.Details);
   }
+  if(!active&&cache is {Found:true}&&effective==null&&assessment.Kind is ("Needed" or "Discrepancy" or "WsusIncomplete")){
+   var reason=ReviewReason060(row,cache.Report);
+   if(reason.Length>0)assessment=assessment with {Title="Сверка обновлений · "+reason,Details=reason+"\n"+assessment.Details};
+  }
   if(!active)assessment=ApplyActivity221(row,assessment,state);
   if(!active&&assessment.Kind=="Needed"&&assessment.Activity221==null&&
      assessment.Title.StartsWith("Уточняется список обновлений клиента",StringComparison.Ordinal)){

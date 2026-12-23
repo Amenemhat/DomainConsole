@@ -40,7 +40,7 @@ public partial class MainWindow {
   if(!report.NeededCount.HasValue)return "К установке: —";
   if(ReportPresentation35.Tone(report.LastReportedUtc,now,ReportPresentation35.FreshHours)!="Success")
    return "К установке: ? · в прежнем отчёте: "+report.NeededCount;
-  if(row!=null&&NeedsOfferReview210(row,report))return "К установке: уточняется";
+  if(row!=null&&NeedsOfferReview210(row,report))return "WSUS: "+report.NeededCount+" · сверка";
   return "К установке: "+(report.RequiredComplete?"":"≥ ")+report.NeededCount;
  }
  Brush UpdateCountBrush31(string host){

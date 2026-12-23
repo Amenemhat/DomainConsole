@@ -81,14 +81,15 @@ public partial class MainWindow {
   return new(offers.Count==0?"Поиск Windows · необходимых обновлений нет":"Доступно к установке: "+offers.Count,offers);
  }
 
- bool NeedsOfferReview210(ComputerRow row,WsusReport report){
-  if(report.ApprovedUnknownCount>0||report.RequiredUpdates.Any(update=>update.Superseded54==true||update.PriorRevision210||
-     update.Publication54.Length>0&&update.Publication54!="Published"))return true;
+ bool NeedsOfferReview210(ComputerRow row,WsusReport report)=>ReviewReason060(row,report).Length!=0;
+ string ReviewReason060(ComputerRow row,WsusReport report){
+  string reason=PackageReason060(report);
+  if(reason.Length>0)return reason;
   var entry=HostJobs39(row.Host).FirstOrDefault(candidate=>IsWsusJob(candidate.Job)&&
    CurrentIdentity(candidate.Target)&&CurrentEndpoint(candidate.Target)&&candidate.Job.UpdateSource54!="WindowsUpdate"&&
    candidate.Target.Status=="Completed"&&candidate.Target.State is {ManagedSource54:true});
   return entry.Target?.State is { } local&&local.UpdatesRemaining!=report.NeededCount&&
-   ApprovalEvidenceFresh210(local.Ended,DateTimeOffset.UtcNow);
+   ApprovalEvidenceFresh210(local.Ended,DateTimeOffset.UtcNow)?$"Windows предлагает {local.UpdatesRemaining}, WSUS требует {report.NeededCount}":"";
  }
 
  static ClientAssessment41 ApplyOfferAssessment210(ClientAssessment41 assessment,EffectiveUpdateView210? effective,bool review=false){

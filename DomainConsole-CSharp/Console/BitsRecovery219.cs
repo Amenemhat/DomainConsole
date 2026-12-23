@@ -7,6 +7,8 @@ namespace DomainConsole;
 public sealed class ObservedBitsRecovery219 {
  public string Id {get;set;}="";
  public string Scope {get;set;}="";
+ public int Declined060 {get;set;}
+ public DateTimeOffset FirstStall060 {get;set;}
  public bool TrackingOnly231 {get;set;}
  public long Bytes {get;set;}
  public DateTimeOffset VerifyAfter {get;set;}
@@ -170,9 +172,20 @@ public partial class MainWindow {
     Store.Write(BitsRecoveryFile219,observedBits219);
     return;
    }
+   bool same060=saved!=null&&saved.Id==download.Id&&saved.Bytes==download.Received;
+   int declined060=same060?saved!.Declined060:0;
+   var first060=same060&&saved!.FirstStall060!=default?saved.FirstStall060:now;
+   if(same060&&saved!.VerifyAfter>now)return;
+   if(declined060>=Limits234.Get("noProgress060")||now-first060>=ScenarioLimit215){
+    if(saved!=null&&!saved.NeedsAttention){
+     saved.NeedsAttention=true;saved.Detail="BITS · передача не возобновлена, повтор при изменении состояния";
+     Store.Write(BitsRecoveryFile219,observedBits219);
+    }
+    bitsPolls219[row.Host]=now+Limits234.Minutes("hourly");return;
+   }
    if(!bitsPending187.Add(row.Host))return;
    saved=new(){Id=download.Id,Scope=scope,Bytes=download.Received,VerifyAfter=now+Limits234.Minutes("effect"),
-    Started=now,Detail="Запрашиваем продолжение передачи BITS"};
+    Started=now,FirstStall060=first060,Declined060=declined060,Detail="Запрашиваем продолжение передачи BITS"};
    observedBits219[row.Host]=saved;
    Store.Write(BitsRecoveryFile219,observedBits219);
    try{
@@ -181,11 +194,12 @@ public partial class MainWindow {
     using var result=JsonDocument.Parse(json);
     saved.Detail=result.RootElement.GetProperty("Message").GetString()??"Ответ BITS не получен";
     if(result.RootElement.GetProperty("Attempt").GetInt32()==0){
-     saved.TrackingOnly231=true;saved.Started=default;saved.VerifyAfter=default;
-     bitsPolls219[row.Host]=now.AddSeconds(30);
+     saved.TrackingOnly231=true;saved.Declined060++;
+     bitsPolls219[row.Host]=saved.VerifyAfter=RetryAt223(first060,now,first060+ScenarioLimit215,ScenarioSpread223(row.Host));
     }
    }catch(Exception ex) when(!App.IsRenderFailure(ex)){
-    if(current()){saved.Detail="Ответ BITS не получен · "+ShortConnectionError(ex.Message);saved.TrackingOnly231=true;}
+    if(current()){saved.Detail="Ответ BITS не получен · "+ShortConnectionError(ex.Message);saved.TrackingOnly231=true;saved.Declined060++;
+     bitsPolls219[row.Host]=saved.VerifyAfter=RetryAt223(first060,now,first060+ScenarioLimit215,ScenarioSpread223(row.Host));}
    }finally{
     bitsPending187.Remove(row.Host);
     if(current()){

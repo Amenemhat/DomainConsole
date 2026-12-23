@@ -4,6 +4,7 @@ namespace DomainConsole;
 
 public partial class MainWindow {
  static void VerifyAutomaticScenarios215(){
+  CheckScenarios060();
   var now=DateTimeOffset.UtcNow;
   var series=new ClientScenario215{Started=now,Attempts=4,Operations=7,LocalFailures217=3,Scope="test",Finished=true};
   foreach(var hours in new[]{6,12,24,24}){

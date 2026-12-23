@@ -64,6 +64,8 @@ public partial class MainWindow {
       run.Finished&&ScenarioExpired215(run,now)&&run.Kind is not ("Success" or "WsusHealthy"))){
    if(run.Finished)return run.Detail;
    int steps=ScenarioRuleFor215(run.Kind).Steps.Length;
+   if(run.Stagnant060>0&&run.Next>now&&!steps234.Contains(row.Host))
+    return run.Detail+" · следующая оценка "+ScenarioTime215(run.Next);
    string position=run.Step>=steps?"Проверяем итог":"Шаг "+(run.Step+1)+" из "+steps;
    if(run.Attempts>0)position+=" · неудачных попыток: "+run.Attempts;
    if(run.WaitingLane234.Length>0&&!steps234.Contains(row.Host)){
@@ -114,6 +116,9 @@ public partial class MainWindow {
   }
   if(run!=null&&!run.Finished&&run.Scope==ScenarioScope215(row))
    detail+="\nВыполнено действий: "+run.Operations+" · срок до "+ScenarioTime215(run.Started+ScenarioLimit215);
+  var last060=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentEndpoint(x.Target)&&CurrentIdentity(x.Target)&&x.Target.State?.Results.Any(s=>s.Kind is "UpdateScan" or "Updates")==true);
+  var summary060=Result060(last060.Target?.State,reportCache.GetValueOrDefault(row.Host)?.Report);
+  if(summary060.Length>0)detail+="\n"+summary060;
   scenarioWindowSummary215.Text=row.OutcomeHint.Split('\n')[0]+"\n\n"+detail+(steps.Length>0?"\n\n"+steps:"");
   scenarioPause215.Content=run?.Paused==true?"Продолжить":"Приостановить";
   scenarioRetry215.IsEnabled=CanCheckScenarioNow223(row);

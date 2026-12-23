@@ -11,6 +11,9 @@ public sealed class ClientScenario215 {
  public string WaitingLane234 {get;set;}="";
  public DateTimeOffset WaitingSince234 {get;set;}
  public int Step {get;set;}
+ public int Stagnant060 {get;set;}
+ public string Evidence060 {get;set;}="";
+ public DateTimeOffset FirstDue060 {get;set;}
  public int Attempts {get;set;}
  public int Operations {get;set;}
  public DateTimeOffset Started {get;set;}
@@ -103,7 +106,8 @@ public partial class MainWindow {
  string ScenarioScope215(ComputerRow row)=>
   OverviewServer+"|"+activeWsus.Ssl+"|"+Identity40.EndpointKey(row.Target);
  void SaveScenarios215()=>QueueWrite236(ScenarioFile215,scenarios215);
- static bool ScenarioExpired215(ClientScenario215 run,DateTimeOffset now)=>(run.WaitingLane234.Length==0||run.WaitingSince234==default?now:run.WaitingSince234)>=run.Started+ScenarioLimit215;
+ static bool ScenarioExpired215(ClientScenario215 run,DateTimeOffset now)=>
+  run.FirstDue060!=default&&now>=run.FirstDue060+ScenarioLimit215||(run.WaitingLane234.Length==0||run.WaitingSince234==default?now:run.WaitingSince234)>=run.Started+ScenarioLimit215;
  static DateTimeOffset RetryAt223(DateTimeOffset first,DateTimeOffset now,DateTimeOffset deadline,int spreadSeconds){
   // Use scheduled wall-clock slots. Skip missed slots after sleep or restart.
   foreach(int minute in new[]{Limits234.Get("first"),Limits234.Get("second"),Limits234.Get("third")}){
@@ -186,7 +190,7 @@ public partial class MainWindow {
  };
  void CompleteScenario215(ComputerRow row,ClientScenario215 run,string detail,bool success){
   run.Finished=true;run.Resolved217=success;run.Completed217=DateTimeOffset.UtcNow;
-  if(success){run.Exhaustions=0;run.RetrySeriesAt=default;run.ReportOnly217=false;}
+  if(success){run.Stagnant060=0;run.Exhaustions=0;run.RetrySeriesAt=default;run.ReportOnly217=false;}
   else if(detail.StartsWith("Истёк срок сценария",StringComparison.Ordinal)&&run.PendingJob237.Length==0)
    ScheduleSeries(run,run.Completed217,row.Host);
   run.JobId="";run.StepStarted=default;run.RetrySearch=false;run.Detail=detail;
@@ -223,7 +227,7 @@ public partial class MainWindow {
         (run.Detail.StartsWith("Истёк срок сценария",StringComparison.Ordinal)||run.Detail.StartsWith("Попытки исчерпаны",StringComparison.Ordinal))){
       ScheduleSeries(run,run.Completed217==default?now:run.Completed217,candidate.Host);upgraded=true;
      }
-     if(run.RetrySeriesAt!=default?now>=run.RetrySeriesAt:NeedsNewRun217(candidate,run)){
+     if(run.RetrySeriesAt!=default?now>=run.RetrySeriesAt||ChangedEvidence060(candidate,run):NeedsNewRun217(candidate,run)){
       if(HostJobs39(candidate.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target)))continue;
       if(run.PendingJob237.Length>0&&HostJobs39(candidate.Host).FirstOrDefault(x=>x.Job.Id==run.PendingJob237).Target?.State is not {Ended.Length:>0})continue;
       var previous=run;
@@ -358,6 +362,7 @@ public partial class MainWindow {
    scenarios215[row.Host]=run;
   }
   var rule=ScenarioRuleFor215(kind);
+  if(run.FirstDue060==default)run.FirstDue060=run.Started==default?now:run.Started;
   if(run.Kind!=kind){
    bool sameReport=run.Kind is ("Stale" or "WsusIncomplete" or "NoWsus" or "ReportPending")&&
     kind is ("Stale" or "WsusIncomplete" or "NoWsus" or "ReportPending")&&!run.Finished;
@@ -365,9 +370,13 @@ public partial class MainWindow {
    if(!sameReport)Event31(row.Host,"scenario215",kind+"|"+run.Started.ToString("o"),"Авто · "+rule.Name,"Info",rule.Explanation);
   }
   if(run.Step>=rule.Steps.Length){
-   run.Step=0;
-   DelayScenario215(row,run,now,"Проверки завершены · "+row.OutcomeHint.Split('\n')[0],countFailure:false);
-   SaveScenarios215();return;
+   // A completed pass is not step one. Only the missing evidence may be retried.
+   var cached=reportCache.GetValueOrDefault(row.Host);
+   var detail=Remaining060(row,run,cached,now);
+   if(run.Kind=="Needed"&&cached!=null&&!HasUnresolvedOffers215(row,cached,now)){
+    CompleteScenario215(row,run,detail,true);return;
+   }
+   FinishPass060(row,run,now,detail);return;
   }
   var step=rule.Steps[run.Step];
   run.StepStarted=DateTimeOffset.UtcNow;run.Detail=ScenarioStepName215(step)+" · выполняется";
@@ -386,7 +395,7 @@ public partial class MainWindow {
   void Progress(string message){if(Current()){run.Detail=message;PaintScenario215(row);}}
   try{
    PaintScenario215(row);
-   if(step!=ScenarioStep215.ServerReport&&!manual&&!await RepairIfNeeded234(row)){
+   if(step!=ScenarioStep215.ServerReport&&!run.ReportOnly217&&!manual&&!await RepairIfNeeded234(row)){
     CompleteScenario215(row,run,"Сборщик требует восстановления · доступно ручное восстановление",false);return;
    }
    if(!Current())return;
@@ -453,6 +462,10 @@ public partial class MainWindow {
  static bool TransientScenarioWait223(PollWait42 wait)=>wait.Kind is "Busy" or "ManualBusy" or "Repairing" or "Cooldown";
  void DelayScenario215(ComputerRow row,ClientScenario215 run,DateTimeOffset now,string detail,bool countFailure=true){
   if(countFailure)run.Attempts++;
+  if(countFailure&&run.Attempts>=Limits234.Get("noProgress060")){
+   ScheduleSeries(run,now,row.Host);
+   CompleteScenario215(row,run,"Повторы приостановлены · "+detail,false);return;
+  }
   run.Detail=detail.Length==0?"Текущий результат не подтверждён":detail;
   if(run.RetrySince223==default)run.RetrySince223=now;
   run.Next=RetryAt223(run.RetrySince223,now,run.Started+ScenarioLimit215,ScenarioSpread223(row.Host));
@@ -493,6 +506,10 @@ public partial class MainWindow {
      return new(false);
     }
     if(!read.Success)return new(false,read.Text,DeferredUntil:read.DeferredUntil);
+    if(!immediate234.Contains(row.Host)){
+     FinishPass060(row,run,DateTimeOffset.UtcNow,Remaining060(row,run,reportCache.GetValueOrDefault(row.Host),DateTimeOffset.UtcNow));
+     return new(false,run.Detail,DeferredUntil:run.Next);
+    }
    }
    if(run.ReportOnly217||run.RetriedTimeout225&&run.RetrySearch||ShouldRestart217(run))
     return await SearchAndReport215(row,run,current,progress,token);
@@ -504,8 +521,10 @@ public partial class MainWindow {
    if(job!=null||EffectiveUpdateViewFor210(row,cache,DateTimeOffset.UtcNow)!=null)return new(true,detail,job);
    if(!current())return new(false);
    if(run.WaitingLane234.Length>0)return new(false,detail,DeferredUntil:DateTimeOffset.UtcNow+Limits234.Seconds("retry"));
-   return await SearchAndReport215(row,run,current,progress,token);
+   return new(false,detail);
   }
+  if(step==ScenarioStep215.EffectiveOffers)
+   return new(false,"Для сверки нужен актуальный отчёт WSUS и подтверждённое назначение");
   return await SearchAndReport215(row,run,current,progress,token);
  }
 
