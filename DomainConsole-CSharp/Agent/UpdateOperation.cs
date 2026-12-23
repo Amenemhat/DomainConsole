@@ -17,6 +17,38 @@ namespace DomainConsole.Agent {
   static void ApplyRecommendation(string text){if(ExecutionDiagnosis.MemoryError(text)){State.Recommendation=ExecutionDiagnosis.Recommend(unchecked((int)0x8007000E));State.RecommendationAction="Memory";return;}var match=System.Text.RegularExpressions.Regex.Match(text,@"(?i)(?:0x|\[)(8[0-9a-f]{7})");if(!match.Success)return;uint code;if(!uint.TryParse(match.Groups[1].Value,System.Globalization.NumberStyles.HexNumber,null,out code))return;string advice=ExecutionDiagnosis.Recommend(unchecked((int)code));if(advice.Length==0)return;State.Recommendation="Относится к сбою: "+text+Environment.NewLine+advice;State.RecommendationAction=code==0x80246002||code==0x80240034||code==0x80070570||code==0x8007000D?"Download":"Diagnosis";}
   static int SearchRetries237=>Math.Min(20,Math.Max(0,Job.SearchRetries237));
   static DateTime searchDeadline37;
+  // Only the search owns this deadline. Disarm before any download, install or recovery.
+  static long searchLimit060;
+  static void ArmSearch060(){
+   if(Job.MicrosoftSource||State.RestoreStatus=="Pending"||!string.IsNullOrEmpty(State.ServiceRecoveryError47))return;
+   var limit=DateTime.UtcNow.AddMinutes(Math.Max(1,Math.Min(120,Job.SearchTimeoutMinutes37)))
+     .AddSeconds(Math.Max(10,Math.Min(600,Job.AbortSeconds234))+15);
+   Interlocked.Exchange(ref searchLimit060,limit.Ticks);
+  }
+  static void DisarmSearch060(){
+   // If the heartbeat claimed a stalled search, never hand it off to installation.
+   if(Interlocked.Exchange(ref searchLimit060,0)==-1)
+    throw new OperationCanceledException("Срок завершения поиска истёк.");
+  }
+  static void CheckSearch060(){
+   long due=Interlocked.Read(ref searchLimit060);
+   if(due<=0)return;
+   var now=DateTime.UtcNow;
+   if(File.Exists(FilePath("stop-now.flag"))&&due>now.AddSeconds(12).Ticks){
+    Interlocked.CompareExchange(ref searchLimit060,now.AddSeconds(12).Ticks,due);return;
+   }
+   if(now.Ticks<due||Interlocked.CompareExchange(ref searchLimit060,-1,due)!=due)return;
+   try{
+    State.StopStatus="Unconfirmed230";
+    State.Status="InterventionRequired";
+    State.StageEnded=State.Ended=now.ToString("o");
+    State.Progress=null;State.ProgressValue="";State.NextObservation230="";
+    State.StopMessage="Исполнитель завершает работу. Исход поиска Windows Update не подтверждён.";
+    if(string.IsNullOrEmpty(State.Error))State.Error=State.StopMessage;
+    if(State.DiagnosticStatus=="Pending")State.DiagnosticStatus="NotRequested";
+    Save();
+   }finally{Environment.Exit(124);}
+  }
   sealed class SearchTimeout37 : TimeoutException {
    public SearchTimeout37(string message):base(message){}
   }

@@ -1,6 +1,21 @@
   $reboot259=@@REBOOT@@
   $activity259=@@ACTIVITY@@
-  if($mode -eq 'Direct' -or !$task){
+  $dispatch060=$null
+  if($mode -eq 'Shared' -and !$task -and (Test-Path -LiteralPath (Join-Path (Split-Path $path) 'maintenance47.lock'))){
+   try{
+    $service060=New-Object -ComObject Schedule.Service
+    $service060.Connect()
+    $candidate060=$service060.GetFolder('\').GetTask('DomainConsoleCSharp-Maintenance')
+    $action060=$candidate060.Definition.Actions.Item(1)
+    if($candidate060.Enabled -and $candidate060.Definition.Actions.Count -eq 1 -and
+       $candidate060.Definition.Principal.UserId -in @('SYSTEM','S-1-5-18','NT AUTHORITY\SYSTEM') -and
+       $action060.Arguments -eq 'run "$(Arg0)"' -and
+       (Split-Path $action060.Path -Leaf) -eq 'DomainConsole.Agent.exe' -and
+       (Split-Path (Split-Path $action060.Path)) -eq (Join-Path (Split-Path $path) 'Agent') -and
+       (Split-Path (Split-Path $action060.Path) -Leaf) -match '^[0-9a-f]{64}$'){$dispatch060=$candidate060}
+   }catch{}
+  }
+  if($mode -eq 'Direct' -or (!$task -and !$dispatch060)){
    $run=@{Id=[Guid]::NewGuid().ToString();StartedUtc=[DateTime]::UtcNow.ToString('o');Failures=0;NextUtc='';Error='';Accounted=$true;Version=47}
    $watch259=[Diagnostics.Stopwatch]::StartNew()
    $flags259=& ([ScriptBlock]::Create($reboot259)) | ConvertFrom-Json -ErrorAction Stop
@@ -14,4 +29,4 @@
    Reply 'Ready' '' 0 $result259
    return
   }
-  if($task.State -ne 'Ready'){Reply 'Disabled' 'Существующий сборщик отключён' 0;return}
+  if(!$dispatch060 -and $task.State -ne 'Ready'){Reply 'Disabled' 'Существующий сборщик отключён' 0;return}

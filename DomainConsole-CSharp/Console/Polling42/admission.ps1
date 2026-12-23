@@ -79,6 +79,11 @@ try{
   if($age -ge 65){Stop-ScheduledTask -InputObject $task -ErrorAction Stop;Reply 'Stopping' 'Превышен предел сборщика; проверяется остановка' 10;return}
   Reply $(if($mode -in @('Stop','Reset')){'Stopping'}else{'Busy'}) $(if($mode -in @('Stop','Reset')){'Запрошено штатное завершение сборщика'}elseif($age -ge 20){'Сборщик отвечает дольше обычного'}else{'Сборщик выполняется'}) 10;return
  }
+ if($run.Dispatcher060 -and !$run.Accounted -and (!$snapshot -or $snapshot.Id -ne $run.Id)){
+  $age060=([DateTime]::UtcNow-[DateTime]::Parse($run.StartedUtc).ToUniversalTime()).TotalSeconds
+  if($mode -in @('Stop','Reset')){[IO.File]::WriteAllText((Join-Path $path 'cancel.flag'),'cancel')}
+  if($age060 -lt 62){Reply 'Busy' 'Ожидается результат общего исполнителя' 10;return}
+ }
  # OS task state alone is insufficient: a previous worker must also be gone.
  $execution=$null
  try{$execution=[IO.File]::Open((Join-Path $path 'execution.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}

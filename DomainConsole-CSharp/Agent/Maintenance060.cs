@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
 using System.Threading;
 using System.Management;
 using DomainConsole.Shared;
@@ -40,6 +41,36 @@ namespace DomainConsole.Agent {
    }
   }
   // The scheduler accepts an opaque ID. Only the embedded BITS operation can run here.
+  static dynamic Shell060(){
+   var psType=Type.GetType("System.Management.Automation.PowerShell, System.Management.Automation, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",true);
+   return psType.GetMethod("Create",Type.EmptyTypes).Invoke(null,null);
+  }
+  static int Snapshot060(string id){
+   if(!Guid.TryParseExact(id,"D",out _))return 2;
+   var dir=Path.Combine(Root060,"Snapshot41");
+   if(!Real060(Root060)||!Real060(dir))return 2;
+   var runFile=Path.Combine(dir,"run.json");
+   if(!Real060(runFile)||DateTime.UtcNow-File.GetLastWriteTimeUtc(runFile)>TimeSpan.FromSeconds(45))return 2;
+   var meta=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(runFile));
+   if((string)meta["Id"]!=id||!(bool)meta["Dispatcher060"]||(bool)meta["Accounted"])return 2;
+   using(var limit=new Timer(_=>Environment.Exit(124),null,60000,Timeout.Infinite)){
+    var manifest=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(dir,"package43.json")));
+    string script;
+    using(var reader=new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Compact060.ps1")))script=reader.ReadToEnd();
+    script=script.Replace("$path=$PSScriptRoot","$path='"+dir.Replace("'","''")+"'");
+    foreach(string part in new[]{"Reboot","Activity"}){
+     var file=Path.Combine(dir,part+".ps1");
+     if(!Real060(file))return 2;
+     var code=File.ReadAllText(file);
+     using(var sha=System.Security.Cryptography.SHA256.Create()){
+      var hash=BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(code))).Replace("-","");
+      if(!hash.Equals((string)manifest[part],StringComparison.OrdinalIgnoreCase))return 2;
+     }
+    }
+    dynamic ps=Shell060();
+    try{ps.AddScript(script);ps.Invoke();return ps.HadErrors?1:0;}finally{ps.Dispose();}
+   }
+  }
   static int Bits060(string key){
    if(!Guid.TryParseExact(key,"N",out _))return 2;
    var dir=Path.Combine(Root060,"BitsControl187");
@@ -52,8 +83,7 @@ namespace DomainConsole.Agent {
      string json=File.ReadAllText(input);File.Delete(input);
      string script;
      using(var reader=new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Bits060.ps1")))script=reader.ReadToEnd();
-     var psType=Type.GetType("System.Management.Automation.PowerShell, System.Management.Automation, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",true);
-     dynamic ps=psType.GetMethod("Create",Type.EmptyTypes).Invoke(null,null);
+     dynamic ps=Shell060();
      try{
       ps.AddScript(Readiness231.ServicingScript+"\n"+script.Replace("@@REQUEST@@","'"+json.Replace("'","''")+"'"));
       var result=ps.Invoke();

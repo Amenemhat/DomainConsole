@@ -39,6 +39,14 @@ try{
  $input060='{"Id":"invalid"}'
  $response=& ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'bits060.ps1'))))|ConvertFrom-Json
  if(!$response.Message -or $response.AwaitGrowth -or (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-BitsControl187' -ErrorAction SilentlyContinue)){throw 'BITS dispatch failed'}
+ $snapshot=& ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'snapshot060.ps1'))))|ConvertFrom-Json
+ if($snapshot.Status -ne 'Busy'){throw ('Missing SYSTEM snapshot dispatch '+($snapshot|ConvertTo-Json -Compress))}
+ $result=Join-Path $root 'Snapshot41\result.json'
+ $until=[datetime]::UtcNow.AddSeconds(65)
+ while(!(Test-Path $result) -and [DateTime]::UtcNow -lt $until){Start-Sleep -Milliseconds 500}
+ $snapshot=Get-Content $result -Raw -Encoding UTF8|ConvertFrom-Json
+ if(!$snapshot.Complete -or !$snapshot.Reboot.BootUtc -or !$snapshot.Activity.CollectedUtc -or
+    (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue)){throw ("Snapshot incomplete "+$snapshot.Error)}
  Write-Output 'PASS two distinct SYSTEM jobs, same registration, exact IDs, shared BITS refusal without a transfer.'
 }finally{
  Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue

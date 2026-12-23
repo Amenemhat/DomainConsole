@@ -390,6 +390,8 @@ async Task SendOne(RemoteJob job,TargetRecord target,RebootAdmission? admission=
   return heading;
  }
  static string PresentResult(string host,PollResult data){var state=data.State!;var sections=new List<string>{"## Итог задания\nКомпьютер: "+host+"\nСостояние: "+ComputerRow.StatusText(state.Status)+"\nНачало: "+LocalDateConverter.Format(state.Started)+"\nЗавершение: "+LocalDateConverter.Format(state.Ended)+(state.Error.Length>0?"\nОшибка: "+state.Error:"")};
+  if(state.ExecutorPid37>0)sections[0]+="\nИсполнитель "+(string.IsNullOrWhiteSpace(state.AgentVersion060)?"(версия не сообщена)":state.AgentVersion060)+
+   " · PID "+state.ExecutorPid37+" · запуск "+Display36.Date(state.ExecutorStarted37);
   if(state.Status=="Completed"&&!state.HasUpdateSteps)sections[0]+="\nДиагностический итог: "+(data.Client?.TcpConnected54==false?"TCP-подключение к источнику обновлений не установлено; проверьте маршрут и прокси в выводе.":"Команда выполнена; результат — в выводе.");
   if(DateTimeOffset.TryParse(state.Started,out var executionStart)&&DateTimeOffset.TryParse(state.Ended,out var executionEnd)&&executionEnd>=executionStart){var duration=executionEnd-executionStart;sections[0]+="\nВыполнение на клиенте: "+(int)duration.TotalMinutes+" мин "+duration.Seconds+" сек";}
   if(state.SchemaVersion>=28&&state.HasUpdateSteps&&!state.UpdateOperationStarted&&state.Ended.Length>0)sections[0]+="\nПоиск и установка не запускались."+(state.ReportRequested?"":" Запрос отчёта не выполнялся.");

@@ -32,7 +32,9 @@ public sealed partial class RemoteService {
    // Neither path has permission to create or re-register a task.
    int first=admission.IndexOf("  if(!$task -or $seconds -ne 60)",StringComparison.Ordinal);
    int last=admission.IndexOf("  Start-ScheduledTask",first,StringComparison.Ordinal);
-   admission=admission.Remove(first,last-first);
+   admission=admission.Remove(first,last-first)
+    .Replace("Version=[int]$package.Version};Save-Run","Version=[int]$package.Version;Dispatcher060=[bool]$dispatch060};Save-Run")
+    .Replace("  Start-ScheduledTask -TaskName $name -TaskPath '\\'","  if($dispatch060){$null=$dispatch060.Run('snapshot060-'+$run.Id)}else{Start-ScheduledTask -TaskName $name -TaskPath '\\'}");
   }
   if(mode=="Read"){
    // Read always returns before installation. Keep manifest verification, omit all three payloads.

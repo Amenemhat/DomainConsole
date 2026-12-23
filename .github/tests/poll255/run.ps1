@@ -22,6 +22,13 @@ try {
  $candidate=Resolve-Path '.github/tests/poll255/bin/Release/net10.0-windows/Compare.exe'
  $secret | & $candidate.Path "$env:COMPUTERNAME\$account" $id 'none' 'none' 'clean'
  if($LASTEXITCODE -or (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue)){throw 'Unexpected task or error during fresh remote read'}
+ # Compare the same already-installed collector in both versions, outside measured intervals.
+ if($env:BASELINE060 -eq 'e8addc5e5f1facfdeb73a251b90817fc417f2b10'){
+  $legacy=New-ScheduledTaskAction -Execute (Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe') -Argument ('-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$folder+'\collect.ps1"')
+  $principal=New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount -RunLevel Highest
+  $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::FromSeconds(60)) -MultipleInstances IgnoreNew
+  Register-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -Action $legacy -Principal $principal -Settings $settings -ErrorAction Stop|Out-Null
+ }
  $seq=0
  $rows=foreach($version in 'previous','.','previous','.','previous','.','.','previous') {
   $seq++

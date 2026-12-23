@@ -147,7 +147,19 @@ namespace DomainConsole.Agent {
    return task.GetAwaiter().GetResult();
   }
   static int Updates(string prefix,bool scanOnly=false){
-   Stage("Проверка источника обновлений");var policy=ReadUpdatePolicy54();string source=policy.Item1;int managed=policy.Item2,blocked=policy.Item3;
+   if(Cancelled())throw new OperationCanceledException();
+   Stage("Проверка источника обновлений");
+   var policyRead060=Task.Run(()=>ReadUpdatePolicy54());
+   var policyWait060=Stopwatch.StartNew();
+   while(!((IAsyncResult)policyRead060).AsyncWaitHandle.WaitOne(1000)){
+    if(Cancelled())throw new OperationCanceledException();
+    if(policyWait060.Elapsed>=TimeSpan.FromSeconds(30)){
+     State.Status="InterventionRequired";State.StageEnded=DateTime.UtcNow.ToString("o");
+     throw new System.TimeoutException("Не получена политика за 30 с. Поиск не запускался.");
+    }
+   }
+   if(Cancelled())throw new OperationCanceledException();
+   var policy=policyRead060.GetAwaiter().GetResult();string source=policy.Item1;int managed=policy.Item2,blocked=policy.Item3;
    string selected=Job.UpdateSource54??"Policy";
    if(selected=="WSUS"&&(managed!=1||string.IsNullOrWhiteSpace(source)))throw new InvalidOperationException("Выбран WSUS, но политика клиента не задаёт этот источник. Выберите текущие политики или Windows Update; настройки клиента не изменены.");
    if(selected=="WindowsUpdate"&&blocked==1)throw new InvalidOperationException("Обращение к Windows Update в Интернете запрещено политикой клиента. Политика не изменена.");
@@ -165,8 +177,12 @@ namespace DomainConsole.Agent {
    dynamic session=opened060.Item1,search=opened060.Item2;
    if(Cancelled())return 0;
    Log("Источник поиска: "+selected+"; политика WSUS: "+managed+"; "+source);
-   dynamic result=Job.ExpectedRegistrationId157==Guid.Empty?SearchWithRetry(search):
-    SearchForRegistration157((object)search,CheckRegistrationReady157,WaitForRegistrationSearch157);
+   dynamic result;
+   ArmSearch060();
+   try{result=Job.ExpectedRegistrationId157==Guid.Empty?SearchWithRetry(search):
+    SearchForRegistration157((object)search,CheckRegistrationReady157,WaitForRegistrationSearch157);}
+   finally{DisarmSearch060();}
+   if(Cancelled())throw new OperationCanceledException();
    if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
    var details=new List<object>();int failures=0;
    var installScope=Job.InstallScope209;
@@ -333,6 +349,7 @@ namespace DomainConsole.Agent {
    if(args.Length==2&&args[0]=="cache-delete")return CacheCleanup31.Delete(args[1]);
    if(args.Length>=1&&args[0]=="run"){
     if(args.Length==1||string.IsNullOrEmpty(args[1])||args[1]=="$(Arg0)")return Maintenance060();
+    if(args.Length==2&&args[1].StartsWith("snapshot060-",StringComparison.Ordinal))return Snapshot060(args[1].Substring(12));
     if(args.Length==2&&args[1].StartsWith("bits060-",StringComparison.Ordinal))return Bits060(args[1].Substring(8));
    }
    if(args.Length==2&&args[0]=="cleanup")return ClientCleanup.Run(args[1]);
@@ -351,7 +368,7 @@ namespace DomainConsole.Agent {
     bool bitsTimeout237=false;var diagnostics=new List<string>();using(var mutex=new Mutex(false,ExecutionLane())){
      var admissionClock52=Stopwatch.StartNew();bool owns=false;try{try{while(!(owns=mutex.WaitOne(500))){if(Cancelled()){State.Status="Cancelled";State.Ended=DateTime.UtcNow.ToString("o");Save();return 0;}if(DeferWait52(admissionClock52.Elapsed,"Ожидание собственного исполнителя"))return 0;}}catch(AbandonedMutexException){owns=true;}
       try{ReserveControl37();}catch(Exception coordinationError){State.Status="Failed";State.Error=coordinationError.Message;State.Ended=DateTime.UtcNow.ToString("o");Save();return 1;}
-      State.Status="Running";Save();if(Job.AllowUpdateConflict)Log("Пользователь подтвердил выполнение несмотря на конфликт Windows Update. Ограничения самой ОС сохраняются.");using(var heartbeat=new Timer(o=>{try{if(File.Exists(FilePath("cancel.flag"))&&!File.Exists(FilePath("stop-now.flag"))){State.StopStatus="AfterCurrent";State.StopMessage="Остановка после текущей команды / обновления запрошена";}if(File.Exists(FilePath("stop-now.flag"))&&CurrentKind!="CMD"&&CurrentKind!="PowerShell"){if(State.StopStatus!="AbortRequested"&&State.StopStatus!="ForceRequired"&&State.StopStatus!="Unconfirmed230"&&string.IsNullOrEmpty(State.Ended)){State.StopStatus="AwaitingSafePoint";State.StopMessage="Остановка запрошена; ожидается безопасная точка встроенной операции";}}Pulse259();}catch{}},null,5000,5000)){
+      State.Status="Running";Save();if(Job.AllowUpdateConflict)Log("Пользователь подтвердил выполнение несмотря на конфликт Windows Update. Ограничения самой ОС сохраняются.");using(var heartbeat=new Timer(o=>{try{CheckSearch060();if(File.Exists(FilePath("cancel.flag"))&&!File.Exists(FilePath("stop-now.flag"))){State.StopStatus="AfterCurrent";State.StopMessage="Остановка после текущей команды / обновления запрошена";}if(File.Exists(FilePath("stop-now.flag"))&&CurrentKind!="CMD"&&CurrentKind!="PowerShell"){if(State.StopStatus!="AbortRequested"&&State.StopStatus!="ForceRequired"&&State.StopStatus!="Unconfirmed230"&&string.IsNullOrEmpty(State.Ended)){State.StopStatus="AwaitingSafePoint";State.StopMessage="Остановка запрошена; ожидается безопасная точка встроенной операции";}}Pulse259();}catch{}},null,5000,5000)){
        try{
         if(Cancelled()){State.Status="Cancelled";return 0;}
         if(!Job.AllowUpdateConflict&&!ManualCommands56(Job)&&!Job.QueueAfterWsus&&(Job.ExclusiveMaintenance||Job.OutputChannel=="WSUS"))using(var legacyGate=new Mutex(false,@"Global\DomainConsoleCSharp.Execution")){bool legacy=false;try{try{legacy=legacyGate.WaitOne(0);}catch(AbandonedMutexException){legacy=true;}if(!legacy)throw new Exception("На клиенте выполняется задание старого исполнителя. Дождитесь его завершения; разделение очередей доступно для новых заданий.");}finally{if(legacy)legacyGate.ReleaseMutex();}}
