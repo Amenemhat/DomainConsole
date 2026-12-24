@@ -33,10 +33,11 @@ if(args.Length>4&&args[4]=="clean"){
  var live=await service.LiveUpdates(target);
  using var fresh=JsonDocument.Parse(File.ReadAllText(Path.Combine(root,"result.json")).TrimStart('\uFEFF'));
  var record=fresh.RootElement;
- if(!record.GetProperty("Complete").GetBoolean()){
+ if(record.GetProperty("Complete").GetBoolean())throw new Exception("Clean WinRM claimed full WUA access");
+  {
   var error=record.GetProperty("Error").GetString()!;
-  if(!error.Contains("80070005")||!record.GetProperty("Reboot").GetProperty("BootUtc").GetString()!.Any()||
-    record.GetProperty("Reboot").GetProperty("Required").ValueKind==JsonValueKind.False||!live.Limitation.Contains("80070005"))
+  if(!error.Contains("Общая задача")||record.GetProperty("Path061").GetString()!="WinRM"||live.InstallerRead221||!record.GetProperty("Reboot").GetProperty("BootUtc").GetString()!.Any()||
+    record.GetProperty("Reboot").GetProperty("Required").ValueKind==JsonValueKind.False||!live.Limitation.Contains("Общая задача")||live.Limitation.Contains("80070005"))
    throw new Exception("Unexplained partial data: "+error);
  }
  if(File.ReadAllLines(log).Length!=1)throw new Exception("Fresh read retried unexpectedly");

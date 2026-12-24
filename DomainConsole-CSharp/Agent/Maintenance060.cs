@@ -85,7 +85,7 @@ namespace DomainConsole.Agent {
      using(var reader=new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Bits060.ps1")))script=reader.ReadToEnd();
      dynamic ps=Shell060();
      try{
-      ps.AddScript(Readiness231.ServicingScript+"\n"+script.Replace("@@REQUEST@@","'"+json.Replace("'","''")+"'"));
+      ps.AddScript(Readiness231.SidScript+Readiness231.ServicingScript+"\n"+script.Replace("@@REQUEST@@","'"+json.Replace("'","''")+"'"));
       var result=ps.Invoke();
       if(result.Count!=1)throw new IOException("Операция BITS не вернула единственный ответ.");
       File.WriteAllText(output+".tmp",result[0].ToString());

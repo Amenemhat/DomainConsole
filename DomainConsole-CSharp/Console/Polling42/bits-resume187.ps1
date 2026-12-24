@@ -10,8 +10,7 @@ function Reply([string]$message,[bool]$awaitGrowth=$false) {
 function Owns-BitsJob($job) {
     if ($job.DisplayName -ne 'WU Client Download') { return $false }
     try {
-        return ([Security.Principal.NTAccount]::new([string]$job.OwnerAccount).Translate(
-            [Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-18')
+        return (Test-DcSystem061 $job.OwnerAccount)
     } catch { return $false }
 }
 

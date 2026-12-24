@@ -17,11 +17,12 @@ namespace DomainConsole.Agent {
   public string LocalName { get; set; }
   public string ModifiedUtc { get; set; }
   public bool SystemOwned { get; set; }
+  public string OwnerError061 { get; set; }
  }
 
  internal static partial class Program {
   const int OperationInProgress = unchecked((int)0x80240009);
-  const string InspectUpdateTransfers = @"
+  const string InspectUpdateTransfers = DomainConsole.Shared.Readiness231.SidScript+@"
 Import-Module BitsTransfer -ErrorAction Stop
 $jobs = @(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {
     $_.DisplayName -eq 'WU Client Download' -and
@@ -29,12 +30,12 @@ $jobs = @(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {
 } | ForEach-Object {
     $files = @($_.FileList)
     $total = if ([decimal]$_.BytesTotal -le [long]::MaxValue) { [long]$_.BytesTotal } else { 0 }
-    $owned = $false
-    try { $owned = ([Security.Principal.NTAccount]::new([string]$_.OwnerAccount).Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-18') } catch {}
+    $owned = $false; $ownerError061 = ''
+    try { $owned = (Test-DcSystem061 $_.OwnerAccount) } catch { $ownerError061=$_.Exception.Message }
     @{ Id = [string]$_.JobId; Urls = @($files | ForEach-Object { [string]$_.RemoteName })
        Bytes = [long]$_.BytesTransferred; Total = $total; Files = $files.Count
        State = [string]$_.JobState; LocalName = [string]($files | Select-Object -First 1).LocalName
-       ModifiedUtc = $_.ModificationTime.ToUniversalTime().ToString('o'); SystemOwned = $owned }
+       ModifiedUtc = $_.ModificationTime.ToUniversalTime().ToString('o'); SystemOwned = $owned; OwnerError061 = $ownerError061 }
 })
 $snapshot = ConvertTo-Json -InputObject $jobs -Depth 4 -Compress
 [IO.File]::WriteAllText($dcBitsSnapshot, $snapshot, [Text.Encoding]::UTF8)

@@ -26,14 +26,14 @@ namespace DomainConsole.Agent {
          (int)task.State!=3||task.GetInstances(0).Count!=0)continue;
       dynamic action=task.Definition.Actions.Item(1);
       string user=task.Definition.Principal.UserId;
-      if(!new[]{"S-1-5-18","SYSTEM",@"NT AUTHORITY\SYSTEM"}.Contains(user,StringComparer.OrdinalIgnoreCase))continue;
+      if(!Readiness231.IsSystem061(user))continue;
       var args="-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""+Path.Combine(dir,"collect.ps1")+"\"";
       if(!string.Equals((string)action.Arguments,args,StringComparison.OrdinalIgnoreCase)||
          !string.Equals((string)action.Path,Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe"),StringComparison.OrdinalIgnoreCase))continue;
       using(var gate=File.Open(Path.Combine(dir,"admission.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
        if((int)task.State==3&&task.GetInstances(0).Count==0){folder.DeleteTask(name,0);report.Add("Удалено прежнее задание "+name);}
       }
-     }catch(FileNotFoundException){}catch(System.Runtime.InteropServices.COMException){}catch(IOException){}
+     }catch(FileNotFoundException){}catch(System.Security.Principal.IdentityNotMappedException){report.Add(name+" · не удалось определить SID владельца");}catch(ArgumentException){report.Add(name+" · неверный SID владельца");}catch(System.Runtime.InteropServices.COMException){}catch(IOException){}
     }
     var controlFile=Path.Combine(root,"control37.json");if(File.Exists(controlFile)){var control=Json.Deserialize<ControlRecord37>(File.ReadAllText(controlFile));if(control!=null&&control.OwnerId.Length>0&&control.AgentPath37.Length>0)binaries.Add(control.AgentPath37);}
     int copiedDays=7,uncopiedDays=30;var config=Path.Combine(root,"retention.json");if(File.Exists(config)){dynamic values=Json.DeserializeObject(File.ReadAllText(config));copiedDays=Math.Max(1,Math.Min(365,(int)values["CopiedDays"]));uncopiedDays=Math.Max(copiedDays,Math.Min(365,(int)values["UncopiedDays"]));}
@@ -50,7 +50,7 @@ if(refs.ContainsKey(main)){
       dynamic legacyTask=folder.GetTask(main);
       if(legacyTask.Definition.Actions.Count!=1||legacyTask.GetInstances(0).Count!=0||
         !string.Equals((string)legacyTask.Definition.Actions.Item(1).Arguments,"run \""+path+"\"",StringComparison.OrdinalIgnoreCase)||
-        !new[]{"S-1-5-18","SYSTEM",@"NT AUTHORITY\SYSTEM"}.Contains((string)legacyTask.Definition.Principal.UserId,StringComparer.OrdinalIgnoreCase))continue;
+        !Readiness231.IsSystem061((string)legacyTask.Definition.Principal.UserId))continue;
       folder.DeleteTask(main,0);refs.Remove(main);report.Add("Удалено завершённое задание "+id);}
      var legacy=Path.Combine(path,"DomainConsole.Agent.exe");if(File.Exists(legacy)&&!binaries.Contains(legacy)&&!refs.Values.Contains(legacy,StringComparer.OrdinalIgnoreCase)){File.Delete(legacy);report.Add("Удалена лишняя копия агента "+id);}
      if(DateTimeOffset.UtcNow-ended>TimeSpan.FromDays(days)){// refuse any nested reparse points, including files

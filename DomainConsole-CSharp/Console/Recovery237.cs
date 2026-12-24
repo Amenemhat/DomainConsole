@@ -8,7 +8,7 @@ public sealed partial class RemoteService {
  public static string SettlementScript237(string id,bool manual){
   if(!Guid.TryParseExact(id,"D",out _))throw new ArgumentException("Некорректный ID");
   return "$id="+PowerShellBridge.Literal(id)+";$owner="+PowerShellBridge.Literal(ConsoleId37)+
-   ";$grace="+Limits234.Get("stopGrace")+";$manualRepair="+(manual?"$true":"$false")+";\n"+Resource42("settle237.ps1");
+   ";$grace="+Limits234.Get("stopGrace")+";$manualRepair="+(manual?"$true":"$false")+";\n"+Readiness231.SidScript+Resource42("settle237.ps1");
  }
  public async Task<Settlement237> Settle237(TargetRecord target,string id,bool manual=false){
   using var lane=PollingControl43.Manual56("control");

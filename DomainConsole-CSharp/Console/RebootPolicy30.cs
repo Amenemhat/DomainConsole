@@ -35,7 +35,7 @@ public partial class MainWindow {
   else if(statusDiagnostics.TryGetValue(host,out var entry)&&!entry.Resolved){entry.Resolved=true;entry.LastUtc=snapshot.CollectedUtc;Event31(host,"diagnostic","resolved","Проверка статуса восстановлена","Success");}
   Store.Write("status-diagnostics.json",statusDiagnostics);
  }
- public static string StatusErrorSummary(string error){if(error.Contains("80070005",StringComparison.OrdinalIgnoreCase)||error.Contains("отказано в доступе",StringComparison.OrdinalIgnoreCase))return "Не удалось полностью проверить необходимость перезагрузки: 0x80070005 — отказано в доступе.";var code=Regex.Match(error,@"(?i)(?:0x)?8[0-9a-f]{7}").Value;return "Проверка необходимости перезагрузки неполная"+(code.Length>0?" · "+code:"")+". Подробности в техническом разделе.";}
+ public static string StatusErrorSummary(string error){if(error.StartsWith("Общая задача",StringComparison.Ordinal))return error;if(error.Contains("80070005",StringComparison.OrdinalIgnoreCase)||error.Contains("отказано в доступе",StringComparison.OrdinalIgnoreCase))return "Не удалось полностью проверить необходимость перезагрузки: 0x80070005 — отказано в доступе.";var code=Regex.Match(error,@"(?i)(?:0x)?8[0-9a-f]{7}").Value;return "Проверка необходимости перезагрузки неполная"+(code.Length>0?" · "+code:"")+". Подробности в техническом разделе.";}
  string StatusDiagnosticText(string host){
   if(!statusDiagnostics.TryGetValue(host,out var d)||d.Resolved)return "";
   string previous="";

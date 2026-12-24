@@ -2,6 +2,22 @@ namespace DomainConsole.Shared {
  // Shared by the agent, console snapshots and the final SYSTEM-side checks.
  // Only recent execution records count. Merely loading TiWorker is routine.
  public static class Readiness231 {
+  public static bool IsSystem061(string account) {
+   if(string.IsNullOrWhiteSpace(account))throw new System.Security.Principal.IdentityNotMappedException("Пустое имя владельца задачи");
+   var sid=account.StartsWith("S-",System.StringComparison.OrdinalIgnoreCase)
+    ? new System.Security.Principal.SecurityIdentifier(account)
+    : (System.Security.Principal.SecurityIdentifier)new System.Security.Principal.NTAccount(account).Translate(typeof(System.Security.Principal.SecurityIdentifier));
+   return sid.IsWellKnown(System.Security.Principal.WellKnownSidType.LocalSystemSid);
+  }
+  public const string SidScript = """
+function Test-DcSystem061([string]$account) {
+ if([string]::IsNullOrWhiteSpace($account)){throw 'Не указан владелец задачи'}
+ if($account -like 'S-*'){return $account -eq 'S-1-5-18'}
+ try{return [Security.Principal.NTAccount]::new($account).Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-18'}
+ catch{throw 'Не удалось определить SID владельца. Действие пропущено.'}
+}
+
+""";
   public const string ServicingScript = """
 function Test-DcServicing231 {
     $path231 = Join-Path $env:windir 'Logs\CBS\CBS.log'

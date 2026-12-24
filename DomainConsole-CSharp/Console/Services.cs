@@ -116,7 +116,7 @@ public sealed partial class RemoteService {
   target=ConnectionStore.Capture(target);string json;try{json=await PowerShellBridge.Execute(Invoke(target,GuardJobControl56(id,"$confirmStop259=$true;$confirmMs259="+Math.Clamp((long)Limits234.Get("stopTime")*1000-5000,500,25000)+";"+CancellationScript(id,mode))),stopTimeout.Token);}catch(Exception ex){throw new InvalidOperationException("Остановка не подтверждена. Адрес управления: "+(ConnectionStore.Address(target).Length>0?ConnectionStore.Address(target):target.Host)+". "+ex.Message,ex);}return JsonSerializer.Deserialize<CancellationReply>(json,Store.Options)??throw new Exception("Ответ отмены не получен");
  }
  public static string CancellationScript(string id,string mode)=>"$id="+PowerShellBridge.Literal(id)+";$mode="+PowerShellBridge.Literal(mode)+";$stopGrace238="+Limits234.Get("stopGrace")+";"+CancelScript;
- public const string CancelScript="""
+ public const string CancelScript=DomainConsole.Shared.Readiness231.SidScript+"""
 if(!(Get-Variable stopGrace238 -ErrorAction SilentlyContinue)){$stopGrace238=120}
 function Dc-Reply($message,$status=''){@{Message=$message;Status=$status}|ConvertTo-Json -Compress}
 $p=Join-Path (Join-Path $env:ProgramData 'DomainConsoleCSharp') $id
@@ -206,7 +206,7 @@ if($mode -in @('executor','download')){
  if(!$task -and (Test-Path -LiteralPath (Join-Path $p 'shared060.flag'))){
   $task=Get-ScheduledTask -TaskPath '\' -TaskName 'DomainConsoleCSharp-Maintenance' -ErrorAction Stop
   $shared060=$true
-  if($task.Principal.UserId -notin @('SYSTEM','S-1-5-18','NT AUTHORITY\SYSTEM')){throw 'Общая задача не принадлежит SYSTEM.'}
+  if(!(Test-DcSystem061 $task.Principal.UserId)){throw 'Общая задача не принадлежит SYSTEM.'}
   if($task.Actions[0].Arguments -ne 'run "$(Arg0)"'){throw 'Неверное действие общей задачи.'}
   if($owned.Count -ne 1){throw 'Неоднозначный процесс общего исполнителя.'}
   $exe060=[regex]::Escape([string]$task.Actions[0].Execute)

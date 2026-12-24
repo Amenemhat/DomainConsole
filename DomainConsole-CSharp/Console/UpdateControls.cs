@@ -35,7 +35,7 @@ public partial class MainWindow {
   await Submit(new(){new(){Name="Перезапуск службы BITS",Kind="PowerShell",TouchesUpdates=true,
    Code=RestartBitsPreflight187+RestartServicesScript(new[]{"BITS"},false)}},"Commands",focusOnly:true);
  });
- const string RestartBitsPreflight187=Readiness231.ServicingScript+"""
+ const string RestartBitsPreflight187=DomainConsole.Shared.Readiness231.SidScript+Readiness231.ServicingScript+"""
 $ErrorActionPreference='Stop'
 $key='HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 $policy=[uri](Get-ItemProperty -LiteralPath $key).WUServer
@@ -47,7 +47,7 @@ if($active.Count -ne 1){throw 'Перезапуск отложен: единст
 $job=$active[0]
 $files=@($job.FileList)
 if($job.DisplayName -ne 'WU Client Download' -or $files.Count -ne 1 -or $job.JobState -notin 'Queued','Connecting','Transferring','Suspended','TransientError','Error' -or
-   ([Security.Principal.NTAccount]::new([string]$job.OwnerAccount).Translate([Security.Principal.SecurityIdentifier]).Value -ne 'S-1-5-18')){
+   !(Test-DcSystem061 $job.OwnerAccount)){
  throw 'Перезапуск отложен: принадлежность передачи Windows Update не подтверждена.'
 }
 $file=[uri]$files[0].RemoteName

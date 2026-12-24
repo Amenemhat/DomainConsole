@@ -49,12 +49,40 @@ try{
  $input060='{"Id":"invalid"}'
  $response=& ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'bits060.ps1'))))|ConvertFrom-Json
  if(!$response.Message -or $response.AwaitGrowth -or (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-BitsControl187' -ErrorAction SilentlyContinue)){throw 'BITS dispatch failed'}
+ $code061=[IO.File]::ReadAllText((Join-Path $smoke 'snapshot060.ps1'))
+ $ast061=[Management.Automation.Language.Parser]::ParseInput($code061,[ref]$null,[ref]$null)
+ $resolver061=$ast061.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Test-DcSystem061'},$true)
+ if(!$resolver061){throw 'SID resolver missing'}
+ $account061=([Security.Principal.SecurityIdentifier]::new('S-1-5-18')).Translate([Security.Principal.NTAccount]).Value
+ Write-Output "Windows language $((Get-UICulture).Name) principal $account061"
+ & {
+  . ([scriptblock]::Create($resolver061.Extent.Text))
+  if(!(Test-DcSystem061 $account061) -or !(Test-DcSystem061 'S-1-5-18') -or (Test-DcSystem061 'S-1-5-19')){throw 'Wrong principal resolution'}
+  $failed=$false
+  try{Test-DcSystem061 ''}catch{$failed=$true}
+  if(!$failed){throw 'Empty owner accepted'}
+ }
+ & {
+  # Only emulate the OS name lookup, keep the production SID comparison.
+  $lookup='[Security.Principal.NTAccount]::new($account).Translate([Security.Principal.SecurityIdentifier]).Value'
+  $localized=$resolver061.Extent.Text.Replace($lookup,'$names061[$account]')
+  $ru061=-join ([char[]](1057,1048,1057,1058,1045,1052,1040))
+  $names061=@{'SYSTEM'='S-1-5-18';'NT AUTHORITY\SYSTEM'='S-1-5-18';'other'='S-1-5-20'}
+  $names061[$ru061]='S-1-5-18'
+  $names061['NT AUTHORITY\'+$ru061]='S-1-5-18'
+  . ([scriptblock]::Create($localized))
+  foreach($label in $names061.Keys){if((Test-DcSystem061 $label) -ne ($label -ne 'other')){throw "Localized SID failed $label"}}
+  Write-Output 'PASS simulated RU/EN account forms, foreign SID rejected'
+ }
  $snapshot=& ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'snapshot060.ps1'))))|ConvertFrom-Json
  if($snapshot.Status -ne 'Busy'){throw ('Missing SYSTEM snapshot dispatch '+($snapshot|ConvertTo-Json -Compress))}
  $result=Join-Path $root 'Snapshot41\result.json'
  $until=[datetime]::UtcNow.AddSeconds(65)
  while(!(Test-Path $result) -and [DateTime]::UtcNow -lt $until){Start-Sleep -Milliseconds 500}
  $snapshot=Get-Content $result -Raw -Encoding UTF8|ConvertFrom-Json
+ $meta061=Get-Content (Join-Path $root 'Snapshot41\run.json') -Raw -Encoding UTF8|ConvertFrom-Json
+ if(!$meta061.Dispatcher060 -or $snapshot.Id -ne $meta061.Id -or $snapshot.PrincipalSid061 -ne 'S-1-5-18' -or !$snapshot.Activity.InstallerRead221 -or $null -eq $snapshot.Reboot.Required){throw 'Shared dispatcher identity or WUA fields missing'}
+ Write-Output "PASS actual SYSTEM $($snapshot.PrincipalSid061), WUA Installer and SystemInfo read"
  if(!$snapshot.Complete -or !$snapshot.Reboot.BootUtc -or !$snapshot.Activity.CollectedUtc -or
     (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue)){throw ("Snapshot incomplete "+$snapshot.Error)}
  Write-Output 'PASS two distinct SYSTEM jobs, same registration, exact IDs, shared BITS refusal without a transfer.'

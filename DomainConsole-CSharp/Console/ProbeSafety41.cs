@@ -10,7 +10,7 @@ namespace DomainConsole;
 public sealed partial class RemoteService {
  public static string SnapshotCollector41=>"$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$dcRebootJobId='';try{$reboot=& {\n"+RebootStateScript+"\n}|ConvertFrom-Json -ErrorAction Stop;$activity=& {\n"+LiveUpdateScript+"\n}|ConvertFrom-Json -ErrorAction Stop;@{Reboot=$reboot;Activity=$activity;CollectedUtc=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json -Depth 12 -Compress|Set-Content -LiteralPath (Join-Path $PSScriptRoot 'result.tmp') -Encoding UTF8;Move-Item -LiteralPath (Join-Path $PSScriptRoot 'result.tmp') -Destination (Join-Path $PSScriptRoot 'result.json') -Force}catch{[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'error.txt'),$_.Exception.Message);exit 1}";
  public static string SnapshotWrapper41(bool reboot)=>SnapshotWrapperTemplate41.Replace("@@SCRIPT@@",PowerShellBridge.Literal(SnapshotCollector41)).Replace("@@KIND@@",reboot?"Reboot":"Activity");
- public const string SnapshotWrapperTemplate41="""
+ public const string SnapshotWrapperTemplate41=DomainConsole.Shared.Readiness231.SidScript+"""
 $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
 $path=Join-Path $root 'Snapshot41'
 New-Item -Path $path -ItemType Directory -Force|Out-Null
@@ -31,7 +31,7 @@ try{
  if($task -and $task.State -in @('Running','Queued')){throw 'DC_PROBE_PAUSED: сборщик уже работает; новый запуск не выполнен'}
  $script=Join-Path $path 'collect.ps1';$exe=Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
  $argument='-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$script+'"'
- if($task -and (@($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -ne $exe -or $task.Actions[0].Arguments -ne $argument -or $task.Principal.UserId -notin @('SYSTEM','S-1-5-18') -or $task.Settings.MultipleInstances -ne 'IgnoreNew' -or [System.Xml.XmlConvert]::ToTimeSpan($task.Settings.ExecutionTimeLimit).TotalSeconds -ne 40)){throw 'DC_PROBE_PAUSED: параметры сборщика отличаются; автоматическая замена не выполнена'}
+ if($task -and (@($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -ne $exe -or $task.Actions[0].Arguments -ne $argument -or !(Test-DcSystem061 $task.Principal.UserId) -or $task.Settings.MultipleInstances -ne 'IgnoreNew' -or [System.Xml.XmlConvert]::ToTimeSpan($task.Settings.ExecutionTimeLimit).TotalSeconds -ne 40)){throw 'DC_PROBE_PAUSED: параметры сборщика отличаются; автоматическая замена не выполнена'}
  [IO.File]::WriteAllText($latch,[DateTime]::UtcNow.ToString('o'))
  [IO.File]::WriteAllText($script,@@SCRIPT@@,(New-Object Text.UTF8Encoding($true)))
  Remove-Item -LiteralPath $out,(Join-Path $path 'result.tmp'),(Join-Path $path 'error.txt') -Force -ErrorAction SilentlyContinue

@@ -1443,6 +1443,22 @@
         "259.6"
       ],
       "acceptance": "0.60.0.json"
+    },
+    {
+      "version": "0.60.1",
+      "priority": "P0",
+      "title": "Приёмка 0.60.1 · LocalSystem, WUA, завершение проверок и сверка WSUS",
+      "issues": [
+        261
+      ],
+      "condition_ids": [
+        "261.1",
+        "261.2",
+        "261.3",
+        "261.4",
+        "261.5"
+      ],
+      "acceptance": "0.60.1.json"
     }
   ],
   "mandatory_scenarios_each_release": [

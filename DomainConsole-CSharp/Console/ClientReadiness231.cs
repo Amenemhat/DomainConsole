@@ -4,11 +4,15 @@ internal enum Action231 { Read, Search, Resume, Install, Maintenance, ResetIdent
 internal enum Decision231 { Allow, Running, Defer, Deny }
 internal readonly record struct Admission231(Decision231 Decision,string Reason) {
  public bool Allowed=>Decision==Decision231.Allow;
+ public static string InstallerFailure061(string error)=>error.Contains("80070005",StringComparison.OrdinalIgnoreCase)?
+  "Windows Update отказал в доступе (0x80070005). Занятость установщика неизвестна.":error.Split('\n')[0];
  public static Admission231 Check(Action231 action,LiveUpdateActivity? live,DateTimeOffset now,
                                    bool authorized=true,bool sameJob=false){
   if(!authorized)return new(Decision231.Deny,"Действие запрещено для выбранной цели");
   if(sameJob)return new(Decision231.Running,"Задание уже выполняется");
   if(action==Action231.Read)return new(Decision231.Allow,"");
+  if(live!=null&&!live.InstallerRead221&&live.InstallerError061.Length>0)
+   return new(Decision231.Deny,InstallerFailure061(live.InstallerError061));
   if(live==null||!Current(live.CollectedUtc)||!live.InstallerRead221||!Current(live.InstallerObservedUtc221))
    return Wait("Нужен свежий ответ установщика Windows Update");
   if(live.InstallerBusy)return Wait("Установщик Windows Update занят");

@@ -6,7 +6,7 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 
 public sealed partial class RemoteService {
- public static string BitsResumeScript187(string input)=>Readiness231.ServicingScript+Resource42("bits-resume187.ps1")
+ public static string BitsResumeScript187(string input)=>DomainConsole.Shared.Readiness231.SidScript+Readiness231.ServicingScript+Resource42("bits-resume187.ps1")
   .Replace("@@REQUEST@@",PowerShellBridge.Literal(input));
 
  public static string BitsSystemScript187(string input)=>BoundedSystemTask59(BitsResumeScript187(input),"BitsControl187");

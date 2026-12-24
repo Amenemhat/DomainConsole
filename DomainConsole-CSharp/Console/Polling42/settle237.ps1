@@ -90,7 +90,10 @@ try{
    if(!$tasks.Count -and (Test-Path -LiteralPath (Join-Path $p 'shared060.flag'))){
     $tasks=@(Get-ScheduledTask -TaskPath '\' -TaskName 'DomainConsoleCSharp-Maintenance' -ErrorAction Stop)
     $shared060=$true
-    if($tasks.Count -ne 1 -or $tasks[0].Principal.UserId -notin @('SYSTEM','S-1-5-18','NT AUTHORITY\SYSTEM') -or
+    if($tasks.Count -ne 1){Reply237 'Held' 'Общая задача не найдена';return}
+    try{$system061=Test-DcSystem061 $tasks[0].Principal.UserId}catch{Reply237 'Held' $_.Exception.Message;return}
+    if(!$system061){Reply237 'Held' 'Владелец общей задачи не SYSTEM';return}
+    if(
        $tasks[0].Actions[0].Arguments -ne 'run "$(Arg0)"' -or
        $agents[0].CommandLine -notmatch ('\s+run\s+(?:"'+[regex]::Escape($p)+'"|'+[regex]::Escape($p)+')\s*$')){Reply237 'Held' 'Общий исполнитель не подтверждён';return}
    }

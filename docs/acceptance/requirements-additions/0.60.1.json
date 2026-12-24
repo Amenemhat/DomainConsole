@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issues": [
+    {
+      "issue": 261,
+      "title": "Приёмка 0.60.1 · LocalSystem, WUA, завершение проверок и сверка WSUS",
+      "url": "https://github.com/Amenemhat/DomainConsole/issues/261",
+      "state_at_audit": "open",
+      "conditions": [
+        {
+          "id": "261.1",
+          "requirement": "#248 #238 #237 #243. Единая проверка LocalSystem по SID в опросе, остановке, завершении наблюдения BITS, очистке и старых шаблонах. Проверить локализованные формы и отказ при неизвестном владельце.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/261"
+        },
+        {
+          "id": "261.2",
+          "requirement": "#248 #221 #113. Исключить прямые удалённые вызовы SystemInfo и Installer. Проверить общий сбор SYSTEM, частичное состояние без задачи и точную диагностику отказа, без дополнительного сбора.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/261"
+        },
+        {
+          "id": "261.3",
+          "requirement": "#185 #167 #203 #223. Отделить завершение перезагрузки от проверки, завершить неполное наблюдение, использовать подходящий поиск один раз.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/261"
+        },
+        {
+          "id": "261.4",
+          "requirement": "#215 #144 #210 #225 #223. Показать назначения, замены, результат WUA и область поиска, исключить повторную автоматическую сверку неизменных данных.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/261"
+        },
+        {
+          "id": "261.5",
+          "requirement": "#172 #113. Совместное чтение и атомарная запись статуса с сохранением результата. Проверки нагрузки, отмены и восстановления.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/261"
+        }
+      ]
+    }
+  ]
+}

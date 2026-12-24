@@ -40,7 +40,13 @@ $wmi255.Stop()
 $clientNow=[DateTime]::UtcNow;$uptime=($clientNow-$os.LastBootUpTime.ToUniversalTime()).TotalSeconds;if($uptime -lt 0){$uptime=$null}
 $sources=@();$errors=@();$pendingFiles=@()
 $wua255=[Diagnostics.Stopwatch]::StartNew()
-try{if((New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired){$sources+='Windows Update API'}}catch{$errors+=('WUA: '+$_.Exception.Message)}
+if($skipWua061){$errors+=$skipWua061}else{
+try{if((New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired){$sources+='Windows Update API'}}catch{
+ $hr061=$_.Exception.GetBaseException().HResult.ToString('X8')
+ $context061=if([Security.Principal.WindowsIdentity]::GetCurrent().IsSystem){'SYSTEM'}else{'локальный сеанс'}
+ $errors+=('WUA · SystemInfo · '+$context061+' · 0x'+$hr061+' · '+$_.Exception.Message)
+}
+}
 $wua255.Stop()
 $root=$null
 try{

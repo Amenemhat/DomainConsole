@@ -27,7 +27,7 @@ public sealed partial class RemoteService {
   string admission=Resource42("admission.ps1");
   if(mode is "Direct" or "Shared"){
    const string marker="  # No live instance";
-   admission=admission.Replace("@@REBOOT@@","$reboot259").Replace("@@ACTIVITY@@","$activity259").Replace(marker,Resource42("direct259.ps1")+"\n"+marker)
+   admission=admission.Replace("@@REBOOT@@","$reboot259").Replace("@@ACTIVITY@@","$activity259").Replace(marker,Readiness231.SidScript+Resource42("direct259.ps1")+"\n"+marker)
     .Replace("($mode -eq 'Read' -or !$upgrade)","($mode -in @('Read','Direct','Shared') -or !$upgrade)");
    // Neither path has permission to create or re-register a task.
    int first=admission.IndexOf("  if(!$task -or $seconds -ne 60)",StringComparison.Ordinal);

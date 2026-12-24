@@ -93,7 +93,7 @@ public partial class MainWindow {
   bool currentSnapshot=live!=null&&FreshActivity(live)&&DateTimeOffset.TryParse(live.CollectedUtc,out var stamp)&&stamp>=since;
   if(activity==null&&currentSnapshot){
    if(live!.Limitation.Length>0)
-    activity=new("Текущее состояние Windows Update уточнено частично",live.Limitation.Trim(' ',';'),"Warning",false);
+    activity=new(live.InstallerError061.Length>0?Admission231.InstallerFailure061(live.InstallerError061):"Текущее состояние Windows Update уточнено частично",live.Limitation.Trim(' ',';'),"Warning",false);
    else if(error&&InstallerReadAfter221(live,now,since)&&!live.InstallerBusy)
     activity=new("Активность BITS и установщика WUA сейчас не обнаружена", "Последний результат обновления требует проверки.","Warning",false);
   }
