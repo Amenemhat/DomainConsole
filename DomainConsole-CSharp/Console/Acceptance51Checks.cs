@@ -109,6 +109,34 @@ public partial class MainWindow {
    Assert51(ExistingBootSearch061(host,fresh.BootUtc,"WSUS")=="","different source cannot satisfy post-boot search");
    await ContinueAfterReboot(host,duplicate061,target,_=>throw new Exception("Completed post-boot scan caused another probe"));
    Assert51(duplicate061.Done&&queue.Count==0&&duplicate061.Phase.Contains(follow.Id),"post-boot scan reused without client work");
+   var priorWsus061=activeWsus;
+   try{
+    activeWsus=new(){Host="comparison.fixture.invalid",Port=8530,Ssl=false};
+    string client061=Guid.NewGuid().ToString();
+    var snap061=rebootSnapshots[host];
+    snap061.Identity58=new(){UseWUServer=1,SusClientId=client061,Server="http://comparison.fixture.invalid:8530"};
+    completed061.ManagedSource54=true;completed061.Server061=snap061.Identity58.Server;
+    completed061.SearchEnd061=completed061.Ended;completed061.Raw061=0;
+    var listed061=new WsusReport{ComputerTargetId209=client061,NeededCount=11,RequiredComplete=true,RequiredListComplete=true,LastSyncResult="Succeeded"};
+    for(int i=0;i<11;i++)listed061.RequiredUpdates.Add(new(){Id=Guid.NewGuid().ToString(),Revision=1,Superseded54=i<9});
+    CachedWsusReport? old061=null;
+    for(int i=0;i<4;i++){
+     var tick061=DateTimeOffset.UtcNow.AddMinutes(i);
+     listed061.LastReportedUtc=tick061.ToString("o");listed061.RequiredUpdates.Reverse();
+     var cache061=new CachedWsusReport{Found=true,Report=listed061,Server=OverviewServer};
+     LinkSearch061(host,old061,cache061);
+     old061=Store.Clone(cache061);
+     Assert51(Compared061(row,old061,tick061),"same assignments lost the completed WUA result after reload");
+    }
+    var later061=DateTimeOffset.UtcNow.AddMinutes(5);
+    old061!.Report.RequiredUpdates[0].Revision++;
+    Assert51(!Compared061(row,old061,later061),"new revision ignored");
+    old061.Report.RequiredUpdates[0].Revision--;
+    snap061.Identity58.SusClientId=Guid.NewGuid().ToString();
+    Assert51(!Compared061(row,old061,later061),"another WSUS client inherited search");
+    snap061.Identity58.SusClientId=client061;
+    Assert51(!Compared061(row,old061,later061.AddHours(4)),"automatic reassessment disabled indefinitely");
+   }finally{activeWsus=priorWsus061;}
    var denied061=Store.Clone(watch);denied061.Done=false;denied061.FollowupId="";denied061.ReadyAfter=default;rebootWatches[host]=denied061;
    ObserveRebootCheckpoint51(host,new(){BootUtc=fresh.BootUtc,CollectedUtc=DateTimeOffset.UtcNow.ToString("o"),Error="WUA · SystemInfo · 0x80070005"});
    Assert51(denied061.Done&&!CanAbort061(host,reboot)&&queue.Count==0,"WUA denial did not release reboot watch");

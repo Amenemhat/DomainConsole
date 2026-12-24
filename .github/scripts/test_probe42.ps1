@@ -29,16 +29,12 @@ foreach($f in Get-ChildItem $Fixture -Filter 'probe42-*.ps1'){$tokens=$null;$err
 # A fresh remote snapshot must use the existing shared SYSTEM executor.
 & {
  $common='DomainConsoleCSharp-Maintenance'
- if(Get-ScheduledTask -TaskName $common -ErrorAction SilentlyContinue){throw 'Unexpected existing test dispatcher'}
- $exe=(Resolve-Path './Publish/Agent/DomainConsole.Agent.exe').Path
- $hash=(Get-FileHash $exe).Hash.ToLowerInvariant()
- $cache=Join-Path $env:ProgramData ('DomainConsoleCSharp\Agent\'+$hash)
- New-Item $cache -ItemType Directory -Force|Out-Null
- if(!(Test-Path (Join-Path $cache 'DomainConsole.Agent.exe'))){Copy-Item $exe $cache}
- $register=[IO.File]::ReadAllText((Join-Path $Fixture 'shared060.ps1')).Replace('HASH060',$hash)
+ $installed061=Get-ScheduledTask -TaskName $common -ErrorAction Stop
+ if($installed061.Actions.Count -ne 1 -or (Get-FileHash $installed061.Actions[0].Execute).Hash -ne (Get-FileHash './Publish/Agent/DomainConsole.Agent.exe').Hash){
+  throw 'Missing dispatcher from the local deployment test'
+ }
+ if(Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue){throw 'Repair registered a legacy task'}
  $shared=[IO.File]::ReadAllText((Join-Path $Fixture 'snapshot060.ps1'))
- try{
-  & ([scriptblock]::Create($register))
   $xml=Export-ScheduledTask -TaskName $common
   $null=Query 'Recover'
   $start=Invoke-Probe $shared|ConvertFrom-Json
@@ -47,7 +43,7 @@ foreach($f in Get-ChildItem $Fixture -Filter 'probe42-*.ps1'){$tokens=$null;$err
   if($end.Status -ne 'Ready' -or !$end.Snapshot.Complete -or !$end.Run.Dispatcher060 -or $end.Run.Id -ne $end.Snapshot.Id -or $end.Snapshot.PrincipalSid061 -ne 'S-1-5-18'){throw ('Bad remote shared snapshot '+($end|ConvertTo-Json -Depth 4))}
   if((Export-ScheduledTask -TaskName $common) -ne $xml){throw 'Task registration changed'}
   Write-Output 'PASS WinRM to existing SYSTEM dispatcher, complete WUA, matching ID'
- }finally{Unregister-ScheduledTask -TaskName $common -Confirm:$false -ErrorAction SilentlyContinue}
+  if(Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue){throw 'Unexpected legacy task after shared read'}
 }
 if((Query 'Recover').Status -ne 'Recovered'){throw 'Initial collector has not settled'}
 if(Get-ScheduledTask $task -ErrorAction SilentlyContinue){Set-ScheduledTask -TaskName $task -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::FromSeconds(40)) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries)|Out-Null}
