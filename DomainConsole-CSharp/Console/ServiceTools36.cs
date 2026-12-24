@@ -10,6 +10,7 @@ public partial class MainWindow {
   ("Диагностика","Память и подкачка","RAM, подкачка, лимит памяти и события нехватки ресурсов","memory"),
   ("Диагностика","Загрузка и установка","Процессы и события параллельно с активной операцией","waiting"),
   ("Диагностика","Доставка отчёта","Запрос отправки отчёта и диагностика клиента/IIS","delivery"),
+  ("Восстановление","Агент SYSTEM…","Проверить, установить заново или удалить агент выбранного компьютера","agent063"),
   ("Восстановление","Отчётность…","Восстановление очереди отчётности с последующей проверкой","report"),
   ("Восстановление","Defender…","Диагностика Defender и выбор вариантов восстановления","defender"),
   ("Восстановление","Перезапуск служб…","Выбор служб и параметров штатного перезапуска","services"),
@@ -20,6 +21,6 @@ public partial class MainWindow {
   return window;
  }
  async void ServiceTools36_Click(object sender,RoutedEventArgs e){string action="";Window? window=null;window=ServiceWindow36(key=>{action=key;window!.DialogResult=true;});if(window.ShowDialog()!=true)return;
-  switch(action){case "actions062":await Guard(InspectActions062);break;case "probe41":ProbeTools41_Click(sender,e);break;case "client":WsusDiagnostics_Click(sender,e);break;case "memory":MemoryDiagnostics_Click(sender,e);break;case "waiting":WaitingDiagnostics_Click(sender,e);break;case "delivery":DeliveryDiagnostics_Click(sender,e);break;case "report":RecoverReport_Click(sender,e);break;case "defender":Defender_Click(sender,e);break;case "services":RestartServices_Click(sender,e);break;case "force":ForceServices_Click(sender,e);break;case "cache":CacheCleanup_Click(sender,e);break;case "wizard":await Guard(async()=>{MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;await Submit(new(){new(){Name="Диагностика Windows Update · очереди",Kind="PowerShell",Code=UpdateWizardScript}},"WSUS");});break;}
+  switch(action){case "agent063":await Guard(ManageAgent063);break;case "actions062":await Guard(InspectActions062);break;case "probe41":ProbeTools41_Click(sender,e);break;case "client":WsusDiagnostics_Click(sender,e);break;case "memory":MemoryDiagnostics_Click(sender,e);break;case "waiting":WaitingDiagnostics_Click(sender,e);break;case "delivery":DeliveryDiagnostics_Click(sender,e);break;case "report":RecoverReport_Click(sender,e);break;case "defender":Defender_Click(sender,e);break;case "services":RestartServices_Click(sender,e);break;case "force":ForceServices_Click(sender,e);break;case "cache":CacheCleanup_Click(sender,e);break;case "wizard":await Guard(async()=>{MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;await Submit(new(){new(){Name="Диагностика Windows Update · очереди",Kind="PowerShell",Code=UpdateWizardScript}},"WSUS");});break;}
  }
 }

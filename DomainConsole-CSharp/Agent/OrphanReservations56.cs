@@ -13,11 +13,16 @@ namespace DomainConsole.Agent {
    using(var q=new ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE Name='DomainConsole.Agent.exe'"))
     foreach(ManagementObject p in q.Get()){var command=p["CommandLine"] as string;if(string.IsNullOrEmpty(command)||command.IndexOf(id,StringComparison.OrdinalIgnoreCase)>=0)return false;}
    dynamic scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));scheduler.Connect();
-   foreach(dynamic task in scheduler.GetFolder("\\").GetTasks(1)){
-    if(((string)task.Name).IndexOf(id,StringComparison.OrdinalIgnoreCase)>=0)return false;
-    if(((string)task.Xml).IndexOf(id,StringComparison.OrdinalIgnoreCase)>=0)return false;
-   }
-   return true;
+   return !TaskPresent063((object)scheduler,id,false);
+  }
+  static bool TaskPresent063(object scheduler,string id,bool busyOnly){
+   Guid parsed;
+   if(!Guid.TryParseExact(id,"D",out parsed))return true;
+   try{
+    dynamic task=((dynamic)scheduler).GetFolder("\\").GetTask("DomainConsoleCSharp-"+id);
+    return !busyOnly||((int)task.State!=3&&(int)task.State!=1);
+   }catch(System.Runtime.InteropServices.COMException ex) when(ex.HResult==unchecked((int)0x80070002)){return false;}
+    catch(FileNotFoundException){return false;}
   }
   static bool PruneOrphans56(ControlRecord37 record){
    DateTimeOffset updated;

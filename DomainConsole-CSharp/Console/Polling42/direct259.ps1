@@ -3,7 +3,7 @@
   $dispatch060=$null
   $skipWua061=''
   $reason061='Общая задача SYSTEM не подготовлена'
-  if($mode -eq 'Shared' -and (!$task -or $task.State -eq 'Ready') -and (Test-Path -LiteralPath (Join-Path (Split-Path $path) 'maintenance47.lock'))){
+  if($mode -eq 'Shared' -and (!$task -or $task.State -eq 'Ready')){
    try{
     $service060=New-Object -ComObject Schedule.Service
     $service060.Connect()

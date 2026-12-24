@@ -21,7 +21,9 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Verify release acceptance and publication guards
-        run: python -m unittest discover -s .github/scripts -p 'test_*.py' -v
+        run: |
+          python -c "import sys,hashlib;sys.path.insert(0,'.github/scripts');from acceptance_gate import load_registry,Path;p=Path('docs/acceptance'); print('registry063',load_registry(p)[1],hashlib.sha256((p/'release-batches.json').read_bytes()).hexdigest())"
+          python -m unittest discover -s .github/scripts -p 'test_*.py' -v
       - name: Verify error reference data and reproducibility
         shell: pwsh
         run: |

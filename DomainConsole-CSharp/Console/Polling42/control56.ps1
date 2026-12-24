@@ -30,9 +30,16 @@ try {
  if(!(Test-Path -LiteralPath $file)){@{Rows=@();Removed=@();Message='Сохранённых резерваций нет.'}|ConvertTo-Json -Depth 8 -Compress;return}
  $c=Get-Content -LiteralPath $file -Raw -Encoding UTF8|ConvertFrom-Json
  if($c.Protocol -ne 1){throw 'Неизвестный протокол координации.'}
- $tasks=@(Get-ScheduledTask -ErrorAction Stop)
+ if(!$c.JobIds.Count){@{Rows=@();Removed=@();Owner=$c.OwnerLabel;Plan=$c.PlanId;Message='Сохранённых резерваций нет.'}|ConvertTo-Json -Compress;return}
+ $tasks=@(foreach($taskId063 in $c.JobIds){
+  $parsed063=[guid]::Empty
+  if([guid]::TryParseExact([string]$taskId063,'D',[ref]$parsed063)){
+   try{Get-ScheduledTask -TaskPath '\' -TaskName ('DomainConsoleCSharp-'+$taskId063) -ErrorAction Stop}
+   catch{if($_.CategoryInfo.Category -ne 'ObjectNotFound'){throw}}
+  }else{throw 'Некорректный ID резервации.'}
+ })
  $processes=@(Get-CimInstance Win32_Process -Filter "Name='DomainConsole.Agent.exe'" -ErrorAction Stop)
- $boot=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime()
+ $boot=$null
  $rows=@();$removed=@()
  foreach($id in @($c.JobIds)){
   $guid=[guid]::Empty
@@ -51,6 +58,7 @@ try {
   $eligible=$missing -and !$linked -and !$related.Count -and !$agents.Count -and $age.TotalMinutes -ge 5
   $oldBoot=$false
   if($state -and !$linked -and !$agents.Count -and !@($related|Where-Object {$_.State -in @('Running','Queued','Unknown')}).Count -and $state.Status -in @('Running','Queued','Submitted') -and !$state.Ended -and $state.RestoreStatus -notin @('Pending','InterventionRequired') -and $state.DiagnosticStatus -notin @('Pending','Running')){
+   if(!$boot){$boot=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime()}
    $started=[datetimeoffset]::MinValue;$updated=[datetimeoffset]::MinValue
    $oldBoot=[datetimeoffset]::TryParse([string]$state.Started,[ref]$started) -and [datetimeoffset]::TryParse([string]$state.Updated,[ref]$updated) -and $started.UtcDateTime -lt $boot -and $updated.UtcDateTime -lt $boot -and !((Get-Item -LiteralPath $stateFile).Attributes -band [IO.FileAttributes]::ReparsePoint)
   }

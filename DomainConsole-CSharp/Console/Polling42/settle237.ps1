@@ -54,7 +54,11 @@ try{
  $s=$null
  if(Test-Path -LiteralPath $status){$s=Read237 $status;if($s.Id -ne $id){throw 'Изменилось задание'}}
  $name='DomainConsoleCSharp-'+$id
- $tasks=@(Get-ScheduledTask -TaskPath '\' -ErrorAction Stop|Where-Object{$_.TaskName -eq $name})
+ function Read-Task063 {
+  try{Get-ScheduledTask -TaskPath '\' -TaskName $name -ErrorAction Stop}
+  catch{if($_.CategoryInfo.Category -ne 'ObjectNotFound'){throw}}
+ }
+ $tasks=@(Read-Task063|Where-Object{$_.TaskName -eq $name})
  $agents=@(Agents237)
  $interrupted=$false
  if(!$s){
@@ -135,7 +139,7 @@ try{
    if(!(TimedOut237 $s) -or $s.Id -ne $id){Reply237 'Held' 'Результат изменился, повторите сверку';return}
   }
   if(@(Agents237).Count){throw 'Задание всё ещё имеет исполнителя'}
-  if(@(Get-ScheduledTask -TaskPath '\' -ErrorAction Stop|Where-Object{$_.TaskName -eq $name -and $_.State -in @('Running','Queued','Unknown')}).Count){
+  if(@(Read-Task063|Where-Object{$_.TaskName -eq $name -and $_.State -in @('Running','Queued','Unknown')}).Count){
    Reply237 'Stopping' 'Планировщик подтверждает выход исполнителя' 3;return
   }
   $interrupted=$true
@@ -152,7 +156,7 @@ try{
          $s.ServiceRecoveryError47 -or $s.RebootRequired -or $agents.Count){
   Reply237 'Held' 'Есть незавершённая операция. Проверьте задание и блокировки';return
  }
- $check=@(Get-ScheduledTask -TaskPath '\' -ErrorAction Stop|Where-Object{$_.TaskName -eq $name -and $_.State -in @('Running','Unknown','Queued')})
+ $check=@(Read-Task063|Where-Object{$_.TaskName -eq $name -and $_.State -in @('Running','Unknown','Queued')})
  if($check.Count -or @(Agents237).Count){Reply237 'Stopping' 'Ожидается подтверждение завершения задачи' 3;return}
  $c.JobIds=@($c.JobIds|Where-Object{$_ -ne $id})
  if($c.LastJobId -eq $id){$c.LastJobId=''}

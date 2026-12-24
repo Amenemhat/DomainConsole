@@ -8,14 +8,34 @@ public sealed partial class RemoteService {
  static string NewConsole37(){var id=Guid.NewGuid().ToString();Store.Write("console-id37.json",id);return id;}
  public static string ConsoleId37=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(installation37+"|"+Environment.MachineName+"|"+Environment.UserDomainName+"|"+Environment.UserName)));
  public static void StampConsole37(RemoteJob job){if(job.ConsoleId37.Length>0){if(job.ConsoleId37!=ConsoleId37)throw new InvalidOperationException("Задание создано другой консолью; доступен просмотр. Для нового запуска создайте отдельное задание.");return;}job.ConsoleId37=ConsoleId37;job.ConsoleLabel37=Environment.MachineName;}
- public static string GuardControlScript37(string body)=>"$dcGate37=New-Object Threading.Mutex($false,'Global\\DomainConsoleCSharp.Coordination37');$dcOwns37=$false;try{try{$dcOwns37=$dcGate37.WaitOne(10000)}catch [Threading.AbandonedMutexException]{$dcOwns37=$true};if(!$dcOwns37){throw 'Проверка владельца занята; действие не выполнялось'};$dcControlFile37=Join-Path $env:ProgramData 'DomainConsoleCSharp\\control37.json';if(Test-Path -LiteralPath $dcControlFile37){$dcOwner37=Get-Content -LiteralPath $dcControlFile37 -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop;if($dcOwner37.OwnerId -and $dcOwner37.OwnerId -ne "+PowerShellBridge.Literal(ConsoleId37)+"){throw 'Управление принадлежит другой консоли; действие не выполнялось'}};\n"+body+"\n}finally{if($dcOwns37){$dcGate37.ReleaseMutex()};$dcGate37.Dispose()}";
+ public static string GuardControlScript37(string body)=>"$dcGate37=New-Object Threading.Mutex($false,'Global\\DomainConsoleCSharp.Coordination37');$dcOwns37=$false;try{try{$dcOwns37=$dcGate37.WaitOne(10000)}catch [Threading.AbandonedMutexException]{$dcOwns37=$true};if(!$dcOwns37){throw 'Проверка владельца занята; действие не выполнялось'};$dcControlFile37=Join-Path $env:ProgramData 'DomainConsoleCSharp\\control37.json';if(Test-Path -LiteralPath $dcControlFile37){$dcOwner37=Get-Content -LiteralPath $dcControlFile37 -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop;if(($dcOwner37.PlanId -or $dcOwner37.JobIds.Count) -and $dcOwner37.OwnerId -and $dcOwner37.OwnerId -ne "+PowerShellBridge.Literal(ConsoleId37)+"){throw 'Управление принадлежит другой консоли; действие не выполнялось'}};\n"+body+"\n}finally{if($dcOwns37){$dcGate37.ReleaseMutex()};$dcGate37.Dispose()}";
  public async Task<bool> Control37(TargetRecord target,string operation,string plan=""){
   if(operation is not ("release37" or "claim37"))throw new ArgumentException("Unknown control operation");
   var request=new RemoteJob{PlanId37=plan};StampConsole37(request);var payload=JsonSerializer.Serialize(request,Store.Options);
   string agent=System.IO.Path.Combine(AppContext.BaseDirectory,"Agent","DomainConsole.Agent.exe");string hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.IO.File.ReadAllBytes(agent))).ToLowerInvariant();
   string code="$root=Join-Path $env:ProgramData 'DomainConsoleCSharp';$exe=Join-Path $root 'Agent\\"+hash+"\\DomainConsole.Agent.exe';if(!(Test-Path -LiteralPath $exe)){if("+(operation=="release37"?"$true":"$false")+"){return};throw 'На клиенте ещё нет агента 0.38 этой сборки. Сначала передайте диагностическое задание.'};$p=Join-Path $root "+PowerShellBridge.Literal(request.Id)+";New-Item $p -ItemType Directory -Force|Out-Null;try{[IO.File]::WriteAllText((Join-Path $p 'job.json'),"+PowerShellBridge.Literal(payload)+",(New-Object Text.UTF8Encoding($false)));$result=& $exe "+(operation=="claim37"?"claim38":operation)+" $p 2>&1;if($LASTEXITCODE -ne 0){throw 'Проверка управления завершилась без результата'};if(Test-Path (Join-Path $p 'admission38.json')){$admit=Get-Content (Join-Path $p 'admission38.json') -Raw -Encoding UTF8|ConvertFrom-Json;if(!$admit.Allowed){throw ('DC_ADMISSION38|'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Get-Content (Join-Path $p 'admission38.json') -Raw -Encoding UTF8))))}}}finally{Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue};$result";
-  using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));try{var reply=await DeployAgent47(target,agent,hash,code,timeout.Token);return reply.Contains("released37",StringComparison.Ordinal);}catch(Exception ex) when(ex.Message.Contains("DC_ADMISSION38|",StringComparison.Ordinal)){throw new InvalidOperationException(MainWindow.ParseAdmission38(ex.Message).Message,ex);}
+  using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+  if(operation=="release37"){
+   var release="$hash063="+PowerShellBridge.Literal(hash)+";$mode063='Tools';$null=& {\n"+Stage063+"\n};"+
+    "$exe063=Join-Path $env:ProgramData 'DomainConsoleCSharp\\Agent\\"+hash+"\\DomainConsole.Agent.exe';"+
+    "if(!(Test-Path -LiteralPath $exe063) -or (Get-FileHash -LiteralPath $exe063).Hash -ne $hash063){return};"+code;
+   return (await PowerShellBridge.Execute(Invoke(target,release),timeout.Token)).Contains("released37",StringComparison.Ordinal);
+  }
+  code=SharedRegistration060(hash,Store.Read("retention.json",new RetentionSettings()))+"\n"+
+   code.Replace("$result=& $exe claim38 $p 2>&1;if($LASTEXITCODE -ne 0)",Claim063);
+  try{var reply=await DeployAgent47(target,agent,hash,code,timeout.Token);return reply.Contains("released37",StringComparison.Ordinal);}catch(Exception ex) when(ex.Message.Contains("DC_ADMISSION38|",StringComparison.Ordinal)){throw new InvalidOperationException(MainWindow.ParseAdmission38(ex.Message).Message,ex);}
  }
+ internal const string Claim063="""
+$service063=New-Object -ComObject Schedule.Service
+$service063.Connect()
+$task063=$service063.GetFolder('\').GetTask('DomainConsoleCSharp-Maintenance')
+if(!$task063.Enabled -or $task063.Definition.Actions.Count -ne 1 -or $task063.Definition.Actions.Item(1).Path -ne $exe -or $task063.Definition.Actions.Item(1).Arguments -ne 'run "$(Arg0)"'){throw 'Регистрация SYSTEM изменилась'}
+$instance063=$task063.Run('claim063-'+(Split-Path $p -Leaf))
+$until063=[datetime]::UtcNow.AddSeconds(15)
+while(!(Test-Path -LiteralPath (Join-Path $p 'admission38.json')) -and [datetime]::UtcNow -lt $until063){Start-Sleep -Milliseconds 400}
+$result='released37'
+if(!(Test-Path -LiteralPath (Join-Path $p 'admission38.json')))
+""";
  public const string ControlProbe37=DomainConsole.Shared.Readiness231.FileScript061+"""
 $dcControl37=$null;$dcExternal37=@();$dcControlRead37=$false
 try{
@@ -32,14 +52,14 @@ try{
 """;
 }
 public partial class MainWindow {
- bool ForeignControl37(string host)=>rebootSnapshots.TryGetValue(host,out var snap)&&(!DateTimeOffset.TryParse(snap.CollectedUtc,out var at234)||DateTimeOffset.UtcNow-at234<Limits234.Seconds("owner"))&&snap.Control37 is {OwnerId.Length:>0} control&&control.OwnerId!=RemoteService.ConsoleId37&&(control.PlanId.Length>0||snap.ExternalJobs37.Any(x=>x.Ended.Length==0));
+ bool ForeignControl37(string host)=>rebootSnapshots.TryGetValue(host,out var snap)&&DateTimeOffset.TryParse(snap.CollectedUtc,out var at234)&&at234<=DateTimeOffset.UtcNow&&DateTimeOffset.UtcNow-at234<Limits234.Seconds("owner")&&snap.Control37 is {OwnerId.Length:>0} control&&control.OwnerId!=RemoteService.ConsoleId37&&(control.PlanId.Length>0||snap.ExternalJobs37.Any(x=>x.Ended.Length==0));
  string ControlText37(string host){if(!rebootSnapshots.TryGetValue(host,out var snap)||snap.Control37 is not {OwnerId.Length:>0} c)return "";if(c.PlanId.Length==0&&snap.ExternalJobs37.Count>0&&snap.ExternalJobs37.All(x=>x.Ended.Length>0))return "";return c.OwnerId==RemoteService.ConsoleId37?"Управление: эта консоль":"Управление: "+c.OwnerLabel;}
  void RefreshControl37(ComputerRow row){HeaderControl37.Text=ControlText37(row.Host);HeaderControl37.ToolTip=rebootSnapshots.TryGetValue(row.Host,out var snap)&&snap.Control37!=null?"План: "+snap.Control37.Operation+"\n"+string.Join("\n",snap.ExternalJobs37.Select(x=>ComputerRow.StatusText(x.Status)+" · "+x.Stage+" · "+Display36.Date(x.Updated,true)))+"\nПередача управления доступна в меню подключения после подтверждённого завершения заданий":"";}
  async void ClaimControl37_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{var row=Current();if(MessageBox.Show(this,"Принять управление клиентом "+row.Host+"?\nПередача разрешается только после подтверждённого завершения всех заданий. Продолжения прежнего плана будут отклонены клиентом.","Передача управления",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;await remote.Control37(row.Target,"claim37");await ReadClientStatus(row,force:true);RefreshOutcomes();ShowCurrent();Notify("Управление передано этой консоли");});
  readonly HashSet<string> releasing237=new(StringComparer.OrdinalIgnoreCase);
  async Task ReleaseFinishedPlans37(){
   if(TransportBudget41.Paused||closing)return;
-  var due=maintenancePlans.Values.Where(p=>p.Done&&!p.Released37&&p.PlanId37.Length>0&&
+  var due=maintenancePlans.Values.Where(p=>p.Done&&p.ReleaseAttempts063<3&&!p.Released37&&p.PlanId37.Length>0&&
    !releasing237.Contains(p.Host)&&p.Next<=DateTimeOffset.UtcNow)
    .Select(p=>(Plan:p,Row:Computers.FirstOrDefault(r=>r.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase))))
    .Where(x=>x.Row!=null&&!x.Row.Target.AdDisabled&&!ConnectionStore.Disconnected54(x.Plan.Host))
@@ -50,13 +70,16 @@ public partial class MainWindow {
    try{
     using var read43=PollingControl43.Read();
     var target=ConnectionStore.Capture(pair.Row!.Target);var plan=p.PlanId37;
-    p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("latePoll");SaveMaintenance();
+    p.ReleaseAttempts063++;p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("latePoll")*p.ReleaseAttempts063;SaveMaintenance();
     if(await remote.Control37(target,"release37",plan)&&CurrentEndpoint(target)&&CurrentIdentity(target)&&p.PlanId37==plan){
      p.Released37=true;SaveMaintenance();
     }
    }catch(OperationCanceledException){}catch(Exception ex){
     statusLimitations[p.Host]="Освобождение плана не подтверждено: "+ConnectionBrief31(ex.Message);
-   }finally{releasing237.Remove(p.Host);}
+   }finally{
+    releasing237.Remove(p.Host);
+    if(!p.Released37&&p.ReleaseAttempts063>=3)Event31(p.Host,"release063",p.PlanId37,"Освобождение плана не подтверждено","Warning","Три попытки исчерпаны. Проверьте владельца через «Задания и блокировки».");
+   }
   }));
  }
 }

@@ -4,6 +4,8 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
  void VerifyRelease46(){
+  foreach(var pair in new[]{("stage063",RemoteService.Stage063),("install063",RemoteService.Tools063("HASH060","Install")),("remove063",RemoteService.Tools063("HASH060","Remove")),("inspect063",RemoteService.Tools063("HASH060","Inspect")),("claim063",RemoteService.Claim063)})
+   System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),pair.Item1+".ps1"),pair.Item2,new System.Text.UTF8Encoding(true));
   VerifyEventHistory50();
   VerifyWsusInstallWait209();
   VerifyAutomaticScenarios215();

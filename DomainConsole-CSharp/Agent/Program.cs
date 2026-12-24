@@ -364,6 +364,13 @@ namespace DomainConsole.Agent {
    if(args.Length==2&&args[0]=="cache-delete")return CacheCleanup31.Delete(args[1]);
    if(args.Length>=1&&args[0]=="run"){
     if(args.Length==1||string.IsNullOrEmpty(args[1])||args[1]=="$(Arg0)")return Maintenance060();
+    if(args.Length==2&&args[1].StartsWith("claim063-",StringComparison.Ordinal)){
+     Guid claim;
+     if(!System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem||!Guid.TryParseExact(args[1].Substring(9),"D",out claim))return 2;
+     var request=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"DomainConsoleCSharp",claim.ToString("D"));
+     if((File.GetAttributes(request)&FileAttributes.ReparsePoint)!=0||File.Exists(Path.Combine(request,"admission38.json")))return 2;
+     args=new[]{"claim38",request};
+    }
     if(args.Length==2&&args[1].StartsWith("snapshot060-",StringComparison.Ordinal))return Snapshot060(args[1].Substring(12));
     if(args.Length==2&&args[1].StartsWith("bits060-",StringComparison.Ordinal))return Bits060(args[1].Substring(8));
    }
@@ -395,14 +402,14 @@ namespace DomainConsole.Agent {
            try{taken=maintenance.WaitOne(0);}catch(AbandonedMutexException){taken=true;}
            if(!taken)throw new Exception("На клиенте выполняется операция WSUS. Обслуживание не начато; дождитесь её завершения.");
            if(Job.WaitForInstaller208){
-            if(!WaitForNativeInstaller208())return 0;
+            if(!WaitForNativeInstaller208(admissionClock52.Elapsed))return 0;
            }else if((bool)Com("Microsoft.Update.Installer").IsBusy){
             throw new Exception("Установщик Windows Update занят. Обслуживание не начато.");
            }
           }finally{if(taken)maintenance.ReleaseMutex();}
          }
         }
-        if(Job.QueueAfterWsus){Stage("Ожидание завершения Windows Update");var readinessClock52=Stopwatch.StartNew();while(true){if(Cancelled()){State.Status="Cancelled";return 0;}if(DeferWait52(readinessClock52.Elapsed,"Ожидание готовности Windows Update"))return 0;int waitCode=PowerShell(Readiness231.WaitScript,"wait-updates",15000);if(waitCode==0)break;if(waitCode!=2)throw new Exception("Не удалось проверить завершение фоновых обновлений; задание ожидания остановлено.");State.ActivityMessage="Ожидание установки или загрузки Windows Update; можно отменить.";Save();Thread.Sleep(3000);}}if(Job.MicrosoftSource)EnableMicrosoft();
+        if(Job.QueueAfterWsus){Stage("Ожидание завершения Windows Update");var readinessClock52=admissionClock52;while(true){if(Cancelled()){State.Status="Cancelled";return 0;}if(DeferWait52(readinessClock52.Elapsed,"Ожидание готовности Windows Update"))return 0;int waitCode=PowerShell(Readiness231.WaitScript,"wait-updates",15000);if(waitCode==0)break;if(waitCode!=2)throw new Exception("Не удалось проверить завершение фоновых обновлений; задание ожидания остановлено.");State.ActivityMessage="Ожидание установки или загрузки Windows Update; можно отменить.";Save();Thread.Sleep(3000);}}if(Job.MicrosoftSource)EnableMicrosoft();
         foreach(var step in Job.Steps){
          if(step.Kind=="PS")step.Kind="PowerShell";
          if(Cancelled()){State.Status="Cancelled";break;}

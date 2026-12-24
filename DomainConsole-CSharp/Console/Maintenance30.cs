@@ -4,7 +4,7 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public sealed class AttentionRow30 {public string Host {get;set;}="";public string Text {get;set;}="";public Action Stop {get;set;}=()=>{};}
 public sealed class ReportWait30 {public bool Stopped {get;set;}public bool TimeoutRecorded61 {get;set;}public string Server54 {get;set;}="";public DateTimeOffset Requested54 {get;set;}public bool Delayed54 {get;set;}public int Attempts42 {get;set;}public string Id {get;set;}="";public DateTimeOffset Until {get;set;}public DateTimeOffset Next {get;set;}}
-public sealed class MaintenancePlan {public string UpdateSource54 {get;set;}="Policy";public bool PollRecoveryAttempted53 {get;set;}public bool RecheckAfterConnection52 {get;set;}public bool SearchAfterBoot49 {get;set;}public bool RecoveryCheck47 {get;set;}public string DeadlineUtc44 {get;set;}="";public bool Released37 {get;set;}public string PlanId37 {get;set;}="";
+public sealed class MaintenancePlan {public int ReleaseAttempts063 {get;set;}public string UpdateSource54 {get;set;}="Policy";public bool PollRecoveryAttempted53 {get;set;}public bool RecheckAfterConnection52 {get;set;}public bool SearchAfterBoot49 {get;set;}public bool RecoveryCheck47 {get;set;}public string DeadlineUtc44 {get;set;}="";public bool Released37 {get;set;}public string PlanId37 {get;set;}="";
  public string RecoveryJob230 {get;set;}="";
  public bool RecoverySearch230 {get;set;}
  public string PostBootFallbackJobId {get;set;}="";
@@ -109,7 +109,7 @@ public partial class MainWindow {
     // No force-stop and no automatic replay of the interrupted installation.
     try{var released49=await releaseProbe47(captured,p.PlanId37);if(!Current49())return;if(!released49){p.Detail="Прежний исполнитель или восстановление ещё не завершены; новый запуск не создан";return;}}
     catch(Exception ex){if(!Current49())return;p.Detail="Завершение прежнего задания не подтверждено: "+ShortConnectionError(ex.Message);return;}
-    p.PlanId37="";p.JobId="";p.Released37=false;target=null;p.Phase="После прерывания: проверка готовности";SaveMaintenance();
+    p.PlanId37="";p.JobId="";p.Released37=false;p.ReleaseAttempts063=0;target=null;p.Phase="После прерывания: проверка готовности";SaveMaintenance();
    }
 
    // Current operation may have completed with a reboot requirement. Observe once and wait for a new boot.

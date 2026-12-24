@@ -5,9 +5,9 @@ public partial class MainWindow {
   channel=="WSUS"&&!microsoft&&steps.Count==1&&steps[0].Kind is ("Updates" or "UpdateScan")&&string.IsNullOrWhiteSpace(steps[0].Code);
 
  async Task<bool> CompletePreparedSubmission47(RemoteJob job,List<ComputerRow> selected,List<ComputerRow> frozen,Func<Task<(bool Accepted,bool Force,bool Wait)>> prepare,bool beginPlan){
-  var stamps=frozen.Select(r=>epoch259.GetValueOrDefault(r.Host)).ToArray();
+  var stamps=frozen.Select(r=>Generation063(r.Host,job.OutputChannel)).ToArray();
   var targets=frozen.Select(r=>Store.Clone(r.Target)).ToList();
-  var decision=job.Manual56&&job.OutputChannel=="Commands"&&job.Steps.All(s=>s.Kind is "PowerShell" or "CMD")?(Accepted:true,Force:false,Wait:false):await prepare();if(!decision.Accepted||frozen.Where((r,i)=>stamps[i]!=epoch259.GetValueOrDefault(r.Host)).Any())return false;
+  var decision=job.Manual56&&job.OutputChannel=="Commands"&&job.Steps.All(s=>s.Kind is "PowerShell" or "CMD")?(Accepted:true,Force:false,Wait:false):await prepare();if(!decision.Accepted||frozen.Where((r,i)=>stamps[i]!=Generation063(r.Host,job.OutputChannel)).Any())return false;
   job.AllowUpdateConflict=decision.Force;job.QueueAfterWsus=decision.Wait;
   job.IndependentControl=IsIndependentControl(job.Steps);job.ExclusiveMaintenance=!(job.Manual56&&job.OutputChannel=="Commands"&&job.Steps.All(s=>s.Kind is "PowerShell" or "CMD"))&&Maintenance(job.Steps,job.MicrosoftSource);
   job.ContinueOnError&=!job.Steps.Any(t=>t.Kind is "ReportRecovery" or "CacheCleanup"||t.Code.Contains("function Save-Dependents("));

@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "issues": [
+    {
+      "issue": 265,
+      "title": "Приёмка 0.60.3 · миграция и восстановление SYSTEM, подготовка заданий и нагрузка WinRM",
+      "url": "https://github.com/Amenemhat/DomainConsole/issues/265",
+      "state_at_audit": "open",
+      "conditions": [
+        {
+          "id": "265.1",
+          "requirement": "Выбирать проверенный агент консоли по содержимому и действию независимо от FileVersion.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.2",
+          "requirement": "Разделить версию сборщика Snapshot41 и совместимость протокола.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.3",
+          "requirement": "Восстанавливать повреждённый собственный EXE при подтверждённом простое.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.4",
+          "requirement": "Восстанавливать отсутствующий EXE при сохранённой регистрации.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.5",
+          "requirement": "Исправлять параметры подтверждённой собственной задачи без изменения чужих задач.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.6",
+          "requirement": "Определять готовность SYSTEM по регистрации независимо от присутствия файла блокировки.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.7",
+          "requirement": "Снимать устаревшие отказы после подтверждённого восстановления.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.8",
+          "requirement": "Принимать свободный клиент без остаточной блокировки старым OwnerId.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.9",
+          "requirement": "Не считать снимок с ошибочной датой доказательством владения.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.10",
+          "requirement": "Исключить обращение к WUA под WinRM при передаче управления.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.11",
+          "requirement": "Адресно сверять незавершённую передачу без status.json, сохранять защиту неизвестного запуска.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.12",
+          "requirement": "Привязывать блокировку повтора к конкретной операции.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.13",
+          "requirement": "Ограничить попытки освобождения завершённого плана.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.14",
+          "requirement": "Объединить штатную подготовку и передачу в одном сеансе WinRM.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.15",
+          "requirement": "Исключить обход планировщика при отсутствии резерваций.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.16",
+          "requirement": "Проверять только относящиеся к заданию ID.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.17",
+          "requirement": "Переиспользовать собранные сведения и не повторять одинаковые чтения.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.18",
+          "requirement": "При занятом восстановлении не входить в доставку каждые две секунды.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.19",
+          "requirement": "После ручного удаления не возвращать агент фоновыми действиями.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.20",
+          "requirement": "Использовать общий бюджет последовательных ожиданий.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.21",
+          "requirement": "Не запускать второй ожидающий процесс при подтверждённой активной работе.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.22",
+          "requirement": "Сократить частоту обращений к занятому установщику.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.23",
+          "requirement": "Показывать причину и срок ожидания, владельца и ручное действие.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.24",
+          "requirement": "Разделить замену проверки и полную остановку ПК, сохранить независимые действия.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.25",
+          "requirement": "Добавить прямое аварийное удаление, установку и переустановку SYSTEM без зависимости от исправности старого агента.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.26",
+          "requirement": "Ввести последовательную версию агента и проверить соответствие файла, результата и комплекта.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "265.27",
+          "requirement": "Минимизировать одновременные сеансы WinRM на одном клиенте, сохранить приоритет отмены и независимость WSUS.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        }
+      ]
+    }
+  ]
+}

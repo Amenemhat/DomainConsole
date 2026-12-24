@@ -29,8 +29,19 @@ public partial class MainWindow {
   }
   if(changed)QueueWrite236(QuietFile259,quiet259);
  }
- void EndLocal259(ComputerRow row){
+ readonly Dictionary<string,long> replaced063=new(StringComparer.OrdinalIgnoreCase);
+ long Generation063(string host,string channel)=>epoch259.GetValueOrDefault(host)+(channel=="WSUS"?replaced063.GetValueOrDefault(host):0);
+ void EndLocal259(ComputerRow row,bool replacing=false){
   string host=row.Host;
+  if(replacing){
+   replaced063[host]=replaced063.GetValueOrDefault(host)+1;
+   preparing60.Remove(PreparationKey60(host,"WSUS"));
+   if(reportWaiting.TryGetValue(host,out var oldWait)){
+    oldWait.Stopped=true;wsusChecked.Add(oldWait.Id+host);QueueWrite236("report-waits.json",reportWaiting);
+   }
+   Event31(host,"replace063",replaced063[host].ToString(),"Запрошена замена проверки","Info","Ручные команды и наблюдение за перезагрузкой сохранены.");
+   return;
+  }
   epoch259[host]=epoch259.GetValueOrDefault(host)+1;
   Hold259(host,DateTimeOffset.UtcNow);
   preparing60.Remove(PreparationKey60(host,"WSUS"));
@@ -82,10 +93,11 @@ public partial class MainWindow {
     if(active.Length==0)return ok=true;
     if(!replacing&&active.All(x=>commandStops195.ContainsKey(StopKey195(x.Job.Id,host))))return false;
    }
+   if(replacing&&active.Any(x=>x.Job.Steps.Count!=1||x.Job.Steps[0].Kind!="UpdateScan")){Notify("Другая операция обслуживания активна. Проверка её не остановит.");return false;}
    if(replacing&&active.Any(x=>x.Target.State is {} s&&(s.WaitPhase207==UpdateWaitPhase.Install||s.Stage.StartsWith("Установка",StringComparison.Ordinal)))){
     Notify("Windows устанавливает обновление. Повторный поиск не запущен.");return false;
    }
-   EndLocal259(row);
+   EndLocal259(row,replacing);
    var left=queue.Where(x=>!active.Any(a=>a.Job.Id==x.Job.Id&&a.Target.Host==x.Target.Host)).ToArray();
    queue.Clear();foreach(var request in left)queue.Enqueue(request);
    foreach(var (job,target) in active){

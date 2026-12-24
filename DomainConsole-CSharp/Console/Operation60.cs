@@ -125,8 +125,7 @@ public partial class MainWindow {
   if(ConnectionStore.Address(target).Length==0)return;
   if(!ConnectionStore.CanConnect(target))
    throw new InvalidOperationException("Для подключения по IP нужны учётные данные. Откройте настройки подключения клиента.");
-  if(!await EnsureIpConnection52(row))
-   throw new InvalidOperationException("Связь по IP не подтверждена. Проверьте состояние подключения клиента.");
+  await Task.CompletedTask; // Authentication is performed by the submission itself.
  }
 
  static bool SubmissionCanStillRun(TargetRecord target,bool queued)=>target.Status is "Sending" or "Submitted" or "SubmissionUnknown"||
@@ -149,7 +148,7 @@ public partial class MainWindow {
      Notify(r.Name+" · адрес или идентификатор компьютера изменился. Обновите карточку.");return false;
     }
     if(ForeignControl37(r.Host)){Notify(r.Name+" · управление у другой консоли. Проверка не запущена.");return false;}
-    if(stopping259.ContainsKey(r.Host)||ManualPreparationPending(r.Host)||CanStopReportWait(r.Host)||
+    if(stopping259.ContainsKey(r.Host)||preparing60.ContainsKey(PreparationKey60(r.Host,"WSUS"))||CanStopReportWait(r.Host)||
        HostJobs39(r.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target)))
      return await ReplaceCheck259(r);
     return true;
@@ -157,7 +156,7 @@ public partial class MainWindow {
    var accepted=await Task.WhenAll(requests);
    frozen=frozen.Where((r,i)=>accepted[i]).ToList();
   }
-  var epochs=frozen.ToDictionary(r=>r.Host,r=>epoch259.GetValueOrDefault(r.Host),StringComparer.OrdinalIgnoreCase);
+  var epochs=frozen.ToDictionary(r=>r.Host,r=>Generation063(r.Host,template.OutputChannel),StringComparer.OrdinalIgnoreCase);
   var admitted=new List<(ComputerRow Selected,ComputerRow Frozen)>();
   string Key234(string host)=>PreparationKey60(host,template.OutputChannel)+"|"+epochs[host]+"|"+System.Text.Json.JsonSerializer.Serialize(new{template.Steps,template.UpdateSource54,template.MicrosoftSource,template.AutoReboot});
   foreach(var frozenRow in frozen){if(preparations234.Contains(Key234(frozenRow.Host))||History.Any(j=>j.OutputChannel==template.OutputChannel&&j.UpdateSource54==template.UpdateSource54&&j.MicrosoftSource==template.MicrosoftSource&&j.AutoReboot==template.AutoReboot&&j.Steps.Count==template.Steps.Count&&j.Steps.Zip(template.Steps).All(p=>p.First.Kind==p.Second.Kind&&p.First.Code==p.Second.Code)&&j.Targets.Any(t=>t.Host.Equals(frozenRow.Host,StringComparison.OrdinalIgnoreCase)&&SubmissionCanStillRun(t,queue.Any(q=>q.Job.Id==j.Id&&q.Target.Host.Equals(t.Host,StringComparison.OrdinalIgnoreCase)))))){Notify(frozenRow.Name+": это действие уже принято или его исход уточняется. Проверьте результат в истории.");continue;}preparations234.Add(Key234(frozenRow.Host));preparing60[PreparationKey60(frozenRow.Host,template.OutputChannel)]=(template.OutputChannel,"Подготовка · проверяем возможность запуска",DateTimeOffset.UtcNow);admitted.Add((selected.Single(r=>r.Host==frozenRow.Host),frozenRow));}
@@ -168,10 +167,13 @@ public partial class MainWindow {
    void FailedPreparation(string message){if(History.Contains(job))return;var target=Store.Clone(pair.Frozen.Target);target.Status="LaunchRejected";target.State=new(){Id=job.Id,Status="LaunchRejected",Ended=DateTime.UtcNow.ToString("o")};target.Output="## Запуск не выполнен\n"+message;job.Targets.Add(target);History.Insert(0,job);Event31(target.Host,"prepare60",job.Id,"Запуск не выполнен","Warning",message);Save();}
    try{
     Event31(pair.Frozen.Host,"manual-accepted",job.Id,"Ручная команда принята","Info",job.Name+" · проверка перед отправкой",scope:job.Id);
-    bool Valid()=>epochs[pair.Frozen.Host]==epoch259.GetValueOrDefault(pair.Frozen.Host);
+    bool Valid()=>epochs[pair.Frozen.Host]==Generation063(pair.Frozen.Host,template.OutputChannel);
     async Task<(bool Accepted,bool Force,bool Wait)> Prepare(){
      if(!Valid())return (false,false,false);
-     if(template.OutputChannel=="WSUS"){
+     if(template.OutputChannel=="WSUS"&&job.WaitForInstaller208&&inspect==null){
+      await VerifyRoutineWsusEndpoint208(pair.Frozen);
+      if(!Valid())return (false,false,false);
+     }else if(template.OutputChannel=="WSUS"){
       bool direct=job.Manual56&&inspect==null;
       using var read259=direct?PollingControl43.Read():null;
       if(!direct)await preparationSlots60.WaitAsync();
@@ -198,7 +200,7 @@ public partial class MainWindow {
      await (dispatch??SendQueue)(job.Id);
     }else FailedPreparation("Подготовка не подтверждена или действие отменено пользователем. Прежние задания продолжаются.");
    }catch(Exception ex){FailedPreparation(ex.Message);Notify(pair.Frozen.Name+": "+ShortConnectionError(ex.Message));}
-   finally{preparations234.Remove(Key234(pair.Frozen.Host));if(epochs[pair.Frozen.Host]==epoch259.GetValueOrDefault(pair.Frozen.Host)&&!preparations234.Any(k=>k.StartsWith(PreparationKey60(pair.Frozen.Host,template.OutputChannel)+"|"+epochs[pair.Frozen.Host]+"|",StringComparison.OrdinalIgnoreCase)))preparing60.Remove(PreparationKey60(pair.Frozen.Host,template.OutputChannel));RefreshActivity();if(CurrentHost(pair.Frozen.Host))ShowCurrent();}
+   finally{preparations234.Remove(Key234(pair.Frozen.Host));if(epochs[pair.Frozen.Host]==Generation063(pair.Frozen.Host,template.OutputChannel)&&!preparations234.Any(k=>k.StartsWith(PreparationKey60(pair.Frozen.Host,template.OutputChannel)+"|"+epochs[pair.Frozen.Host]+"|",StringComparison.OrdinalIgnoreCase)))preparing60.Remove(PreparationKey60(pair.Frozen.Host,template.OutputChannel));RefreshActivity();if(CurrentHost(pair.Frozen.Host))ShowCurrent();}
   }));
  }
 }

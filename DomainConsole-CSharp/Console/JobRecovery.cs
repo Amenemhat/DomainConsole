@@ -11,12 +11,12 @@ public partial class MainWindow {
  }
  readonly Dictionary<string,string> repaired062=new(Store.Read("repaired062.json",new Dictionary<string,string>()),StringComparer.OrdinalIgnoreCase);
  void ReleasePreparation062(string host){
-  var latest=HostJobs39(host).FirstOrDefault(x=>CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.Status is not ("Cancelled" or "LaunchRejected"));
+  var latest=HostJobs39(host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.Status is not ("Cancelled" or "LaunchRejected"));
   if(latest.Target?.State?.Stage!="Подготовка SYSTEM")return;
   repaired062[host]=latest.Job.Id;QueueWrite236("repaired062.json",repaired062);
  }
  bool BlockReplay062(string host){
-  var latest=HostJobs39(host).FirstOrDefault(x=>CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.Status is not ("Cancelled" or "LaunchRejected"));
+  var latest=HostJobs39(host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.Status is not ("Cancelled" or "LaunchRejected"));
   return latest.Target?.State?.Stage=="Исполнение не подтверждено"||
    latest.Target?.State?.Stage=="Подготовка SYSTEM"&&repaired062.GetValueOrDefault(host)!=latest.Job.Id;
  }

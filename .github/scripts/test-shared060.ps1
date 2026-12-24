@@ -166,6 +166,7 @@ try{
   }finally{[Threading.Thread]::CurrentThread.CurrentCulture=$before061;[Threading.Thread]::CurrentThread.CurrentUICulture=$ui061}
   Write-Output 'PASS simulated RU/EN account forms, foreign SID rejected'
  }
+ Remove-Item -LiteralPath (Join-Path $root 'maintenance47.lock') -ErrorAction Stop
  $snapshot=& ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'snapshot060.ps1'))))|ConvertFrom-Json
  if($snapshot.Status -ne 'Busy'){throw ('Missing SYSTEM snapshot dispatch '+($snapshot|ConvertTo-Json -Compress))}
  $result=Join-Path $root 'Snapshot41\result.json'
@@ -177,6 +178,51 @@ try{
  Write-Output "PASS actual SYSTEM $($snapshot.PrincipalSid061), WUA Installer and SystemInfo read"
  if(!$snapshot.Complete -or !$snapshot.Reboot.BootUtc -or !$snapshot.Activity.CollectedUtc -or
     (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue)){throw ("Snapshot incomplete "+$snapshot.Error)}
+ if((Get-Item $source).VersionInfo.FileVersion -ne '1.0.0.1'){throw 'Agent build sequence mismatch'}
+ function Read063($part063){[IO.File]::ReadAllText((Join-Path $smoke ($part063+'.ps1'))).Replace('HASH060',$hash)}
+ function Idle063 {
+  $end063=[datetime]::UtcNow.AddSeconds(15)
+  while((Get-ScheduledTask -TaskName $name).State -ne 'Ready'){
+   if([datetime]::UtcNow -gt $end063){throw 'Dispatcher failed to exit'}
+   Start-Sleep -Milliseconds 500
+  }
+ }
+ Idle063
+ $preview063=& ([scriptblock]::Create((Read063 'inspect063')))
+ if(($preview063 -join ' ') -notmatch '1\.0\.0\.1'){throw 'Preview failed'}
+ $stageCode063=Read063 'stage063'
+ $executable063=Join-Path $cache 'DomainConsole.Agent.exe'
+ function Deliver063($force063){
+  $hash063=$hash
+  $mode063='Stage'
+  $stage063=& ([scriptblock]::Create($stageCode063))
+  Copy-Item $source $stage063 -ErrorAction Stop
+  $mode063='Run'
+  $lease063=$null
+  try{
+   . ([scriptblock]::Create($stageCode063))
+   if($force063){& ([scriptblock]::Create((Read063 'install063')))}else{& $register}
+  }finally{if($lease063){$lease063.Dispose()}}
+  if((Get-FileHash $executable063).Hash -ne $hash){throw 'Delivered binary mismatch'}
+ }
+ [IO.File]::WriteAllText($executable063,'broken')
+ Deliver063 $false
+ Remove-Item $executable063 -Force
+ Deliver063 $false
+ Write-Output 'PASS damaged and missing binary with preserved task'
+ $remove063=[scriptblock]::Create((Read063 'remove063'))
+ & $remove063
+ if((Test-Path $executable063) -or (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)){throw 'Uninstall incomplete'}
+ $blocked063=$false
+ try{Deliver063 $false}catch{$blocked063=$true}
+ if(!$blocked063 -or (Test-Path $executable063)){throw 'Automatic reinstallation after removal'}
+ $disabledReply063=& ([scriptblock]::Create((Read063 'snapshot060')))|ConvertFrom-Json
+ if($disabledReply063.Status -ne 'Disabled'){throw 'Poll bypassed manual removal'}
+ Deliver063 $true
+ Idle063
+ $fresh063=Get-Content $result -Raw -Encoding UTF8|ConvertFrom-Json
+ if($fresh063.Id -eq $snapshot.Id -or $fresh063.PrincipalSid061 -ne 'S-1-5-18' -or !$fresh063.Complete){throw 'No new SYSTEM proof after reinstall'}
+ Write-Output 'PASS explicit removal, disabled polling and forced reinstall with fresh SYSTEM proof'
  Write-Output 'PASS two distinct SYSTEM jobs, same registration, exact IDs, shared BITS refusal without a transfer.'
 }finally{
  Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue

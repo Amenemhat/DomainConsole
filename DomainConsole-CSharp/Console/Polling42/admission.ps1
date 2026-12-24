@@ -5,6 +5,10 @@ $package=@@PACKAGE@@
 $disabled=Join-Path $env:ProgramData 'DomainConsoleCSharp\collector-disabled43.json'
 $path=Join-Path $env:ProgramData 'DomainConsoleCSharp\Snapshot41'
 foreach($check in @((Split-Path $path),$path)){if((Test-Path -LiteralPath $check) -and ((Get-Item -LiteralPath $check -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Ссылка вместо каталога сборщика; запуск запрещён'}}
+if($mode -ne 'Inspect' -and (Test-Path -LiteralPath (Join-Path (Split-Path $path) 'agent-disabled063.flag'))){
+ @{Status='Disabled';Reason='Агент удалён вручную. Откройте Диагностика и восстановление → Агент SYSTEM.';RetrySeconds=3600}|ConvertTo-Json -Compress
+ return
+}
 if($mode -ne 'Inspect'){
 New-Item -Path $path -ItemType Directory -Force|Out-Null
 $acl=New-Object Security.AccessControl.DirectorySecurity
@@ -67,7 +71,7 @@ try{
  $installed=Read-Json 'package43.json'
  if($mode -eq 'Inspect'){@{Status='Inspected';Reason=$(if($differences.Count){'Конфигурация отличается: '+($differences -join '; ')}elseif(!$task){'Задача сборщика не установлена'}else{'Конфигурация задачи проверена'});TaskPresent=[bool]$task;ExpectedTask=@{Actions=1;Execute=$exe;Arguments=$arguments;PrincipalSid='S-1-5-18';MultipleInstances='IgnoreNew';ExecutionTimeLimitSeconds=60;CompatibleLegacyLimitSeconds=40};ActualTask=$(if($task){@{Actions=@($task.Actions).Count;Execute=[string]$task.Actions[0].Execute;Arguments=[string]$task.Actions[0].Arguments;Principal=[string]$task.Principal.UserId;PrincipalSid=$sid;MultipleInstances=[string]$task.Settings.MultipleInstances;ExecutionTimeLimitSeconds=$seconds}}else{$null});Expected=$package;Installed=$installed;Differences=@($differences);Disabled=(Test-Path -LiteralPath $disabled);TaskState=[string]$task.State;State=(Read-Json 'state.json');Run=(Read-Json 'run.json')}|ConvertTo-Json -Depth 12 -Compress;return}
  if(Test-Path -LiteralPath $disabled){Reply 'Disabled' 'Сборщик удалён или отключён; включите его явно в настройках' 0;return}
- if($installed -and ([int]$installed.Protocol -ne 1 -or [int]$installed.Version -gt [int]$package.Version)){Reply 'Blocked' 'На клиенте более новая или несовместимая версия сборщика; откат не выполнен' 0;return}
+ if($installed -and ([int]$installed.Protocol -ne 1)){Reply 'Blocked' 'На клиенте несовместимый протокол сборщика, требуется восстановление' 0;return}
  if($differences.Count){Reply 'Blocked' ('Конфигурация задачи отличается; запуск не выполнен: '+($differences -join '; ')) 0;return}
  $run=Read-Json 'run.json';$snapshot=Read-Json 'result.json';$state=Read-Json 'state.json'
  $running=$task -and $task.State -in @('Running','Queued')

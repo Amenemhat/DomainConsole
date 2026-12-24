@@ -12,20 +12,21 @@ namespace DomainConsole.Agent {
    State.ActivityMessage=reason+" превысило предел. Контрольная точка сохранена; действующая установка не остановлена.";
    State.Error=State.ActivityMessage;State.Ended=DateTime.UtcNow.ToString("o");Save();WriteJson("status.json",State);Log(State.ActivityMessage);return true;
   }
-  static bool WaitForNativeInstaller208(){
+  static bool WaitForNativeInstaller208(TimeSpan already=default(TimeSpan)){
    var elapsed=Stopwatch.StartNew();
+   int limit=Math.Min(Math.Max(1,Job.WaitBudgetSeconds52),Job.InstallerSeconds234>0?Job.InstallerSeconds234:int.MaxValue);
    bool waiting=false;
    while(true){
     if(Cancelled()){State.Status="Cancelled";return false;}
-    if(waiting&&DeferWait52(elapsed.Elapsed,"Ожидание установщика Windows Update",Job.InstallerSeconds234>0?Job.InstallerSeconds234:Job.WaitBudgetSeconds52))return false;
+    if((waiting||already.TotalSeconds>=limit)&&DeferWait52(already+elapsed.Elapsed,"Ожидание установщика Windows Update",limit))return false;
     if(!InstallerBusy37())return true;
     if(!waiting){
      Stage("Ожидание установщика Windows Update");
-     State.ActivityMessage="Установщик занят. Проверка продолжится, когда он освободится.";
+     State.ActivityMessage="Установщик занят. Осталось до "+Math.Max(0,limit-(int)(already+elapsed.Elapsed).TotalSeconds)+" с. Доступна остановка ожидания.";
      Save();
      waiting=true;
     }
-    Thread.Sleep(1000);
+    for(int tick=0;tick<10&&!Cancelled()&&(already+elapsed.Elapsed).TotalSeconds<limit;tick++)Thread.Sleep(500);
    }
   }
 

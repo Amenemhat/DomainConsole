@@ -1,7 +1,7 @@
 name: Compare bounded Windows polling
 on:
   push:
-    branches: ['release/0.59.9', 'release/0.60.0', 'release/0.60.1', 'release/0.60.2']
+    branches: ['release/0.59.9', 'release/0.60.0', 'release/0.60.1', 'release/0.60.2', 'release/0.60.3']
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        baseline: ['e58899b484a1b9ecd2c102daeb57291a389b6df5','0693fd1d714cfd63ef00ef1fd543c532aca95a03','89f504417523b52f16eb53da413d82dff45c8560','e8addc5e5f1facfdeb73a251b90817fc417f2b10']
+        baseline: ['e58899b484a1b9ecd2c102daeb57291a389b6df5','0693fd1d714cfd63ef00ef1fd543c532aca95a03','89f504417523b52f16eb53da413d82dff45c8560','e8addc5e5f1facfdeb73a251b90817fc417f2b10','ddb4298041204f288c163383c116edff121c3fed']
     runs-on: windows-2025
     timeout-minutes: 18
     steps:

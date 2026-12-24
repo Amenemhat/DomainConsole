@@ -14,7 +14,7 @@ namespace DomainConsole.Agent {
    try{
     string folder=Path.GetDirectoryName(file);
     using(var q=new ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE Name='DomainConsole.Agent.exe'"))foreach(ManagementObject p in q.Get()){var command=p["CommandLine"] as string;if(command==null||command.IndexOf(folder,StringComparison.OrdinalIgnoreCase)>=0)return false;}
-    dynamic scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));scheduler.Connect();foreach(dynamic task in scheduler.GetFolder("\\").GetTasks(1))if(((string)task.Name).StartsWith("DomainConsoleCSharp-"+state.Id,StringComparison.OrdinalIgnoreCase)&&((int)task.State==4||(int)task.State==2))return false;
+    dynamic scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));scheduler.Connect();if(TaskPresent063((object)scheduler,state.Id,true))return false;
     if(InstallerBusy37()||!RecoverInterruptedServices47(folder,true))return false;
     string before=File.ReadAllText(file),backup=file+".service-recovery47.bak";if(!File.Exists(backup))File.WriteAllText(backup,before);
     state.ServiceRecoveryError47="";state.Error+="\nВосстановление записанных служб подтверждено; исход операции не изменён.";

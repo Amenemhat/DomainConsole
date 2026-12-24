@@ -18,7 +18,7 @@ namespace DomainConsole.Agent {
     if(boot<=created.UtcDateTime)return false;
     using(var q=new ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE Name='DomainConsole.Agent.exe'"))foreach(ManagementObject p in q.Get()){var command=p["CommandLine"] as string;if(command==null||command.IndexOf(folder,StringComparison.OrdinalIgnoreCase)>=0)return false;}
     dynamic scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));scheduler.Connect();
-    foreach(dynamic task in scheduler.GetFolder("\\").GetTasks(1))if(((string)task.Name).StartsWith("DomainConsoleCSharp-"+id,StringComparison.OrdinalIgnoreCase)&&((int)task.State==4||(int)task.State==2))return false;
+    if(TaskPresent063((object)scheduler,id,true))return false;
     if(InstallerBusy37()||!RecoverInterruptedServices47(folder))return false;
     var now=DateTime.UtcNow.ToString("o");
     var state=new RemoteState{Id=id,Status="InterventionRequired",Started=savedJob.Created,Updated=now,Ended=now,StageEnded=now,Stage="Результат прерванной операции неизвестен",Error="DC_INTERRUPTED46: После новой загрузки Windows файл результата отсутствует; исполнитель и выполняющаяся задача не найдены. Повторная операция автоматически не запускается. Выполните свежую проверку результата."};

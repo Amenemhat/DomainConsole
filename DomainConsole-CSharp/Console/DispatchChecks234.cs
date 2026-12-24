@@ -47,6 +47,19 @@ public partial class MainWindow {
       throw new Exception("Explicit request waited for a saturated pool");
     }finally{release.SetResult("done");await blocked;}
    }
+   var actual063=code+"\nNew-PSSession";
+   var hold063=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+   var running063=TransportBudget41.Run(actual063,CancellationToken.None,_=>hold063.Task);
+   try{
+    using var timeout063=new CancellationTokenSource(3000);
+    using var now063=PollingControl43.Manual56("now-selected");
+    var second063=TransportBudget41.Run(actual063,timeout063.Token,_=>Task.FromResult("second"));
+    if(second063.IsCompleted)throw new Exception("Concurrent ordinary WinRM sessions");
+    using(var stop063=PollingControl43.Manual56("stop195-test"))
+     if(await TransportBudget41.Run(actual063,timeout063.Token,_=>Task.FromResult("stop"))!="stop"||second063.IsCompleted)throw new Exception("Stop reserve unavailable");
+    hold063.TrySetResult("first");await running063;
+    if(await second063!="second")throw new Exception("Endpoint did not reopen");
+   }finally{hold063.TrySetResult("first");}
    var pool=Capacity234.For("group");
    Limits234.Apply(new(original){["group"]=1});
    await pool.WaitAsync();

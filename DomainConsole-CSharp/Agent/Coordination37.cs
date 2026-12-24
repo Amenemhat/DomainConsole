@@ -41,6 +41,8 @@ namespace DomainConsole.Agent {
    if(Job.ConsoleId37.Length==0&&record.OwnerId.Length>0)throw new InvalidOperationException("DC_CONTROL_BUSY37|Обновите консоль до 0.37: клиент использует согласованное управление.");
    if(record.OwnerId==Job.ConsoleId37&&Job.PlanId37.Length>0&&record.PlanId!=Job.PlanId37&&(!idle||(Job.AutomaticChild31&&Job.PlanId37!=Job.Id)))throw new InvalidOperationException("DC_CONTROL_BUSY37|Новый запуск не выполнен: другой план этой консоли ещё не завершён.");
    if(record.PlanId.Length>0&&Job.PlanId37.Length==0&&record.OwnerId!=Job.ConsoleId37)throw new InvalidOperationException("DC_CONTROL_BUSY37|План обслуживания принадлежит другой консоли.");
+   if(!idle&&Job.WaitForInstaller208&&!Job.AllowUpdateConflict&&!Job.QueueAfterWsus)
+    throw new InvalidOperationException("DC_CONTROL_BUSY37|Активна операция "+record.Operation+" · "+record.OwnerLabel+". Проверьте «Задания и блокировки».");
    if(idle)record.JobIds.Clear();record.AgentPath37=typeof(Program).Assembly.Location;record.OwnerId=Job.ConsoleId37;record.OwnerLabel=Job.ConsoleLabel37;
    if(Job.PlanId37.Length>0)record.PlanId=Job.PlanId37;record.LastJobId=Job.Id;record.Operation=Job.Name;record.UpdatedUtc=DateTime.UtcNow.ToString("o");if(record.StartedUtc.Length==0)record.StartedUtc=record.UpdatedUtc;
    if(!record.JobIds.Contains(Job.Id))record.JobIds.Add(Job.Id);WriteControl37(record);return true;
