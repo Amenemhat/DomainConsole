@@ -45,6 +45,12 @@ public sealed partial class RemoteService {
    int first=admission.IndexOf("  # No live instance",StringComparison.Ordinal);
    int last=admission.LastIndexOf(" }finally{if($execution)",StringComparison.Ordinal);
    admission=admission.Remove(first,last-first);
+   // An in-flight result cannot install code. Validate the manifest protocol and
+   // result ID here, leave file hashes and package content to the launch path.
+   first=admission.IndexOf("  $upgrade=(",StringComparison.Ordinal);
+   last=admission.IndexOf("  if(($mode -eq 'Read' -or !$upgrade)",first,StringComparison.Ordinal);
+   admission=admission.Remove(first,last-first).Replace("$package=@@PACKAGE@@","")
+    .Replace("  if($upgrade -and $mode -eq 'Get' -and $run){$run.Failures=0;$run.NextUtc='';$run.Error='';Save-Run}","");
    collect=r=a="";
   }
   if(mode is "Shared" or "Direct" or "Read"){

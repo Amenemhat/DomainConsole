@@ -64,21 +64,24 @@ public sealed partial class RemoteService {
  async Task<string> DeployAgent47(TargetRecord target,string agent,string hash,string finish,CancellationToken deployTimeoutToken,bool dispatcherOnly060=false,bool repair060=false,bool force063=false){
   var local=Local(target);
   if(local)RequireLocalAdmin();
+  var command=Transfer063(local,local?"":SessionCode(ConnectionStore.Capture(target)),agent,hash,finish,repair060,force063);
+  var result=await PowerShellBridge.Execute(command,deployTimeoutToken);
+  snapshotWait42.TryRemove(TransportBudget41.Key(target),out _);
+  return result;
+ }
+ internal static string Transfer063(bool local,string session,string agent,string hash,string finish,bool repair060=false,bool force063=false){
   var variables="$hash063="+PowerShellBridge.Literal(hash)+";$force063="+(force063?"$true":"$false")+";\n";
   var operation="param($mode063,$stage063)\n$lease063=$null;try{\n"+variables+Stage063+
    "\n}catch{if($lease063){$lease063.Dispose()};if($_.Exception.Message -eq 'DC_MISSING060'){throw};throw ('DC_PREPARE062|'+$_.Exception.Message)};try{\n"+finish+"\n}finally{if($lease063){$lease063.Dispose()}}";
   string Call(string args)=>local?"& $op063 "+args:"Invoke-Command -Session $s -ScriptBlock $op063 -ArgumentList "+args.Replace(" ",",")+" -ErrorAction Stop";
   // A positive cache miss is the only replayable result. No task has been admitted at this point.
-  var command=(repair060?"# DC-MANUAL41\n":"")+(local?"":SessionCode(ConnectionStore.Capture(target)))+
+  return (repair060?"# DC-MANUAL41\n":"")+session+
    "$ErrorActionPreference='Stop';$stage063=$null;try{$op063={\n"+operation+"\n};try{"+Call("'Run'")+
-   "}catch{if($_.Exception.Message -ne 'DC_MISSING060'){throw};$stage063="+Call("'Stage'")+
+   "}catch{if($_.Exception.Message -ne 'DC_MISSING060'){if($_.Exception.Message -match 'DC_[A-Z0-9_]+[|]'){throw};throw ('DC_SUBMISSION_UNKNOWN|'+$_.Exception.Message)};$stage063="+Call("'Stage'")+
    ";Copy-Item -LiteralPath "+PowerShellBridge.Literal(agent)+" -Destination $stage063 "+(local?"":"-ToSession $s ")+
-   "-ErrorAction Stop;"+Call("'Run' $stage063")+"}}finally{"+
+   "-ErrorAction Stop;try{"+Call("'Run' $stage063")+"}catch{if($_.Exception.Message -match 'DC_[A-Z0-9_]+[|]'){throw};throw ('DC_SUBMISSION_UNKNOWN|'+$_.Exception.Message)}}}finally{"+
    (local?"if($stage063){Remove-Item -LiteralPath $stage063 -ErrorAction SilentlyContinue}":
     "try{if($stage063){Invoke-Command -Session $s -ScriptBlock {param($tmp063);Remove-Item -LiteralPath $tmp063 -ErrorAction SilentlyContinue} -ArgumentList $stage063 -ErrorAction SilentlyContinue}}finally{Remove-PSSession $s -ErrorAction SilentlyContinue}")+"}";
-  var result=await PowerShellBridge.Execute(command,deployTimeoutToken);
-  snapshotWait42.TryRemove(TransportBudget41.Key(target),out _);
-  return result;
  }
  public async Task Deploy(TargetRecord target,RemoteJob job){
   using var manual56=job.Manual56||target.Priority234?PollingControl43.Manual56(job.Immediate234||target.Priority234?"now-"+job.Id:job.IndependentControl?"control":"manual"):null;
@@ -95,10 +98,7 @@ public sealed partial class RemoteService {
   var retention=Store.Read("retention.json",new RetentionSettings());
   // reserve38 reconciles job IDs under the agent's coordination mutex, in this same session.
   string finish="$ErrorActionPreference='Stop';try{"+SharedRegistration060(hash,retention)+"\n}catch{throw ('DC_PREPARE062|'+$_.Exception.Message)};$path=Join-Path $root "+PowerShellBridge.Literal(job.Id)+";New-Item $path -ItemType Directory -Force|Out-Null;$delivery=[IO.File]::Open((Join-Path $path 'delivery.lock'),'OpenOrCreate','ReadWrite','None');try{if((Test-Path (Join-Path $path 'submitted.flag')) -and !(Test-Path (Join-Path $path 'status.json'))){throw 'Запуск ранее запрошен. Требуется проверка результата'};if(!(Test-Path (Join-Path $path 'submitted.flag')) -and !(Test-Path (Join-Path $path 'status.json'))){[IO.File]::WriteAllText((Join-Path $path 'job.json'),"+PowerShellBridge.Literal(JsonSerializer.Serialize(job,Store.Options))+",(New-Object Text.UTF8Encoding($false)));$admissionFile=Join-Path $path 'admission38.json';Remove-Item -LiteralPath $admissionFile -Force -ErrorAction SilentlyContinue;$null=& $exe reserve38 $path 2>&1;if($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $admissionFile)){throw 'DC_ADMISSION38|MISSING'};$admission=Get-Content -LiteralPath $admissionFile -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop;if(!$admission.Allowed){throw ('DC_ADMISSION38|'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Get-Content -LiteralPath $admissionFile -Raw -Encoding UTF8))))};$registered=$false;$requested062=$false;$phase239='Регистрация задачи';try{New-Item (Join-Path $path 'shared060.flag') -ItemType File -Force|Out-Null;$service060=New-Object -ComObject Schedule.Service;$service060.Connect();$runner060=$service060.GetFolder('\\').GetTask('DomainConsoleCSharp-Maintenance');$owner062=[string]$runner060.Definition.Principal.UserId;if($owner062 -ne 'S-1-5-18'){$owner062=([Security.Principal.NTAccount]::new($owner062)).Translate([Security.Principal.SecurityIdentifier]).Value};if($owner062 -ne 'S-1-5-18' -or !$runner060.Enabled -or $runner060.Definition.Actions.Count -ne 1 -or $runner060.Definition.Actions.Item(1).Path -ne $exe -or $runner060.Definition.Actions.Item(1).Arguments -ne 'run \"$(Arg0)\"'){throw 'Действие SYSTEM изменилось'};$phase239='Запрос запуска';New-Item (Join-Path $path 'submitted.flag') -ItemType File -Force|Out-Null;$requested062=$true;$null=$runner060.Run([string]$path);$registered=$true}catch{$cause=$_;if($requested062){throw ('DC_SUBMISSION_UNKNOWN|'+$cause.Exception.Message)};if(!$registered -and !(Test-Path (Join-Path $path 'status.json'))){$stamp=[datetime]::UtcNow.ToString('o');@{Id=(Split-Path $path -Leaf);Status='Failed';Stage='Регистрация прервана';Updated=$stamp;Ended=$stamp;Error=('Регистрация прервана до запуска. '+$cause.Exception.Message);Results=@()}|ConvertTo-Json -Compress|Set-Content (Join-Path $path 'status.json') -Encoding UTF8;$null=& $exe release37 $path};throw ('DC_PREPARE062|'+$phase239+' · '+$cause.Exception.Message)}}}finally{$delivery.Dispose()}";
-  try{await DeployAgent47(target,agent,hash,finish,deployTimeout.Token);}
-  catch(Exception e) when(!e.Message.Contains("DC_",StringComparison.Ordinal)&&e is not PollWait42){
-   throw new IOException("DC_SUBMISSION_UNKNOWN|"+e.Message,e);
-  }
+  await DeployAgent47(target,agent,hash,finish,deployTimeout.Token);
  }
  public async Task<PollResult> Poll(TargetRecord target,string id,bool includeOutput=true){using var read43=PollingControl43.Read();using var pollTimeout=new CancellationTokenSource();if(!Guid.TryParse(id,out _))throw new ArgumentException("Некорректный ID задания.");string prefix="$dcJobId34="+PowerShellBridge.Literal(id)+";$includeOutput34="+(includeOutput?"$true":"$false")+";$p=Join-Path (Join-Path $env:ProgramData 'DomainConsoleCSharp') $dcJobId34;";var sample=new Sample255(TransportBudget41.Key(target)+"-job","Чтение результата задания"){ReadDeadline=pollTimeout};
   using var timing=sample.Attach();

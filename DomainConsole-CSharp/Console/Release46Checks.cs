@@ -4,6 +4,9 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
  void VerifyRelease46(){
+  var transfer063=RemoteService.Transfer063(false,"$s=New-PSSession -ComputerName localhost -Credential $credential -Authentication Negotiate -ErrorAction Stop;","AGENT063","HASH060",RemoteService.SharedRegistration060("HASH060",new RetentionSettings())+"\n'PASS063'");
+  if(transfer063.Split("New-PSSession").Length!=2)throw new Exception("Duplicate deployment session");
+  System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"transfer063.ps1"),transfer063,new System.Text.UTF8Encoding(true));
   foreach(var pair in new[]{("stage063",RemoteService.Stage063),("install063",RemoteService.Tools063("HASH060","Install")),("remove063",RemoteService.Tools063("HASH060","Remove")),("inspect063",RemoteService.Tools063("HASH060","Inspect")),("claim063",RemoteService.Claim063)})
    System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),pair.Item1+".ps1"),pair.Item2,new System.Text.UTF8Encoding(true));
   VerifyEventHistory50();

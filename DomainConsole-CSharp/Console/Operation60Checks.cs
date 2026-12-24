@@ -189,6 +189,11 @@ public partial class MainWindow {
   scenarios215[host]=oldRun;
   History.Insert(0,job);
   try{
+   long oldCommand063=Generation063(host,"Commands"),oldCheck063=Generation063(host,"WSUS");
+   EndLocal259(row,true);
+   if(Generation063(host,"Commands")!=oldCommand063||Generation063(host,"WSUS")==oldCheck063||Quiet259(host)||!ReferenceEquals(scenarios215[host],oldRun))
+    throw new Exception("Search replacement affected an independent operation");
+   replaced063.Remove(host);
    var stop=StopClient259(row,cancel:(_,_,_)=>{calls++;return remoteDone.Task;});
    var deadline=quiet259[host];
    var same=StopClient259(row);

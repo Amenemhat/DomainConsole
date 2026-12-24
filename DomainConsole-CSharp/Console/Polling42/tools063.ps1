@@ -75,6 +75,23 @@ try{
  Note063 'Регистрация подтверждена. Проверка SYSTEM'
  if($wasOff063){Remove-Item -LiteralPath $disabled063 -Force}
  $start063=[datetime]::UtcNow
+ $snapshot063=Join-Path $root 'Snapshot41'
+ Assert-Plain063 $snapshot063
+ $runFile063=Join-Path $snapshot063 'run.json'
+ Assert-Plain063 $runFile063
+ if(Test-Path -LiteralPath $runFile063){
+  $oldRun063=Get-Content -LiteralPath $runFile063 -Raw -Encoding UTF8|ConvertFrom-Json
+  if($oldRun063.Accounted -and ($oldRun063.Failures -or $oldRun063.NextUtc)){
+   $oldRun063.Failures=0
+   $oldRun063.NextUtc=''
+   $oldRun063.Error=''
+   $runTemp063=$runFile063+'.'+[guid]::NewGuid()+'.tmp'
+   try{
+    $oldRun063|ConvertTo-Json -Depth 8 -Compress|Set-Content -LiteralPath $runTemp063 -Encoding UTF8
+    [IO.File]::Replace($runTemp063,$runFile063,$runTemp063+'.bak')
+   }finally{Remove-Item -LiteralPath $runTemp063,($runTemp063+'.bak') -ErrorAction SilentlyContinue}
+  }
+ }
  $answer063=& {
  @@SNAPSHOT@@
  }|ConvertFrom-Json

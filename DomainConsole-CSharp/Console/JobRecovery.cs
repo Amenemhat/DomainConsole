@@ -10,15 +10,26 @@ public partial class MainWindow {
    ?"Обновление общей задачи SYSTEM отклонено до запуска. Проверьте состояние задачи и версию агента.":null;
  }
  readonly Dictionary<string,string> repaired062=new(Store.Read("repaired062.json",new Dictionary<string,string>()),StringComparer.OrdinalIgnoreCase);
- void ReleasePreparation062(string host){
-  var latest=HostJobs39(host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.Status is not ("Cancelled" or "LaunchRejected"));
-  if(latest.Target?.State?.Stage!="Подготовка SYSTEM")return;
-  repaired062[host]=latest.Job.Id;QueueWrite236("repaired062.json",repaired062);
+ static string Family063(RemoteJob job){
+  if(job.Steps.Any(s=>s.Kind=="BitsRestart219"))return "bits";
+  if(job.Steps.Any(s=>s.Kind=="ReportRecovery"))return "recovery";
+  if(job.Steps.Any(s=>s.Kind==ReportStep217))return "report";
+  if(job.Steps.Any(s=>s.Kind is "UpdateScan" or "Updates"))return "updates";
+  return job.Steps.FirstOrDefault()?.Kind??"";
  }
- bool BlockReplay062(string host){
-  var latest=HostJobs39(host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.Status is not ("Cancelled" or "LaunchRejected"));
+ (RemoteJob Job,TargetRecord Target) Latest063(string host,string family)=>HostJobs39(host)
+   .FirstOrDefault(x=>IsWsusJob(x.Job)&&Family063(x.Job)==family&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.Status is not ("Cancelled" or "LaunchRejected"));
+ void ReleasePreparation062(string host){
+  foreach(string family in new[]{"bits","recovery","report","updates"}){
+   var latest=Latest063(host,family);
+   if(latest.Target?.State?.Stage=="Подготовка SYSTEM")repaired062[host+"|"+family]=latest.Job.Id;
+  }
+  QueueWrite236("repaired062.json",repaired062);
+ }
+ bool BlockReplay062(string host,string family="updates"){
+  var latest=Latest063(host,family);
   return latest.Target?.State?.Stage=="Исполнение не подтверждено"||
-   latest.Target?.State?.Stage=="Подготовка SYSTEM"&&repaired062.GetValueOrDefault(host)!=latest.Job.Id;
+   latest.Target?.State?.Stage=="Подготовка SYSTEM"&&repaired062.GetValueOrDefault(host+"|"+family)!=latest.Job.Id&&repaired062.GetValueOrDefault(host)!=latest.Job.Id;
  }
  public static bool InactiveEvidence(PollResult data)=>!data.AgentAlive&&(data.TaskState is "Ready" or "Disabled" or "Missing" or "SharedIdle" or "SharedOther" or "NoReceipt");
  public static bool InterruptedByBoot(RemoteState state,PollResult data)=>InactiveEvidence(data)&&DateTimeOffset.TryParse(data.BootUtc,out var boot)&&DateTimeOffset.TryParse(state.Started,out var start)&&boot>start;

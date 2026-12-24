@@ -587,7 +587,7 @@ public partial class MainWindow {
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
   if(!reportOnly&&!HasScenarioSearchSlot223())return Wait("Поиск Windows Update · заняты все места","search");
   if(downloadKeys.Count>0&&!Free234("download"))return Wait("Заняты места скачивания","download");
-  if(!immediate234.Contains(row.Host)&&(Returning062(row.Host)||BlockReplay062(row.Host)||ManualPreparationPending(row.Host)||
+  if(!immediate234.Contains(row.Host)&&(Returning062(row.Host)||BlockReplay062(row.Host,reportOnly?"report":"updates")||ManualPreparationPending(row.Host)||
      HostJobs39(row.Host).Any(x=>ActiveTarget(x.Target))))return Wait("Ручная операция или проверка уже обрабатывается");
   target.Status="Queued";target.State=null!;target.Output="";
   string name=reportOnly?"Авто · повтор запроса отчёта WSUS":

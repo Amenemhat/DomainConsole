@@ -19,15 +19,22 @@ try{
  if((Run 'probe42-Get.ps1').Status -ne 'Blocked'){throw 'Foreign configuration overwritten'}
  $remove=Run 'collector43-remove.ps1';if($remove.Status -ne 'Partial' -or !(Get-ScheduledTask $task)){throw 'Unknown task deleted by cleanup'}
 }finally{Register-ScheduledTask -TaskName $task -Xml $original -Force|Out-Null;$null=Run 'collector43-enable.ps1'}
-# Future package must not be downgraded by this console.
+# File version is metadata. A protocol change still requires explicit recovery.
 $manifest=Join-Path $path 'package43.json';$old=[IO.File]::ReadAllText($manifest)
-try{$p=$old|ConvertFrom-Json;$p.Version=99;$p|ConvertTo-Json|Set-Content $manifest -Encoding UTF8;if((Run 'probe42-Get.ps1').Status -ne 'Blocked'){throw 'Newer collector downgraded'}}finally{[IO.File]::WriteAllText($manifest,$old)}
-# A 0.43 package request must not roll a 0.47 collector back.
-if(($old|ConvertFrom-Json).Version -ne 47){throw 'Collector package revision was not advanced'}
-$legacy=[IO.File]::ReadAllText((Join-Path $Fixture 'probe42-Get.ps1')).Replace('"Version":47','"Version":43')
 $beforeLegacy=Get-FileHash (Join-Path $path 'collect.ps1')
-$legacyResult=Invoke-Command -Session $Session -ScriptBlock {param($s);& ([ScriptBlock]::Create($s))} -ArgumentList $legacy -ErrorAction Stop|ConvertFrom-Json
-if($legacyResult.Status -ne 'Blocked' -or (Get-FileHash (Join-Path $path 'collect.ps1')).Hash -ne $beforeLegacy.Hash){throw 'Older package request changed newer collector'}
+try{
+ $p=$old|ConvertFrom-Json
+ if($p.Version -ne 47){throw 'Collector package revision was not advanced'}
+ $p.Version=99
+ $p|ConvertTo-Json|Set-Content $manifest -Encoding UTF8
+ $same=Run 'probe42-Read.ps1'
+ if($same.Status -eq 'Blocked' -or ($inspect.Expected.Protocol -ne 1)){throw 'Compatible collector was blocked by version'}
+ $p.Protocol=2
+ $p|ConvertTo-Json|Set-Content $manifest -Encoding UTF8
+ if((Run 'probe42-Get.ps1').Status -ne 'Blocked'){throw 'Unknown protocol accepted'}
+ if((Get-FileHash (Join-Path $path 'collect.ps1')).Hash -ne $beforeLegacy.Hash){throw 'Inspection changed collector'}
+ Write-Output 'PASS compatible collector revision 99 and incompatible protocol 2'
+}finally{[IO.File]::WriteAllText($manifest,$old)}
 # Stop and remove a real unresponsive read-only supervisor; preserve unrelated job data.
 $sentinel=Join-Path (Split-Path $path) ('fixture-preserve43-'+[Guid]::NewGuid().ToString('N'));New-Item $sentinel -ItemType Directory|Out-Null;Set-Content (Join-Path $sentinel 'status.json') 'do not remove'
 try{

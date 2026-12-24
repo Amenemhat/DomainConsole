@@ -559,6 +559,18 @@ jobs:
             Add-LocalGroupMember -Group (Get-LocalGroup -SID 'S-1-5-32-544').Name -Member $user
             New-ItemProperty $reg -Name LocalAccountTokenFilterPolicy -Value 1 -PropertyType DWord -Force|Out-Null
             Set-Item WSMan:\localhost\Client\TrustedHosts 'localhost,127.0.0.1' -Force
+            $file063=(Resolve-Path './Publish/Agent/DomainConsole.Agent.exe').Path
+            $hash063=(Get-FileHash $file063).Hash.ToLowerInvariant()
+            $transfer063=[IO.File]::ReadAllText((Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke/transfer063.ps1')).Replace('AGENT063',$file063).Replace('HASH060',$hash063)
+            $count063=@(Get-PSSession).Count
+            $target063=Join-Path $env:ProgramData ('DomainConsoleCSharp\Agent\'+$hash063+'\DomainConsole.Agent.exe')
+            if((Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Maintenance').State -ne 'Ready' -or (Get-FileHash $target063).Hash -ne $hash063){throw 'Expected idle CI agent'}
+            Remove-Item -LiteralPath $target063 -Force
+            foreach($case063 in 'missing','cached'){
+              $result063=& ([scriptblock]::Create($transfer063))
+              if($result063 -ne 'PASS063' -or (Get-FileHash $target063).Hash -ne $hash063 -or @(Get-PSSession).Count -ne $count063){throw "Session leak or delivery failure $case063"}
+              Write-Output "PASS single generated WinRM deployment $case063 and session closure"
+            }
             $session=New-PSSession -ComputerName localhost -Credential $credential -Authentication Negotiate -ErrorAction Stop
             $ipText=[IO.File]::ReadAllText((Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke/endpoint-session.ps1'))
             $ipText=$ipText.Substring($ipText.IndexOf('$dcConnectWatch='))

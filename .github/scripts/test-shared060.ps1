@@ -188,6 +188,24 @@ try{
   }
  }
  Idle063
+ $claimId063=[guid]::NewGuid().ToString()
+ $claimPath063=Join-Path $root $claimId063
+ $created+=$claimPath063
+ New-Item $claimPath063 -ItemType Directory|Out-Null
+ $controlFile063=Join-Path $root 'control37.json'
+ if(Test-Path $controlFile063){throw 'Unexpected owner on disposable runner'}
+ try{
+  @{Id=$claimId063;ConsoleId37='fixture063';ConsoleLabel37='Fixture'}|ConvertTo-Json|Set-Content (Join-Path $claimPath063 'job.json') -Encoding UTF8
+  & {
+   $exe=Join-Path $cache 'DomainConsole.Agent.exe'
+   $p=$claimPath063
+   & ([scriptblock]::Create((Read063 'claim063')+"{throw 'No claim reply'}"))
+  }
+  $claimReply063=Get-Content (Join-Path $claimPath063 'admission38.json') -Raw -Encoding UTF8|ConvertFrom-Json
+  if(!$claimReply063.Allowed -or (Get-Content $controlFile063 -Raw -Encoding UTF8|ConvertFrom-Json).OwnerId -ne 'fixture063'){throw 'Ownership transfer via SYSTEM failed'}
+  Idle063
+  Write-Output 'PASS ownership transfer and installer check via SYSTEM'
+ }finally{Remove-Item $controlFile063 -Force -ErrorAction SilentlyContinue}
  $preview063=& ([scriptblock]::Create((Read063 'inspect063')))
  if(($preview063 -join ' ') -notmatch '1\.0\.0\.1'){throw 'Preview failed'}
  $stageCode063=Read063 'stage063'
