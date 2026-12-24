@@ -4,7 +4,7 @@ using System.IO;
 using DomainConsole.Shared;
 namespace DomainConsole;
 public sealed class PollWait42:IOException {
- public string Kind{get;} public DateTimeOffset Next{get;}
+ public readonly string Request062=Guid.NewGuid().ToString("N"); public string Kind{get;} public DateTimeOffset Next{get;}
  public PollWait42(string kind,string reason,int seconds):base(reason){Kind=kind;Next=seconds<=0?DateTimeOffset.MaxValue:DateTimeOffset.UtcNow.AddSeconds(seconds);}
 }
 public sealed partial class RemoteService {
@@ -25,6 +25,10 @@ public sealed partial class RemoteService {
   string Hash(string v)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(v))).ToLowerInvariant();
   string package=JsonSerializer.Serialize(new{Version=47,Protocol=1,Collector=Hash(collect),Reboot=Hash(r),Activity=Hash(a)});
   string admission=Resource42("admission.ps1");
+  if(mode=="Shared"){
+   const string failureMarker="  if($run -and [int]$run.Failures";
+   admission=admission.Replace(failureMarker,"  if($mode -eq 'Shared' -and $task.State -eq 'Ready' -and $run.Dispatcher060 -and [int]$run.Failures -ge @@FAILURES@@){\n   $run.Failures=1;$run.NextUtc='';Save-Run\n  }\n"+failureMarker);
+  }
   if(mode is "Direct" or "Shared"){
    const string marker="  # No live instance";
    admission=admission.Replace("@@REBOOT@@","$reboot259").Replace("@@ACTIVITY@@","$activity259").Replace(marker,Readiness231.SidScript+Resource42("direct259.ps1")+"\n"+marker)
@@ -129,6 +133,9 @@ public sealed partial class RemoteService {
 public partial class MainWindow {
  readonly Dictionary<string,string> pollEventKeys42=new(StringComparer.OrdinalIgnoreCase);
  void RecordPollWait42(string host,string operation,PollWait42 wait){
+  if(Returning062(host)&&wait.Kind is ("ReadTimeout" or "Unreachable" or "Busy" or "Cooldown"))return;
+  bool common062=wait.Kind=="ReadTimeout"&&operation is ("флаги и аптайм" or "фоновая активность");
+  if(common062)operation="снимок клиента (флаги, аптайм и активность)";
   string key=host+"|"+operation;
   var now=DateTimeOffset.UtcNow;
   var failure=readFailures34.GetValueOrDefault(key)??new(){First=now};
@@ -137,7 +144,7 @@ public partial class MainWindow {
   failure.Next=wait.Next;failure.Error=wait.Message;readFailures34[key]=failure;
   string title=wait.Kind switch{"Busy"=>"Опрос уже выполняется","Cooldown"=>"Опрос ожидает повторной проверки","Blocked"=>"Состояние клиента не обновлено","Unknown"=>"Проверяется завершение прежнего опроса",_=>"Состояние клиента не обновлено"};
   string details=operation+" · сохранены предыдущие данные. "+wait.Message+(wait.Next==DateTimeOffset.MaxValue?" · автоматический повтор остановлен":" · следующая проверка: "+Display36.Date(wait.Next.ToString("o")));
-  statusLimitations[host]=details;string signature=wait.Kind+"|"+(wait.Kind=="ReadTimeout"?operation:wait.Message);
+  statusLimitations[host]=details;string signature=wait.Kind+"|"+(common062?wait.Request062:wait.Message);
   string eventKey43=host+"|collector";if(pollEventKeys42.GetValueOrDefault(eventKey43)!=signature){pollEventKeys42[eventKey43]=signature;Event31(host,"poll42",signature,title,"Warning",details);}
   if(wait.Kind=="Blocked")Event31(host,"poll-state51","blocked","Опрос клиента приостановлен после повторных сбоев","Warning","Предыдущие данные сохранены. Состояние опроса и восстановление доступны в шапке.");
   var folder=Path.Combine(Store.Root,"Diagnostics");Directory.CreateDirectory(folder);string name=TransportBudget41.Key(new(){Host=host});Store.Write("Diagnostics/poll42-"+name+".json",new{Operation=operation,Kind=wait.Kind,Error=wait.Message,Next=wait.Next,failure.First,failure.Last,failure.Count});

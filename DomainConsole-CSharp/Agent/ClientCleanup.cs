@@ -13,6 +13,20 @@ namespace DomainConsole.Agent {
   static string Hash(string path){using(var sha=System.Security.Cryptography.SHA256.Create())using(var input=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))return BitConverter.ToString(sha.ComputeHash(input)).Replace("-","");}
   static bool NoLinks(string path){foreach(var item in Directory.GetFileSystemEntries(path)){if(!Safe(item))return false;if(Directory.Exists(item)&&!NoLinks(item))return false;}return true;}
   static bool Safe(string path)=>!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
+  // Keep the idle fallback until this exact registered binary has returned a complete SYSTEM snapshot.
+  static bool ConfirmedMigration062(string dir,Dictionary<string,string> refs){
+   try{
+    string registered;
+    if(!refs.TryGetValue("DomainConsoleCSharp-Maintenance",out registered)||!Safe(dir))return false;
+    string file=Path.Combine(dir,"result.json"),run=Path.Combine(dir,"run.json");
+    if(!File.Exists(file)||!File.Exists(run)||!Safe(file)||!Safe(run)||new FileInfo(file).Length>2097152)return false;
+    var bundle=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(file));
+    var meta=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(run));
+    return (bool)meta["Dispatcher060"]&&(string)bundle["Id"]==(string)meta["Id"]&&(bool)bundle["Complete"]&&
+     (bool)bundle["Healthy"]&&(string)bundle["PrincipalSid061"]=="S-1-5-18"&&
+     string.Equals((string)bundle["Executor062"],registered,StringComparison.OrdinalIgnoreCase);
+   }catch{return false;}
+  }
   public static int Run(string root){root=Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);if(!Directory.Exists(root)||!Safe(root))return 2;var report=new List<string>();
    try{CacheCleanup31.Run(root);bool unknown060=false;var active=new List<string>();var binaries=new HashSet<string>(StringComparer.OrdinalIgnoreCase);using(var query=new ManagementObjectSearcher("SELECT ExecutablePath,CommandLine FROM Win32_Process WHERE Name='DomainConsole.Agent.exe'"))using(var processes=query.Get()){foreach(ManagementObject process in processes){active.Add((string)process["CommandLine"]??"");var exe=(string)process["ExecutablePath"];if(!string.IsNullOrEmpty(exe))binaries.Add(exe);else unknown060=true;if(string.IsNullOrWhiteSpace((string)process["CommandLine"]))unknown060=true;}}
     dynamic scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));scheduler.Connect();dynamic folder=scheduler.GetFolder("\\");dynamic tasks=folder.GetTasks(1);var refs=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);var running=new HashSet<string>(StringComparer.OrdinalIgnoreCase);for(int i=1;i<=tasks.Count;i++){dynamic task=tasks.Item(i);string name=task.Name;try{dynamic action=task.Definition.Actions.Item(1);string exe=action.Path;string args=action.Arguments;if(exe!=null&&Path.GetFullPath(exe).StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)&&Path.GetFileName(exe).Equals("DomainConsole.Agent.exe",StringComparison.OrdinalIgnoreCase)){refs[name]=exe;if((int)task.State==4)running.Add(name);}}catch{if(name.StartsWith("DomainConsoleCSharp-",StringComparison.Ordinal))throw;}}
@@ -22,6 +36,7 @@ namespace DomainConsole.Agent {
      try{
       dynamic task=folder.GetTask(name);
       var dir=Path.Combine(root,legacyName);
+      if(legacyName=="Snapshot41"&&!ConfirmedMigration062(dir,refs))continue;
       if(!Directory.Exists(dir)||!Safe(dir)||!Safe(root)||Directory.EnumerateFileSystemEntries(dir).Any(item=>!Safe(item))||task.Definition.Actions.Count!=1||task.Definition.Triggers.Count!=0||
          (int)task.State!=3||task.GetInstances(0).Count!=0)continue;
       dynamic action=task.Definition.Actions.Item(1);

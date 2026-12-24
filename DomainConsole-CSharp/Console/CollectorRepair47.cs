@@ -73,7 +73,7 @@ public partial class MainWindow {
     var snapshot51=await ReadClientStatus(row,force:true);
     if(snapshot51==null)throw new IOException("Сборщик восстановлен на клиенте, но свежий снимок не применён в консоли. Требуется повторная проверка состояния.");
     ReadSucceeded34(row.Host,"фоновая активность");
-   },result=>{Event31(row.Host,"collector-repair47",DateTimeOffset.UtcNow.ToString("o"),"Сборщик восстановлен","Success",result);if(CurrentHost(row.Host))Notify(result);});
+   },result=>{ReleasePreparation062(row.Host);Event31(row.Host,"collector-repair47",DateTimeOffset.UtcNow.ToString("o"),"Сборщик восстановлен","Success",result);if(CurrentHost(row.Host))Notify(result);});
   }catch(Exception ex){if(closing||generation.IsCancellationRequested||!CurrentEndpoint(target)||!CurrentIdentity(target))return;if(ex.Message.Contains("Этап WinRM/аутентификации",StringComparison.OrdinalIgnoreCase))ConnectionFailed(row.Host,ex.Message,started);Event31(row.Host,"collector-repair47",DateTimeOffset.UtcNow.ToString("o"),"Восстановление сборщика не подтверждено","Warning",ShortConnectionError(ex.Message));throw;}
   finally{repairingCollectors47.Remove(row.Host);if(CurrentHost(row.Host)){RefreshCollector44(row.Host);ShowCurrent();}}
  }

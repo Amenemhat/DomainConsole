@@ -118,7 +118,7 @@ try{
  while(!(Test-Path $result) -and [DateTime]::UtcNow -lt $until){Start-Sleep -Milliseconds 500}
  $snapshot=Get-Content $result -Raw -Encoding UTF8|ConvertFrom-Json
  $meta061=Get-Content (Join-Path $root 'Snapshot41\run.json') -Raw -Encoding UTF8|ConvertFrom-Json
- if(!$meta061.Dispatcher060 -or $snapshot.Id -ne $meta061.Id -or $snapshot.PrincipalSid061 -ne 'S-1-5-18' -or !$snapshot.Activity.InstallerRead221 -or $null -eq $snapshot.Reboot.Required){throw 'Shared dispatcher identity or WUA fields missing'}
+ if($snapshot.Executor062 -ne (Join-Path $cache "DomainConsole.Agent.exe") -or !$meta061.Dispatcher060 -or $snapshot.Id -ne $meta061.Id -or $snapshot.PrincipalSid061 -ne 'S-1-5-18' -or !$snapshot.Activity.InstallerRead221 -or $null -eq $snapshot.Reboot.Required){throw 'Shared dispatcher identity or WUA fields missing'}
  Write-Output "PASS actual SYSTEM $($snapshot.PrincipalSid061), WUA Installer and SystemInfo read"
  if(!$snapshot.Complete -or !$snapshot.Reboot.BootUtc -or !$snapshot.Activity.CollectedUtc -or
     (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue)){throw ("Snapshot incomplete "+$snapshot.Error)}

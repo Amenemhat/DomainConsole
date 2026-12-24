@@ -3,7 +3,7 @@
   $dispatch060=$null
   $skipWua061=''
   $reason061='Общая задача SYSTEM не подготовлена'
-  if($mode -eq 'Shared' -and !$task -and (Test-Path -LiteralPath (Join-Path (Split-Path $path) 'maintenance47.lock'))){
+  if($mode -eq 'Shared' -and (!$task -or $task.State -eq 'Ready') -and (Test-Path -LiteralPath (Join-Path (Split-Path $path) 'maintenance47.lock'))){
    try{
     $service060=New-Object -ComObject Schedule.Service
     $service060.Connect()
@@ -17,6 +17,7 @@
        (Split-Path (Split-Path $action060.Path)) -eq (Join-Path (Split-Path $path) 'Agent') -and
        (Split-Path (Split-Path $action060.Path) -Leaf) -match '^[0-9a-f]{64}$'){
       if(!(Test-Path -LiteralPath $action060.Path -PathType Leaf)){throw 'Исполнитель общей задачи не найден'}
+      if($task -and $run.Dispatcher060 -and $run.Failures -gt 0){throw 'Сохранён прежний сборщик до восстановления SYSTEM'}
       $dispatch060=$candidate060
     }else{throw 'Не подтверждены путь или аргументы общей задачи'}
    }catch{

@@ -6,6 +6,12 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
  async Task VerifyOperation60(){
+  var id062=Guid.NewGuid().ToString("D");
+  var probe062=ActionScript062(new WsusReport{ComputerTargetId209=id062,RequiredUpdates=new(){
+   new(){Id=id062,Revision=200},new(){Id=id062,Revision=201,Superseded54=true},new(){Id="bad",Revision=202}}},"http://example.test");
+  if(!probe062.Contains(id062+":200")||probe062.Contains(":201")||!probe062.Contains("3 {'WSUS одобрил")||
+   !probe062.Contains("$s.Online=$false")||probe062.Split(".Search(").Length!=2||probe062.Contains("CreateUpdateInstaller"))
+   throw new Exception("Offline deployment diagnostics lost its bounds");
   var stamp062=DateTimeOffset.UtcNow;
   foreach(var elapsed in new[]{40,120,160}){
    var snapshot062=new RebootSnapshot{BootUtc=stamp062.AddSeconds(-elapsed).ToString("o"),CollectedUtc=stamp062.ToString("o")};

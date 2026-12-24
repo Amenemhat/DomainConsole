@@ -9,9 +9,16 @@ public partial class MainWindow {
   return message.Contains("Обновление общего исполнителя не подтверждено. Запуск не выполнялся.",StringComparison.Ordinal)
    ?"Обновление общей задачи SYSTEM отклонено до запуска. Проверьте состояние задачи и версию агента.":null;
  }
+ readonly Dictionary<string,string> repaired062=new(Store.Read("repaired062.json",new Dictionary<string,string>()),StringComparer.OrdinalIgnoreCase);
+ void ReleasePreparation062(string host){
+  var latest=HostJobs39(host).FirstOrDefault(x=>CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.Status is not ("Cancelled" or "LaunchRejected"));
+  if(latest.Target?.State?.Stage!="Подготовка SYSTEM")return;
+  repaired062[host]=latest.Job.Id;QueueWrite236("repaired062.json",repaired062);
+ }
  bool BlockReplay062(string host){
   var latest=HostJobs39(host).FirstOrDefault(x=>CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.Status is not ("Cancelled" or "LaunchRejected"));
-  return latest.Target?.State?.Stage is "Подготовка SYSTEM" or "Исполнение не подтверждено";
+  return latest.Target?.State?.Stage=="Исполнение не подтверждено"||
+   latest.Target?.State?.Stage=="Подготовка SYSTEM"&&repaired062.GetValueOrDefault(host)!=latest.Job.Id;
  }
  public static bool InactiveEvidence(PollResult data)=>!data.AgentAlive&&(data.TaskState is "Ready" or "Disabled" or "Missing" or "SharedIdle" or "SharedOther" or "NoReceipt");
  public static bool InterruptedByBoot(RemoteState state,PollResult data)=>InactiveEvidence(data)&&DateTimeOffset.TryParse(data.BootUtc,out var boot)&&DateTimeOffset.TryParse(state.Started,out var start)&&boot>start;
