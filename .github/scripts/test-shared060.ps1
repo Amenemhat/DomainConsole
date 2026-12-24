@@ -12,6 +12,31 @@ Copy-Item $source $cache -Force
 $register=[ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'shared060.ps1')).Replace('HASH060',$hash))
 $created=@()
 try{
+ # Real Task Scheduler migration. The old fixture must never be executed.
+ $fixture=Join-Path $env:RUNNER_TEMP 'legacy-maintenance47.cs'
+ $legacy=Join-Path $env:RUNNER_TEMP 'legacy-maintenance47.exe'
+ '[assembly:System.Reflection.AssemblyFileVersion("1.0.0.0")] class Legacy { static int Main(){return 1;} }'|Set-Content $fixture -Encoding ASCII
+ & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$legacy" $fixture
+ if($LASTEXITCODE -ne 0 -or (Get-Item $legacy).VersionInfo.FileVersion -ne '1.0.0.0'){throw 'Legacy fixture build'}
+ $oldDir=Join-Path $root ('Agent\'+(Get-FileHash $legacy).Hash.ToLowerInvariant())
+ New-Item $oldDir -ItemType Directory -ErrorAction Stop|Out-Null
+ $created+=$oldDir
+ $old=Join-Path $oldDir 'DomainConsole.Agent.exe'
+ Copy-Item $legacy $old
+ $principal=New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+ $cleanup='cleanup "'+$root+'"'
+ $runAction='run "$(Arg0)"'
+ foreach($variant in @(@{Path=$old;Args=$cleanup},@{Path=$old;Args=$runAction},@{Path=(Join-Path $cache 'DomainConsole.Agent.exe');Args=$cleanup})){
+  $prior=New-ScheduledTaskAction -Execute $variant.Path -Argument $variant.Args
+  Register-ScheduledTask -TaskName $name -Action $prior -Principal $principal -Force|Out-Null
+  & $register
+  $after=Get-ScheduledTask -TaskName $name
+  if($after.Actions[0].Execute -ne (Join-Path $cache 'DomainConsole.Agent.exe') -or $after.Actions[0].Arguments -ne $runAction -or $after.State -ne 'Ready'){throw 'Migration did not converge'}
+  $beforeReuse=Export-ScheduledTask -TaskName $name
+  & $register
+  if((Export-ScheduledTask -TaskName $name) -ne $beforeReuse){throw 'Repeated migration'}
+  Write-Output "PASS Maintenance migration $($variant.Args) from $($variant.Path)"
+ }
  & $register
  Disable-ScheduledTask -TaskName $name|Out-Null
  try{

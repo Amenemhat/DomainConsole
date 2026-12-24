@@ -18,18 +18,21 @@ try {
   $principal47=[string]$oldMaintenance.Principal.UserId
   if($principal47 -ne 'S-1-5-18'){$principal47=(New-Object Security.Principal.NTAccount($principal47)).Translate([Security.Principal.SecurityIdentifier]).Value}
   if($principal47 -ne 'S-1-5-18'){throw 'Учетная запись Maintenance не SYSTEM; задача не изменена'}
-  if((Get-FileHash -LiteralPath $oldPath47 -Algorithm SHA256).Hash -ne $parent47){throw 'Контрольная сумма прежнего Maintenance не совпадает; задача не изменена'}
-  $previousVersion47=[version](Get-Item -LiteralPath $oldPath47).VersionInfo.FileVersion
-  $incomingVersion47=[version](Get-Item -LiteralPath $exe).VersionInfo.FileVersion
-  $differentBinary47=![string]::Equals($oldPath47,[IO.Path]::GetFullPath($exe),[StringComparison]::OrdinalIgnoreCase)
-  if($shared060 -and $oldMaintenance.State -eq 'Disabled'){throw "Общая задача SYSTEM отключена. Проверьте разрешение на включение. Версии $previousVersion47 / $incomingVersion47"}
-  $replace47=$oldMaintenance.State -eq 'Ready' -and ($previousVersion47 -lt $incomingVersion47 -or ($previousVersion47 -eq $incomingVersion47 -and ($differentBinary47 -or ($shared060 -and $actions47[0].Arguments -ne 'run "$(Arg0)"'))))
- }
- if($shared060 -and !$replace47 -and ($differentBinary47 -or $actions47[0].Arguments -ne 'run "$(Arg0)"' -or $oldMaintenance.State -eq 'Disabled')){
-  $reason062=if($previousVersion47 -gt $incomingVersion47){'Установлен более новый исполнитель. Обновите консоль'}
-    elseif($oldMaintenance.State -in @('Running','Queued')){'Исполнитель занят. Сохранена текущая версия до освобождения'}
-    else{'Проверьте состояние и действие задачи Maintenance'}
-  throw "SYSTEM · $reason062 · $($oldMaintenance.State) · зарегистрирован $previousVersion47 · предложен $incomingVersion47 · путь изменён: $differentBinary47 · действие: $($actions47[0].Arguments)"
+  # SharedRegistration060 already verified the incoming file against the console SHA-256.
+  # Historical cleanup agents can report 1.0.0.0. FileVersion is not a compatibility test.
+  $differentPath47=![string]::Equals($oldPath47,[IO.Path]::GetFullPath($exe),[StringComparison]::OrdinalIgnoreCase)
+  if($differentPath47 -or !$shared060){
+   if((Get-FileHash -LiteralPath $oldPath47 -Algorithm SHA256 -ErrorAction Stop).Hash -ne $parent47){throw 'Контрольная сумма прежнего Maintenance не совпадает; задача не изменена'}
+  }
+  $incomingHash47=Split-Path (Split-Path $exe) -Leaf
+  $change47=$parent47 -ne $incomingHash47 -or $differentPath47 -or ($shared060 -and $actions47[0].Arguments -ne 'run "$(Arg0)"')
+  if($shared060 -and $oldMaintenance.State -eq 'Disabled'){throw 'Общая задача SYSTEM отключена. Проверьте разрешение на включение.'}
+  $replace47=$change47 -and $oldMaintenance.State -eq 'Ready'
+  if($shared060 -and $change47 -and !$replace47){
+   $reason062=if($oldMaintenance.State -in @('Running','Queued')){'Исполнитель занят. Задача сохранена до освобождения'}
+     else{'Проверьте состояние и действие задачи Maintenance'}
+   throw "$reason062 · $($oldMaintenance.State) · действие: $($actions47[0].Arguments)"
+  }
  }
  if($replace47){
   $triggers060=@(New-ScheduledTaskTrigger -Daily -At '00:30')
