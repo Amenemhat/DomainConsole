@@ -34,7 +34,7 @@ public sealed partial class RemoteService {
   using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
   timeout.CancelAfter(TimeSpan.FromMinutes(3));
   var script="$port="+settings.Port+";$ssl="+(settings.Ssl?"$true":"$false")+";"+SnapshotScript58;
-  var json=await PowerShellBridge.Execute(Invoke(settings.Host,script),timeout.Token);
+  var json=await PowerShellBridge.Execute("# DC-REPORT252\n"+Invoke(settings.Host,script),timeout.Token);
   var result=JsonSerializer.Deserialize<WsusServerSnapshot58>(json,Store.Options)??throw new Exception("Пустой серверный снимок WSUS");
   if(!result.Complete||result.CollectedUtc.Length==0)throw new Exception("Серверный снимок WSUS неполон; прежние данные сохранены");
   result.Server=settings.Host+":"+settings.Port+(settings.Ssl?"|https":"|http");
@@ -44,7 +44,7 @@ public sealed partial class RemoteService {
   using var read=PollingControl43.Read();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(90));
   var wanted=rows.Select(r=>new{Host=r.Host,Name=ConnectionStore.WsusName(r.Host),Id=snapshot.Find(ConnectionStore.WsusName(r.Host)).Single().Id}).ToList();
   string script="$wanted58=ConvertFrom-Json -InputObject "+PowerShellBridge.Literal(JsonSerializer.Serialize(wanted))+";$port="+settings.Port+";$ssl="+(settings.Ssl?"$true":"$false")+";"+RequiredUpdatesScript31+"\n$dcBatch061=$true\n"+DetailsScript58;
-  var json=await PowerShellBridge.Execute(Invoke(settings.Host,script),timeout.Token);
+  var json=await PowerShellBridge.Execute("# DC-REPORT252\n"+Invoke(settings.Host,script),timeout.Token);
   var replies=JsonSerializer.Deserialize<List<OverviewReply>>(json,Store.Options)??throw new Exception("Пустой ответ одобрений WSUS");
   foreach(var reply in replies.Where(r=>r.Error.Length==0&&r.Report!=null)){
    var wantedRow=wanted.Single(r=>r.Host.Equals(reply.Host,StringComparison.OrdinalIgnoreCase));

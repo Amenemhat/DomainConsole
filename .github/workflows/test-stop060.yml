@@ -1,7 +1,7 @@
 name: Check targeted Stop independently of WPF
 on:
   push:
-    branches: ['release/0.60.0', 'release/0.60.1']
+    branches: ['release/0.60.0', 'release/0.60.1', 'release/0.60.2']
     paths:
       - 'DomainConsole-CSharp/Console/Services.cs'
       - '.github/scripts/test-executor54.ps1'

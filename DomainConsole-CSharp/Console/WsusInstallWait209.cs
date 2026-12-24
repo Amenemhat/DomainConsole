@@ -137,7 +137,7 @@ public partial class MainWindow {
   var previousIndex=refreshJobs39;
   refreshJobs39??=IndexJobs39(History);
   try{
-   rows=Computers.Where(r=>!Held259(r.Host)&&!immediate234.Contains(r.Host)&&!reviews234.Contains(r.Host)&&!steps234.Contains(r.Host)&&!bits234.Contains(r.Host)&&nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
+   rows=Computers.Where(r=>!BlockReplay062(r.Host)&&!Returning062(r.Host)&&!Held259(r.Host)&&!immediate234.Contains(r.Host)&&!reviews234.Contains(r.Host)&&!steps234.Contains(r.Host)&&!bits234.Contains(r.Host)&&nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
      reportCache.TryGetValue(r.Host,out var cached)&&CanReviewInstall209(r,cached,now)&&!HoldsInstall209(r)&&
      !ScenarioGovernsInstall215(r,cached,now)&&PolicyDue060(r,now))
     .OrderBy(r=>nextInstallRead209.GetValueOrDefault(r.Host))
@@ -151,7 +151,7 @@ public partial class MainWindow {
   bool reviewOnly=requestReport;
   bool manual=immediate234.Contains(row.Host);
   bool Enabled()=>manual?!closing:AutoInstallAllowed209();
-  if(!manual&&Compared061(row,cache,now)){progress?.Invoke(ComparedText061(cache.Report));return null;}
+  if(!manual&&ReuseEmpty062(row,cache,now)){progress?.Invoke(ComparedText061(cache.Report));return null;}
   if(!Enabled()||!CanReviewInstall209(row,cache,now)||HoldsInstall209(row)||!reviews234.Add(row.Host))return null;
   waitingInstall234.Remove(row.Host);installReadLimits209.Remove(row.Host);
   void Explain(string reason){

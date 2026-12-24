@@ -22,7 +22,7 @@ public partial class MainWindow {
     try{if(ticket==source242&&!token.IsCancellationRequested&&!closing)await read(row);}finally{pool.Release();}
    }
   }
-  await Task.WhenAll(Enumerable.Range(0,Limits234.Batch("reports",queue.Count)).Select(_=>Worker()));
+  await Worker();
  }
  internal static string ReportCaption(CachedWsusReport? cache){
   if(cache?.Found!=true)return "Отчёт WSUS · нет отчёта клиента";
@@ -111,6 +111,11 @@ public partial class MainWindow {
   var outcome=new ReportRead201(false,"Не удалось прочитать отчёт WSUS");
   var completion=new TaskCompletionSource<ReportRead201>(TaskCreationOptions.RunContinuationsAsynchronously);
   var flight=TransportBudget41.Key(serverTarget)+"|"+server+"|"+ssl+"|"+lookupName+"|"+clientTarget.DirectoryId+"|"+TransportBudget41.Key(clientTarget)+"|"+ticket;
+  if(reportOverride47==null&&batchReads062.TryGetValue(row.Host,out var shared)&&shared.Key==flight){
+   var joined=await shared.Result.Task;
+   if(BlockReason() is {} blockedBatch)return new(false,blockedBatch);
+   if(joined.Success||!operatorRead201)return joined;
+  }
   if(reportFlights234.TryGetValue(flight,out var running)){
    var joined=await running.Task;
    if(BlockReason() is {} blockedJoin)return new(false,blockedJoin);
@@ -122,7 +127,8 @@ public partial class MainWindow {
   try{
    if(BlockReason() is {} blocked)return outcome=new(false,blocked);
    var settings=ReadWsus();
-   var raw=await (reportOverride47!=null?reportOverride47(settings,lookupName):remote.Wsus(settings.Host,settings.Port,settings.Ssl,lookupName));
+   var raw=reportOverride47!=null?await reportOverride47(settings,lookupName):
+    await ReportChannel062(settings,operatorRead201,generation,()=>remote.Wsus(settings.Host,settings.Port,settings.Ssl,lookupName));
    if(BlockReason() is {} outdated)return outcome=new(false,outdated);
    var report=JsonSerializer.Deserialize<WsusReport>(raw,Store.Options)??throw new InvalidOperationException("Сервер вернул пустой отчёт");
    var previous=reportCache.TryGetValue(row.Host,out var cached)&&CacheMatches(cached)&&cached.Found?cached.Report.LastReportedUtc:"";

@@ -6,6 +6,21 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
  async Task VerifyOperation60(){
+  var stamp062=DateTimeOffset.UtcNow;
+  foreach(var elapsed in new[]{40,120,160}){
+   var snapshot062=new RebootSnapshot{BootUtc=stamp062.AddSeconds(-elapsed).ToString("o"),CollectedUtc=stamp062.ToString("o")};
+   if(Settle062(snapshot062,120,stamp062)!=stamp062.AddSeconds(Math.Max(0,120-elapsed)))
+    throw new Exception("Settle window restarted after delayed boot confirmation");
+  }
+  if(PreparationFailure062("DC_SUBMISSION_UNKNOWN|Обновление общего исполнителя не подтверждено. Запуск не выполнялся.")==null||
+     PreparationFailure062("DC_PREPARE062|Disabled")?.Contains("Disabled")!=true||
+     PreparationFailure062("DC_SUBMISSION_UNKNOWN|transport lost after Run")!=null)
+   throw new Exception("Pre-dispatch failure confused with unknown delivery");
+  var sample062=new WsusServerSnapshot58{Complete=true,Records=Enumerable.Range(1,312).Select(i=>new WsusServerRecord58{Id=i.ToString(),Name="pc"+i+".invalid"}).ToList()};
+  var mapped062=Enumerable.Range(1,402).Select(i=>sample062.Find("pc"+i+".invalid")).ToArray();
+  var chunks062=mapped062.Where(m=>m.Count==1).Select(m=>m[0].Id).Distinct().Chunk(10).ToArray();
+  if(mapped062.Count(m=>m.Count==0)!=90||chunks062.Length!=32||chunks062.Last().Length!=2)
+   throw new Exception("Overview sizing regression");
   var manual=new RemoteJob{Manual56=true};
   var automatic=new RemoteJob();
   var a=new TargetRecord{Host="manual-a.invalid"};

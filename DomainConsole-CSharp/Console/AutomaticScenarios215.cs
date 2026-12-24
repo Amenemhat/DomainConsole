@@ -215,7 +215,7 @@ public partial class MainWindow {
    foreach(var candidate in candidates){
     if(immediate234.Contains(candidate.Host)||steps234.Contains(candidate.Host)||reviews234.Contains(candidate.Host)||bits234.Contains(candidate.Host)||candidate.Target.AdDisabled||ConnectionStore.Disconnected54(candidate.Host))continue;
     var run=scenarios215.GetValueOrDefault(candidate.Host);
-    if(Held259(candidate.Host))continue;
+    if(Held259(candidate.Host)||Returning062(candidate.Host)||BlockReplay062(candidate.Host))continue;
     if(run is {Paused:true} && IsLegacyStop259(run)){
      run.Paused=false;scenarios215[candidate.Host]=run.AfterStop259();Hold259(candidate.Host,now);upgraded=true;continue;
     }
@@ -284,7 +284,7 @@ public partial class MainWindow {
       bool consistent=report.RequiredComplete&&report.RequiredError.Length==0&&report.LastSyncResult=="Succeeded"&&
        report.ApprovedFailedCount==0&&report.NeededCount!=null&&
        (search?.UpdatesRemaining==report.NeededCount||
-        EffectiveUpdateViewFor210(candidate,reportCache[candidate.Host],now)!=null);
+        EffectiveUpdateViewFor210(candidate,reportCache[candidate.Host],now) is {Offers.Count:>0});
       if(consistent&&status is ("WsusHealthy" or "Success" or "Needed")){
        run.Kind=status;
        CompleteScenario215(candidate,run,status=="Needed"?"Свежий отчёт согласован · ожидается установка по политике":
@@ -380,9 +380,9 @@ public partial class MainWindow {
    FinishPass060(row,run,now,detail);return;
   }
   if(!immediate234.Contains(row.Host)&&kind is ("Compare" or "Discrepancy" or "Needed" or "WsusIncomplete" or "ReportPending" or "Stale")&&
-     reportCache.TryGetValue(row.Host,out var seen061)&&Compared061(row,seen061,now)){
+     reportCache.TryGetValue(row.Host,out var seen061)&&(ReuseEmpty062(row,seen061,now)||seen061.Report.NeededCount>0&&EffectiveUpdateViewFor210(row,seen061,now) is {Offers.Count:0})){
    ScheduleSeries(run,now,row.Host);
-   CompleteScenario215(row,run,ComparedText061(seen061.Report)+" · повтор поиска не требуется",false);return;
+   CompleteScenario215(row,run,(ReuseEmpty062(row,seen061,now)?ComparedText061(seen061.Report):"Нет совпадений для установки")+" · повтор поиска не требуется",false);return;
   }
   var step=rule.Steps[run.Step];
   run.StepStarted=DateTimeOffset.UtcNow;run.Detail=ScenarioStepName215(step)+" · выполняется";
@@ -587,6 +587,8 @@ public partial class MainWindow {
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
   if(!reportOnly&&!HasScenarioSearchSlot223())return Wait("Поиск Windows Update · заняты все места","search");
   if(downloadKeys.Count>0&&!Free234("download"))return Wait("Заняты места скачивания","download");
+  if(!immediate234.Contains(row.Host)&&(Returning062(row.Host)||BlockReplay062(row.Host)||ManualPreparationPending(row.Host)||
+     HostJobs39(row.Host).Any(x=>ActiveTarget(x.Target))))return Wait("Ручная операция или проверка уже обрабатывается");
   target.Status="Queued";target.State=null!;target.Output="";
   string name=reportOnly?"Авто · повтор запроса отчёта WSUS":
    restart?"Авто · групповой перезапуск служб, поиск и отчёт WSUS":

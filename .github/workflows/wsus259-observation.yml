@@ -1,7 +1,7 @@
 name: Observe reporting latency on Windows Server 2025
 on:
   push:
-    branches: ['release/0.59.9', 'release/0.60.0', 'release/0.60.1']
+    branches: ['release/0.59.9', 'release/0.60.0', 'release/0.60.1', 'release/0.60.2']
     paths:
       - 'DomainConsole-CSharp/Agent/**'
       - 'DomainConsole-CSharp/Console/**'

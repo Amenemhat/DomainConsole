@@ -73,7 +73,7 @@ internal sealed class Sample255(string key,string? operation=null) {
 }
 
 public partial class MainWindow {
- bool ActivityDue255(string host,TargetRecord target)=>RemoteService.SnapshotDue42(target)&&
+ bool ActivityDue255(string host,TargetRecord target)=>!Returning062(host)&&RemoteService.SnapshotDue42(target)&&
    (PollingControl43.IsManual56||RemoteService.Collecting255(target)||ReadDue34(host+"|фоновая активность"));
  bool RoutineReportOnly255(ComputerRow row)=>!PollingControl43.IsManual56&&
   reportCache.TryGetValue(row.Host,out var cache)&&CacheMatches(cache)&&cache.Found&&

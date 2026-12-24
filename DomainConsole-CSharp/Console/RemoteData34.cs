@@ -27,7 +27,23 @@ if($includeOutput34 -or ($state -and $state.Ended)){
  if($remaining -le 0){$notice='Объём чтения ограничен (1 МиБ для полного вывода). Полные исходные журналы доступны кнопкой «Журналы».';$text+=$notice;$files+=@{Name='output-limit.out';Body=$notice}}
 }
 $taskState='Unknown';$taskResult=$null;$alive=$true
-try{$task=Get-ScheduledTask -TaskName ('DomainConsoleCSharp-'+$dcJobId34) -ErrorAction SilentlyContinue;$taskState='Missing';if($task){$taskState=[string]$task.State;$taskResult=(Get-ScheduledTaskInfo -InputObject $task -ErrorAction Stop).LastTaskResult};$alive=@(Get-CimInstance Win32_Process -Filter "Name='DomainConsole.Agent.exe'"|Where-Object {$_.CommandLine -and $_.CommandLine.IndexOf($p,[StringComparison]::OrdinalIgnoreCase) -ge 0}).Count -gt 0}catch{$taskState='Unknown';$warnings+='Проверка исполнителя недоступна: '+$_.Exception.Message}
+try{
+ $shared062=Test-Path -LiteralPath (Join-Path $p 'shared060.flag')
+ $name062=if($shared062){'DomainConsoleCSharp-Maintenance'}else{'DomainConsoleCSharp-'+$dcJobId34}
+ $task=$null
+ try{$task=Get-ScheduledTask -TaskName $name062 -TaskPath '\' -ErrorAction Stop}
+ catch{if($_.CategoryInfo.Category -ne 'ObjectNotFound'){throw}}
+ $taskState='Missing'
+ if($task){
+  if($shared062){
+   $taskState=if($task.State -in 'Running','Queued'){'SharedOther'}else{'SharedIdle'}
+  }else{$taskState=[string]$task.State;$taskResult=(Get-ScheduledTaskInfo -InputObject $task -ErrorAction Stop).LastTaskResult}
+ }
+ $agents062=@(Get-CimInstance Win32_Process -Filter "Name='DomainConsole.Agent.exe'" -ErrorAction Stop)
+ $alive=@($agents062|Where-Object {$_.CommandLine -and $_.CommandLine.IndexOf($p,[StringComparison]::OrdinalIgnoreCase) -ge 0}).Count -gt 0
+ if(!$alive -and @($agents062|Where-Object {!$_.CommandLine}).Count){$taskState='Unknown'}
+ if(!$state -and !$task -and !$shared062 -and !(Test-Path -LiteralPath (Join-Path $p 'job.json'))){$taskState='NoReceipt'}
+}catch{$taskState='Unknown';$warnings+='Проверка исполнителя недоступна: '+$_.Exception.Message}
 $updates=@();foreach($file in @(Get-ChildItem -LiteralPath $p -Filter '*.updates.json' -ErrorAction SilentlyContinue)){try{foreach($item in @(Read-DcJson34 $file.FullName)){if($null -ne $item){$updates+=$item}}}catch{$warnings+=$_.Exception.Message}}
 $client=$null;try{$client=Read-DcJson34 (Join-Path $p 'delivery-client.json')}catch{$warnings+=$_.Exception.Message}
 if($client){$quality=@(Get-ChildItem -LiteralPath $p -Filter '*.quality.log');$etl=@(Get-ChildItem -LiteralPath $p -Filter '*.WindowsUpdate.log');$client|Add-Member NoteProperty EtlStatus $(if($quality.Count){'Неполный / недоступен'}elseif($etl.Count){'Получен'}else{'Не получен'})}

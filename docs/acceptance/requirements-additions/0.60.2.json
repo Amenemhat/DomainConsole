@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "issues": [
+    {
+      "issue": 263,
+      "title": "Приёмка 0.60.2 · общий исполнитель SYSTEM, перезагрузка и пакетный обзор WSUS",
+      "url": "https://github.com/Amenemhat/DomainConsole/issues/263",
+      "state_at_audit": "open",
+      "conditions": [
+        {
+          "id": "263.1",
+          "requirement": "Проверить отказ регистрации SYSTEM до запуска, сохранение причины и отдельную обработку неизвестного исхода после запуска.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/263"
+        },
+        {
+          "id": "263.2",
+          "requirement": "Проверить переход со старого исполнителя, одновременную работу разных версий в парке, принадлежность задания и отсутствие дублирования.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/263"
+        },
+        {
+          "id": "263.3",
+          "requirement": "Проверить окно перезагрузки, учёт фактического времени работы, единственное продолжение плана и сообщения о старой загрузке.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/263"
+        },
+        {
+          "id": "263.4",
+          "requirement": "Проверить отдельный канал WSUS, пакетную обработку, приоритет ручного запроса, итоги и историю проходов.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/263"
+        },
+        {
+          "id": "263.5",
+          "requirement": "Проверить расхождение назначений WSUS и выдачи WUA, подавление повторов и отсутствие ложной готовности.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/263"
+        }
+      ]
+    }
+  ]
+}

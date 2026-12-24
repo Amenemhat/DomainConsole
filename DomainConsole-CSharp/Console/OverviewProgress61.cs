@@ -13,6 +13,13 @@ public sealed class OverviewRun61 {
  public int Processed {get;set;}
  public int? ReportsRead {get;set;}
  public int Missing {get;set;}
+ public bool Ssl062 {get;set;}
+ public int Batches062 {get;set;}
+ public int BatchSize062 {get;set;}
+ public int Retries062 {get;set;}
+ public int Initial062 {get;set;}
+ public int Recovered062 {get;set;}
+ public int Pending062 {get;set;}
  public int Errors {get;set;}
 }
 public partial class MainWindow {
@@ -26,7 +33,7 @@ public partial class MainWindow {
   OverviewProgress.Text=current?overviewRun61.Phase+(overviewRun61.Total>0?" · обработано "+overviewRun61.Processed+" / "+overviewRun61.Total+(overviewRun61.ReportsRead is int reports?" · отчётов "+reports:""):""):"Обзор выбранного WSUS ещё не выполнялся";
   OverviewDetails61.Content=current&&overviewRun61.Ended.Length>0?"Итоги · "+Display36.Date(overviewRun61.Ended):"Обзор WSUS · подробности";
  }
- string OverviewDetailsText61()=>"Сервер: "+overviewRun61.Server+"\n"+overviewRun61.Phase+"\nНачало: "+Display36.Date(overviewRun61.Started)+"\nЗавершение: "+Display36.Date(overviewRun61.Ended)+"\nПоследний полный обзор: "+Display36.Date(overviewRun61.LastFull)+"\nПоследний частичный обзор: "+Display36.Date(overviewRun61.LastPartial)+"\nОбработано: "+overviewRun61.Processed+" из "+overviewRun61.Total+(overviewRun61.ReportsRead is int reports?"; отчётов прочитано: "+reports:"")+"; не найдено: "+overviewRun61.Missing+"; ошибок: "+overviewRun61.Errors+(overviewRun61.Error.Length>0?"\nПричина: "+overviewRun61.Error:"")+"\nСледующий автоматический обзор: "+(!overviewSettings.Automatic?"выключен":overviewPaused||TransportBudget41.Paused?"приостановлен":Display36.Date(nextOverview.ToString("o")))+"\nСводки читаются общим запросом; эффективные одобрения уточняются пакетами по 10 клиентов. Подключения к клиентам, поиск и установка обновлений не выполняются.";
+ string OverviewDetailsText61()=>"Сервер: "+overviewRun61.Server+"\n"+overviewRun61.Phase+"\nНачало: "+Display36.Date(overviewRun61.Started)+"\nЗавершение: "+Display36.Date(overviewRun61.Ended)+"\nПоследний полный обзор: "+Display36.Date(overviewRun61.LastFull)+"\nПоследний частичный обзор: "+Display36.Date(overviewRun61.LastPartial)+"\nОбработано: "+overviewRun61.Processed+" из "+overviewRun61.Total+(overviewRun61.ReportsRead is int reports?"; отчётов прочитано: "+reports:"")+"; не найдено: "+overviewRun61.Missing+"; ошибок: "+overviewRun61.Errors+(overviewRun61.Error.Length>0?"\nПричина: "+overviewRun61.Error:"")+"\nСледующий автоматический обзор: "+(!overviewSettings.Automatic?"выключен":overviewPaused||TransportBudget41.Paused?"приостановлен":Display36.Date(nextOverview.ToString("o")))+"\nСводки читаются общим запросом; эффективные одобрения уточняются пакетами. Подключения к клиентам, поиск и установка обновлений не выполняются."+History062();
  void OverviewDetails61_Click(object sender,RoutedEventArgs e){
   if(overviewWindow61!=null){RenderOverview61();overviewWindow61.Activate();return;}
   var window=new Window{Owner=this,Title="Обзор WSUS",Width=580,Height=380,WindowStartupLocation=WindowStartupLocation.CenterOwner};

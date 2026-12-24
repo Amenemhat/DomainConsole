@@ -43,13 +43,13 @@ public partial class MainWindow {
   maintenancePlans[host]=new(){Host=host,Identity=ConnectionStore.Capture(new TargetRecord{Host=host}).ConnectionIdentity,BootUtc=next.BootUtc,
    Install=AutoServiceEnabled,SearchAfterBoot49=true,ObservedReboot203=true,Phase="После перезагрузки: ожидание готовности",
    RebootFlagsOnly203=flagsOnly,Detail=flagsOnly?"Флаги перезагрузки сняты · готовим контрольный поиск":"",
-   ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800)),Next=DateTimeOffset.UtcNow};
+   ReadyAfter=Settle062(next,postReboot.SettleSeconds,DateTimeOffset.UtcNow),Next=Settle062(next,postReboot.SettleSeconds,DateTimeOffset.UtcNow)};
   SaveMaintenance();observedReturns[host]=next.BootUtc;Store.Write("observed-return-scans.json",observedReturns);
  }
  async Task AdvanceMaintenance(Func<ComputerRow,Task<RebootSnapshot?>>? statusProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true,Func<TargetRecord,string,Task<bool>>? releaseProbe47=null,Func<TargetRecord,Task<string>>? resetProbe53=null,MaintenancePlan? runNow234=null){
   bool manual=runNow234!=null;
-  if(App.RecoveryPending57||TransportBudget41.Paused&&!manual||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:true);activityProbe??=remote.LiveUpdates;var generation49=PollingControl43.Token;
-  var due=maintenancePlans.Values.Where(p=>!p.Done&&(manual?ReferenceEquals(p,runNow234):p.Next<=DateTimeOffset.UtcNow))
+  if(App.RecoveryPending57||TransportBudget41.Paused&&!manual||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:manual||!maintenancePlans.TryGetValue(r.Host,out var plan062)||!plan062.SearchAfterBoot49);activityProbe??=remote.LiveUpdates;var generation49=PollingControl43.Token;
+  var due=maintenancePlans.Values.Where(p=>!p.Done&&(manual?ReferenceEquals(p,runNow234):!Returning062(p.Host)&&!boots234.Contains(p.Host)&&p.Next<=DateTimeOffset.UtcNow))
    .OrderBy(p=>p.Next).Where(p=>!plans234.Contains(p.Host)).Take(manual?1:Math.Max(0,Limits234.Batch("plans",maintenancePlans.Count)-plans234.Count)).ToArray();
   if(due.Length==0){if(dispatch&&!manual)await ReleaseFinishedPlans37();return;}
   try{await Task.WhenAll(due.Select(async p=>{
@@ -101,7 +101,7 @@ public partial class MainWindow {
     bool postInstallBoot=RequiresPostInstallBoot203(target?.State);
     string bootBoundary=postInstallBoot?target!.State!.Ended:p.BootUtc;
     if(!RebootSnapshotPolicy.NewBoot(new(){BootUtc=bootBoundary},snapshot)){if(!postInstallBoot&&snapshot.Required==false&&(!rebootWatches.TryGetValue(p.Host,out var scheduledWatch32)||scheduledWatch32.Done)&&HeaderRebootJob(row)==null){p.Phase="Флаги перезагрузки сняты";p.Detail="Свежий опрос не подтвердил требование перезагрузки; обслуживание продолжается";p.Next=DateTimeOffset.UtcNow;}else p.Detail="Перезагрузите компьютер в согласованное время; продолжение сохранено";return;}
-    p.BootUtc=snapshot.BootUtc;p.SearchAfterBoot49=true;p.Phase="После перезагрузки: ожидание готовности";p.ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800));p.Detail="";return;
+    p.BootUtc=snapshot.BootUtc;p.SearchAfterBoot49=true;p.Phase="После перезагрузки: ожидание готовности";p.ReadyAfter=Settle062(snapshot,postReboot.SettleSeconds,DateTimeOffset.UtcNow);p.Next=p.ReadyAfter;p.Detail="";return;
    }
    if(!manual&&(DateTimeOffset.UtcNow<p.ReadyAfter||ReuseBoot061(p)))return;
    if(p.RecoveryCheck47&&p.JobId.Length>0){
@@ -115,7 +115,7 @@ public partial class MainWindow {
    // Current operation may have completed with a reboot requirement. Observe once and wait for a new boot.
    if(target!=null&&p.Phase!="После перезагрузки: ожидание готовности"){
     var snapshot=await statusProbe(row).WaitAsync(Limits234.Seconds("repairTime"));if(!Current49())return;if(snapshot==null){p.Detail="Не удалось обновить статус клиента; будет повторный опрос";return;}
-    if(DateTimeOffset.TryParse(snapshot.BootUtc,out var completedBoot)&&DateTimeOffset.TryParse(target.State?.Ended,out var completedAt)&&completedBoot>completedAt&&p.BootUtc!=snapshot.BootUtc){p.BootUtc=snapshot.BootUtc;p.SearchAfterBoot49=true;p.Phase="После перезагрузки: ожидание готовности";p.ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800));p.Detail="";return;}
+    if(DateTimeOffset.TryParse(snapshot.BootUtc,out var completedBoot)&&DateTimeOffset.TryParse(target.State?.Ended,out var completedAt)&&completedBoot>completedAt&&p.BootUtc!=snapshot.BootUtc){p.BootUtc=snapshot.BootUtc;p.SearchAfterBoot49=true;p.Phase="После перезагрузки: ожидание готовности";p.ReadyAfter=Settle062(snapshot,postReboot.SettleSeconds,DateTimeOffset.UtcNow);p.Next=p.ReadyAfter;p.Detail="";return;}
     if(snapshot.Required==true){
      p.Phase="Ожидается перезагрузка";p.BootUtc=snapshot.BootUtc;p.Detail="Перезагрузите в согласованное время. После возврата обслуживание продолжится автоматически.";return;
     }

@@ -4,7 +4,9 @@ public static class MaintenanceRegistration47 {
 $maintenanceLock47=$null
 try {
  $maintenanceLock47=[IO.File]::Open((Join-Path $root 'maintenance47.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
- $oldMaintenance=Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Maintenance' -ErrorAction SilentlyContinue
+ $oldMaintenance=$null
+ try{$oldMaintenance=Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Maintenance' -TaskPath '\' -ErrorAction Stop}
+ catch{if($_.CategoryInfo.Category -ne 'ObjectNotFound'){throw}}
  $replace47=!$oldMaintenance
  if($oldMaintenance){
   $actions47=@($oldMaintenance.Actions)
@@ -20,13 +22,26 @@ try {
   $previousVersion47=[version](Get-Item -LiteralPath $oldPath47).VersionInfo.FileVersion
   $incomingVersion47=[version](Get-Item -LiteralPath $exe).VersionInfo.FileVersion
   $differentBinary47=![string]::Equals($oldPath47,[IO.Path]::GetFullPath($exe),[StringComparison]::OrdinalIgnoreCase)
-  $replace47=$oldMaintenance.State -notin @('Running','Queued') -and ($previousVersion47 -lt $incomingVersion47 -or ($previousVersion47 -eq $incomingVersion47 -and ($differentBinary47 -or ($shared060 -and $actions47[0].Arguments -ne 'run "$(Arg0)"'))))
+  if($shared060 -and $oldMaintenance.State -eq 'Disabled'){throw "Общая задача SYSTEM отключена. Проверьте разрешение на включение. Версии $previousVersion47 / $incomingVersion47"}
+  $replace47=$oldMaintenance.State -eq 'Ready' -and ($previousVersion47 -lt $incomingVersion47 -or ($previousVersion47 -eq $incomingVersion47 -and ($differentBinary47 -or ($shared060 -and $actions47[0].Arguments -ne 'run "$(Arg0)"'))))
  }
- if($shared060 -and !$replace47 -and ($differentBinary47 -or $actions47[0].Arguments -ne 'run "$(Arg0)"' -or $oldMaintenance.State -eq 'Disabled')){throw 'Обновление общего исполнителя не подтверждено. Запуск не выполнялся.'}
+ if($shared060 -and !$replace47 -and ($differentBinary47 -or $actions47[0].Arguments -ne 'run "$(Arg0)"' -or $oldMaintenance.State -eq 'Disabled')){
+  $reason062=if($previousVersion47 -gt $incomingVersion47){'Установлен более новый исполнитель. Обновите консоль'}
+    elseif($oldMaintenance.State -in @('Running','Queued')){'Исполнитель занят. Сохранена текущая версия до освобождения'}
+    else{'Проверьте состояние и действие задачи Maintenance'}
+  throw "SYSTEM · $reason062 · $($oldMaintenance.State) · зарегистрирован $previousVersion47 · предложен $incomingVersion47 · путь изменён: $differentBinary47 · действие: $($actions47[0].Arguments)"
+ }
  if($replace47){
   $triggers060=@(New-ScheduledTaskTrigger -Daily -At '00:30')
   if($shared060){$triggers060+=New-ScheduledTaskTrigger -AtStartup}
-  Register-ScheduledTask -TaskName 'DomainConsoleCSharp-Maintenance' -Action $maintenance -Trigger $triggers060 -Principal $principal -Settings $settings -Force|Out-Null}
+  Register-ScheduledTask -TaskName 'DomainConsoleCSharp-Maintenance' -Action $maintenance -Trigger $triggers060 -Principal $principal -Settings $settings -Force -ErrorAction Stop|Out-Null
+  if($shared060){
+   $registered062=Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Maintenance' -TaskPath '\' -ErrorAction Stop
+   $user062=[string]$registered062.Principal.UserId
+   if($user062 -ne 'S-1-5-18'){$user062=([Security.Principal.NTAccount]::new($user062)).Translate([Security.Principal.SecurityIdentifier]).Value}
+   if($user062 -ne 'S-1-5-18' -or $registered062.State -eq 'Disabled' -or @($registered062.Actions).Count -ne 1 -or $registered062.Actions[0].Execute -ne $exe -or $registered062.Actions[0].Arguments -ne 'run "$(Arg0)"'){throw 'Не удалось подтвердить регистрацию общей задачи SYSTEM'}
+  }
+ }
 } finally {if($maintenanceLock47){$maintenanceLock47.Dispose()}}
 """;
 }

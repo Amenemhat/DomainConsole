@@ -47,18 +47,38 @@ public partial class MainWindow {
  bool retryingReports234;
  async Task RetryFailedReports234(){
   if(retryingReports234||reportRetries234.Count==0)return;
-  retryingReports234=true;var token=PollingControl43.Token;var ticket=source242;
+  var run=overviewRun61;var token=PollingControl43.Token;var ticket=source242;
+  var due=Computers.Where(row=>reportRetries234.TryGetValue(row.Host,out var p)&&p.Due<=DateTimeOffset.UtcNow).ToList();
+  if(due.Count==0)return;
+  retryingReports234=true;
   try{
-   var due=Computers.Where(row=>reportRetries234.TryGetValue(row.Host,out var p)&&p.Due<=DateTimeOffset.UtcNow).ToArray();
-   await ReadReportGroup234(due,async row=>{
-    if(ticket!=source242||closing||!overviewSettings.Automatic||overviewPaused||token.IsCancellationRequested||overviewRunning||TransportBudget41.Paused||!reportRetries234.TryGetValue(row.Host,out var p)||p.Server!=OverviewServer||p.Ssl!=activeWsus.Ssl)return;
-    var result=await FetchWsusReport(row,scenarioRead215:true);
-    if(!reportRetries234.TryGetValue(row.Host,out var current)||p!=current)return;
-    int count=p.Attempts+(result.DeferredUntil==null?1:0);
-    if(result.Success||count>=Limits234.Get("reportAttempts"))reportRetries234.Remove(row.Host);
-    else reportRetries234[row.Host]=(p.Server,p.Ssl,count,result.DeferredUntil??DateTimeOffset.UtcNow+Limits234.Minutes("reportRetry"));
-   },token);
-  }catch(OperationCanceledException){}finally{retryingReports234=false;}
+   var settings=ReadWsus();
+   bool Current()=>ticket==source242&&run==overviewRun61&&!overviewPaused&&!closing&&!overviewRunning&&!token.IsCancellationRequested&&overviewSettings.Automatic;
+   foreach(var chunk in due.Chunk(Math.Max(1,Limits234.Get("batch")))){
+    if(!Current())return;
+    var valid=chunk.Where(row=>retryKeys062.GetValueOrDefault(row.Host)==ReportKey062(row)&&serverSnapshot58.Find(ConnectionStore.WsusName(row.Host)).Count==1).ToArray();
+    foreach(var invalid in chunk.Except(valid))reportRetries234.Remove(invalid.Host);
+    if(valid.Length==0)continue;
+    Dictionary<string,OverviewReply> replies;
+    try{replies=await Details062(settings,valid,serverSnapshot58,run,token,true);}
+    catch(OperationCanceledException){return;}
+    catch(Exception ex){run.Error=ex.Message;replies=new();}
+    if(!Current())return;
+    foreach(var row in valid){
+     if(!reportRetries234.Remove(row.Host,out var old)||retryKeys062.GetValueOrDefault(row.Host)!=ReportKey062(row))continue;
+     var reply=replies.GetValueOrDefault(row.Host);
+     if(reply is {Found:true,Report:not null,Error:""}&&ApplyOverviewReply53(row,reply,run.Server,false)){
+      run.Recovered062++;run.ReportsRead=(run.ReportsRead??0)+1;run.Errors=Math.Max(0,run.Errors-1);
+     }else if(reply is {Found:false,Error:""}){
+      ApplyOverviewReply53(row,reply,run.Server,false);run.Missing++;run.Errors=Math.Max(0,run.Errors-1);
+     }else if(old.Attempts+1<Limits234.Get("reportAttempts")&&Temporary062(reply?.Error??run.Error))
+      reportRetries234[row.Host]=(old.Server,old.Ssl,old.Attempts+1,DateTimeOffset.UtcNow+Limits234.Minutes("reportRetry"));
+    }
+    run.Pending062=reportRetries234.Count;
+    if(run.Errors==0){run.Phase="Обзор WSUS восстановлен";run.LastFull=DateTimeOffset.UtcNow.ToString("o");}
+    QueueWrite236("overview-run61.json",run);Archive062();RenderOverview61();RefreshOutcomes();await PersistReportCacheAsync58();
+   }
+  }catch(OperationCanceledException){}catch(Exception ex){if(run==overviewRun61){run.Error=ex.Message;reportRetries234.Clear();run.Pending062=0;Archive062();}}finally{retryingReports234=false;}
  }
  async Task RunOverview(bool manual45=false){
   using var manual58=manual45?PollingControl43.Manual56("wsus-overview"):null;
@@ -69,10 +89,12 @@ public partial class MainWindow {
   overviewRunning=true;using var cancellation=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token);overviewCancel=cancellation;SetOverviewAction33(true);
   bool Current58()=>ticket==source242&&!closing&&!cancellation.IsCancellationRequested&&server==OverviewServer&&ssl==activeWsus.Ssl;
   int done=0,errors=0,succeeded61=0;bool cancelled=false;
-  overviewRun61=new(){Server=server,Started=DateTimeOffset.UtcNow.ToString("o"),Total=rows.Count,ReportsRead=0,LastPartial=overviewRun61.Server==server?overviewRun61.LastPartial:"",LastFull=overviewRun61.Server==server?overviewRun61.LastFull:""};
+  var temporary062=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  reportRetries234.Clear();retryKeys062.Clear();
+  overviewRun61=new(){Server=server,Ssl062=ssl,BatchSize062=Math.Max(1,Limits234.Get("batch")),Started=DateTimeOffset.UtcNow.ToString("o"),Total=rows.Count,ReportsRead=0,LastPartial=overviewRun61.Server==server?overviewRun61.LastPartial:"",LastFull=overviewRun61.Server==server?overviewRun61.LastFull:""};
   try{
    overviewRun61.Phase="WSUS: чтение записей и сводок…";RenderOverview61();
-   var snapshot=await remote.ReadWsusSnapshot58(settings,cancellation.Token);
+   var snapshot=await ReportChannel062(settings,false,cancellation.Token,()=>remote.ReadWsusSnapshot58(settings,cancellation.Token));
    if(!Current58())throw new OperationCanceledException();
    serverSnapshot58=snapshot;await Task.Run(()=>Store.Write("wsus-server-snapshot58.json",snapshot));if(!Current58())throw new OperationCanceledException();
    if(Current58())await CheckRegistrationsInSnapshot157(snapshot,cancellation.Token);
@@ -93,16 +115,21 @@ public partial class MainWindow {
     cancellation.Token.ThrowIfCancellationRequested();if(!Current58())throw new OperationCanceledException();
     overviewRun61.Phase="WSUS: уточнение одобрений";RenderOverview61();
     try{
-     var replies=await remote.ReadWsusDetails58(settings,chunk.ToList(),snapshot,cancellation.Token);
+     var replies=await Details062(settings,chunk,snapshot,overviewRun61,cancellation.Token,false);
      if(!Current58())throw new OperationCanceledException();
      foreach(var row in chunk){
-      var reply=replies.FirstOrDefault(r=>r.Host.Equals(row.Host,StringComparison.OrdinalIgnoreCase));
+      var reply=replies.GetValueOrDefault(row.Host);
       try{if(ApplyOverviewReply53(row,reply,server,false))succeeded61++;
        else if(reply is {Found:false,Error:""})overviewRun61.Missing++;
-       else {errors++;overviewRun61.Error=reply?.Error.Length>0?reply.Error:"Отчёт клиента не получен";}
+       else {if(Temporary062(reply?.Error??""))temporary062.Add(row.Host);errors++;overviewRun61.Error=reply?.Error.Length>0?reply.Error:"Отчёт клиента не получен";}
       }catch(Exception ex){errors++;overviewRun61.Error=ex.Message;ApplyOverviewReply53(row,new(){Error=ex.Message},server,false);}
      }
-    }catch(OperationCanceledException){throw;}catch(Exception ex){if(!Current58())throw new OperationCanceledException();foreach(var row in chunk)ApplyOverviewReply53(row,new(){Error=ex.Message},server,false);errors+=chunk.Length;overviewRun61.Error=ex.Message;}
+    }catch(OperationCanceledException){throw;}catch(TimeoutException ex){
+     overviewRun61.Error=ex.Message;
+     var rest=details.Skip(done).ToArray();
+     foreach(var item in rest)temporary062.Add(item.Host);
+     errors+=rest.Length;overviewRun61.Processed+=rest.Length;break;
+    }catch(Exception ex){if(!Current58())throw new OperationCanceledException();if(Temporary062(ex.Message))foreach(var item in chunk)temporary062.Add(item.Host);foreach(var row in chunk)ApplyOverviewReply53(row,new(){Error=ex.Message},server,false);errors+=chunk.Length;overviewRun61.Error=ex.Message;}
     done+=chunk.Length;overviewRun61.Processed+=chunk.Length;overviewRun61.ReportsRead=succeeded61;overviewRun61.Errors=errors;RenderOverview61();await PersistReportCacheAsync58();if(!Current58())throw new OperationCanceledException();
     RefreshOutcomes();if(ComputerGrid.SelectedItem is ComputerRow focused&&chunk.Contains(focused))ShowCurrent();
    }
@@ -122,14 +149,16 @@ public partial class MainWindow {
    nextOverview=DateTimeOffset.UtcNow.AddHours(overviewSettings.Hours);
    reportRetries234.Clear();
    if(!cancelled&&Current58()&&errors>0&&Limits234.Get("reportAttempts")>0)
-    foreach(var failed in rows.Where(row=>overviewErrors.ContainsKey(row.Host)))
+    foreach(var failed in rows.Where(row=>temporary062.Contains(row.Host))){retryKeys062[failed.Host]=ReportKey062(failed);
      reportRetries234[failed.Host]=(server,ssl,0,DateTimeOffset.UtcNow+Limits234.Minutes("reportRetry"));
+   }
+   overviewRun61.Pending062=reportRetries234.Count;overviewRun61.Initial062=succeeded61;
    Store.Write("overview-next43.json",nextOverview);
    overviewRun61.Ended=DateTimeOffset.UtcNow.ToString("o");overviewRun61.Errors=errors;
    overviewRun61.Phase=cancelled?"Обзор WSUS остановлен":errors>0?"Обзор WSUS завершён частично":"Обзор WSUS завершён";
    if(!cancelled&&errors==0)overviewRun61.LastFull=overviewRun61.Ended;
    else if(succeeded61>0)overviewRun61.LastPartial=overviewRun61.Ended;
-   Store.Write("overview-run61.json",overviewRun61);
+   Store.Write("overview-run61.json",overviewRun61);Archive062();
    }
    if(!closing){RenderOverview61();RefreshOutcomes();if(ComputerGrid.SelectedItem is ComputerRow)ShowCurrent();}
   }

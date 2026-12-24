@@ -78,7 +78,7 @@ public partial class MainWindow {
     var remaining=deadline-now;
     int minutes=(int)Math.Ceiling(remaining.TotalMinutes);
     string cause=plan.Detail.Length>0?plan.Detail:now<plan.ReadyAfter?"Пауза перед контрольной проверкой":"Ожидаем контрольную проверку клиента";
-    return new("Обслуживание · "+plan.Phase+" · "+cause+" · до тайм-аута "+minutes+" мин",!LostObservation51(selected.Host));
+    return new("Обслуживание · "+plan.Phase+" · "+cause+" · проверка "+ScenarioTime215(now<plan.ReadyAfter?plan.ReadyAfter:plan.Next)+" · до тайм-аута "+minutes+" мин",!LostObservation51(selected.Host));
    }
 
    bool waiting=plan.Phase=="Требуется действие";

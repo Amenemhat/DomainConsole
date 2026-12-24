@@ -1459,6 +1459,22 @@
         "261.5"
       ],
       "acceptance": "0.60.1.json"
+    },
+    {
+      "version": "0.60.2",
+      "priority": "P0",
+      "title": "Приёмка 0.60.2 · общий исполнитель SYSTEM, перезагрузка и пакетный обзор WSUS",
+      "issues": [
+        263
+      ],
+      "condition_ids": [
+        "263.1",
+        "263.2",
+        "263.3",
+        "263.4",
+        "263.5"
+      ],
+      "acceptance": "0.60.2.json"
     }
   ],
   "mandatory_scenarios_each_release": [

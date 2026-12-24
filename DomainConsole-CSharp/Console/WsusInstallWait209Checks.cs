@@ -48,11 +48,11 @@ public partial class MainWindow {
   var empty=new EffectiveUpdateView210("Необходимых обновлений нет",Array.Empty<InstalledUpdate45>());
   var available=new EffectiveUpdateView210("Доступно к установке: 1",new[]{new InstalledUpdate45{Id=current.Id,Revision=current.Revision,Title="Approved replacement"}});
   if(ApplyOfferAssessment210(mismatch,null).Title!="Уточняется список обновлений клиента"||
-     ApplyOfferAssessment210(mismatch,empty).Kind!="WsusHealthy"||
+     ApplyOfferAssessment210(mismatch,empty).Kind!="Discrepancy"||
      ApplyOfferAssessment210(mismatch,available).Title!=available.Caption||
      ApplyOfferAssessment210(new ClientAssessment41("Error","Ошибка установки",""),empty).Kind!="Error"||
      ApplyOfferAssessment210(new ClientAssessment41("Reboot","Перезагрузка",""),empty).Kind!="Reboot"||
-     ApplyOfferAssessment210(new ClientAssessment41("ReportPending","Счётчики относятся к разному времени",""),empty).Kind!="WsusHealthy")
+     ApplyOfferAssessment210(new ClientAssessment41("ReportPending","Счётчики относятся к разному времени",""),empty).Kind!="ReportPending")
    throw new Exception("An obsolete approval discrepancy hid precise evidence or a different condition.");
   old.Title="Previous packet";
   var currentText=report.Format("fixture.invalid","",available.Offers,available.Caption);

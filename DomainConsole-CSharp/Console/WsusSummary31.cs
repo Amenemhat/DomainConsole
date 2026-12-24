@@ -55,6 +55,7 @@ public partial class MainWindow {
   var report=cached.Report;var row=Computers.FirstOrDefault(x=>x.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
   var now=DateTimeOffset.UtcNow;
   string kind=row==null?"":AssessClient41(row).Kind;
+  if(kind=="Discrepancy"&&report.NeededCount>0)return "WSUS: "+report.NeededCount+" · расхождение";
   if(kind=="ReportPending"&&report.NeededCount.HasValue)return "WSUS: "+report.NeededCount+" · прежний отчёт";
   if(row!=null&&EffectiveUpdateViewFor210(row,cached,now) is { } effective)return "К установке: "+effective.Offers.Count;
   if(!report.NeededCount.HasValue)return "К установке: —";
@@ -68,7 +69,7 @@ public partial class MainWindow {
   var row=Computers.FirstOrDefault(x=>x.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
   var now=DateTimeOffset.UtcNow;
   if(row!=null&&EffectiveUpdateViewFor210(row,cached,now) is { } effective)
-   return Theme.Tone(effective.Offers.Count==0?"Success":"Info");
+   return Theme.Tone(effective.Offers.Count==0?(cached.Report.NeededCount>0?"Warning":"Success"):"Info");
   var report=cached.Report;
   if(!report.NeededCount.HasValue||ReportPresentation35.Tone(report.LastReportedUtc,now,ReportPresentation35.FreshHours)!="Success")
    return Theme.Brush("TextMuted");

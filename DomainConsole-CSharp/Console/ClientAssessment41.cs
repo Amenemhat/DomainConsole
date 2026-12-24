@@ -102,8 +102,11 @@ public partial class MainWindow {
   }
   if(!active)assessment=ApplyActivity221(row,assessment,state);
   if(!active&&assessment.Activity221==null&&assessment.Kind is ("Needed" or "Discrepancy" or "WsusHealthy" or "Success" or "WsusIncomplete")&&
-     cache!=null&&Compared061(row,cache,DateTimeOffset.UtcNow))
+     cache!=null&&ReuseEmpty062(row,cache,DateTimeOffset.UtcNow))
    assessment=new("Discrepancy",ComparedText061(cache.Report),"Поиск завершён. Причина расхождения не установлена. Повтор при изменении данных или плановой переоценке.");
+  if(!active&&cache?.Report.NeededCount>0&&effective is {Offers.Count:0}&&assessment.Activity221==null&&
+     assessment.Kind is ("Success" or "WsusHealthy" or "Needed" or "Discrepancy"))
+   assessment=new("Discrepancy",Conflict062(cache.Report,state),"Проверьте действие WUA и назначение WSUS. Повторный поиск автоматически не требуется.");
   if(!active&&assessment.Kind=="Needed"&&assessment.Activity221==null&&
      assessment.Title.StartsWith("Уточняется список обновлений клиента",StringComparison.Ordinal)){
    var run=scenarios215.GetValueOrDefault(row.Host);
@@ -127,7 +130,7 @@ public partial class MainWindow {
   cache.Report.ReceivedUtc41=cache.ReceivedUtc;
   var recent061=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target));
   cache.Report.Search061=recent061.Target?.State is {SearchCompleted217:true} fact?Counts061(fact):"";
-  if(Compared061(row,cache,DateTimeOffset.UtcNow))return cache.Report.Format(cache.Server,cache.Started,Array.Empty<InstalledUpdate45>(),ComparedText061(cache.Report));
+  if(ReuseEmpty062(row,cache,DateTimeOffset.UtcNow))return cache.Report.Format(cache.Server,cache.Started,Array.Empty<InstalledUpdate45>(),ComparedText061(cache.Report));
   var effective=EffectiveUpdateViewFor210(row,cache,DateTimeOffset.UtcNow);
   if(effective!=null)return cache.Report.Format(cache.Server,cache.Started,effective.Offers,effective.Caption);
   if(liveReports.Contains(row.Host)&&cache.LookupError53.Length==0)

@@ -10,7 +10,7 @@ public sealed partial class RemoteService {
   timeout.CancelAfter(TimeSpan.FromSeconds(45));
   string script="$targetId="+PowerShellBridge.Literal(targetId.ToString("D"))+
    ";$port="+settings.Port+";$ssl="+(settings.Ssl?"$true":"$false")+";"+EffectiveUpdatesScript210;
-  var json=await PowerShellBridge.Execute(Invoke(settings.Host,script),timeout.Token);
+  var json=await PowerShellBridge.Execute("# DC-REPORT252\n"+Invoke(settings.Host,script),timeout.Token);
   var approved=JsonSerializer.Deserialize<List<InstalledUpdate45>>(json,Store.Options)
    ??throw new InvalidOperationException("WSUS не вернул действующие назначения клиента.");
   if(approved.Any(update=>WsusInstallScope209.UpdateKey(update.Id,update.Revision).Length==0))
@@ -78,7 +78,7 @@ public partial class MainWindow {
      !Guid.TryParse(scope.ClientId,out var client)||!Guid.TryParse(cache.Report.ComputerTargetId209,out var current)||client!=current||
      entry.Target.State is not {OfferedUpdates210:{ } offers} state||!ApprovalEvidenceFresh210(state.Ended,now)||
      Criteria45.Newer(rebootSnapshots.GetValueOrDefault(row.Host)?.BootUtc??"",state.Ended))return null;
-  return new(offers.Count==0?"Поиск Windows · необходимых обновлений нет":"Доступно к установке: "+offers.Count,offers);
+  return new(offers.Count==0&&cache.Report.NeededCount>0?Conflict062(cache.Report,state):offers.Count==0?"Поиск Windows · необходимых обновлений нет":"Доступно к установке: "+offers.Count,offers);
  }
 
  bool SearchCompatible061(string host,RemoteState state){
@@ -88,7 +88,10 @@ public partial class MainWindow {
   if(state.ManagedSource54!=true||state.Selection061 is not (0 or 1)||state.Server061.Length==0)return false;
   var identity=rebootSnapshots.GetValueOrDefault(host)?.Identity58;
   return identity!=null&&identity.UseWUServer==1&&WsusInstallScope209.SameUri(state.Server061,identity.Server)&&
-   (SameServer(state.Server061,activeWsus)||SameServer(identity.Source,activeWsus));
+   (SameServer(state.Server061,activeWsus)||SameServer(identity.Source,activeWsus)||
+    verifiedAliases209.TryGetValue(OverviewServer+"|"+activeWsus.Ssl+"|"+identity.Server,out var alias)&&
+    ApprovalEvidenceFresh210(alias.At.ToString("o"),DateTimeOffset.UtcNow)&&DateTimeOffset.UtcNow-alias.At<TimeSpan.FromHours(1)&&
+    Guid.TryParse(alias.ServerId,out var confirmed)&&confirmed!=Guid.Empty);
  }
  static bool IdentityMatches061(WsusReport report,RebootSnapshot snapshot)=>snapshot.Identity58 is {} identity&&
   Guid.TryParse(identity.SusClientId,out var client)&&client!=Guid.Empty&&
@@ -127,6 +130,22 @@ public partial class MainWindow {
    pair.Target.State is {Raw061:0,SearchCompleted217:true,InstalledCount38:0} state&&ApprovalEvidenceFresh210(state.Ended,now)&&
    SearchCompatible061(row.Host,state)&&Binding061(cache,snapshot,state)==cache.Comparison061;
  }
+ static string Conflict062(WsusReport report,RemoteState? state)=>"WSUS требует "+report.NeededCount+
+  (state?.Raw061==0?" · Windows предложила 0":" · в области задания 0")+" · причина расхождения пока не установлена";
+ // A recent successful search can suppress a duplicate without asserting agreement or approving an install.
+ bool ReuseEmpty062(ComputerRow row,CachedWsusReport? cache,DateTimeOffset now){
+  if(Compared061(row,cache,now))return true;
+  if(cache is not {Found:true}||!CacheMatches(cache)||cache.Report.NeededCount is not >0||
+     !rebootSnapshots.TryGetValue(row.Host,out var snap)||!IdentityMatches061(cache.Report,snap))return false;
+  var pair=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&x.Target.Status!="LaunchRejected");
+  if(pair.Target?.Status!="Completed"||!CurrentEndpoint(pair.Target)||!CurrentIdentity(pair.Target)||
+     pair.Target.State is not {Raw061:0,SearchCompleted217:true,ManagedSource54:true,InstalledCount38:0} s||
+     !DateTimeOffset.TryParse(s.SearchEnd061,out var end)||end>now||now-end>TimeSpan.FromMinutes(15)||
+     !DateTimeOffset.TryParse(s.Started,out var start)||!DateTimeOffset.TryParse(snap.BootUtc,out var boot)||start<boot||
+     s.Selection061 is not (0 or 1)||!WsusInstallScope209.SameUri(s.Server061,snap.Identity58!.Server))return false;
+  if(cache.Job061==pair.Job.Id&&cache.Comparison061!=Binding061(cache,snap,s))return false;
+  return !s.Scoped061||pair.Job.InstallScope209?.ReportKey210==ApprovalReportKey210(cache);
+ }
  static string ComparedText061(WsusReport report)=>$"WSUS требует {report.NeededCount} · Windows предложила 0 · установка не выполнялась";
  static string Counts061(RemoteState state){
   string Val(int? n)=>n?.ToString()??"нет данных";
@@ -153,6 +172,8 @@ public partial class MainWindow {
  static ClientAssessment41 ApplyOfferAssessment210(ClientAssessment41 assessment,EffectiveUpdateView210? effective,bool review=false){
   if(assessment.Kind is not ("Needed" or "Discrepancy" or "WsusHealthy" or "Success" or "WsusIncomplete" or "ReportPending"))
    return assessment;
+  if(effective is {Offers.Count:0}&&assessment.Kind is ("Discrepancy" or "ReportPending" or "Needed" or "WsusIncomplete"))
+   return new(assessment.Kind=="ReportPending"?"ReportPending":"Discrepancy","WSUS и Windows · совпадений для установки нет","Причина расхождения пока не установлена. Проверьте назначение и действие WUA.");
   if(effective!=null)
    return new(effective.Offers.Count==0?"WsusHealthy":"Needed",effective.Caption,
     "Действующее одобрение WSUS и текущая применимость учитываются для этого клиента.");

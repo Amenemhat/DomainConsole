@@ -29,7 +29,7 @@ public partial class MainWindow {
  async Task PollUnplannedReboots203(){
   if(probingReboot203||!AutoInstallAllowed209())return;
   var now=DateTimeOffset.UtcNow;
-  var row=Computers.Where(r=>!Held259(r.Host)&&!AgentActive259(r.Host)).Where(WaitingForUnplannedReboot203)
+  var row=Computers.Where(r=>!Returning062(r.Host)&&!Held259(r.Host)&&!AgentActive259(r.Host)).Where(WaitingForUnplannedReboot203)
    .Select(candidate=>(Row:candidate,Due:RebootPollDue203(candidate,now)))
    .Where(candidate=>candidate.Due<=now).OrderBy(candidate=>candidate.Due)
    .Select(candidate=>candidate.Row).FirstOrDefault();
