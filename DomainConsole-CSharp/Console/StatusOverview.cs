@@ -62,6 +62,16 @@ public partial class MainWindow {
     Dictionary<string,OverviewReply> replies;
     try{replies=await Details062(settings,valid,serverSnapshot58,run,token,true);}
     catch(OperationCanceledException){return;}
+    catch(TimeoutException ex){
+     if(!Current())return;
+     run.Error=ex.Message;
+     foreach(var item in due){
+      if(!reportRetries234.TryGetValue(item.Host,out var p)||p.Due>DateTimeOffset.UtcNow)continue;
+      if(p.Attempts+1>=Limits234.Get("reportAttempts"))reportRetries234.Remove(item.Host);
+      else reportRetries234[item.Host]=(p.Server,p.Ssl,p.Attempts+1,DateTimeOffset.UtcNow+Limits234.Minutes("reportRetry"));
+     }
+     run.Pending062=reportRetries234.Count;QueueWrite236("overview-run61.json",run);Archive062();RenderOverview61();return;
+    }
     catch(Exception ex){run.Error=ex.Message;replies=new();}
     if(!Current())return;
     foreach(var row in valid){
@@ -75,7 +85,7 @@ public partial class MainWindow {
       reportRetries234[row.Host]=(old.Server,old.Ssl,old.Attempts+1,DateTimeOffset.UtcNow+Limits234.Minutes("reportRetry"));
     }
     run.Pending062=reportRetries234.Count;
-    if(run.Errors==0){run.Phase="Обзор WSUS восстановлен";run.LastFull=DateTimeOffset.UtcNow.ToString("o");}
+    if(run.Errors==0){run.Error="";run.Phase="Обзор WSUS восстановлен";run.LastFull=DateTimeOffset.UtcNow.ToString("o");}
     QueueWrite236("overview-run61.json",run);Archive062();RenderOverview61();RefreshOutcomes();await PersistReportCacheAsync58();
    }
   }catch(OperationCanceledException){}catch(Exception ex){if(run==overviewRun61){run.Error=ex.Message;reportRetries234.Clear();run.Pending062=0;Archive062();}}finally{retryingReports234=false;}
@@ -136,7 +146,7 @@ public partial class MainWindow {
    overviewPending45.Clear();overviewAttempts45.Clear();overviewDue45.Clear();
   }catch(OperationCanceledException){cancelled=true;}
   catch(Exception ex){
-   if(Current58()){errors++;overviewRun61.Error=ex.Message;
+   if(Current58()){errors+=Math.Max(1,rows.Count-overviewRun61.Processed);overviewRun61.Processed=rows.Count;overviewRun61.Error=ex.Message;
     serverSnapshot58.LastError=ex.Message;serverSnapshot58.ErrorUtc=DateTimeOffset.UtcNow.ToString("o");
     var saved=Store.Clone(serverSnapshot58);await Task.Run(()=>Store.Write("wsus-server-snapshot58.json",saved));
     if(!Current58())return;

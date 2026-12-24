@@ -13,6 +13,14 @@ $register=[ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'shared
 $created=@()
 try{
  & $register
+ Disable-ScheduledTask -TaskName $name|Out-Null
+ try{
+  $refused062=$false
+  try{& $register}catch{$refused062=$_.Exception.Message -match 'SYSTEM'}
+  if(!$refused062 -or (Get-ScheduledTask -TaskName $name).State -ne 'Disabled'){throw 'Disabled SYSTEM task was overwritten or accepted'}
+ }finally{Enable-ScheduledTask -TaskName $name|Out-Null}
+ & $register
+ Write-Output 'PASS disabled dispatcher refused, re-enabled registration reused'
  $service=New-Object -ComObject Schedule.Service
  $service.Connect()
  $runner=$service.GetFolder('\').GetTask($name)
@@ -74,6 +82,28 @@ try{
   }
   & $register
   if((Export-ScheduledTask -TaskName $name) -ne $xml -or (Get-ScheduledTask -TaskName "DomainConsoleCSharp-$id" -ErrorAction SilentlyContinue)){throw 'Task churn'}
+ }
+ & {
+  $script062=[IO.File]::ReadAllText((Join-Path $smoke 'actions062.ps1'))
+  $null=[scriptblock]::Create($script062)
+  $keysCode062=$script062.Substring($script062.IndexOf('$keys=@('))
+  $keysCode062=$keysCode062.Replace('$s=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()','$s=$mock062')
+  $wu=@{WUServer='http://example.test'}
+  $mock062=[pscustomobject]@{ServerSelection=0;Online=$true;IncludePotentiallySupersededUpdates=$false;Calls=0;Action=3}
+  $mock062|Add-Member ScriptMethod Search {
+   param($criteria)
+   $this.Calls++
+   if($this.Online -or $this.ServerSelection -ne 1 -or !($criteria -match "UpdateID='([a-f0-9-]+)' and DeploymentAction=\*")){throw 'Incorrect offline action query'}
+   $item=[pscustomobject]@{Identity=@{UpdateID=$Matches[1];RevisionNumber=200};DeploymentAction=$this.Action;Title='test';IsInstalled=$false;IsHidden=$false}
+   return @{ResultCode=2;Warnings=@();Updates=@($item)}
+  }
+  foreach($number062 in 3,1,4){
+   $mock062.Action=$number062
+   $out062=& ([scriptblock]::Create($keysCode062))|Out-String
+   if(!$out062.Contains("DeploymentAction=$number062")){throw "Unknown or mixed action $out062"}
+  }
+  if($mock062.Calls -ne 3){throw 'Extra local detection'}
+  Write-Output 'PASS synthetic offline WUA actions 3, 1, 4, once per manual diagnostic'
  }
  $input060='{"Id":"invalid"}'
  $response=& ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'bits060.ps1'))))|ConvertFrom-Json

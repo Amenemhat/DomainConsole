@@ -4,9 +4,11 @@ public partial class MainWindow {
 
  void RefreshNeeded37(ComputerRow row){
   if(!reportCache.TryGetValue(row.Host,out var cached)||!cached.Found||!CacheMatches(cached)){row.SetNeeded37(null,false,"");return;}
-  if(Compared061(row,cached,DateTimeOffset.UtcNow)){row.SetNeeded37(null,false,ComparedText061(cached.Report));return;}
+  if(ReuseEmpty062(row,cached,DateTimeOffset.UtcNow)){row.SetNeeded37(null,false,ComparedText061(cached.Report));return;}
   if(EffectiveUpdateViewFor210(row,cached,DateTimeOffset.UtcNow) is { } effective){
-   row.SetNeeded37(effective.Offers.Count,true,effective.Caption);return;
+   if(effective.Offers.Count==0&&cached.Report.NeededCount>0)row.SetNeeded37(null,false,effective.Caption);
+   else row.SetNeeded37(effective.Offers.Count,true,effective.Caption);
+   return;
   }
   var report=cached.Report;
   if(NeedsOfferReview210(row,report)){row.SetNeeded37(null,false,"Уточняется список обновлений клиента");return;}

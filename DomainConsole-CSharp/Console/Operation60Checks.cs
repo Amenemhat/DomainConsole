@@ -12,6 +12,20 @@ public partial class MainWindow {
   if(!probe062.Contains(id062+":200")||probe062.Contains(":201")||!probe062.Contains("3 {'WSUS одобрил")||
    !probe062.Contains("$s.Online=$false")||probe062.Split(".Search(").Length!=2||probe062.Contains("CreateUpdateInstaller"))
    throw new Exception("Offline deployment diagnostics lost its bounds");
+  File.WriteAllText(Path.Combine(Path.GetTempPath(),"actions062.ps1"),probe062);
+  var savedWsus062=activeWsus;
+  try{
+  activeWsus=new WsusSettings{Host="priority.invalid"};
+  var order062=new List<int>();
+  var release062=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+  var occupied062=ReportChannel062(activeWsus,false,CancellationToken.None,()=>release062.Task);
+  var background062=ReportChannel062(activeWsus,false,CancellationToken.None,()=>{order062.Add(2);return Task.FromResult(2);});
+  var manual062=ReportChannel062(activeWsus,true,CancellationToken.None,()=>{order062.Add(1);return Task.FromResult(1);});
+  if(order062.Count>0)throw new Exception("Parallel WSUS session");
+  release062.SetResult(0);
+  await Task.WhenAll(occupied062,background062,manual062).WaitAsync(TimeSpan.FromSeconds(5));
+  if(!order062.SequenceEqual(new[]{1,2}))throw new Exception("WSUS priority inversion");
+  }finally{activeWsus=savedWsus062;}
   var stamp062=DateTimeOffset.UtcNow;
   foreach(var elapsed in new[]{40,120,160}){
    var snapshot062=new RebootSnapshot{BootUtc=stamp062.AddSeconds(-elapsed).ToString("o"),CollectedUtc=stamp062.ToString("o")};
@@ -199,6 +213,19 @@ public partial class MainWindow {
   }
  }
  async Task VerifyManualPartialDispatch60(TargetRecord a,TargetRecord b){
+  var refused062=new TargetRecord{Host="preflight.invalid",Status="Sending"};
+  var denied062=new RemoteJob{Manual56=true,OutputChannel="Commands",Targets=new(){refused062}};
+  History.Insert(0,denied062);
+  try{
+   int prepares062=0;
+   await SendOne(denied062,refused062,deploy:(_,_)=>{
+    prepares062++;
+    throw new IOException("DC_PREPARE062|Disabled");
+   });
+   if(prepares062!=1||refused062.Status!="Failed"||refused062.State?.Stage!="Подготовка SYSTEM"||
+      !refused062.Output.Contains("Disabled")||SubmissionCanStillRun(refused062,false)||confirmedJobs.Contains(denied062.Id+refused062.Host))
+    throw new Exception("Rejected preparation treated as a submitted job");
+  }finally{History.Remove(denied062);}
   var first=new RemoteJob{Manual56=true,OutputChannel="Commands",Targets=new(){a}};
   var second=new RemoteJob{Manual56=true,OutputChannel="Commands",Targets=new(){b}};
   a.Status=b.Status="Sending";

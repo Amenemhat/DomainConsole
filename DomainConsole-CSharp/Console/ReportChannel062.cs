@@ -68,7 +68,10 @@ public partial class MainWindow {
     if(pending.Count==0)return true;
     var groups=pending.GroupBy(x=>snapshot.Find(ConnectionStore.WsusName(x.Host)).Single().Id,StringComparer.OrdinalIgnoreCase).ToList();
     var distinct=groups.Select(g=>g.First()).ToList();
-    var response=await remote.ReadWsusDetails58(settings,distinct,snapshot,token);
+    List<OverviewReply> response;
+    try{response=await remote.ReadWsusDetails58(settings,distinct,snapshot,token);}
+    catch(PollWait42){throw;}
+    catch{run.Batches062++;if(retry)run.Retries062++;throw;}
     run.Batches062++;if(retry)run.Retries062++;
     foreach(var group in groups){
      var reply=response.FirstOrDefault(x=>x.Host.Equals(group.First().Host,StringComparison.OrdinalIgnoreCase));
