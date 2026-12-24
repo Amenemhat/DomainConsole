@@ -4,6 +4,7 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
  async Task VerifyManual56(){
+  File.WriteAllText(Path.Combine(Path.GetTempPath(),"settlement061.ps1"),RemoteService.SettlementBody061());
   File.WriteAllText(Path.Combine(Path.GetTempPath(),"collector56-control.ps1"),RemoteService.ControlScript56(true));
   double originalWidth=Width;bool paused=TransportBudget41.Paused;var target=new TargetRecord{Host="manual56.fixture.invalid"};string code="# DC-ENDPOINT41:"+TransportBudget41.Key(target)+"\nfixture";
   var backgroundRelease=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);Task<string>? background=null;

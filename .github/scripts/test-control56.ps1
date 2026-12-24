@@ -54,4 +54,4 @@ try {
  Remove-Item $fixture -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-& (Join-Path $PSScriptRoot "test-settlement237.ps1")
+& (Join-Path $PSScriptRoot "test-settlement237.ps1") -Script $Script

@@ -1,9 +1,10 @@
-﻿$ErrorActionPreference='Stop'
+﻿param([Parameter(Mandatory=$true)][string]$Script)
+$ErrorActionPreference='Stop'
 $fixture=Join-Path ([IO.Path]::GetTempPath()) ('settle237-'+[guid]::NewGuid())
 $old=$env:ProgramData
 $env:ProgramData=$fixture
 try {
- $code=[scriptblock]::Create((Get-Content (Join-Path $PSScriptRoot '../../DomainConsole-CSharp/Console/Polling42/settle237.ps1') -Raw -Encoding UTF8))
+ $code=[scriptblock]::Create((Get-Content (Join-Path (Split-Path $Script) 'settlement061.ps1') -Raw -Encoding UTF8))
  $owner='console'
  $id=[guid]::NewGuid().ToString()
  $other=[guid]::NewGuid().ToString()
