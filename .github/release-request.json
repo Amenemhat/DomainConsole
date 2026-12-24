@@ -1,7 +1,7 @@
 {
   "publish": true,
-  "version": "0.60.2",
-  "commit": "ddb4298041204f288c163383c116edff121c3fed",
-  "run_id": 51626514663,
-  "sha256": "5072e62bc493d2b18a05f708dda2d6fd156883156a226c502f442be8b284dfb8"
+  "version": "0.60.3",
+  "commit": "98fba06a30a5d9d001d61ee5c6bb17d33c5a0c72",
+  "run_id": 51654796057,
+  "sha256": "058c949d144094303e38c9f6528d6023d8844739ce35cf7958a4a048dbf87ac0"
 }
