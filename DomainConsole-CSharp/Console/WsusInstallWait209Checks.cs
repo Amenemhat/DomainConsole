@@ -38,6 +38,15 @@ public partial class MainWindow {
   if(scope.Includes(old.Id,old.Revision)||scope.Includes(current.Id,current.Revision-1)||
      !scope.CanInstall(current.Id,current.Revision)||scope.Includes(Guid.NewGuid().ToString(),current.Revision))
    throw new Exception("Fallback can target a different package or revision than WSUS authorized.");
+  var audit062=new RemoteState{SearchMode062="Scan",Raw061=1,Matched061=0,Allowed061=0,Scoped061=true};
+  if(scope.Match062(current.Id,200,audit062)||audit062.RevisionMismatch062!=1||
+     !Counts061(audit062).Contains("отличается ревизия")||!Counts061(audit062).Contains("только проверка")||
+     !scope.Match062(current.Id,201,audit062)||scope.Match062(old.Id,200,audit062)||audit062.OutsideIds062!=1)
+   throw new Exception("WUA revision and scope reasons changed install eligibility");
+  foreach(var pair062 in new[]{("Ready","готово"),("NotReady","ещё не готово"),("Failed","ошибка, проверьте файлы"),("","не проверено")}){
+   old.Content062=pair062.Item1;
+   if(!report.Format("fixture","").Contains("WSUS · "+pair062.Item2))throw new Exception("WSUS and client state merged");
+  }
   scope.InstallKeys210=new();
   if(!scope.Includes(current.Id,current.Revision)||scope.CanInstall(current.Id,current.Revision))
    throw new Exception("An applicability scan was permitted to install a package.");

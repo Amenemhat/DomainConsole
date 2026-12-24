@@ -106,7 +106,7 @@ public partial class MainWindow {
    assessment=new("Discrepancy",ComparedText061(cache.Report),"Поиск завершён. Причина расхождения не установлена. Повтор при изменении данных или плановой переоценке.");
   if(!active&&cache?.Report.NeededCount>0&&effective is {Offers.Count:0}&&assessment.Activity221==null&&
      assessment.Kind is ("Success" or "WsusHealthy" or "Needed" or "Discrepancy"))
-   assessment=new("Discrepancy",Conflict062(cache.Report,state),"Проверьте действие WUA и назначение WSUS. Повторный поиск автоматически не требуется.");
+   assessment=new("Discrepancy",effective.Caption,"Проверьте действие WUA и назначение WSUS. Повторный поиск автоматически не требуется.");
   if(!active&&assessment.Kind=="Needed"&&assessment.Activity221==null&&
      assessment.Title.StartsWith("Уточняется список обновлений клиента",StringComparison.Ordinal)){
    var run=scenarios215.GetValueOrDefault(row.Host);

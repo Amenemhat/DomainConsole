@@ -1,6 +1,6 @@
 using DomainConsole.Shared;
 namespace DomainConsole;
-public sealed class WsusRequiredUpdate37 {public List<string> Replacements061 {get;set;}=new();public bool? Superseded54 {get;set;}public bool PriorRevision210 {get;set;}public string Publication54 {get;set;}="";public string Id {get;set;}="";public int Revision {get;set;}public string Title {get;set;}="";public string KB {get;set;}="";public string State {get;set;}="";}
+public sealed class WsusRequiredUpdate37 {public string Content062 {get;set;}="";public List<string> Replacements061 {get;set;}=new();public bool? Superseded54 {get;set;}public bool PriorRevision210 {get;set;}public string Publication54 {get;set;}="";public string Id {get;set;}="";public int Revision {get;set;}public string Title {get;set;}="";public string KB {get;set;}="";public string State {get;set;}="";}
 public sealed class WsusReport {
  [System.Text.Json.Serialization.JsonIgnore] public string Search061 {get;set;}="";
  public string ComputerTargetId209 {get;set;}="";
@@ -63,8 +63,11 @@ public sealed class WsusReport {
     string title=update.Title.Length>0?update.Title:"Название не получено";
     string kb=update.KB.Length>0?"KB"+update.KB.Replace("KB","",StringComparison.OrdinalIgnoreCase):"";
     if(kb.Length>0&&!title.Contains(kb,StringComparison.OrdinalIgnoreCase))title=kb+" — "+title;
-    string state=update.State switch{"Downloaded"=>"скачано","Failed"=>"ошибка последней попытки",_=>"не скачано"};
-    lines.Add((++number)+". "+title+" · "+state+(update.Superseded54 switch{true=>" · есть замена",false=>" · без отметки о замене",_=>" · замена неизвестна"})+
+    string state=update.State switch{"Downloaded"=>"скачано","Failed"=>"ошибка последней попытки","NotInstalled"=>"не установлено",_=>"не проверено"};
+    string content=update.Content062 switch{
+     "Ready"=>"готово","NotReady"=>"ещё не готово","Failed"=>"ошибка, проверьте файлы на WSUS",
+     "Canceled" or "Cancelled"=>"загрузка отменена",null or ""=>"не проверено",_=>update.Content062};
+    lines.Add((++number)+". "+title+" · назначено к установке · WSUS · "+content+" · на ПК · "+state+(update.Superseded54 switch{true=>" · есть замена",false=>" · без отметки о замене",_=>" · замена неизвестна"})+
      (update.PriorRevision210?" · есть одобрение старой ревизии":""));
     if(update.Superseded54==true)packageDetails.Add("Замена для "+title+" · "+
      (update.Replacements061 is {Count:>0}?string.Join(" / ",update.Replacements061):"связанные пакеты не получены"));

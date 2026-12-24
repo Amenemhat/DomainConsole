@@ -131,7 +131,8 @@ public partial class MainWindow {
    SearchCompatible061(row.Host,state)&&Binding061(cache,snapshot,state)==cache.Comparison061;
  }
  static string Conflict062(WsusReport report,RemoteState? state)=>"WSUS требует "+report.NeededCount+
-  (state?.Raw061==0?" · Windows предложила 0":" · в области задания 0")+" · причина расхождения пока не установлена";
+  (state?.Raw061==0?" · Windows предложила 0":" · в области задания 0")+
+  (state?.RevisionMismatch062>0?" · отличается ревизия":state?.OutsideIds062>0?" · другой UpdateID":" · причина расхождения пока не установлена");
  // A recent successful search can suppress a duplicate without asserting agreement or approving an install.
  bool ReuseEmpty062(ComputerRow row,CachedWsusReport? cache,DateTimeOffset now){
   if(Compared061(row,cache,now))return true;
@@ -143,7 +144,7 @@ public partial class MainWindow {
      !DateTimeOffset.TryParse(s.SearchEnd061,out var end)||end>now||now-end>TimeSpan.FromMinutes(15)||
      !DateTimeOffset.TryParse(s.Started,out var start)||!DateTimeOffset.TryParse(snap.BootUtc,out var boot)||start<boot||
      s.Selection061 is not (0 or 1)||!WsusInstallScope209.SameUri(s.Server061,snap.Identity58!.Server))return false;
-  if(cache.Job061==pair.Job.Id&&cache.Comparison061!=Binding061(cache,snap,s))return false;
+  if(cache.Job061==pair.Job.Id&&!string.IsNullOrEmpty(cache.Comparison061)&&cache.Comparison061!=Binding061(cache,snap,s))return false;
   return !s.Scoped061||pair.Job.InstallScope209?.ReportKey210==ApprovalReportKey210(cache);
  }
  static string ComparedText061(WsusReport report)=>$"WSUS требует {report.NeededCount} · Windows предложила 0 · установка не выполнялась";
@@ -156,7 +157,14 @@ public partial class MainWindow {
    " · в области задания "+Val(state.Matched061)+" · за её пределами "+Val(state.Raw061-state.Matched061)+
    " · разрешено заданием к установке "+Val(state.Allowed061)+" · установлено "+state.InstalledCount38+
    (state.Scoped061?" · отбор по одобренным UpdateID и ревизиям":" · без отбора по списку задания")+
-   (state.Matched061>state.Allowed061?" · часть предложений вне разрешения на установку":"");
+   (state.SearchMode062 switch{
+    "Scan"=>" · только проверка, установка не запрашивалась",
+    "Download"=>" · только скачивание",
+    "Install"=>state.Matched061>state.Allowed061?" · установка ограничена заданием":" · режим установки",
+    _=>" · режим установки не записан"})+
+   (state.RevisionMismatch062>0?" · отличается ревизия "+state.RevisionMismatch062:"")+
+   (state.OutsideIds062>0?" · другой UpdateID "+state.OutsideIds062:"")+
+   (state.Excluded062 is {Count:>0}?"\nПримеры исключений · "+string.Join(" / ",state.Excluded062.Take(8)):"");
  }
  bool NeedsOfferReview210(ComputerRow row,WsusReport report)=>ReviewReason060(row,report).Length!=0;
  string ReviewReason060(ComputerRow row,WsusReport report){

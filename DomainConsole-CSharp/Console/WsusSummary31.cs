@@ -37,7 +37,9 @@ function Read-RequiredUpdates31($target){
       })|Select-Object -First 8)
      }catch{}
     }
-    $names+=@{Replacements061=@($dcLinks061[$revision061]|Where-Object {$_});Id=[string]$info.UpdateId;Revision=[int]$update.Id.RevisionNumber;Title=[string]$update.Title;Superseded54=[bool]$update.IsSuperseded;PriorRevision210=[bool]$update.HasStaleUpdateApprovals;Publication54=[string]$update.PublicationState;KB=($update.KnowledgebaseArticles -join ', ');State=[string]$info.UpdateInstallationState}}
+    $content062=''
+    try{$content062=[string]$update.State}catch{}
+    $names+=@{Content062=$content062;Replacements061=@($dcLinks061[$revision061]|Where-Object {$_});Id=[string]$info.UpdateId;Revision=[int]$update.Id.RevisionNumber;Title=[string]$update.Title;Superseded54=[bool]$update.IsSuperseded;PriorRevision210=[bool]$update.HasStaleUpdateApprovals;Publication54=[string]$update.PublicationState;KB=($update.KnowledgebaseArticles -join ', ');State=[string]$info.UpdateInstallationState}}
    catch{$nameErrors+=$_.Exception.Message}
   }
   $result.RequiredUpdates=@($names);$result.RequiredListComplete=($names.Count -eq $needed.Count)

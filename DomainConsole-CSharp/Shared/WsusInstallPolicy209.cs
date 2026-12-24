@@ -66,6 +66,17 @@ namespace DomainConsole.Shared {
   public static string UpdateKey(string id,int revision)=>
    Guid.TryParse(id,out var parsed)&&parsed!=Guid.Empty&&revision>0?parsed.ToString("D")+":"+revision:"";
   public bool Includes(string id,int revision)=>Updates.Contains(UpdateKey(id,revision),StringComparer.OrdinalIgnoreCase);
+  public bool Match062(string id,int revision,RemoteState state){
+   string key=UpdateKey(id,revision);
+   if(key.Length>0&&Updates.Contains(key,StringComparer.OrdinalIgnoreCase))return true;
+   string prefix=key.Length>0?key.Substring(0,37):"";
+   bool otherRevision=prefix.Length>0&&Updates.Any(u=>u!=null&&u.StartsWith(prefix,StringComparison.OrdinalIgnoreCase));
+   if(otherRevision)state.RevisionMismatch062++;else state.OutsideIds062++;
+   if(state.Excluded062==null)state.Excluded062=new List<string>();
+   if(state.Excluded062.Count<8)state.Excluded062.Add((key.Length>0?key:"неизвестный ID")+
+    (otherRevision?" · отличается ревизия":" · ID вне списка"));
+   return false;
+  }
   public bool ValidAction234(bool reviewOnly)=>reviewOnly?RequestReport215||Updates.Count>0:
    Updates.Count>0&&(InstallKeys210==null?!RequestReport215:InstallKeys210.Count>0&&InstallKeys210.All(k=>Updates.Contains(k,StringComparer.OrdinalIgnoreCase)))&&
    (DownloadKeys223==null||DownloadKeys223.Count==0);

@@ -129,6 +129,10 @@ public partial class MainWindow {
      Assert51(Compared061(row,old061,tick061),"same assignments lost the completed WUA result after reload");
     }
     var later061=DateTimeOffset.UtcNow.AddMinutes(5);
+    var lost062=Store.Clone(old061!);
+    lost062.Comparison061="";
+    Assert51(!Compared061(row,lost062,later061)&&ReuseEmpty062(row,lost062,later061)&&
+     ComparedText061(lost062.Report).Contains("Windows предложила 0"),"lost binding causes false health or duplicate search");
     old061!.Report.RequiredUpdates[0].Revision++;
     Assert51(!Compared061(row,old061,later061),"new revision ignored");
     old061.Report.RequiredUpdates[0].Revision--;

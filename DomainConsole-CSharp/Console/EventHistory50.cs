@@ -18,7 +18,7 @@ public partial class MainWindow {
    string name=step.Name.Contains("Download")?"Кэш скачивания очищен":step.Name.Contains("Queue")?"Очередь отчётности очищена":"Кэш обновлений очищен";
    string detail="Службы запущены.";
    if(c.Backups>0)detail+=" Резервная копия сохранена.";
-   if(c.PendingDelete>0)detail+=c.CleanupStarted?" Старые файлы переданы на фоновое удаление.":" Старые файлы изолированы; запуск фонового удаления не подтверждён.";
+   if(c.PendingDelete>0)detail+=c.CleanupStarted?" Старые файлы изолированы. Фоновая очистка запущена, удаление пока не подтверждено.":" Старые файлы изолированы; запуск фонового удаления не подтверждён.";
    return (name,c.PendingDelete>0&&!c.CleanupStarted?"Warning":"Success",detail);
   }
   if(step.Kind=="Updates"&&step.UpdatesFound50==0)return ("Поиск завершён · найдено обновлений: 0","Info","Установка не выполнялась. Результат WSUS сопоставляется отдельно.");

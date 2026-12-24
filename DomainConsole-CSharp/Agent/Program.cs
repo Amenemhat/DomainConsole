@@ -194,13 +194,15 @@ namespace DomainConsole.Agent {
    State.Selection061=(int)search.ServerSelection;
    State.Server061=useWsus?source:"";
    State.Scoped061=installScope!=null&&!reportOnly;
+   State.SearchMode062=downloadOnly?"Download":scanOnly&&!Job.AutoInstall54?"Scan":"Install";
+   State.RevisionMismatch062=State.OutsideIds062=0;State.Excluded062=null;
    State.Raw061=(int)result.Updates.Count;
    var searchMatches=new List<int>();
    for(int position=0;position<State.Raw061.Value;position++){
     if(installScope==null||reportOnly)searchMatches.Add(position);
     else{
      dynamic option=result.Updates.Item(position);
-     if(installScope.Includes((string)option.Identity.UpdateID,(int)option.Identity.RevisionNumber))searchMatches.Add(position);
+     if(installScope.Match062((string)option.Identity.UpdateID,(int)option.Identity.RevisionNumber,State))searchMatches.Add(position);
     }
    }
    if(installScope!=null&&!reportOnly){
@@ -217,6 +219,7 @@ namespace DomainConsole.Agent {
     (State.OfferedUpdates210??new List<InstalledUpdate45>()).Count(u=>installScope.CanInstall(u.Id,u.Revision));
    Log("Предложено WUA: "+State.Raw061+" · в области задания: "+total+" · разрешено заданием к установке: "+State.Allowed061+
     " · исключено областью: "+(State.Raw061-total)+" · ServerSelection: "+State.Selection061);
+   if(State.Excluded062!=null)Log("Вне списка по ID: "+State.OutsideIds062+" · отличается ревизия: "+State.RevisionMismatch062+" · "+string.Join(" / ",State.Excluded062));
    State.SearchCompleted217=true;State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;
    Log("Поиск завершён. Применимых обновлений: "+total);Save();
    if(Cancelled()){WriteJson(prefix+".updates.json",details);return 0;}

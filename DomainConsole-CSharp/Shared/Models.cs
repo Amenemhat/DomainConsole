@@ -54,6 +54,10 @@ namespace DomainConsole.Shared {
   public UpdateWaitPhase WaitPhase207 {get;set;}
   public List<InstalledUpdate45> OfferedUpdates210 {get;set;}=null!;
   public bool RefreshScope234 {get;set;}public bool AutoInstallNoMatch209 {get;set;}
+  public string SearchMode062 {get;set;}="";
+  public int RevisionMismatch062 {get;set;}
+  public int OutsideIds062 {get;set;}
+  public List<string> Excluded062 {get;set;}=null!;
   public int? Raw061 {get;set;}
   public int? Matched061 {get;set;}
   public int? Allowed061 {get;set;}
