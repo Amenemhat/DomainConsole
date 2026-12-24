@@ -213,7 +213,8 @@ namespace DomainConsole.Agent {
    }
    int total=searchMatches.Count;
    State.Matched061=total;
-   State.Allowed061=scanOnly&&!Job.AutoInstall54?0:total;
+   State.Allowed061=scanOnly&&!Job.AutoInstall54?0:installScope==null?total:
+    (State.OfferedUpdates210??new List<InstalledUpdate45>()).Count(u=>installScope.CanInstall(u.Id,u.Revision));
    Log("Предложено WUA: "+State.Raw061+" · в области задания: "+total+" · разрешено заданием к установке: "+State.Allowed061+
     " · исключено областью: "+(State.Raw061-total)+" · ServerSelection: "+State.Selection061);
    State.SearchCompleted217=true;State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;

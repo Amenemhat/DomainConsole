@@ -1,4 +1,10 @@
-# DomainConsole 0.60.0
+# DomainConsole 0.60.1
+
+Владельцы задач определяются по SID. Для удалённых проверок WUA используется общий системный исполнитель. Состояние после перезагрузки, предложения Windows и назначения WSUS отображаются раздельно. [Описание изменений](docs/releases/0.60.1.md) • [Проверки выпуска](https://github.com/Amenemhat/DomainConsole/issues/261)
+
+Для обновления сохраните Data, замените консоль и папку Agent вместе. Нужен .NET Desktop Runtime 10 x64.
+
+## DomainConsole 0.60.0
 
 [Скачать 0.60.0 для Windows x64](https://github.com/Amenemhat/DomainConsole/releases/download/v0.60.0/DomainConsole-0.60.0-Windows-x64.zip) • [Релиз и SHA-256](https://github.com/Amenemhat/DomainConsole/releases/tag/v0.60.0) • [Описание изменений](docs/releases/0.60.0.md) • [Приёмка](docs/acceptance/0.60.0.json) • [Замеры опроса](docs/acceptance/0.60.0-polling.json)
 

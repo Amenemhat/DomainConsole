@@ -40,6 +40,7 @@ foreach($f in Get-ChildItem $Fixture -Filter 'probe42-*.ps1'){$tokens=$null;$err
  try{
   & ([scriptblock]::Create($register))
   $xml=Export-ScheduledTask -TaskName $common
+  $null=Query 'Recover'
   $start=Invoke-Probe $shared|ConvertFrom-Json
   if($start.Status -ne 'Busy'){throw "No shared launch $($start.Status) $($start.Reason)"}
   $end=Await-Result
@@ -63,38 +64,16 @@ foreach($n in 1..3){Admit-Next;$start=Invoke-Probe (Code 'error')|ConvertFrom-Js
 # A genuinely changed package can migrate after three failures, once. The same failed package above stays blocked.
 if((Query 'Get').Status -ne 'Busy'){throw 'New collector package remained blocked by old failures'}
 if((Await-Result).Status -ne 'Ready'){throw 'Migrated collector failed to return a snapshot'}
-# A fresh remote snapshot must use the existing shared SYSTEM executor.
-& {
- $common='DomainConsoleCSharp-Maintenance'
- if(Get-ScheduledTask -TaskName $common -ErrorAction SilentlyContinue){throw 'Unexpected existing test dispatcher'}
- $exe=(Resolve-Path './Publish/Agent/DomainConsole.Agent.exe').Path
- $hash=(Get-FileHash $exe).Hash.ToLowerInvariant()
- $cache=Join-Path $env:ProgramData ('DomainConsoleCSharp\Agent\'+$hash)
- New-Item $cache -ItemType Directory -Force|Out-Null
- if(!(Test-Path (Join-Path $cache 'DomainConsole.Agent.exe'))){Copy-Item $exe $cache}
- $register=[IO.File]::ReadAllText((Join-Path $Fixture 'shared060.ps1')).Replace('HASH060',$hash)
- $shared=[IO.File]::ReadAllText((Join-Path $Fixture 'snapshot060.ps1'))
- try{
-  & ([scriptblock]::Create($register))
-  $xml=Export-ScheduledTask -TaskName $common
-  $start=Invoke-Probe $shared|ConvertFrom-Json
-  if($start.Status -ne 'Busy'){throw "No shared launch $($start.Status) $($start.Reason)"}
-  $end=Await-Result
-  if($end.Status -ne 'Ready' -or !$end.Snapshot.Complete -or !$end.Run.Dispatcher060 -or $end.Run.Id -ne $end.Snapshot.Id -or $end.Snapshot.PrincipalSid061 -ne 'S-1-5-18'){throw ('Bad remote shared snapshot '+($end|ConvertTo-Json -Depth 4))}
-  if((Export-ScheduledTask -TaskName $common) -ne $xml){throw 'Task registration changed'}
-  Write-Output 'PASS WinRM to existing SYSTEM dispatcher, complete WUA, matching ID'
- }finally{Unregister-ScheduledTask -TaskName $common -Confirm:$false -ErrorAction SilentlyContinue}
-}
 if((Query 'Recover').Status -ne 'Recovered'){throw 'Verified recovery failed'}
 # Non-cooperating read worker is bounded, its sibling result retained.
 Admit-Next;$script:advances53=0;$script:signals53=@{};$null=Invoke-Probe (Code 'slow')
 $beforeManual=Query 'Read'
 if($beforeManual.Status -ne 'Busy' -or !$beforeManual.Run.Id){throw 'Manual-priority fixture did not hold the collector'}
-$manualResult=Invoke-Probe ([IO.File]::ReadAllText((Join-Path $Fixture 'live-updates.ps1')))|ConvertFrom-Json
-if(!$manualResult.CollectedUtc){throw 'Direct WinRM activity read did not complete with the collector busy'}
+$manualResult=Invoke-Probe ([IO.File]::ReadAllText((Join-Path $Fixture 'snapshot060.ps1')))|ConvertFrom-Json
+if($manualResult.Status -ne 'Busy' -or $manualResult.Run.Id -ne $beforeManual.Run.Id){throw 'Manual snapshot did not join the busy collector'}
 $afterManual=Query 'Read'
 if($afterManual.Run.Id -ne $beforeManual.Run.Id){throw 'Manual activity read started a second collector'}
-Write-Output 'PASS direct WinRM activity read with a blocked collector and no duplicate run.'
+Write-Output 'PASS shared manual read joined a blocked collector without a duplicate run.'
 $r=Await-Result;if($script:advances53 -lt 1){throw 'Collector heartbeat did not advance while waiting for an unresponsive worker'};if($r.Status -ne 'Ready' -or $r.Snapshot.Complete -or !$r.Snapshot.Reboot.CollectedUtc){throw 'Hung optional source destroyed reboot result'}
 $left=@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'"|Where-Object {$_.CommandLine -like ('*'+$path+'\Activity.ps1*')});if($left.Count){throw 'Read worker survived supervision'}
 $null=Query 'Recover';Admit-Next

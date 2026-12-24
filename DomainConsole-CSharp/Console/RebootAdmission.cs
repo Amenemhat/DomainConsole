@@ -7,6 +7,7 @@ internal sealed class RebootAdmission : IDisposable {
  readonly CancellationTokenSource waiting=new();
  int phase;
  internal CancellationToken Token=>waiting.Token;
+ internal bool Waiting061=>Volatile.Read(ref phase)==0;
  internal bool Cancelled=>Volatile.Read(ref phase)==2;
  internal bool Cancel(){
   if(Interlocked.CompareExchange(ref phase,2,0)!=0)return false;

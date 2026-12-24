@@ -35,7 +35,7 @@ try{
  [IO.File]::WriteAllText($latch,[DateTime]::UtcNow.ToString('o'))
  [IO.File]::WriteAllText($script,@@SCRIPT@@,(New-Object Text.UTF8Encoding($true)))
  Remove-Item -LiteralPath $out,(Join-Path $path 'result.tmp'),(Join-Path $path 'error.txt') -Force -ErrorAction SilentlyContinue
- if(!$task){$action=New-ScheduledTaskAction -Execute $exe -Argument $argument;$principal=New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount -RunLevel Highest;$settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::FromSeconds(40)) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries;Register-ScheduledTask -TaskName $name -TaskPath '\' -Action $action -Principal $principal -Settings $settings -Description 'DomainConsole 0.41 bounded read-only snapshot; no maintenance actions' -Force|Out-Null}
+ if(!$task){$action=New-ScheduledTaskAction -Execute $exe -Argument $argument;$principal=New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest;$settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::FromSeconds(40)) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries;Register-ScheduledTask -TaskName $name -TaskPath '\' -Action $action -Principal $principal -Settings $settings -Description 'DomainConsole 0.41 bounded read-only snapshot; no maintenance actions' -Force|Out-Null}
  Start-ScheduledTask -TaskName $name -TaskPath '\'
  $watch=[Diagnostics.Stopwatch]::StartNew()
  do{Start-Sleep -Milliseconds 250;$state=(Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction Stop).State;if((Test-Path -LiteralPath $out) -and $state -notin @('Running','Queued')){break}}while($watch.Elapsed.TotalSeconds -lt 45)

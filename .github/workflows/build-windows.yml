@@ -543,7 +543,7 @@ jobs:
         shell: pwsh
         run: |
           $code=[IO.File]::ReadAllText((Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke/probe42-Get.ps1'))
-          if($code -notmatch "New-ScheduledTaskPrincipal -UserId SYSTEM"){throw 'Activity probe must use local SYSTEM'}
+          if($code -notmatch "New-ScheduledTaskPrincipal -UserId 'S-1-5-18'"){throw 'Activity probe must use local SYSTEM'}
           Enable-PSRemoting -SkipNetworkProfileCheck -Force
           $user='dcprobe'+([guid]::NewGuid().ToString('N').Substring(0,8))
           $password=ConvertTo-SecureString (([guid]::NewGuid().ToString('N'))+'A!9') -AsPlainText -Force
@@ -1011,6 +1011,15 @@ jobs:
            [IO.File]::WriteAllText((Join-Path $p 'step-1.updates.json'),'.')
            $result=& ([ScriptBlock]::Create($body))|ConvertFrom-Json
            if($result.State.Status -ne 'Running' -or !$result.Output.Contains('DC_DATA_ERROR|step-1.updates.json|') -or !(($result.ReadWarnings47 -join ';').Contains('DC_DATA_ERROR|step-1.updates.json|'))){throw 'Optional snapshot failure erased primary status'}
+           $block061=[IO.File]::Open($status,'Open','ReadWrite','None')
+           try{
+            $caught061=$false
+            try{$null=& ([ScriptBlock]::Create($body))}catch{$caught061=$_.Exception.Message.Contains('DC_DATA_ERROR|status.json|DC_BUSY061')}
+            if(!$caught061){throw 'Missing busy/invalid distinction'}
+           }finally{$block061.Dispose()}
+           $after061=& ([ScriptBlock]::Create($body))|ConvertFrom-Json
+           if($after061.State.Status -ne 'Running'){throw 'Shared status reader did not recover'}
+           Write-Output 'PASS classified status conflict and immediate recovery'
            [IO.File]::WriteAllText($status,(@{Id='wrong';Status='Completed'}|ConvertTo-Json));$rejected=$false
            try{& ([ScriptBlock]::Create($body))}catch{$rejected=$_.Exception.Message.Contains('DC_DATA_ERROR|status.json|')}
            if(!$rejected){throw 'Snapshot from wrong job accepted'}

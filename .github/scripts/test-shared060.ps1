@@ -22,7 +22,30 @@ try{
   $path=Join-Path $root $id
   New-Item $path -ItemType Directory|Out-Null
   $created+=$path
-  @{Id=$id;OutputChannel='Commands';Manual56=$true;Steps=@(@{Name='Identity';Kind='CMD';Code='whoami /user'})}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $path 'job.json') -Encoding UTF8
+  $identity061=@{Name='Identity';Kind='CMD';Code='whoami /user'}
+  if($round -eq 2){
+   $identity061.Kind='PowerShell'
+   $identity061.Code=@'
+$ErrorActionPreference='Stop'
+$token=[Security.Principal.WindowsIdentity]::GetCurrent()
+try{
+ if(!$token.IsSystem){throw 'Expected SYSTEM'}
+ Write-Output $token.User.Value
+ foreach($culture in 'ru-RU','en-US'){
+  [Threading.Thread]::CurrentThread.CurrentCulture=[Globalization.CultureInfo]::GetCultureInfo($culture)
+  [Threading.Thread]::CurrentThread.CurrentUICulture=[Globalization.CultureInfo]::GetCultureInfo($culture)
+  if([Threading.Thread]::CurrentThread.CurrentUICulture.Name -ne $culture){throw 'Wrong culture'}
+  $info=New-Object -ComObject Microsoft.Update.SystemInfo
+  $installer=New-Object -ComObject Microsoft.Update.Installer
+  try{
+   if($info.RebootRequired -isnot [bool] -or $installer.IsBusy -isnot [bool]){throw 'Missing WUA status'}
+   Write-Output "WUA_OK_$culture"
+  }finally{[void][Runtime.InteropServices.Marshal]::ReleaseComObject($installer);[void][Runtime.InteropServices.Marshal]::ReleaseComObject($info)}
+ }
+}finally{$token.Dispose()}
+'@
+  }
+  @{Id=$id;OutputChannel='Commands';Manual56=$true;Steps=@($identity061)}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $path 'job.json') -Encoding UTF8
   New-Item (Join-Path $path 'shared060.flag') -ItemType File|Out-Null
   $state=$null
   $worker=$runner.Run([string]$path)
@@ -43,6 +66,12 @@ try{
   }while([datetime]::UtcNow -lt $until)
   if($state.Id -ne $id -or $state.Status -ne 'Completed' -or !$state.Ended -or $state.AgentVersion060 -ne (Get-Item $source).VersionInfo.FileVersion -or
     !(Select-String -Path "$path\step-1.out" -SimpleMatch 'S-1-5-18')){throw ("Missing SYSTEM result for $id "+($state|ConvertTo-Json -Depth 4))}
+  if($round -eq 2){
+   foreach($locale in 'ru-RU','en-US'){
+    if(!(Select-String -Path "$path\step-1.out" -SimpleMatch "WUA_OK_$locale")){throw "Missing WUA under $locale"}
+    Write-Output "PASS real SYSTEM WUA SystemInfo + Installer with thread culture $locale"
+   }
+  }
   & $register
   if((Export-ScheduledTask -TaskName $name) -ne $xml -or (Get-ScheduledTask -TaskName "DomainConsoleCSharp-$id" -ErrorAction SilentlyContinue)){throw 'Task churn'}
  }

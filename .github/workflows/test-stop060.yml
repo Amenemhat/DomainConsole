@@ -1,7 +1,7 @@
 name: Check targeted Stop independently of WPF
 on:
   push:
-    branches: ['release/0.60.0']
+    branches: ['release/0.60.0', 'release/0.60.1']
     paths:
       - 'DomainConsole-CSharp/Console/Services.cs'
       - '.github/scripts/test-executor54.ps1'
@@ -18,9 +18,13 @@ jobs:
         shell: powershell
         run: |
           $code=[IO.File]::ReadAllText((Resolve-Path DomainConsole-CSharp/Console/Services.cs))
-          $match=[regex]::Match($code,'(?s)public const string CancelScript="""\r?\n(.+?)\r?\n""";')
+          $shared=[IO.File]::ReadAllText((Resolve-Path DomainConsole-CSharp/Shared/Readiness231.cs))
+          $helper=[regex]::Match($shared,'(?s)public const string FileScript061 = """\r?\n(.+?)\r?\n""";')
+          $sid=[regex]::Match($shared,'(?s)public const string SidScript = FileScript061\+"""\r?\n(.+?)\r?\n""";')
+          if(!$helper.Success -or !$sid.Success){throw 'Shared helpers missing'}
+          $match=[regex]::Match($code,'(?s)public const string CancelScript=DomainConsole\.Shared\.Readiness231\.SidScript\+"""\r?\n(.+?)\r?\n""";')
           if(!$match.Success){throw 'Cancellation script missing'}
           $root=Join-Path $env:RUNNER_TEMP 'DomainConsole-smoke'
           New-Item $root -ItemType Directory -Force|Out-Null
-          [IO.File]::WriteAllText((Join-Path $root 'cancel-executor54.ps1'),$match.Groups[1].Value,[Text.UTF8Encoding]::new($true))
+          [IO.File]::WriteAllText((Join-Path $root 'cancel-executor54.ps1'),$helper.Groups[1].Value+"`n"+$sid.Groups[1].Value+"`n"+$match.Groups[1].Value,[Text.UTF8Encoding]::new($true))
           & ./.github/scripts/test-executor54.ps1

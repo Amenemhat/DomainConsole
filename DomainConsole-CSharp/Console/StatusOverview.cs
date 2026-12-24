@@ -189,14 +189,19 @@ public partial class MainWindow {
   if(changed)Save();
  }
  RemoteJob? HeaderRebootJob(ComputerRow row){
-  if(!rebootWatches.TryGetValue(row.Host,out var w)||w.Done||w.ReadyAfter!=default)return null;
+  if(!rebootWatches.TryGetValue(row.Host,out var w))
+   return HostJobs39(row.Host).FirstOrDefault(x=>x.Job.Name=="Перезагрузка текущего компьютера"&&
+    x.Job.IndependentControl&&x.Target.Status=="Queued"&&x.Target.State==null).Job;
+  if(w.Done||w.ReadyAfter!=default)return null;
   var pair=HostJobs39(row.Host).FirstOrDefault(x=>x.Job.Id==w.JobId&&x.Job.Name=="Перезагрузка текущего компьютера");
   if(pair.Target==null||pair.Target.Status is "Failed" or "Cancelled" or "LaunchRejected" or "AccessDenied")return null;
   return pair.Job;
  }
- bool CanAbort061(string host,RemoteJob job)=>rebootWatches.TryGetValue(host,out var watch)&&watch.JobId==job.Id&&
+ bool CanAbort061(string host,RemoteJob job)=>!rebootWatches.TryGetValue(host,out var watch)?
+  job.Targets.Any(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&t.Status=="Queued"&&t.State==null):
+  watch.JobId==job.Id&&
   !watch.Done&&watch.ReadyAfter==default&&watch.DispatchUtc.Length==0&&watch.DispatchExitCode==null&&
-  (rebootAdmissions.ContainsKey(job.Id)||watch.Delay061!=0&&watch.Confirmed&&watch.ExpectedUtc>DateTimeOffset.UtcNow);
+  (rebootAdmissions.TryGetValue(job.Id,out var admission061)&&admission061.Waiting061||watch.Delay061!=0&&watch.Confirmed&&watch.ExpectedUtc>DateTimeOffset.UtcNow);
  async void HeaderAbortReboot_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{var row=Current();var job=HeaderRebootJob(row);if(job==null||!CanAbort061(row.Host,job)){Notify("Нет назначенной этой кнопкой перезагрузки.");return;}if(MessageBox.Show(this,"Отменить перезагрузку "+row.Host+"?", "Перезагрузка",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;if(HeaderRebootJob(row)?.Id!=job.Id||!CanAbort061(row.Host,job)){Notify("Период отмены уже завершён.");return;}var target=job.Targets.First(t=>t.Host.Equals(row.Host,StringComparison.OrdinalIgnoreCase));if(rebootAdmissions.TryGetValue(job.Id,out var pending)&&pending.Cancel()){Notify("Отменено до передачи клиенту");return;}if(target.Status=="Queued"&&target.State==null){var keep=queue.Where(x=>x.Job!=job||x.Target!=target).ToList();queue.Clear();foreach(var item in keep)queue.Enqueue(item);target.Status="Cancelled";Save();RefreshOutcomes();}else{await remote.RequestRebootCancellation(target,job.Id);await Task.Delay(350);await Poll(new ComputerRow(target,job.Id));}Notify("Запрошена отмена назначенной перезагрузки. Проверьте результат задания.");});
  async Task SubmitHeaderReboot(ComputerRow row,string code,int delaySeconds,bool scanAfter=false){if(!await EnsureEndpointCredentials(new(){row})||HeaderRebootJob(row)!=null)return;historyViewId="";var job=new RemoteJob{Manual56=true,ScanAfterReboot=scanAfter,ExplicitRebootScan51=scanAfter,Name="Перезагрузка текущего компьютера",OutputChannel="Commands",IndependentControl=true,Steps=new(){new(){Name="Перезагрузка текущего компьютера",Kind="PowerShell",Code=code}},Targets=new(){new(){Name=row.Name,Host=row.Host,OU=row.OU,OS=row.OS,Status="Queued"}}};job.Targets[0]=ConnectionStore.Capture(row.Target);job.Targets[0].Status="Queued";job.Targets[0].State=null;job.Targets[0].Output="";job.Steps[0].Code=job.Steps[0].Code.Replace("{{REBOOT_JOB}}",job.Id);WatchReboot(job,row.Host,delaySeconds);History.Insert(0,job);job.Targets[0].Status="Sending";confirmedJobs.Add(job.Id+row.Host);RememberComputer(row.Host);Save();Sync(job);ShowCurrent();using var admission=new RebootAdmission();rebootAdmissions[job.Id]=admission;try{await SendOne(job,job.Targets[0],admission);}finally{rebootAdmissions.Remove(job.Id);}
  if(job.Targets[0].Status is "LaunchRejected" or "Failed" or "AccessDenied" or "Cancelled"){var watch=rebootWatches[row.Host];watch.Done=true;watch.Phase="Перезагрузка не передана";watch.LastError=job.Targets[0].Output;QueueWrite236("reboot-watches.json",rebootWatches);RefreshOutcomes();}

@@ -341,6 +341,7 @@ void Sync(RemoteJob job){foreach(var target in job.Targets.Where(t=>!ActiveTarge
    int active=History.Where(j=>!j.Manual56&&!j.IndependentControl).SelectMany(j=>j.Targets).Count(t=>t.Status=="Sending");
    if(limit>0&&active>=limit&&!next.Target.Priority234&&!next.Job.Manual56&&!next.Job.IndependentControl&&next.Job.Id!=explicitId43)break;
    var pending=queue.ToList();queue.Clear();bool removed=false;foreach(var q in pending){if(!removed&&q==next){removed=true;continue;}queue.Enqueue(q);}
+   if(SkipRepeatBoot061(next.Job,next.Target)){Sync(next.Job);Save();continue;}
    if(identityJobs.TryGetValue(next.Job.Id,out var registration))MarkIdentitySending58(registration);
    next.Target.RetryDelivery249=default;next.Target.Status="Sending";Event31(next.Target.Host,"send234",next.Job.Id,"Начата передача","Info",next.Job.Name,scope:next.Job.Id);Sync(next.Job);Save();_=SendOne(next.Job,next.Target);await Task.Yield();
   }}finally{sending=false;}

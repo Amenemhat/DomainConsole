@@ -21,9 +21,24 @@ public sealed partial class RemoteService {
   var script="$ids=@("+ids+");$search=New-Object -ComObject Microsoft.Update.Searcher;$total=$search.GetTotalHistoryCount();$count=[Math]::Min(500,$total);$items=@();if($count -gt 0){$items=@($search.QueryHistory(0,$count)|Where-Object {$ids -contains [string]$_.UpdateIdentity.UpdateID}|ForEach-Object {@{Id=[string]$_.UpdateIdentity.UpdateID;Revision=[int]$_.UpdateIdentity.RevisionNumber;Date=[DateTime]::SpecifyKind($_.Date,[DateTimeKind]::Utc).ToString('o');HResult=[int]$_.HResult;UnmappedResult=[int]$_.UnmappedResultCode;ResultCode=[int]$_.ResultCode;Operation=[int]$_.Operation;Initiator54=[string]$_.ClientApplicationID;Title54=[string]$_.Title}})};@{History=@($items);Limit=$count;Total=$total}|ConvertTo-Json -Depth 5 -Compress";
   return script;
  }
+ readonly System.Collections.Concurrent.ConcurrentDictionary<string,(DateTimeOffset Until,string Body,string Error)> history061=new();
  public async Task<string> FailureHistory(TargetRecord target,List<WsusFailedUpdate> failures){
   using var read48=PollingControl43.Read();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token);timeout.CancelAfter(TimeSpan.FromSeconds(30));
-  return await PowerShellBridge.Execute("# DC-HISTORY48\n"+Invoke(target,FailureHistoryScript48(failures)),timeout.Token);
+  string endpoint=TransportBudget41.Key(target)+"|QueryHistory";
+  string key=endpoint+"|"+string.Join(",",failures.Select(f=>f.Id+"."+f.Revision).OrderBy(id=>id));
+  var now=DateTimeOffset.UtcNow;
+  if(history061.TryGetValue(endpoint,out var denied)&&denied.Until>now)throw new RemoteDataException(denied.Error);
+  if(history061.TryGetValue(key,out var hit)&&hit.Until>now)return hit.Body;
+  if(history061.Count>=64)foreach(var old in history061.OrderBy(p=>p.Value.Until).Take(16))history061.TryRemove(old.Key,out _);
+  try{
+   var json=await PowerShellBridge.Execute("# DC-HISTORY48\n"+Invoke(target,FailureHistoryScript48(failures)),timeout.Token);
+   if(json.Length<=262144)history061[key]=(DateTimeOffset.UtcNow.AddSeconds(30),json,"");
+   return json;
+  }catch(Exception ex) when(ex.Message.Contains("80070005",StringComparison.OrdinalIgnoreCase)||ex.GetBaseException().HResult==unchecked((int)0x80070005)){
+   var error="История Windows Update недоступна · QueryHistory · 0x80070005 · отказано в доступе. Повтор приостановлен на 15 минут.";
+   history061[endpoint]=(DateTimeOffset.UtcNow.AddMinutes(15),"",error);
+   throw new RemoteDataException(error,ex);
+  }
  }
  public static string WsusEventsScript(string computer,IEnumerable<string> updateIds,bool ssl,int port)=>
   "[void][Reflection.Assembly]::LoadWithPartialName('Microsoft.UpdateServices.Administration');$s=[Microsoft.UpdateServices.Administration.AdminProxy]::GetUpdateServer($env:COMPUTERNAME,"+(ssl?"$true":"$false")+","+port+");$name="+PowerShellBridge.Literal(computer)+";$scope=New-Object Microsoft.UpdateServices.Administration.ComputerTargetScope;$scope.NameIncludes=$name.Split('.')[0];$targets=@($s.GetComputerTargets($scope)|Where-Object {$_.FullDomainName -eq $name});if($targets.Count -ne 1){throw 'Клиент событий WSUS не найден однозначно по полному имени'};$target=$targets[0];$ids=@("+string.Join(",",updateIds.Select(PowerShellBridge.Literal))+");$until=[DateTime]::UtcNow;$since=$until.AddDays(-14);$items=@();$errorText='';$truncated=$false;try{$events=@($s.GetUpdateEventHistory($since,$until,$target)|Where-Object {$_.HasAssociatedUpdate -and $ids -contains [string]$_.UpdateId.UpdateId}|Sort-Object CreationDate -Descending);$truncated=$events.Count -gt 300;foreach($event in @($events|Select-Object -First 300)){$message='';try{$message=[string]$event.Message;if([string]::IsNullOrWhiteSpace($message)){$message='Описание события WSUS недоступно'} }catch{$message='Описание события недоступно: '+$_.Exception.Message};$code=$null;if($event.IsError){try{$code=[long]$event.ErrorCode}catch{}};$items+=@{UpdateId=[string]$event.UpdateId.UpdateId;Revision=[int]$event.UpdateId.RevisionNumber;Date=[DateTime]::SpecifyKind($event.CreationDate,[DateTimeKind]::Utc).ToString('o');EventId=[int]$event.WsusEventId;Type=[string]$event.WsusEventId;Message=$message;Status=[string]$event.Status;IsError=[bool]$event.IsError;ErrorCode=$code}}}catch{$errorText=$_.Exception.Message};@{Events=@($items);Error=$errorText;Truncated=$truncated}|ConvertTo-Json -Depth 6 -Compress";

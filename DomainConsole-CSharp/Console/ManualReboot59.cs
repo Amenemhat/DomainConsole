@@ -44,7 +44,7 @@ try{
  [IO.File]::WriteAllText($script,@@BODY@@,(New-Object Text.UTF8Encoding($true)))
  if(!$task){
   $action=New-ScheduledTaskAction -Execute $exe -Argument $argument
-  $principal=New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount -RunLevel Highest
+  $principal=New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
   $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::FromSeconds(40)) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
   Register-ScheduledTask -TaskName $name -TaskPath '\' -Action $action -Principal $principal -Settings $settings -Description ('DomainConsole bounded SYSTEM action · '+$operation) -ErrorAction Stop|Out-Null
  }

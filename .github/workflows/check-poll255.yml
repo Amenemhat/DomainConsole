@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        baseline: ['89f504417523b52f16eb53da413d82dff45c8560','e8addc5e5f1facfdeb73a251b90817fc417f2b10']
+        baseline: ['0693fd1d714cfd63ef00ef1fd543c532aca95a03','89f504417523b52f16eb53da413d82dff45c8560','e8addc5e5f1facfdeb73a251b90817fc417f2b10']
     runs-on: windows-2025
     timeout-minutes: 18
     steps:

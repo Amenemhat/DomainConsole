@@ -85,6 +85,9 @@ public partial class MainWindow {
    Assert51(resets==1&&!watch.Done,"collector failure/reset does not complete reboot");
    var fresh=new RebootSnapshot{BootUtc=now.AddMinutes(-10).ToString("o"),CollectedUtc=DateTimeOffset.UtcNow.ToString("o"),Required=null,Error="fixture partial CBS"};
    await CompleteCollectorRepair47(target,PollingControl43.Token,Task.FromResult("repaired"),()=>{ApplyClientSnapshot(host,fresh);return Task.CompletedTask;},_=>{});
+   Assert51(HeaderRebootJob(row)==null&&!CanAbort061(host,reboot),"reboot action retired on new boot even if flags incomplete");
+   var once061=watch.ReadyAfter;ApplyClientSnapshot(host,fresh);
+   Assert51(watch.ReadyAfter==once061,"same boot cannot renew readiness deadline");
    Assert51(watch.ReadyAfter!=default&&RebootViewFor40(row).Required!=false,"collector recovery advances checkpoint but partial flags remain unknown");
    fresh=new(){BootUtc=fresh.BootUtc,CollectedUtc=DateTimeOffset.UtcNow.AddMilliseconds(1).ToString("o"),Required=false};ApplyClientSnapshot(host,fresh);
    await ContinueAfterReboot(host,watch,target,_=>Task.FromResult(new LiveUpdateActivity{InstallerBusy=true}));
@@ -99,6 +102,16 @@ public partial class MainWindow {
    reportCache[host]=new(){Found=true,Server=OverviewServer,ReceivedUtc=DateTimeOffset.UtcNow.ToString("o"),Report=report};liveReports.Add(host);
    Assert51(watch.Done&&RebootViewFor40(row).Required==false&&!PostRebootText(host).Contains("Ожидается"),"completed post-boot flow does not restore old wait");
    Assert51(OverviewStatus(row).Kind=="Success","fresh scan and report complete ready state");
+   var completed061=follow.Targets[0].State!;
+   completed061.UpdateSource54="Policy";completed061.ManagedSource54=false;completed061.Selection061=0;completed061.SearchCompleted217=true;
+   rebootSnapshots[host].Identity58=new(){UseWUServer=0};
+   var duplicate061=Store.Clone(watch);duplicate061.Done=false;duplicate061.FollowupId="";duplicate061.LastBootUtc=fresh.BootUtc;rebootWatches[host]=duplicate061;
+   Assert51(ExistingBootSearch061(host,fresh.BootUtc,"WSUS")=="","different source cannot satisfy post-boot search");
+   await ContinueAfterReboot(host,duplicate061,target,_=>throw new Exception("Completed post-boot scan caused another probe"));
+   Assert51(duplicate061.Done&&queue.Count==0&&duplicate061.Phase.Contains(follow.Id),"post-boot scan reused without client work");
+   var denied061=Store.Clone(watch);denied061.Done=false;denied061.FollowupId="";denied061.ReadyAfter=default;rebootWatches[host]=denied061;
+   ObserveRebootCheckpoint51(host,new(){BootUtc=fresh.BootUtc,CollectedUtc=DateTimeOffset.UtcNow.ToString("o"),Error="WUA · SystemInfo · 0x80070005"});
+   Assert51(denied061.Done&&!CanAbort061(host,reboot)&&queue.Count==0,"WUA denial did not release reboot watch");
   }finally{
    Computers.Remove(row);rebootSnapshots.Remove(host);reportCache.Remove(host);liveReports.Remove(host);clientConnections.Remove(host);readyProofs43.Remove(host);
    maintenancePlans.Clear();foreach(var x in savedPlans)maintenancePlans[x.Key]=x.Value;

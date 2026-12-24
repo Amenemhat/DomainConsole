@@ -99,6 +99,20 @@ public partial class MainWindow {
   }
   return "";
  }
+ bool SkipRepeatBoot061(RemoteJob job,TargetRecord target){
+  if(job.Manual56||job.Immediate234||target.Priority234||target.State!=null||job.Steps.Count!=1||job.Steps[0].Kind!="UpdateScan")return false;
+  string host=target.Host;
+  bool watched=rebootWatches.TryGetValue(host,out var watch)&&watch.FollowupId==job.Id;
+  bool planned=maintenancePlans.TryGetValue(host,out var plan)&&!plan.Done&&plan.JobId==job.Id&&
+   (plan.PostBootFallbackJobId==job.Id||plan.ObservedReboot203||job.Name=="Контрольный поиск после перезагрузки");
+  if(!watched&&!planned)return false;
+  var existing=ExistingBootSearch061(host,watched?watch!.LastBootUtc:plan!.BootUtc,job.UpdateSource54);
+  if(existing.Length==0)return false;
+  target.Status="Cancelled";target.Output="Повтор не отправлен · использован поиск после загрузки "+existing;
+  if(watched){watch!.FollowupId="";watch.Done=true;watch.Phase=target.Output;QueueWrite236("reboot-watches.json",rebootWatches);}
+  if(plan!=null&&plan.JobId==job.Id){plan.JobId=existing;plan.Detail=target.Output;SaveMaintenance();}
+  Event31(host,"boot-reuse061",job.Id,target.Output,"Info",scope:job.Id);return true;
+ }
  async Task ContinueAfterReboot(string host,RebootWatch watch,TargetRecord target,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe49=null){
   if(watch.Done||Held259(host))return;
   var generation49=PollingControl43.Token;bool auto49=AutoServiceEnabled;
