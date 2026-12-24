@@ -1,4 +1,12 @@
-# DomainConsole 0.60.1
+# DomainConsole 0.60.2
+
+[Скачать 0.60.2 для Windows x64](https://github.com/Amenemhat/DomainConsole/releases/download/v0.60.2/DomainConsole-0.60.2-Windows-x64.zip) • [Релиз и SHA-256](https://github.com/Amenemhat/DomainConsole/releases/tag/v0.60.2) • [Изменения](docs/releases/0.60.2.md) • [Приёмка](docs/acceptance/0.60.2.json) • [Замеры опроса](docs/acceptance/0.60.2-polling.json) • [Проверки выпуска](https://github.com/Amenemhat/DomainConsole/issues/263)
+
+При отказе подготовки SYSTEM консоль сразу показывает причину. После перезагрузки учитывается фактическое время работы Windows. Обзор WSUS получает отчёты по отдельному каналу и сохраняет историю проходов. При расхождении с поиском Windows в разделе «Диагностика и восстановление» доступна ручная проверка «Назначения WUA».
+
+При обновлении сохраните каталог Data, замените консоль и папку Agent вместе. Нужен .NET Desktop Runtime 10 x64.
+
+## DomainConsole 0.60.1
 
 Владельцы задач определяются по SID. Для удалённых проверок WUA используется общий системный исполнитель. Состояние после перезагрузки, предложения Windows и назначения WSUS отображаются раздельно.
 
