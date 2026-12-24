@@ -9,7 +9,23 @@ namespace DomainConsole.Shared {
     : (System.Security.Principal.SecurityIdentifier)new System.Security.Principal.NTAccount(account).Translate(typeof(System.Security.Principal.SecurityIdentifier));
    return sid.IsWellKnown(System.Security.Principal.WellKnownSidType.LocalSystemSid);
   }
-  public const string SidScript = """
+  public static string ReadText061(string path) {
+   using(var stream=System.IO.File.Open(path,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.ReadWrite|System.IO.FileShare.Delete))
+   using(var reader=new System.IO.StreamReader(stream,System.Text.Encoding.UTF8,true))return reader.ReadToEnd();
+  }
+  public const string FileScript061 = """
+function Read-DcText061([string]$path){
+ $stream=[IO.File]::Open($path,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+ $reader=$null
+ try{
+  if($stream.Length -gt 8388608){throw 'Снимок превышает лимит 8 МБ'}
+  $reader=[IO.StreamReader]::new($stream,[Text.Encoding]::UTF8)
+  return $reader.ReadToEnd()
+ }finally{if($reader){$reader.Dispose()}else{$stream.Dispose()}}
+}
+
+""";
+  public const string SidScript = FileScript061+"""
 function Test-DcSystem061([string]$account) {
  if([string]::IsNullOrWhiteSpace($account)){throw 'Не указан владелец задачи'}
  if($account -like 'S-*'){return $account -eq 'S-1-5-18'}

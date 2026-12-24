@@ -35,7 +35,7 @@ foreach($proc in @(Get-CimInstance Win32_Process -Filter "Name='DomainConsole.Ag
  $folder=$matches[1];$id=Split-Path $folder -Leaf
  $guid=[Guid]::Empty;if(![Guid]::TryParse($id,[ref]$guid) -or !(Test-Path (Join-Path $folder 'job.json'))){continue}
  try{$job=Get-Content (Join-Path $folder 'job.json') -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop}catch{$scanWarnings+=('Некорректный снимок задания '+$id);continue}
- $state=$null;if(Test-Path (Join-Path $folder 'status.json')){try{$state=Get-Content (Join-Path $folder 'status.json') -Raw -Encoding UTF8|ConvertFrom-Json}catch{$state=$null}}
+ $state=$null;if(Test-Path (Join-Path $folder 'status.json')){try{$state=Read-DcText061 (Join-Path $folder 'status.json')|ConvertFrom-Json}catch{$state=$null}}
  if($job.OutputChannel -eq 'WSUS' -and (!$state -or !$state.Ended -or $state.DiagnosticStatus -in @('Pending','Running','LegacyRunning'))){$jobs+= $id}
 }
 $bits255=[Diagnostics.Stopwatch]::StartNew()

@@ -41,7 +41,7 @@ try{
    finally{if($reader){$reader.Dispose()}elseif($stream){$stream.Dispose()}}
    if($state.Ended -and $runner.GetInstances(0).Count -eq 0){break}
   }while([datetime]::UtcNow -lt $until)
-  if($state.Id -ne $id -or $state.Status -ne 'Completed' -or !$state.Ended -or $state.AgentVersion060 -ne '0.60.0.0' -or
+  if($state.Id -ne $id -or $state.Status -ne 'Completed' -or !$state.Ended -or $state.AgentVersion060 -ne (Get-Item $source).VersionInfo.FileVersion -or
     !(Select-String -Path "$path\step-1.out" -SimpleMatch 'S-1-5-18')){throw ("Missing SYSTEM result for $id "+($state|ConvertTo-Json -Depth 4))}
   & $register
   if((Export-ScheduledTask -TaskName $name) -ne $xml -or (Get-ScheduledTask -TaskName "DomainConsoleCSharp-$id" -ErrorAction SilentlyContinue)){throw 'Task churn'}
@@ -71,7 +71,15 @@ try{
   $names061[$ru061]='S-1-5-18'
   $names061['NT AUTHORITY\'+$ru061]='S-1-5-18'
   . ([scriptblock]::Create($localized))
-  foreach($label in $names061.Keys){if((Test-DcSystem061 $label) -ne ($label -ne 'other')){throw "Localized SID failed $label"}}
+  $before061=[Threading.Thread]::CurrentThread.CurrentCulture
+  $ui061=[Threading.Thread]::CurrentThread.CurrentUICulture
+  try{
+   foreach($locale061 in 'ru-RU','en-US'){
+    [Threading.Thread]::CurrentThread.CurrentCulture=[Globalization.CultureInfo]::GetCultureInfo($locale061)
+    [Threading.Thread]::CurrentThread.CurrentUICulture=[Globalization.CultureInfo]::GetCultureInfo($locale061)
+    foreach($label in $names061.Keys){if((Test-DcSystem061 $label) -ne ($label -ne 'other')){throw "Localized SID failed $label"}}
+   }
+  }finally{[Threading.Thread]::CurrentThread.CurrentCulture=$before061;[Threading.Thread]::CurrentThread.CurrentUICulture=$ui061}
   Write-Output 'PASS simulated RU/EN account forms, foreign SID rejected'
  }
  $snapshot=& ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'snapshot060.ps1'))))|ConvertFrom-Json

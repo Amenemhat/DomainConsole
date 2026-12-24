@@ -10,7 +10,7 @@ function Reply237($kind,$message,$wait=0){
 }
 function Read237($path){
  if((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Обнаружена ссылка вместо записи задания'}
- Get-Content -LiteralPath $path -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop
+ Read-DcText061 $path|ConvertFrom-Json -ErrorAction Stop
 }
 function Write237($path,$value){
  $tmp=$path+'.'+[guid]::NewGuid()+'.tmp'

@@ -58,7 +58,8 @@ public partial class MainWindow {
   var currentText=report.Format("fixture.invalid","",available.Offers,available.Caption);
   var emptyText=report.Format("fixture.invalid","",empty.Offers,empty.Caption);
   if(!currentText.Contains("Approved replacement")||!currentText.Contains("По последнему серверному отчёту к установке: 2")||
-     currentText.Contains(old.Title)||emptyText.Contains("## Необходимые обновления"))
+     !currentText.Contains("## Исходный отчёт WSUS · 2")||!currentText.Contains(old.Title)||
+     currentText.Split("## Исходный отчёт WSUS")[0].Contains(old.Title)||emptyText.Contains("## Необходимые обновления"))
    throw new Exception("The WSUS card showed an obsolete package as needed after verifying current offers.");
  }
 }

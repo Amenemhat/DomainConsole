@@ -54,7 +54,7 @@ public partial class MainWindow {
   if(policy.Disabled)return "автообновления отключены политикой клиента";
   if(IdentityConflict58(row.Host))return "требуется сверка идентичности WSUS";
   var reportedKeys=EligibleUpdates209(report);
-  if(verifiedOffers==null&&(reportedKeys.Count==0||report.RequiredUpdates.Any(update=>update.Superseded54==true)))
+  if(verifiedOffers==null&&(reportedKeys.Count==0||report.RequiredUpdates.All(update=>update.Superseded54==true)))
    return AutoServiceEnabled?"проверяет «Авто»":"автосверка выключена";
   var eligible=verifiedOffers?.Select(update=>WsusInstallScope209.UpdateKey(update.Id,update.Revision)).ToList()??reportedKeys;
   var prior=installWatches209.GetValueOrDefault(row.Host);
@@ -151,6 +151,7 @@ public partial class MainWindow {
   bool reviewOnly=requestReport;
   bool manual=immediate234.Contains(row.Host);
   bool Enabled()=>manual?!closing:AutoInstallAllowed209();
+  if(!manual&&Compared061(row,cache,now)){progress?.Invoke(ComparedText061(cache.Report));return null;}
   if(!Enabled()||!CanReviewInstall209(row,cache,now)||HoldsInstall209(row)||!reviews234.Add(row.Host))return null;
   waitingInstall234.Remove(row.Host);installReadLimits209.Remove(row.Host);
   void Explain(string reason){

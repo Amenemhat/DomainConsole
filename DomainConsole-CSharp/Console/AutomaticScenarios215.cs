@@ -379,6 +379,11 @@ public partial class MainWindow {
    }
    FinishPass060(row,run,now,detail);return;
   }
+  if(!immediate234.Contains(row.Host)&&kind is ("Compare" or "Discrepancy" or "Needed" or "WsusIncomplete" or "ReportPending" or "Stale")&&
+     reportCache.TryGetValue(row.Host,out var seen061)&&Compared061(row,seen061,now)){
+   ScheduleSeries(run,now,row.Host);
+   CompleteScenario215(row,run,ComparedText061(seen061.Report)+" · повтор поиска не требуется",false);return;
+  }
   var step=rule.Steps[run.Step];
   run.StepStarted=DateTimeOffset.UtcNow;run.Detail=ScenarioStepName215(step)+" · выполняется";
   SaveScenarios215();

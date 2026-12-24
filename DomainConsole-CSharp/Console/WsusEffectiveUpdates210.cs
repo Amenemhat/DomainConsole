@@ -81,6 +81,56 @@ public partial class MainWindow {
   return new(offers.Count==0?"Поиск Windows · необходимых обновлений нет":"Доступно к установке: "+offers.Count,offers);
  }
 
+ bool SearchCompatible061(string host,RemoteState state){
+  if(state.UpdateSource54=="WindowsUpdate")return state.Selection061==2;
+  if(state.UpdateSource54=="Policy"&&state.ManagedSource54==false)
+   return state.Selection061==0&&rebootSnapshots.GetValueOrDefault(host)?.Identity58?.UseWUServer==0;
+  if(state.ManagedSource54!=true||state.Selection061 is not (0 or 1)||state.Server061.Length==0)return false;
+  var identity=rebootSnapshots.GetValueOrDefault(host)?.Identity58;
+  return identity!=null&&identity.UseWUServer==1&&WsusInstallScope209.SameUri(state.Server061,identity.Server)&&
+   (SameServer(state.Server061,activeWsus)||SameServer(identity.Source,activeWsus));
+ }
+ static string Binding061(CachedWsusReport cache,RebootSnapshot snapshot,RemoteState state){
+  var identity=snapshot.Identity58;
+  string value=string.Join("|",ApprovalReportKey210(cache),cache.Ssl242,snapshot.BootUtc,identity?.Machine,identity?.SusClientId,
+   identity?.Server,identity?.StatusServer,identity?.TargetGroup,identity?.UseWUServer,snapshot.UpdatePolicy209?.Key,
+   state.UpdateSource54,state.Selection061,state.Scoped061,state.Server061,state.SearchEnd061,state.InstalledCount38);
+  return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
+ }
+ // Bind once, on receipt. Rereading/reordering the same report cannot move an old search to a new approval set.
+ void LinkSearch061(string host,CachedWsusReport? old,CachedWsusReport cache){
+  if(old!=null){cache.Job061=old.Job061;cache.Comparison061=old.Comparison061;}
+  if(cache.Report.NeededCount is not >0||!cache.Report.RequiredComplete||!cache.Report.RequiredListComplete||
+     !DateTimeOffset.TryParse(cache.Report.LastReportedUtc,out var at))return;
+  var pair=HostJobs39(host).FirstOrDefault(x=>IsWsusJob(x.Job)&&x.Target.Status!="LaunchRejected");
+  if(pair.Target?.Status!="Completed"||pair.Job.Id==cache.Job061||!CurrentEndpoint(pair.Target)||!CurrentIdentity(pair.Target)||
+     pair.Target.State is not {SearchCompleted217:true,Raw061:0,InstalledCount38:0,ManagedSource54:true} state||
+     !rebootSnapshots.TryGetValue(host,out var snapshot)||!SearchCompatible061(host,state)||
+     !DateTimeOffset.TryParse(snapshot.BootUtc,out var boot)||!DateTimeOffset.TryParse(state.Started,out var start)||start<boot||
+     !DateTimeOffset.TryParse(state.SearchEnd061,out var end)||end<start||at<start||
+     !state.Results.Any(s=>s.Kind is ("Updates" or "UpdateScan")&&s.ExitCode==0&&s.Ended.Length>0)||
+     state.Scoped061&&pair.Job.InstallScope209?.ReportKey210!=ApprovalReportKey210(cache))return;
+  cache.Job061=pair.Job.Id;cache.Comparison061=Binding061(cache,snapshot,state);
+ }
+ bool Compared061(ComputerRow row,CachedWsusReport? cache,DateTimeOffset now){
+  if(cache==null||cache.Job061.Length==0||!cache.Found||!CacheMatches(cache)||cache.LookupError53.Length>0||
+     !FreshInstallReport209(cache.Report,now)||cache.Report.LastSyncResult!="Succeeded"||cache.Report.FailedCount>0||
+     !cache.Report.RequiredComplete||!cache.Report.RequiredListComplete||cache.Report.NeededCount is not >0||
+     !rebootSnapshots.TryGetValue(row.Host,out var snapshot))return false;
+  var pair=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&x.Target.Status!="LaunchRejected");
+  return pair.Target?.Status=="Completed"&&pair.Job.Id==cache.Job061&&CurrentEndpoint(pair.Target)&&CurrentIdentity(pair.Target)&&
+   pair.Target.State is {Raw061:0,SearchCompleted217:true,InstalledCount38:0} state&&ApprovalEvidenceFresh210(state.Ended,now)&&
+   SearchCompatible061(row.Host,state)&&Binding061(cache,snapshot,state)==cache.Comparison061;
+ }
+ static string ComparedText061(WsusReport report)=>$"WSUS требует {report.NeededCount} · Windows предложила 0 · установка не выполнялась";
+ static string Counts061(RemoteState state){
+  string Val(int? n)=>n?.ToString()??"нет данных";
+  string source=state.Selection061 switch {0=>"по политике (конечный источник не подтверждён)",1=>"управляемый сервер WSUS",2=>"Windows Update",_=>"нет данных"};
+  return "WUA · "+Display36.Date(state.SearchEnd061)+" · "+source+" · выбран режим "+state.UpdateSource54+
+   (state.Server061.Length>0?" · WSUS политики "+state.Server061:"")+"\nПредложено Windows "+Val(state.Raw061)+
+   " · в области задания "+Val(state.Matched061)+" · за её пределами "+Val(state.Raw061-state.Matched061)+
+   " · разрешено заданием к установке "+Val(state.Allowed061)+" · установлено "+state.InstalledCount38;
+ }
  bool NeedsOfferReview210(ComputerRow row,WsusReport report)=>ReviewReason060(row,report).Length!=0;
  string ReviewReason060(ComputerRow row,WsusReport report){
   string reason=PackageReason060(report);

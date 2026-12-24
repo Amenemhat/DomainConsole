@@ -103,7 +103,7 @@ public partial class MainWindow {
     if(!RebootSnapshotPolicy.NewBoot(new(){BootUtc=bootBoundary},snapshot)){if(!postInstallBoot&&snapshot.Required==false&&(!rebootWatches.TryGetValue(p.Host,out var scheduledWatch32)||scheduledWatch32.Done)&&HeaderRebootJob(row)==null){p.Phase="Флаги перезагрузки сняты";p.Detail="Свежий опрос не подтвердил требование перезагрузки; обслуживание продолжается";p.Next=DateTimeOffset.UtcNow;}else p.Detail="Перезагрузите компьютер в согласованное время; продолжение сохранено";return;}
     p.BootUtc=snapshot.BootUtc;p.SearchAfterBoot49=true;p.Phase="После перезагрузки: ожидание готовности";p.ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800));p.Detail="";return;
    }
-   if(!manual&&DateTimeOffset.UtcNow<p.ReadyAfter)return;
+   if(!manual&&(DateTimeOffset.UtcNow<p.ReadyAfter||ReuseBoot061(p)))return;
    if(p.RecoveryCheck47&&p.JobId.Length>0){
     // Reconcile and release the dead executor on the client before starting a new plan.
     // No force-stop and no automatic replay of the interrupted installation.
@@ -128,6 +128,7 @@ public partial class MainWindow {
    if((p.Install||p.ObservedReboot203)&&(p.Phase=="После перезагрузки: ожидание готовности"||p.RecoveryCheck47)){
     var fresh=await statusProbe(row).WaitAsync(Limits234.Seconds("repairTime"));if(!Current49())return;if(fresh==null){p.Detail="Ожидается свежий снимок клиента";return;}
     if(!DateTimeOffset.TryParse(fresh.BootUtc,out var freshBoot47)||!DateTimeOffset.TryParse(fresh.CollectedUtc,out var freshAt47)||freshAt47<freshBoot47||(DateTimeOffset.TryParse(p.BootUtc,out var expectedBoot47)&&freshBoot47<expectedBoot47)){p.Detail="Снимок не подтверждает текущую загрузку Windows; продолжение ожидает свежие данные";return;}
+    if(WuaError061(fresh.Error)){p.Done=true;p.Phase="Требуется действие";p.Detail=StatusErrorSummary(fresh.Error);return;}
     if((p.ObservedReboot203||p.RecoverySearch230)&&fresh.Required!=false){
      p.BootFlagsCleared203=false;
      p.Detail=fresh.Required==true?"После запуска Windows снова требуется перезагрузка":"После запуска Windows флаги ещё не подтверждены";
@@ -140,9 +141,10 @@ public partial class MainWindow {
    if(p.RecoverySearch230)p.SearchAfterBoot49=true;
    if(Limits234.Get("cycles")>0&&p.Cycles>=Limits234.Get("cycles")&&!p.RecoveryCheck47&&!p.SearchAfterBoot49){p.Done=true;p.Phase="Требуется действие";p.Detail="Достигнут предел · "+CycleText234(Limits234.Get("cycles"))+". Проверьте оставшиеся обновления. Доступно ручное продолжение.";return;}
    try{var live=await activityProbe(captured).WaitAsync(Limits234.Seconds("repairTime"));if(!Current49())return;var admission=Admission231.Check(p.SearchAfterBoot49||p.RecoveryCheck47?Action231.Search:Action231.Install,live,DateTimeOffset.UtcNow);
+    if(admission.Decision==Decision231.Deny){p.Done=true;p.Phase="Требуется действие";p.Detail=admission.Reason;return;}
     if(!admission.Allowed){p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("installerPoll");p.Detail=admission.Reason+" · проверка "+ScenarioTime215(p.Next);return;}}
    catch(Exception ex){if(!Current49())return;p.Detail="Проверка готовности не удалась: "+ShortConnectionError(ex.Message);return;}
-   if(!Current49())return;QueueMaintenanceJob(p,captured,manual);
+   if(!Current49()||!manual&&ReuseBoot061(p))return;QueueMaintenanceJob(p,captured,manual);
    }catch(TimeoutException){
     if(!probing51.Done){probing51.Detail="Проверка затянулась. Клиентское задание сохранено.";probing51.Next=DateTimeOffset.UtcNow+Limits234.Seconds("retry");}
    }
@@ -169,6 +171,15 @@ public partial class MainWindow {
   var id=p.NextJobId.Length>0?p.NextJobId:p.JobId;var job=History.FirstOrDefault(j=>j.Id==id);if(job==null)continue;
   foreach(var t in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null))if(!queue.Any(q=>q.Job.Id==job.Id&&q.Target.Host==t.Host))queue.Enqueue((job,t));
  }}
+ bool ReuseBoot061(MaintenancePlan plan){
+  if(!plan.SearchAfterBoot49||plan.RecoverySearch230||plan.RecheckAfterConnection52||plan.ReadyAfter==default)return false;
+  if(ManualPreparationPending(plan.Host)||HostJobs39(plan.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target)))return true;
+  string existing=ExistingBootSearch061(plan.Host,plan.BootUtc,plan.UpdateSource54);
+  if(existing.Length==0)return false;
+  plan.JobId=existing;plan.NextJobId="";plan.SearchAfterBoot49=false;plan.ReadyAfter=default;
+  plan.Phase="Выполняется обслуживание";plan.Detail="Использован поиск после перезагрузки · "+existing;
+  SaveMaintenance();return true;
+ }
  void QueuePostBootSearch(MaintenancePlan plan){
   if(App.RecoveryPending57||closing||TransportBudget41.Paused||plan.Install&&!AutoServiceEnabled)return;
   var row=Computers.FirstOrDefault(r=>r.Host.Equals(plan.Host,StringComparison.OrdinalIgnoreCase));
@@ -178,6 +189,10 @@ public partial class MainWindow {
   if(History.Any(j=>j.Id!=plan.PostBootFallbackJobId&&IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(plan.Host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t))))return;
   if(HeaderRebootJob(row)!=null||ManualPreparationPending(plan.Host))return;
 
+  if(ReuseBoot061(plan))return;
+  if(rebootSnapshots.TryGetValue(plan.Host,out var last061)&&last061.BootUtc==plan.BootUtc&&WuaError061(last061.Error)){
+   plan.Done=true;plan.Phase="Требуется действие";plan.Detail=StatusErrorSummary(last061.Error);SaveMaintenance();return;
+  }
   if(plan.PostBootFallbackJobId.Length==0){
    plan.PostBootFallbackJobId=Guid.NewGuid().ToString();
    plan.NextJobId=plan.PostBootFallbackJobId;

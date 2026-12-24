@@ -10,8 +10,8 @@ public sealed class UpdateForcePlan {
  public string Description=>"MRT.exe · PID "+MrtPid+" · "+MrtStarted+"\n"+InstallerName+" · PID "+InstallerPid+" · "+InstallerStarted;
 }
 public sealed partial class RemoteService {
- public const string ForceUpdateDiscovery="""
-$state=Get-Content (Join-Path $p 'status.json') -Raw -Encoding UTF8|ConvertFrom-Json
+ public const string ForceUpdateDiscovery=DomainConsole.Shared.Readiness231.FileScript061+"""
+$state=Read-DcText061 (Join-Path $p 'status.json')|ConvertFrom-Json
 if($state.Ended){throw 'Задание уже завершено; принудительная остановка не выполнялась.'}
 if($state.Stage -notmatch '(?i)KB890830' -or $state.Stage -notmatch 'Установка'){throw 'Текущий этап не является установкой MRT / KB890830. Для других установщиков принудительная остановка пока не предусмотрена.'}
 $stage=[DateTime]::Parse($state.StageStarted).ToUniversalTime()
@@ -54,7 +54,7 @@ try{
  public async Task<UpdateForcePlan> InspectUpdateForce(TargetRecord target,string id){
   if(!Guid.TryParse(id,out _))throw new ArgumentException("Некорректное задание.");if(Local(target))RequireLocalAdmin();
   using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(45));
-  var json=await PowerShellBridge.Execute(Invoke(target,"$p=Join-Path (Join-Path $env:ProgramData 'DomainConsoleCSharp') "+PowerShellBridge.Literal(id)+";"+ForceUpdateDiscovery+"\n$plan|ConvertTo-Json -Compress"),timeout.Token);
+  var json=await PowerShellBridge.Execute(Invoke(target,DomainConsole.Shared.Readiness231.FileScript061+"$p=Join-Path (Join-Path $env:ProgramData 'DomainConsoleCSharp') "+PowerShellBridge.Literal(id)+";"+ForceUpdateDiscovery+"\n$plan|ConvertTo-Json -Compress"),timeout.Token);
   return JsonSerializer.Deserialize<UpdateForcePlan>(json,Store.Options)??throw new Exception("Не получен план остановки.");
  }
  public async Task<string> ForceUpdate(TargetRecord target,string id,UpdateForcePlan expected){

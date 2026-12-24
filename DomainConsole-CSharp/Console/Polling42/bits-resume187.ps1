@@ -39,7 +39,7 @@ function Confirm-ActiveUpdate($folder) {
             return $false
         }
     }
-    $state=Get-Content -LiteralPath $statusPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $state=Read-DcText061 $statusPath | ConvertFrom-Json
     $proof=$state.ManagedBits187
     if ($state.Status -ne 'Running' -or $state.ManagedSource54 -ne $true -or !$proof -or
         [guid]$proof.Id -ne $id -or [guid]$proof.UpdateId -ne [guid]$request.Proof.UpdateId -or

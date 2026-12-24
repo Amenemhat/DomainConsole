@@ -107,6 +107,7 @@ if($restartErrors.Count){throw ($restartErrors -join ' | ')}
 
  bool NeedsNewRun217(ComputerRow row,ClientScenario215 run){
   if(!run.Finished||run.Resolved217||run.Completed217==default)return false;
+  if(reportCache.TryGetValue(row.Host,out var same061)&&same061.Job061.Length>0&&Compared061(row,same061,DateTimeOffset.UtcNow))return false;
   if(clientConnections.TryGetValue(row.Host,out var connection)&&connection.LastRestoredUtc>run.Completed217)return true;
   var reportKey=ScenarioReportKey225(row);
   if(reportKey.Length>0&&reportKey!=run.CompletedReport225&&

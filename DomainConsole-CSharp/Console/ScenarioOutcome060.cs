@@ -53,10 +53,26 @@ public partial class MainWindow {
   if(step==null||step.Ended.Length==0)return "";
   var count=step.UpdatesFound50?.ToString()??"нет данных";
   string installed=step.Kind=="UpdateScan"&&state!.InstalledCount38==0?"установка не выполнялась":"установлено "+state!.InstalledCount38;
-  return "Найдено "+count+" · "+installed+" · по WSUS требуется "+(report?.NeededCount?.ToString()??"нет данных")+
+  return (state.Raw061.HasValue?Counts061(state)+"\n":"")+"Найдено "+count+" · "+installed+" · по WSUS требуется "+(report?.NeededCount?.ToString()??"нет данных")+
    " · ошибок WSUS "+(report?.FailedCount.ToString()??"нет данных");
  }
  static void CheckScenarios060(){
+  var mixed061=new WsusReport{NeededCount=11,RequiredComplete=true,RequiredListComplete=true};
+  for(int n=0;n<11;n++)mixed061.RequiredUpdates.Add(new(){Id=Guid.NewGuid().ToString(),Revision=1,Title="Package "+n,
+    Superseded54=n<9,Replacements061=n==0?new(){"KB100 · rev. 2","KB101 · rev. 3"}:new()});
+  var text061=mixed061.Format("fixture.invalid","",reviewing:true);
+  if(!text061.Contains("Без отметки о замене 2 · есть замена 9 · нет данных 0")||!text061.Contains("KB101")||
+    !text061.Contains("Package 10"))throw new Exception("Mixed WSUS evidence lost");
+  var cache061=new CachedWsusReport{Report=mixed061};
+  var snap061=new RebootSnapshot{BootUtc="boot-A",UpdatePolicy209=new(){AUOptions=3}};
+  var facts061=new RemoteState{Raw061=0,ManagedSource54=true,Selection061=1,Matched061=0,Allowed061=0};
+  var key061=Binding061(cache061,snap061,facts061);
+  for(int i=0;i<4;i++){mixed061.RequiredUpdates.Reverse();mixed061.LastReportedUtc=DateTime.UtcNow.AddMinutes(i).ToString("o");
+   if(Binding061(cache061,snap061,facts061)!=key061)throw new Exception("Report time or order invalidated search");}
+  mixed061.RequiredUpdates[0].Revision++;
+  if(Binding061(cache061,snap061,facts061)==key061)throw new Exception("New revision ignored");
+  mixed061.RequiredUpdates[0].Revision--;snap061.BootUtc="boot-B";
+  if(Binding061(cache061,snap061,facts061)==key061)throw new Exception("Previous boot reused");
   foreach(string kind in "Compare Discrepancy Stale WsusIncomplete NoWsus ReportPending SyncError Error Warning Unknown Unreachable IdentityConflict Needed".Split(' ')){
    var steps=ScenarioRuleFor215(kind).Steps;
    if(steps.Length==0||steps.Last()!=ScenarioStep215.ServerReport)throw new Exception(kind+" has no final report step");

@@ -1,7 +1,8 @@
 using DomainConsole.Shared;
 namespace DomainConsole;
-public sealed class WsusRequiredUpdate37 {public bool? Superseded54 {get;set;}public bool PriorRevision210 {get;set;}public string Publication54 {get;set;}="";public string Id {get;set;}="";public int Revision {get;set;}public string Title {get;set;}="";public string KB {get;set;}="";public string State {get;set;}="";}
+public sealed class WsusRequiredUpdate37 {public List<string> Replacements061 {get;set;}=new();public bool? Superseded54 {get;set;}public bool PriorRevision210 {get;set;}public string Publication54 {get;set;}="";public string Id {get;set;}="";public int Revision {get;set;}public string Title {get;set;}="";public string KB {get;set;}="";public string State {get;set;}="";}
 public sealed class WsusReport {
+ [System.Text.Json.Serialization.JsonIgnore] public string Search061 {get;set;}="";
  public string ComputerTargetId209 {get;set;}="";
  public List<WsusRequiredUpdate37> RequiredUpdates {get;set;}=new();public bool RequiredListComplete {get;set;}public string RequiredListError {get;set;}="";
  public int? ClientSearchCount31 {get;set;}public string ClientSearchUtc31 {get;set;}="";
@@ -30,12 +31,12 @@ public sealed class WsusReport {
    "Stale"=>"К установке по прежнему отчёту: ",
    _=>"К установке по отчёту без подтверждённой даты: "
   };
-  var lines=new List<string>{"## Требуется клиенту",offers!=null?offerCaption:reviewing?"Список доступных клиенту обновлений уточняется":NeededCount.HasValue?countLabel+(RequiredComplete?"":"≥ ")+NeededCount+(RequiredComplete?" — одобрены и применимы":" — одобрены; подсчёт применимости неполный"):countLabel+"— · количество пока не определено",
+  var lines=new List<string>{"## Требуется клиенту",offers!=null?offerCaption:reviewing?"Назначения WSUS и предложения Windows требуют сверки":NeededCount.HasValue?countLabel+(RequiredComplete?"":"≥ ")+NeededCount+(RequiredComplete?" — одобрены по данным WSUS":" — одобрены; подсчёт применимости неполный"):countLabel+"— · количество пока не определено",
    "Последний отчёт клиента: "+Date(LastReportedUtc)+" · "+ReportPresentation35.Age(LastReportedUtc)};
   if(LastSyncUtc.Length>0||LastSyncResult.Length>0)
-   lines.Add("Последнее соединение с WSUS: "+Date(LastSyncUtc)+(LastSyncResult.Length>0?" · "+SyncLabel(LastSyncResult):""));
+   lines.Add("Последняя синхронизация с WSUS: "+Date(LastSyncUtc)+(LastSyncResult.Length>0?" · "+SyncLabel(LastSyncResult):""));
   if(DateTimeOffset.TryParse(LastSyncUtc,out var sync)&&DateTimeOffset.TryParse(LastReportedUtc,out var report)&&sync>report)
-   lines.Add("После последнего соединения новый отчёт пока не получен.");
+   lines.Add("После последней синхронизации новый отчёт пока не получен.");
   if(FailedCount>0)lines.Add("Ошибок по отчёту WSUS: "+FailedCount);
   if(InstalledPendingRebootCount>0)lines.Add("Требуют перезагрузки по отчёту WSUS: "+InstalledPendingRebootCount);
   if(offers==null&&!reviewing&&ApprovedDownloadedCount>0)lines.Add("Из них скачано: "+ApprovedDownloadedCount);
@@ -51,17 +52,23 @@ public sealed class WsusReport {
     packageDetails.Add("Пакет "+number+" · UpdateID: "+update.Id+" · ревизия: "+update.Revision);
    }
   }
-  if(offers==null&&!reviewing&&NeededCount>0){
-   lines.Add("## Необходимые обновления · "+NeededCount);
-   var updates=RequiredUpdates.GroupBy(u=>u.Id,StringComparer.OrdinalIgnoreCase).Select(g=>g.OrderByDescending(u=>u.Revision).First()).ToList();
+  if(NeededCount>0){
+   var updates=RequiredUpdates.GroupBy(u=>u.Id,StringComparer.OrdinalIgnoreCase).Select(g=>g.OrderByDescending(u=>u.Revision).First()).OrderBy(u=>u.Superseded54==false?0:u.Superseded54==true?1:2).ToList();
+   lines.Add(offers==null&&!reviewing?"## Необходимые обновления · "+NeededCount:"## Исходный отчёт WSUS · "+NeededCount);
+   lines.Add("Без отметки о замене "+updates.Count(u=>u.Superseded54==false)+" · есть замена "+updates.Count(u=>u.Superseded54==true)+
+    " · нет данных "+(updates.Count(u=>u.Superseded54==null)+Math.Max(0,NeededCount.Value-updates.Count)));
+   lines.Add("Наличие замены не подтверждает её установку или отклонение исходного пакета.");
    int number=0;
    foreach(var update in updates){
     string title=update.Title.Length>0?update.Title:"Название не получено";
     string kb=update.KB.Length>0?"KB"+update.KB.Replace("KB","",StringComparison.OrdinalIgnoreCase):"";
     if(kb.Length>0&&!title.Contains(kb,StringComparison.OrdinalIgnoreCase))title=kb+" — "+title;
     string state=update.State switch{"Downloaded"=>"скачано","Failed"=>"ошибка последней попытки",_=>"не скачано"};
-    lines.Add((++number)+". "+title+" · "+state+(update.Superseded54==true?" · заменено более новым пакетом":""));
-    if(update.Id.Length>0)packageDetails.Add("Пакет "+number+" · UpdateID: "+update.Id+
+    lines.Add((++number)+". "+title+" · "+state+(update.Superseded54 switch{true=>" · есть замена",false=>" · без отметки о замене",_=>" · замена неизвестна"})+
+     (update.PriorRevision210?" · есть одобрение старой ревизии":""));
+    if(update.Superseded54==true)packageDetails.Add("Замена для "+title+" · "+
+     (update.Replacements061 is {Count:>0}?string.Join(" / ",update.Replacements061):"связанные пакеты не получены"));
+    if(update.Id.Length>0)packageDetails.Add("Позиция WSUS "+number+" · UpdateID: "+update.Id+
      (update.Revision>0?" · ревизия: "+update.Revision:"")+
      (update.Publication54.Length>0?" · "+update.Publication54:""));
    }
@@ -77,6 +84,7 @@ public sealed class WsusReport {
   lines.Add("Сервер WSUS: "+server);
   if(FullDomainName.Length>0)lines.Add("Клиент: "+FullDomainName);
   if(ReceivedUtc41.Length>0)lines.Add("Консоль прочитала данные WSUS · "+Date(ReceivedUtc41));
+  if(Search061.Length>0)lines.Add(Search061);
   if(started.Length>0||TaskEndedUtc.Length>0)lines.Add(Freshness(started));
   if(ClientSearchCount31.HasValue)lines.Add("Последний успешный поиск на клиенте: найдено "+ClientSearchCount31+" · "+Date(ClientSearchUtc31)+". Отдельный источник; одобрения WSUS не подсчитывает.");
   if((offers!=null||reviewing)&&NeededCount.HasValue)lines.Add("По последнему серверному отчёту к установке: "+NeededCount);

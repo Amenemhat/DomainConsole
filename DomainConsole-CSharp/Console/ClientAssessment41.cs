@@ -77,7 +77,7 @@ public partial class MainWindow {
    assessment=new("NoWsus","Клиент не найден при последнем чтении WSUS","Сохранённый отчёт: "+Display36.Date(cache.Report.LastReportedUtc));
   if(!active&&cache?.Found==false&&assessment.Kind is not ("Error" or "SyncError" or "Reboot"))assessment=overviewErrors.GetValueOrDefault(row.Host,"").Length>0?new("Warning","Не удалось обновить данные WSUS","Прежний результат: клиент не найден · "+Display36.Date(cache.ReceivedUtc)):!liveReports.Contains(row.Host)?new("Stale","Сохранённый результат: клиент не найден в WSUS","Получен: "+Display36.Date(cache.ReceivedUtc)+" · требуется чтение сервера"):new("NoWsus","Клиент не найден в WSUS","Проверьте регистрацию клиента");
   if(HeaderRebootJob(row)!=null&&assessment.Kind is not ("Error" or "SyncError"))assessment=new("Reboot","Перезагрузка назначена",assessment.Title+"\n"+assessment.Details);
-  assessment=PreserveReady43(row,assessment,active,state,cache,proof,scan.Step?.Ended??"");if(assessment.Kind=="Success"&&rebootWatches.TryGetValue(row.Host,out var watch43)&&!watch43.Done&&rebootSnapshots.TryGetValue(row.Host,out var snap43)&&RebootReturned(watch43,snap43)&&ObservedAfter(snap43,watch43.RequestedUtc)&&snap43.Required==false){watch43.Done=true;watch43.Phase="Перезагрузка и готовность подтверждены";QueueWrite236("reboot-watches.json",rebootWatches);}
+  assessment=PreserveReady43(row,assessment,active,state,cache,proof,scan.Step?.Ended??"");if(assessment.Kind=="Success"&&rebootWatches.TryGetValue(row.Host,out var watch43)&&!watch43.Done&&!watch43.Scan&&rebootSnapshots.TryGetValue(row.Host,out var snap43)&&RebootReturned(watch43,snap43)&&ObservedAfter(snap43,watch43.RequestedUtc)&&snap43.Required==false){FinishBoot061(row.Host,watch43,"Перезагрузка и готовность подтверждены");}
   var effective=!active?EffectiveUpdateViewFor210(row,cache,DateTimeOffset.UtcNow):null;
   if(!active&&CurrentReportWait61(row.Host)==null){
    bool review=cache is {Found:true}&&cache.Report.LastSyncResult=="Succeeded"&&NeedsOfferReview210(row,cache.Report);
@@ -101,6 +101,9 @@ public partial class MainWindow {
    if(reason.Length>0)assessment=assessment with {Title="Сверка обновлений · "+reason,Details=reason+"\n"+assessment.Details};
   }
   if(!active)assessment=ApplyActivity221(row,assessment,state);
+  if(!active&&assessment.Activity221==null&&assessment.Kind is ("Needed" or "Discrepancy" or "WsusHealthy" or "Success" or "WsusIncomplete")&&
+     cache!=null&&Compared061(row,cache,DateTimeOffset.UtcNow))
+   assessment=new("Discrepancy",ComparedText061(cache.Report),"Поиск завершён. Причина расхождения не установлена. Повтор при изменении данных или плановой переоценке.");
   if(!active&&assessment.Kind=="Needed"&&assessment.Activity221==null&&
      assessment.Title.StartsWith("Уточняется список обновлений клиента",StringComparison.Ordinal)){
    var run=scenarios215.GetValueOrDefault(row.Host);
@@ -122,6 +125,9 @@ public partial class MainWindow {
   if(cache==null||!cache.Found)
    return serverReports.GetValueOrDefault(row.Host,"Отчёт выбранного компьютера можно прочитать кнопкой «Отчёт WSUS».");
   cache.Report.ReceivedUtc41=cache.ReceivedUtc;
+  var recent061=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target));
+  cache.Report.Search061=recent061.Target?.State is {SearchCompleted217:true} fact?Counts061(fact):"";
+  if(Compared061(row,cache,DateTimeOffset.UtcNow))return cache.Report.Format(cache.Server,cache.Started,Array.Empty<InstalledUpdate45>(),ComparedText061(cache.Report));
   var effective=EffectiveUpdateViewFor210(row,cache,DateTimeOffset.UtcNow);
   if(effective!=null)return cache.Report.Format(cache.Server,cache.Started,effective.Offers,effective.Caption);
   if(liveReports.Contains(row.Host)&&cache.LookupError53.Length==0)

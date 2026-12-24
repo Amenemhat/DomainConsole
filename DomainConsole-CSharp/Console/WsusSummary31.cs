@@ -2,6 +2,9 @@ using System.Windows.Media;
 namespace DomainConsole;
 public sealed partial class RemoteService {
  public const string RequiredUpdatesScript31="""
+$dcBatch061=$false
+$dcUpdates061=@{}
+$dcLinks061=@{}
 function Read-RequiredUpdates31($target){
  $result=@{NeededCount=$null;ApprovedUnknownCount=0;ApprovedDownloadedCount=0;ApprovedFailedCount=0;RequiredComplete=$false;RequiredError='';RequiredUpdates=@();RequiredListComplete=$false;RequiredListError=''}
  try {
@@ -17,7 +20,24 @@ function Read-RequiredUpdates31($target){
   $result.RequiredComplete=$result.ApprovedUnknownCount -eq 0
   $names=@();$nameErrors=@()
   foreach($info in @($needed|Select-Object -First 200)){
-   try{$update=$info.GetUpdate();$names+=@{Id=[string]$info.UpdateId;Revision=[int]$update.Id.RevisionNumber;Title=[string]$update.Title;Superseded54=[bool]$update.IsSuperseded;PriorRevision210=[bool]$update.HasStaleUpdateApprovals;Publication54=[string]$update.PublicationState;KB=($update.KnowledgebaseArticles -join ', ');State=[string]$info.UpdateInstallationState}}
+   try{
+    $key061=[string]$info.UpdateId
+    if(!$dcUpdates061.ContainsKey($key061)){
+     $update=$info.GetUpdate()
+     if($dcUpdates061.Count -lt 512){$dcUpdates061[$key061]=$update}
+    }else{$update=$dcUpdates061[$key061]}
+    $revision061=$key061+':'+$update.Id.RevisionNumber
+    if($update.IsSuperseded -and $dcBatch061 -and !$dcLinks061.ContainsKey($revision061) -and $dcLinks061.Count -lt 32){
+     $dcLinks061[$revision061]=@()
+     try{
+      $dcLinks061[$revision061]=@($(foreach($next061 in $update.GetRelatedUpdates([Microsoft.UpdateServices.Administration.UpdateRelationship]::UpdatesThatSupersedeThisUpdate)){
+       $kb061=($next061.KnowledgebaseArticles -join ', KB')
+       if($kb061){$kb061='KB'+$kb061+' '}
+       $kb061+$next061.Title+' · '+$next061.Id.UpdateId+' · рев. '+$next061.Id.RevisionNumber
+      })|Select-Object -First 8)
+     }catch{}
+    }
+    $names+=@{Replacements061=@($dcLinks061[$revision061]|Where-Object {$_});Id=[string]$info.UpdateId;Revision=[int]$update.Id.RevisionNumber;Title=[string]$update.Title;Superseded54=[bool]$update.IsSuperseded;PriorRevision210=[bool]$update.HasStaleUpdateApprovals;Publication54=[string]$update.PublicationState;KB=($update.KnowledgebaseArticles -join ', ');State=[string]$info.UpdateInstallationState}}
    catch{$nameErrors+=$_.Exception.Message}
   }
   $result.RequiredUpdates=@($names);$result.RequiredListComplete=($names.Count -eq $needed.Count)

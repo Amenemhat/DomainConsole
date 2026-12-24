@@ -29,7 +29,7 @@ namespace DomainConsole.Agent {
        }
        Folder=dir;
        Job=Json.Deserialize<RemoteJob>(File.ReadAllText(FilePath("job.json")));
-       State=Json.Deserialize<RemoteState>(File.ReadAllText(FilePath("status.json")));
+       State=Json.Deserialize<RemoteState>(DomainConsole.Shared.Readiness231.ReadText061(FilePath("status.json")));
        if(Job.Id!=id.ToString()||State.Id!=Job.Id||!Job.MicrosoftSource)continue;
        if(State.RestoreStatus=="Restored"){File.Delete(marker);continue;}
        if(State.RestoreStatus!="Pending"&&State.RestoreStatus!="InterventionRequired")continue;

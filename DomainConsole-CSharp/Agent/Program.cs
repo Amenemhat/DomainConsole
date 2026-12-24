@@ -190,8 +190,13 @@ namespace DomainConsole.Agent {
    var installScope=Job.InstallScope209;
    bool reportOnly=installScope is {RequestReport215:true,Updates.Count:0};
    bool downloadOnly=scanOnly&&!Job.AutoInstall54&&reportOnly&&installScope.DownloadKeys223?.Count>0;
+   State.SearchEnd061=DateTime.UtcNow.ToString("o");
+   State.Selection061=(int)search.ServerSelection;
+   State.Server061=useWsus?source:"";
+   State.Scoped061=installScope!=null&&!reportOnly;
+   State.Raw061=(int)result.Updates.Count;
    var searchMatches=new List<int>();
-   for(int position=0;position<(int)result.Updates.Count;position++){
+   for(int position=0;position<State.Raw061.Value;position++){
     if(installScope==null||reportOnly)searchMatches.Add(position);
     else{
      dynamic option=result.Updates.Item(position);
@@ -207,6 +212,10 @@ namespace DomainConsole.Agent {
     }
    }
    int total=searchMatches.Count;
+   State.Matched061=total;
+   State.Allowed061=scanOnly&&!Job.AutoInstall54?0:total;
+   Log("Предложено WUA: "+State.Raw061+" · в области задания: "+total+" · разрешено заданием к установке: "+State.Allowed061+
+    " · исключено областью: "+(State.Raw061-total)+" · ServerSelection: "+State.Selection061);
    State.SearchCompleted217=true;State.UpdateTotal38=total;State.InstalledCount38=0;State.UpdatesRemaining=total;
    Log("Поиск завершён. Применимых обновлений: "+total);Save();
    if(Cancelled()){WriteJson(prefix+".updates.json",details);return 0;}
@@ -361,11 +370,11 @@ namespace DomainConsole.Agent {
    try{Job=Json.Deserialize<RemoteJob>(File.ReadAllText(FilePath("job.json")));Guid parsed;if(!Guid.TryParse(Job.Id,out parsed))throw new Exception("Invalid job ID");
     if(args[0]=="claim38"){Admission38(true);return 0;}if(args[0]=="reserve38"){Admission38();return 0;}if(args[0]=="reserve37"){ReserveControl37();return 0;}if(args[0]=="release37"){Console.WriteLine(ReleaseControl37()?"released37":"busy37");return 0;}if(args[0]=="claim37"){ClaimControl37();return 0;}
     if(args[0]=="restore"||args[0]=="verify"){
-     if(File.Exists(FilePath("status.json")))State=Json.Deserialize<RemoteState>(File.ReadAllText(FilePath("status.json")));else State=new RemoteState{Id=Job.Id};
+     if(File.Exists(FilePath("status.json")))State=Json.Deserialize<RemoteState>(DomainConsole.Shared.Readiness231.ReadText061(FilePath("status.json")));else State=new RemoteState{Id=Job.Id};
     if(args[0]=="restore")Restore();else Verify();return 0;
     }
     if(args[0]!="run")return 2;
-    if(File.Exists(FilePath("status.json"))){var previous=Json.Deserialize<RemoteState>(File.ReadAllText(FilePath("status.json")));if(previous.Status!="Queued")return 0;}
+    if(File.Exists(FilePath("status.json"))){var previous=Json.Deserialize<RemoteState>(DomainConsole.Shared.Readiness231.ReadText061(FilePath("status.json")));if(previous.Status!="Queued")return 0;}
     State=new RemoteState{AgentVersion060=typeof(Program).Assembly.GetName().Version.ToString(),ExecutorPid37=Process.GetCurrentProcess().Id,ExecutorStarted37=Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("o"),HasUpdateSteps=Job.Steps.Any(s=>s.Kind=="Updates"||s.Kind=="UpdateScan"),SchemaVersion=28,SupportsWuaCancel=true,SupportsImmediateStop=true,Id=Job.Id,Total=Job.Steps.Count,Started=DateTime.UtcNow.ToString("o"),Status="Queued",Stage="Ожидание других заданий"};Save();
     bool bitsTimeout237=false;var diagnostics=new List<string>();using(var mutex=new Mutex(false,ExecutionLane())){
      var admissionClock52=Stopwatch.StartNew();bool owns=false;try{try{while(!(owns=mutex.WaitOne(500))){if(Cancelled()){State.Status="Cancelled";State.Ended=DateTime.UtcNow.ToString("o");Save();return 0;}if(DeferWait52(admissionClock52.Elapsed,"Ожидание собственного исполнителя"))return 0;}}catch(AbandonedMutexException){owns=true;}

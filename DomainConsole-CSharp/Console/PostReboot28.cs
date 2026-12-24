@@ -8,6 +8,7 @@ public partial class MainWindow {
  PostRebootSettings postReboot=Store.Read("post-reboot-settings.json",new PostRebootSettings());
  void RegisterRebootPlan(RemoteJob? job,ComputerRow row,PollResult data){if(job==null)return;if(data.RebootPlan==null)return;bool header=job.Name=="Перезагрузка текущего компьютера";if(!header&&data.State?.Status!="RebootScheduled")return;
   if(!rebootWatches.TryGetValue(row.Host,out var watch)||watch.JobId!=job.Id){if(rebootWatches.TryGetValue(row.Host,out var existing)&&existing.JobId!=job.Id&&DateTimeOffset.TryParse(existing.RequestedUtc,out var newer)&&DateTimeOffset.TryParse(data.RebootPlan.RequestedUtc,out var older)&&newer>older)return;WatchReboot(job,row.Host,0);watch=rebootWatches[row.Host];}
+  if(watch.Done||watch.ReadyAfter!=default)return;
   var plan=data.RebootPlan;watch.DispatchUtc=plan.DispatchUtc;watch.DispatchExitCode=plan.DispatchExitCode??(!header&&data.State?.Status=="RebootScheduled"?0:null);watch.DispatchError=plan.DispatchError;
   if(plan.Cancelled){watch.Done=true;watch.Phase="Перезагрузка отменена до отправки команды";watch.LastError="";QueueWrite236("reboot-watches.json",rebootWatches);return;}
   if(plan.DispatchExitCode is not null and not 0||plan.DispatchError.Length>0){watch.Done=true;watch.Phase="Команда перезагрузки не принята";watch.LastError=plan.DispatchError.Length>0?plan.DispatchError:"shutdown: код "+plan.DispatchExitCode;QueueWrite236("reboot-watches.json",rebootWatches);return;}
@@ -32,8 +33,10 @@ public partial class MainWindow {
  }
  static string RebootHeadline51(RebootWatch w,DateTimeOffset now){
   if(!w.Confirmed)return "Назначение перезагрузки ещё не подтверждено клиентом";
+  if(w.ReadyAfter!=default)return "Новая загрузка подтверждена · "+(now<w.ReadyAfter?"готовность служб после "+ScenarioTime215(w.ReadyAfter):
+   (w.LastError.Length>0?w.LastError:"проверка состояния")+" · до "+ScenarioTime215(w.ReadyAfter.AddMinutes(10)));
   if(w.ExpectedUtc>now){var left=w.ExpectedUtc-now;return "Перезагрузка назначена · через "+(left.TotalHours>=1?((int)left.TotalHours).ToString("00")+":":"")+left.Minutes.ToString("00")+":"+left.Seconds.ToString("00");}
-  if(w.ReadyAfter!=default)return "Новая загрузка подтверждена · проверка состояния";
+
   return w.Overdue?w.Phase:"Ожидается ответ после перезагрузки";
  }
  // Fresh snapshots from either manual recovery or the normal poll advance the
@@ -47,8 +50,13 @@ public partial class MainWindow {
    if(watch.ReadyAfter==default){
     if(History.Any(j=>j.Id==watch.JobId&&j.Name=="Перезагрузка текущего компьютера"))RetireQueuedAfterBoot(host,watch);
     watch.ReadyAfter=now.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800));
+    watch.Next=watch.ReadyAfter;
+    watch.Phase="Новая загрузка подтверждена";
+    Event31(host,"boot061",watch.JobId,watch.Phase,"Info","Ожидание готовности до "+ScenarioTime215(watch.ReadyAfter),scope:watch.JobId);
+    if(CurrentHost(host))RefreshRebootHeader();
    }
-   watch.Phase="Новая загрузка подтверждена · проверка состояния";watch.Next=watch.ReadyAfter>now?watch.ReadyAfter:now;
+   if(!watch.Done&&snapshot.Error.Length>0&&WuaError061(snapshot.Error))
+    FinishBoot061(host,watch,"Проверка завершена частично",StatusErrorSummary(snapshot.Error));
    QueueWrite236("reboot-watches.json",rebootWatches);
   }
   if(maintenancePlans.TryGetValue(host,out var p)&&!p.Done&&p.Phase=="Ожидается перезагрузка"){
@@ -70,13 +78,66 @@ public partial class MainWindow {
   watch.Overdue=!RebootReturned(watch,snapshot)&&watch.ExpectedUtc!=default&&now>=watch.ExpectedUtc.AddMinutes(5);
   if(!RebootReturned(watch,snapshot)){if(DateTimeOffset.TryParse(snapshot.BootUtc,out _)){watch.Phase=watch.Overdue?"Срок перезагрузки прошёл, но время загрузки не изменилось: клиент пока не перезагрузился":"Клиент отвечает; новая загрузка Windows пока не обнаружена";if(watch.Overdue)watch.LastError+=" Проверьте результат команды и уведомления на клиенте. Приложения или Windows могли задержать/отменить перезапуск; причина пока не установлена. Автоматический повтор и принудительное закрытие не выполняются.";}else{watch.Phase="Клиент отвечает, время загрузки прочитать не удалось";}}
  }
- async Task ContinueAfterReboot(string host,RebootWatch watch,TargetRecord target,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe49=null){var generation49=PollingControl43.Token;bool auto49=AutoServiceEnabled;if(watch.FollowupId.Length>0&&History.Any(j=>j.Id==watch.FollowupId)){EnsureFollowupJob(host,watch,target);return;}if(!watch.Scan){if(!rebootSnapshots.TryGetValue(host,out var checked53)||checked53.Required==null||checked53.Error.Length>0){watch.Phase="Новая загрузка подтверждена · проверка флагов неполная";watch.LastError=checked53?.Error??"Снимок клиента не получен";return;}watch.Phase="Перезагрузка подтверждена; статус обновлён"+(rebootSnapshots.GetValueOrDefault(host)?.Required==true?". Клиент снова требует перезагрузку":rebootSnapshots.GetValueOrDefault(host)?.Required==null?". Флаги перезагрузки прочитаны не полностью":"");watch.Done=true;return;}
-  if(History.Any(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&(t.Status is "Queued" or "Sending" or "Submitted" or "Running")))){watch.LastError="Есть активное задание WSUS; поиск отложен";return;}
-  var live=await (activityProbe49??remote.LiveUpdates)(target);if(!watch.Scan||!rebootWatches.TryGetValue(host,out var currentWatch49)||!ReferenceEquals(watch,currentWatch49)||closing||TransportBudget41.Paused||generation49.IsCancellationRequested||watch.Done||!CurrentEndpoint(target)||!CurrentIdentity(target)||auto49!=AutoServiceEnabled)return;var admission=Admission231.Check(Action231.Search,live,DateTimeOffset.UtcNow);
-  if(!admission.Allowed){watch.LastError=admission.Reason+" · контрольный поиск отложен";return;}
+ static bool WuaError061(string error)=>error.Contains("80070005",StringComparison.OrdinalIgnoreCase)||
+  error.StartsWith("Общая задача",StringComparison.Ordinal)||error.Contains("WUA ·",StringComparison.Ordinal);
+ void FinishBoot061(string host,RebootWatch w,string phase,string error=""){
+  if(w.Done)return;
+  w.Done=true;w.Phase=phase;w.LastError=error;
+  Event31(host,"boot-end061",w.JobId,phase,error.Length>0?"Warning":"Info",error,scope:w.JobId);
+  QueueWrite236("reboot-watches.json",rebootWatches);
+ }
+ string ExistingBootSearch061(string host,string boot,string source){
+  if(!DateTimeOffset.TryParse(boot,out var boundary))return "";
+  foreach(var pair in HostJobs39(host)){
+   var t=pair.Target;
+   if(!IsWsusJob(pair.Job)||!CurrentIdentity(t)||!CurrentEndpoint(t)||pair.Job.MicrosoftSource||
+      pair.Job.UpdateSource54!=source||pair.Job.InstallScope209 is {Updates.Count:>0}||
+      t.Status is not ("Completed" or "VerifiedAfterReboot" or "AwaitingReboot")||t.State is not {} state||
+      !DateTimeOffset.TryParse(state.Started,out var started)||started<boundary||!DateTimeOffset.TryParse(state.Ended,out var end)||end<started)continue;
+   if(state.Results.Any(s=>s.Kind is ("Updates" or "UpdateScan")&&s.ExitCode==0&&s.Ended.Length>0)&&
+      (state.SearchCompleted217||state.SchemaVersion<28)&&SearchCompatible061(host,state))return pair.Job.Id;
+  }
+  return "";
+ }
+ async Task ContinueAfterReboot(string host,RebootWatch watch,TargetRecord target,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe49=null){
+  if(watch.Done||Held259(host))return;
+  var generation49=PollingControl43.Token;bool auto49=AutoServiceEnabled;
+  if(!watch.Started061){
+   watch.Started061=true;
+   Event31(host,"boot-check061",watch.JobId,"Проверка после перезагрузки начата","Info",scope:watch.JobId);
+  }
+  if(watch.Scan&&rebootSnapshots.TryGetValue(host,out var flags061)&&RebootReturned(watch,flags061)&&
+     (flags061.Required!=false||flags061.Error.Length>0)){
+   FinishBoot061(host,watch,"Контрольный поиск не запущен",flags061.Required==true?"Снова требуется перезагрузка":"Проверка флагов неполная");return;
+  }
+  if(!watch.Scan){
+   if(!rebootSnapshots.TryGetValue(host,out var check)||check.Required==null||check.Error.Length>0)
+    FinishBoot061(host,watch,"Проверка завершена частично",check==null||check.Error.Length==0?"Флаги не подтверждены":StatusErrorSummary(check.Error));
+   else FinishBoot061(host,watch,check.Required==true?"После загрузки снова требуется перезагрузка":"Перезагрузка подтверждена · состояние проверено");
+   return;
+  }
+  if(watch.FollowupId.Length>0&&History.Any(j=>j.Id==watch.FollowupId)){EnsureFollowupJob(host,watch,target);return;}
+  bool Covered(){
+   var source=History.FirstOrDefault(j=>j.Id==watch.JobId)?.UpdateSource54??"Policy";
+   var existing=ExistingBootSearch061(host,watch.LastBootUtc,source);
+   if(existing.Length>0){FinishBoot061(host,watch,"После загрузки уже выполнен поиск · "+existing);return true;}
+   if(HostJobs39(host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target))||ManualPreparationPending(host)){
+    watch.LastError="Ожидается результат текущей операции WSUS";return true;
+   }
+   return false;
+  }
+  if(Covered())return;
+  var live=await (activityProbe49??remote.LiveUpdates)(target);
+  if(!watch.Scan||!rebootWatches.TryGetValue(host,out var currentWatch49)||!ReferenceEquals(watch,currentWatch49)||closing||TransportBudget41.Paused||generation49.IsCancellationRequested||watch.Done||!CurrentEndpoint(target)||!CurrentIdentity(target)||auto49!=AutoServiceEnabled||Held259(host)||Covered())return;
+  var admission=Admission231.Check(Action231.Search,live,DateTimeOffset.UtcNow);
+  if(!admission.Allowed){
+   if(admission.Decision==Decision231.Deny)FinishBoot061(host,watch,"Контрольный поиск не запущен",admission.Reason);
+   else watch.LastError=admission.Reason+" · контрольный поиск отложен";
+   return;
+  }
   EnsureFollowupJob(host,watch,target);
  }
- void EnsureFollowupJob(string host,RebootWatch watch,TargetRecord target){if(maintenancePlans.TryGetValue(host,out var maintenance)&&!maintenance.Done){watch.Done=true;watch.Phase="Перезагрузка подтверждена; продолжает сценарий обслуживания";watch.LastError="";return;}if(watch.FollowupId.Length==0){watch.FollowupId=Guid.NewGuid().ToString();QueueWrite236("reboot-watches.json",rebootWatches);}var job=History.FirstOrDefault(j=>j.Id==watch.FollowupId);if(job==null){var t=Store.Clone(target);t.Status="Queued";t.State=null;t.Output="";job=new(){AutoInstall54=AutoServiceEnabled,UpdateSource54=History.FirstOrDefault(j=>j.Id==watch.JobId)?.UpdateSource54??"Policy",SearchTimeoutMinutes37=Store.Read("search-minutes37.json",20),AutomaticChild31=!watch.ExplicitScan51,Id=watch.FollowupId,Name="После перезагрузки: проверка обновлений",OutputChannel="WSUS",Targets=new(){t},Steps=new(){new(){Kind="UpdateScan",Name="WSUS · поиск после перезагрузки"}}};History.Insert(0,job);if(AutoServiceEnabled)BeginMaintenance(job);Save();}foreach(var t in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null))if(!queue.Any(q=>q.Job.Id==job.Id&&q.Target.Host==t.Host))queue.Enqueue((job,t));watch.Done=true;watch.Phase="После перезагрузки создано задание поиска";watch.LastError="";}
+ void EnsureFollowupJob(string host,RebootWatch watch,TargetRecord target){if(maintenancePlans.TryGetValue(host,out var maintenance)&&!maintenance.Done){watch.Done=true;watch.Phase="Перезагрузка подтверждена; продолжает сценарий обслуживания";watch.LastError="";return;}if(watch.FollowupId.Length==0){watch.FollowupId=Guid.NewGuid().ToString();QueueWrite236("reboot-watches.json",rebootWatches);}var job=History.FirstOrDefault(j=>j.Id==watch.FollowupId);if(job==null){var t=Store.Clone(target);t.Status="Queued";t.State=null;t.Output="";job=new(){AutoInstall54=AutoServiceEnabled,UpdateSource54=History.FirstOrDefault(j=>j.Id==watch.JobId)?.UpdateSource54??"Policy",SearchTimeoutMinutes37=Store.Read("search-minutes37.json",20),AutomaticChild31=!watch.ExplicitScan51,Id=watch.FollowupId,Name="После перезагрузки: проверка обновлений",OutputChannel="WSUS",Targets=new(){t},Steps=new(){new(){Kind="UpdateScan",Name="WSUS · поиск после перезагрузки"}}};History.Insert(0,job);if(AutoServiceEnabled)BeginMaintenance(job);Save();}foreach(var t in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null))if(!queue.Any(q=>q.Job.Id==job.Id&&q.Target.Host==t.Host))queue.Enqueue((job,t));FinishBoot061(host,watch,"Контрольный поиск поставлен в очередь · "+job.Id);}
  void RestoreFollowupQueues(){foreach(var entry in rebootWatches.Where(x=>x.Value.FollowupId.Length>0)){var job=History.FirstOrDefault(j=>j.Id==entry.Value.FollowupId);if(job!=null)foreach(var t in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null))if(!queue.Any(q=>q.Job.Id==job.Id&&q.Target.Host==t.Host))queue.Enqueue((job,t));}}
 
  async Task MonitorReboots(){if(App.RecoveryPending57||TransportBudget41.Paused||closing)return;var generation49=PollingControl43.Token;if(!rebootWatches.Any(e=>!e.Value.Done&&e.Value.Next<=DateTimeOffset.UtcNow&&!boots234.Contains(e.Key)))return;
@@ -85,6 +146,10 @@ public partial class MainWindow {
    try{
   var host=entry.Key;var watch=entry.Value;var job=History.FirstOrDefault(j=>j.Id==watch.JobId);var target=job?.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));watch.Next=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.ProbeSeconds,30,600));var captured49=target==null?null:ConnectionStore.Capture(target);bool Current49()=>!closing&&!TransportBudget41.Paused&&!generation49.IsCancellationRequested&&!watch.Done&&captured49!=null&&CurrentEndpoint(captured49)&&CurrentIdentity(captured49)&&rebootWatches.TryGetValue(host,out var current49)&&ReferenceEquals(current49,watch);
   if(target==null||target.Status=="Cancelled"){watch.Done=true;watch.Phase="Наблюдение отменено";return;}
+  if(Held259(host))return;
+  if(watch.ReadyAfter!=default&&DateTimeOffset.UtcNow>=watch.ReadyAfter.AddMinutes(10)){
+   FinishBoot061(host,watch,"Проверка после загрузки завершена частично",watch.LastError.Length>0?watch.LastError:"Срок ожидания готовности истёк");return;
+  }
   if(DateTimeOffset.UtcNow>watch.Until){watch.Done=true;watch.Phase="Ожидание возврата/продолжения завершено по сроку";return;}
   if(!watch.Confirmed&&target.State!=null&&target.State.SchemaVersion<28&&DateTimeOffset.TryParse(target.State.Started,out var legacyStart)){watch.Confirmed=true;watch.RequestedUtc=legacyStart.ToString("o");watch.Scan=false;watch.Phase="Прежнее наблюдение: только проверка возврата";}
   if(!watch.Confirmed&&target.Status is ("Failed" or "LaunchRejected" or "AccessDenied")){watch.Done=true;watch.Phase="Назначение перезагрузки не подтверждено";watch.LastError=target.State?.Error??target.Status;return;}
@@ -95,15 +160,15 @@ public partial class MainWindow {
    // never disabled, incompatible or access-denied installations.
    if(RecoverableCollector53(RemoteService.SnapshotWait42(captured49!))){await TryResetRebootPoll51(host,watch,captured49!);return;}
    if(!RemoteService.SnapshotDue42(captured49!))return;
-   var started38=DateTimeOffset.UtcNow;watch.LastProbeUtc=DateTimeOffset.UtcNow.ToString("o");var snapshot=await remote.ReadRebootState(captured49!,rebootJobId:job!.Id);if(!Current49())return;ConnectionSucceeded(host,DateTimeOffset.TryParse(watch.LastProbeUtc,out var probe38)?probe38:default);
+   var started38=DateTimeOffset.UtcNow;watch.LastProbeUtc=DateTimeOffset.UtcNow.ToString("o");LiveUpdateActivity? bundled061=null;var snapshot=await remote.ReadRebootState(captured49!,rebootJobId:watch.Confirmed?"":job!.Id,activity221:value=>bundled061=value);if(!Current49())return;ConnectionSucceeded(host,DateTimeOffset.TryParse(watch.LastProbeUtc,out var probe38)?probe38:default);
    if(snapshot.RebootPlan!=null)RegisterRebootPlan(job,new ComputerRow(target,job.Id),new(){RebootPlan=snapshot.RebootPlan,ClientUtc=snapshot.ClientUtc,State=target.State});
    if(watch.Done)return;ReadSucceeded34(host,"флаги и аптайм");ApplyClientSnapshot(host,snapshot);if(!watch.Confirmed){watch.Phase="Клиент отвечает; план перезагрузки ещё не получен";watch.LastResponseUtc=DateTimeOffset.UtcNow.ToString("o");watch.LastBootUtc=snapshot.BootUtc;return;}ObserveWatchBoot(watch,snapshot,DateTimeOffset.UtcNow);
-   if(!RebootReturned(watch,snapshot))return;
+   if(watch.Done||!RebootReturned(watch,snapshot))return;
    if(job!.Name=="Перезагрузка текущего компьютера"&&watch.ReadyAfter==default)RetireQueuedAfterBoot(host,watch);
    if(watch.ReadyAfter==default){watch.ReadyAfter=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.SettleSeconds,0,1800));watch.Phase="Перезагрузка подтверждена; ожидание готовности служб";watch.Next=watch.ReadyAfter;watch.LastError="";return;}
    if(DateTimeOffset.UtcNow<watch.ReadyAfter)return;
-   try{var settings=ReadWsus();var reply=(await remote.WsusOverview(settings,new(){host},CancellationToken.None)).SingleOrDefault();if(!Current49())return;if(reply?.Found==true&&reply.Report!=null&&reply.Error.Length==0){var started=reportCache.GetValueOrDefault(host)?.Started??"";SaveReportCache(host,reply.Report,settings.Host+":"+settings.Port,started,false);serverReports[host]=reply.Report.Format(settings.Host+":"+settings.Port,started);}}catch(Exception ex){if(!Current49())return;overviewErrors[host]=ex.Message;}
-   watch.Phase="Возврат подтверждён; проверка готовности";if(Current49())await ContinueAfterReboot(host,watch,captured49!);
+   watch.Phase="Возврат подтверждён · проверка готовности";
+   if(Current49())await ContinueAfterReboot(host,watch,captured49!,_=>Task.FromResult(bundled061??new LiveUpdateActivity{InstallerError061="Снимок установщика не получен"}));
   }catch(PollWait42 wait42){if(!Current49())return;RecordPollWait42(host,"флаги и аптайм",wait42);watch.Phase="Ожидается восстановление опроса";watch.LastError=wait42.Message;if(RecoverableCollector53(wait42))await TryResetRebootPoll51(host,watch,captured49!);}catch(Exception ex) when(ex is RebootProbeException || ex is RemoteDataException){if(!Current49())return;ConnectionSucceeded(host,DateTimeOffset.TryParse(watch.LastProbeUtc,out var probe38)?probe38:default);RecordStatusDiagnostic(host,new(){CollectedUtc=DateTime.UtcNow.ToString("o"),Error=ex.Message});watch.Phase="Клиент отвечает; диагностический снимок не получен";watch.LastError="Повторный опрос запланирован; подробности в журнале";}catch(Exception ex){if(!Current49())return;ConnectionFailed(host,ex.Message,DateTimeOffset.TryParse(watch.LastProbeUtc,out var probe38)?probe38:default);watch.Phase=watch.DispatchExitCode==0?"Команда перезагрузки принята; ожидается восстановление связи":"Связь пока недоступна; отправка команды перезагрузки не подтверждена";watch.LastError="При подключении через VPN может потребоваться подключить его на клиенте.";}
   finally{QueueWrite236("reboot-watches.json",rebootWatches);RefreshOutcomes();if(CurrentHost(host))ShowCurrent();}
   }finally{

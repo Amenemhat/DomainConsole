@@ -137,7 +137,7 @@ namespace DomainConsole.Agent {
    var flags=RebootEvidence.Collect();
    State.RebootEvidence=flags;
    bool? busy=null;
-   try{busy=(bool)Com("Microsoft.Update.Installer").IsBusy;}catch(COMException){}
+   try{busy=(bool)Com("Microsoft.Update.Installer").IsBusy;}catch(COMException e){Log("WUA · не удалось проверить занятость установщика · 0x"+e.HResult.ToString("X8"));}
    return (busy==true?"Установщик занят":busy==false?"Установщик свободен":"Занятость не подтверждена")+
     (flags.Required==true?" · требуется перезагрузка":flags.Required==false?" · перезагрузка не требуется":" · флаги не подтверждены");
   }

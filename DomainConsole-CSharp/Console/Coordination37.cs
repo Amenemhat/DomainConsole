@@ -16,7 +16,7 @@ public sealed partial class RemoteService {
   string code="$root=Join-Path $env:ProgramData 'DomainConsoleCSharp';$exe=Join-Path $root 'Agent\\"+hash+"\\DomainConsole.Agent.exe';if(!(Test-Path -LiteralPath $exe)){if("+(operation=="release37"?"$true":"$false")+"){return};throw 'На клиенте ещё нет агента 0.38 этой сборки. Сначала передайте диагностическое задание.'};$p=Join-Path $root "+PowerShellBridge.Literal(request.Id)+";New-Item $p -ItemType Directory -Force|Out-Null;try{[IO.File]::WriteAllText((Join-Path $p 'job.json'),"+PowerShellBridge.Literal(payload)+",(New-Object Text.UTF8Encoding($false)));$result=& $exe "+(operation=="claim37"?"claim38":operation)+" $p 2>&1;if($LASTEXITCODE -ne 0){throw 'Проверка управления завершилась без результата'};if(Test-Path (Join-Path $p 'admission38.json')){$admit=Get-Content (Join-Path $p 'admission38.json') -Raw -Encoding UTF8|ConvertFrom-Json;if(!$admit.Allowed){throw ('DC_ADMISSION38|'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Get-Content (Join-Path $p 'admission38.json') -Raw -Encoding UTF8))))}}}finally{Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue};$result";
   using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));try{var reply=await DeployAgent47(target,agent,hash,code,timeout.Token);return reply.Contains("released37",StringComparison.Ordinal);}catch(Exception ex) when(ex.Message.Contains("DC_ADMISSION38|",StringComparison.Ordinal)){throw new InvalidOperationException(MainWindow.ParseAdmission38(ex.Message).Message,ex);}
  }
- public const string ControlProbe37="""
+ public const string ControlProbe37=DomainConsole.Shared.Readiness231.FileScript061+"""
 $dcControl37=$null;$dcExternal37=@();$dcControlRead37=$false
 try{
  $controlFile=Join-Path $env:ProgramData 'DomainConsoleCSharp\control37.json'
@@ -24,7 +24,7 @@ try{
   foreach($jobId in @($dcControl37.JobIds|Select-Object -Last 16)){
    $parsed=[Guid]::Empty;if(![Guid]::TryParse([string]$jobId,[ref]$parsed)){continue}
    $stateFile=Join-Path $env:ProgramData ('DomainConsoleCSharp\'+$jobId+'\status.json')
-   if(Test-Path -LiteralPath $stateFile){try{$st=Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop;$dcExternal37+=@{Id=$jobId;Status=$st.Status;Stage=$st.Stage;Updated=$st.Updated;Ended=$st.Ended;Progress=$st.Progress;StopMessage=$st.StopMessage}}catch{}}
+   if(Test-Path -LiteralPath $stateFile){try{$st=Read-DcText061 $stateFile|ConvertFrom-Json -ErrorAction Stop;$dcExternal37+=@{Id=$jobId;Status=$st.Status;Stage=$st.Stage;Updated=$st.Updated;Ended=$st.Ended;Progress=$st.Progress;StopMessage=$st.StopMessage}}catch{}}
   }
  }
  $dcControlRead37=$true

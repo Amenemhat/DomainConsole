@@ -43,7 +43,7 @@ public sealed partial class RemoteService {
  public async Task<List<OverviewReply>> ReadWsusDetails58(WsusSettings settings,List<ComputerRow> rows,WsusServerSnapshot58 snapshot,CancellationToken token){
   using var read=PollingControl43.Read();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(90));
   var wanted=rows.Select(r=>new{Host=r.Host,Name=ConnectionStore.WsusName(r.Host),Id=snapshot.Find(ConnectionStore.WsusName(r.Host)).Single().Id}).ToList();
-  string script="$wanted58=ConvertFrom-Json -InputObject "+PowerShellBridge.Literal(JsonSerializer.Serialize(wanted))+";$port="+settings.Port+";$ssl="+(settings.Ssl?"$true":"$false")+";"+RequiredUpdatesScript31+DetailsScript58;
+  string script="$wanted58=ConvertFrom-Json -InputObject "+PowerShellBridge.Literal(JsonSerializer.Serialize(wanted))+";$port="+settings.Port+";$ssl="+(settings.Ssl?"$true":"$false")+";"+RequiredUpdatesScript31+"\n$dcBatch061=$true\n"+DetailsScript58;
   var json=await PowerShellBridge.Execute(Invoke(settings.Host,script),timeout.Token);
   var replies=JsonSerializer.Deserialize<List<OverviewReply>>(json,Store.Options)??throw new Exception("Пустой ответ одобрений WSUS");
   foreach(var reply in replies.Where(r=>r.Error.Length==0&&r.Report!=null)){
