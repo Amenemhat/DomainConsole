@@ -7,10 +7,10 @@ namespace DomainConsole.Agent {
  public sealed class Behavior54Fixture {public bool CanRequestUserInput=>false;}
  public sealed class DownloadContent54Fixture {public string DownloadUrl=>"http://wsus.invalid/Content/fixture.cab";}
  public sealed class DownloadContents54Fixture {public int Count=>1;public object Item(int i)=>new DownloadContent54Fixture();}
- public sealed class Update54Fixture {public DownloadContents54Fixture DownloadContents=>new DownloadContents54Fixture();public Collection54Fixture BundledUpdates=>new Collection54Fixture();public Identity54Fixture Identity{get;set;} public string Title{get;set;} public bool IsDownloaded{get;set;} public bool IsInstalled{get;set;}public bool EulaAccepted=>true;public Behavior54Fixture InstallationBehavior=>new Behavior54Fixture();}
+ public sealed class Update54Fixture {public int DeploymentAction{get;set;}public bool IsHidden{get;set;}public DownloadContents54Fixture DownloadContents=>new DownloadContents54Fixture();public Collection54Fixture BundledUpdates=>new Collection54Fixture();public Identity54Fixture Identity{get;set;} public string Title{get;set;} public bool IsDownloaded{get;set;} public bool IsInstalled{get;set;}public bool EulaAccepted=>true;public Behavior54Fixture InstallationBehavior=>new Behavior54Fixture();}
  public sealed class Collection54Fixture {public List<Update54Fixture> Items=new List<Update54Fixture>();public int Count=>Items.Count;public object Item(int i)=>Items[i];public int Add(Update54Fixture u){Items.Add(u);return Items.Count;}}
- public sealed class Result54Fixture {public int ResultCode{get;set;}=2;public int HResult=>ResultCode==2?0:unchecked((int)0x80240034);public bool RebootRequired{get;set;} public Collection54Fixture Updates{get;set;} public object GetUpdateResult(int i)=>this;}
- public sealed class Search54Fixture {public int ServerSelection{get;set;} public bool Online{get;set;} public Result54Fixture Result;public object BeginSearch(string criteria,object callback,object state)=>new FakeSearchJob();public object EndSearch(object job)=>Result;}
+ public sealed class Result54Fixture {public List<string> Warnings{get;}=new List<string>();public int ResultCode{get;set;}=2;public int HResult=>ResultCode==2?0:unchecked((int)0x80240034);public bool RebootRequired{get;set;} public Collection54Fixture Updates{get;set;} public object GetUpdateResult(int i)=>this;}
+ public sealed class Search54Fixture {public int Queries064;public string Criteria064;public bool IncludePotentiallySupersededUpdates{get;set;}public int ServerSelection{get;set;} public bool Online{get;set;} public Result54Fixture Result;public object BeginSearch(string criteria,object callback,object state){Queries064++;Criteria064=criteria;return new FakeSearchJob();}public object EndSearch(object job)=>Result;}
  public sealed class Transfer54Fixture {
   public Collection54Fixture Updates{get;set;}public bool AllowSourcePrompts{get;set;}public bool IsBusy {get {if(Owner.BusyReads<=0)return false;Owner.BusyReads--;return true;}}public Session54Fixture Owner;
   public object BeginDownload(object a,object b,object c){Owner.Downloads++;return new FakeSearchJob();}
@@ -26,6 +26,26 @@ namespace DomainConsole.Agent {
   static void UpdateFlow54Smoke(){
    var originalJob=Job;var originalState=State;
    try{
+    var catalog064=new Session54Fixture();
+    var items064=new Collection54Fixture();
+    var missing064=new SortedSet<string>();
+    var where064=new List<string>();
+    foreach(int action in new[]{3,1,4}){
+     string id=Guid.NewGuid().ToString("D");
+     missing064.Add(id+":3");where064.Add("(UpdateID='"+id+"' and DeploymentAction=*)");
+     items064.Items.Add(new Update54Fixture{Title="KB fixture "+action,DeploymentAction=action,Identity=new Identity54Fixture{UpdateID=id}});
+    }
+    string absent064=Guid.NewGuid().ToString("D");missing064.Add(absent064+":4");
+    where064.Add("(UpdateID='"+absent064+"' and DeploymentAction=*)");
+    catalog064.Search.Result=new Result54Fixture{Updates=items064};
+    fixtureCom54=name=>catalog064;
+    var check064=new ActionCache064();
+    ReadLocal064(check064,where064,missing064,"fixture ");
+    if(!check064.Detection||!check064.Summary.Contains("ревизия не найдена")||!check064.Summary.Contains("OptionalInstallation")||
+       !check064.Summary.Contains("DeploymentAction=1")||catalog064.Search.Online||catalog064.Search.ServerSelection!=1||
+       catalog064.Search.Queries064!=1||catalog064.Search.Criteria064!=string.Join(" or ",where064)||catalog064.Downloads+catalog064.Installs!=0)
+     throw new Exception("Mixed DeploymentAction must use one offline query");
+    Console.WriteLine("PASS 064 offline Detection, Installation, OptionalInstallation and absent revision in one query");
     fixturePolicy54=()=>Tuple.Create("",0,1);Job=new RemoteJob{UpdateSource54="WindowsUpdate"};State=new RemoteState{Status="Running"};
     bool denied=false;fixtureCom54=name=>throw new Exception("Blocked source activated COM");
     try{Updates("flow54-blocked",true);}catch(InvalidOperationException){denied=true;}

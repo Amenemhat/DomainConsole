@@ -25,17 +25,31 @@ try{
  Copy-Item $legacy $old
  $principal=New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
  $cleanup='cleanup "'+$root+'"'
+ Enable-PSRemoting -SkipNetworkProfileCheck -Force | Out-Null
+ $upgrade064=[scriptblock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'check064.ps1')).Replace('HASH060',$hash).Replace('FILE064',$source.Replace("'","''")))
+ function Test-Inline064{
+  $oldEvent064=$env:DC_CANCEL060
+  $env:DC_CANCEL060='DomainConsoleCheck064-'+[guid]::NewGuid().ToString('N')
+  $cancel064=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,$env:DC_CANCEL060)
+  try{
+   $s=New-PSSession -ComputerName localhost -ErrorAction Stop
+   $dcConnectWatch=[Diagnostics.Stopwatch]::StartNew()
+   $response064=& $upgrade064 | ConvertFrom-Json
+   if(!$response064.Confirmed064 -or $response064.Status -ne 'Ready'){throw "Inline upgrade failed $($response064.Reason)"}
+  }finally{$cancel064.Dispose();$env:DC_CANCEL060=$oldEvent064}
+ }
  $runAction='run "$(Arg0)"'
  foreach($variant in @(@{Path=$old;Args=$cleanup},@{Path=$old;Args=$runAction},@{Path=(Join-Path $cache 'DomainConsole.Agent.exe');Args=$cleanup})){
   $prior=New-ScheduledTaskAction -Execute $variant.Path -Argument $variant.Args
   Register-ScheduledTask -TaskName $name -Action $prior -Principal $principal -Force|Out-Null
-  & $register
+  Test-Inline064
   $after=Get-ScheduledTask -TaskName $name
   if($after.Actions[0].Execute -ne (Join-Path $cache 'DomainConsole.Agent.exe') -or $after.Actions[0].Arguments -ne $runAction -or $after.State -ne 'Ready'){throw 'Migration did not converge'}
   $beforeReuse=Export-ScheduledTask -TaskName $name
+  Test-Inline064
   & $register
   if((Export-ScheduledTask -TaskName $name) -ne $beforeReuse){throw 'Repeated migration'}
-  Write-Output "PASS Maintenance migration $($variant.Args) from $($variant.Path)"
+  Write-Output "PASS Maintenance migration inline 064 and reuse $($variant.Args) from $($variant.Path)"
  }
  & $register
  Disable-ScheduledTask -TaskName $name|Out-Null
@@ -105,6 +119,7 @@ try{
     Write-Output "PASS real SYSTEM WUA SystemInfo + Installer with thread culture $locale"
    }
   }
+  Test-Inline064
   & $register
   if((Export-ScheduledTask -TaskName $name) -ne $xml -or (Get-ScheduledTask -TaskName "DomainConsoleCSharp-$id" -ErrorAction SilentlyContinue)){throw 'Task churn'}
  }

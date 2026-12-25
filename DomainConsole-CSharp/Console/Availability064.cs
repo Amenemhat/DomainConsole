@@ -7,6 +7,13 @@ namespace DomainConsole;
 // The event belongs to the physical invocation, not to the consumers of its snapshot.
 internal static class ClientWire064 {
  internal static readonly ConcurrentDictionary<string,TargetRecord> Targets=new();
+ internal static void Remember(TargetRecord source){
+  var target=new TargetRecord{Host=source.Host,ConnectionSnapshot=source.ConnectionSnapshot,ConnectionGeneration54=source.ConnectionGeneration54,
+   ConnectionAddress=source.ConnectionAddress,ConnectionSsl=source.ConnectionSsl,ConnectionIdentity=source.ConnectionIdentity,
+   ConnectionName=source.ConnectionName,ConnectionAuth=source.ConnectionAuth,AdDisabled=source.AdDisabled};
+  Targets[TransportBudget41.Key(source)]=target;
+  if(Targets.Count>2048)foreach(var entry in Targets.Where(p=>p.Value.Host==source.Host&&p.Value.ConnectionGeneration54!=target.ConnectionGeneration54).ToArray())Targets.TryRemove(entry);
+ }
  internal static MainWindow? Window;
  internal static readonly AsyncLocal<bool> Recovery=new();
  internal static async Task<string> Send(string key,string code,bool manual,CancellationToken token,Func<CancellationToken,Task<string>> execute){
@@ -50,9 +57,9 @@ public partial class MainWindow {
   return true;
  }
  internal int Admit064(TargetRecord target,bool manual,bool recovery){
-  if(closing||!CurrentEndpoint(target)||!CurrentIdentity(target))return -1;
+  if(closing||target.AdDisabled||!CurrentEndpoint(target)||!CurrentIdentity(target))return -1;
   if(!LostObservation51(target.Host)||Returning062(target.Host))return 0;
-  if(!manual&&!recovery)return -1;
+  if(!manual&&(!recovery||clientConnections.GetValueOrDefault(target.Host)?.Kind38(DateTimeOffset.UtcNow)=="Access"))return -1;
   return 1;
  }
  internal bool Evidence064(TargetRecord target,DateTimeOffset started,string error){

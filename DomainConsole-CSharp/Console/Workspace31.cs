@@ -108,7 +108,7 @@ public partial class MainWindow {
   var now=DateTimeOffset.UtcNow;
   bool Eligible(ComputerRow row){
    var link=clientConnections.GetValueOrDefault(row.Host);
-   if(link?.RecoveryDue(now)!=true)return false;
+   if(link?.RecoveryDue(now)!=true||link.WinRmAfter064>now)return false;
    var active=RelevantActive61(HostJobs39(row.Host));
    if(active.Target==null||!CurrentIdentity(active.Target)||!CurrentEndpoint(active.Target))return false;
    var observed=new ComputerRow(active.Target,active.Job.Id);
@@ -130,12 +130,12 @@ public partial class MainWindow {
       ConnectionStore.Disconnected54(host)||!ConnectionStore.CanConnect(row.Target)||!ReadDue34(host+"|проверка связи"))return false;
    var c=clientConnections.GetValueOrDefault(host);
    if(c!=null&&LostObservation51(host)){
-    if(c.Kind38(now)=="Access"||Eligible(row))return false;
+    if(c.Kind38(now)=="Access"||c.WinRmAfter064>now||Eligible(row))return false;
     if(c.NextLink064<=now)return true;
     if(reportCache.TryGetValue(host,out var cache)&&CacheMatches(cache)&&cache.Found&&!cache.LookupMissing53&&
        !row.IdentityConflict58&&DateTimeOffset.TryParse(cache.Report.LastReportedUtc,out var at)&&at>c.LastAttempt&&at<=now&&
        c.ReportHint064!=cache.Report.LastReportedUtc&&rebootSnapshots.TryGetValue(host,out var snapshot)&&IdentityMatches061(cache.Report,snapshot)){
-     c.ReportHint064=cache.Report.LastReportedUtc;QueueWrite236("client-connections.json",clientConnections);return true;
+     return true;
     }
     return false;
    }
@@ -151,8 +151,8 @@ public partial class MainWindow {
  void RefreshHeader31(ComputerRow row){RefreshPlan44(row.Host);RefreshIdentity58(row.Host);
   RefreshRebootHeader();RefreshAddress40(row);HeaderAddress40.Text=row.Address40;HeaderAddress40.ToolTip=row.AddressHint40;HeaderAddress40.Visibility=row.AddressVisibility40;
   CurrentDetails.Text=row.OS;CurrentDetails.ToolTip=row.OS+"\n"+row.Host+ConnectionStore.Description(row.Host);
-  HeaderLinkGlyph.Kind=LinkKind(row.Host);HeaderLinkGlyph.Tint=LinkKind(row.Host)=="Connected"?Theme.Tone("Success"):LinkKind(row.Host) is "Access" or "Delayed"?Theme.Tone("Warning"):Theme.Brush("TextMuted");
-  HeaderLinkText.Text=LinkCaption064(LinkKind(row.Host));HeaderLink.ToolTip=LinkHint(row);
+  HeaderLinkGlyph.Kind=LinkKind(row.Host);HeaderLinkGlyph.Tint=LinkKind(row.Host)=="Connected"?Theme.Tone("Success"):LinkKind(row.Host) is "Access" or "Delayed" or "Recovering"?Theme.Tone("Warning"):Theme.Brush("TextMuted");
+  HeaderLinkText.Text=Returning062(row.Host)?"Перезагрузка":LinkCaption064(LinkKind(row.Host));HeaderLink.ToolTip=LinkHint(row);
   HeaderTimes31.Text=(clientConnections.TryGetValue(row.Host,out var link)&&link.LastSuccess!=default?"Ответ: "+Age(DateTimeOffset.UtcNow-link.LastSuccess)+(DateTimeOffset.UtcNow-link.LastSuccess<TimeSpan.FromMinutes(1)?"  ·  ":" назад  ·  "):"")+UptimeText(row.Host);HeaderTimes31.ToolTip=UptimeHint(row.Host);
   RefreshClientReport35(row);
   HeaderUpdateCount31.Text=UpdateCountText31(row.Host);HeaderUpdateCount31.Foreground=UpdateCountBrush31(row.Host);

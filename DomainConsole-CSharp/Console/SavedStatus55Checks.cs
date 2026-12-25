@@ -20,7 +20,7 @@ public partial class MainWindow {
     var assessment=AssessClientCore41(row);
     if(assessment.Kind!="Success"||!assessment.Details.Contains(Display36.Date(stamp)))throw new Exception("Saved 0.53 proof lost after restart: "+link+" / "+assessment.Title);
     row.SetOutcome(assessment.Kind,assessment.Details);row.SetConnection(link,"fixture");
-    if(row.DisplayOutcome51!="Success")throw new Exception("Connection replaced successful update glyph: "+link);
+    if(row.DisplayOutcome51!="Success"||row.ResultVisibility064!=System.Windows.Visibility.Collapsed)throw new Exception("Connection replaced successful update glyph: "+link);
     foreach(var result in new[]{"Error","Reboot","Needed"}){row.SetOutcome(result,"fixture");if(row.DisplayOutcome51!=result)throw new Exception("Connection hides retained problem: "+result);}
    }
    ConnectionStore.Profiles[host]=new(){Disconnected54=true};
