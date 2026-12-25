@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/scripts/test-shared060.ps1'
       - 'DomainConsole-CSharp/Console/Services.cs'
+      - 'DomainConsole-CSharp/Console/Checks065.cs'
       - '.github/scripts/test-executor54.ps1'
       - '.github/workflows/test-stop060.yml'
 permissions:

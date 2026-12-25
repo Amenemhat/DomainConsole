@@ -151,7 +151,7 @@ public partial class MainWindow {
  void RefreshHeader31(ComputerRow row){RefreshPlan44(row.Host);RefreshIdentity58(row.Host);
   RefreshRebootHeader();RefreshAddress40(row);HeaderAddress40.Text=row.Address40;HeaderAddress40.ToolTip=row.AddressHint40;HeaderAddress40.Visibility=row.AddressVisibility40;
   CurrentDetails.Text=row.OS;CurrentDetails.ToolTip=row.OS+"\n"+row.Host+ConnectionStore.Description(row.Host);
-  HeaderLinkGlyph.Visibility=LinkKind(row.Host) is "Unknown" or "SavedConnected"?Visibility.Collapsed:Visibility.Visible;HeaderLinkGlyph.Kind=LinkKind(row.Host);HeaderLinkGlyph.Tint=LinkKind(row.Host)=="Connected"?Theme.Tone("Success"):LinkKind(row.Host) is "Access" or "Delayed" or "Recovering"?Theme.Tone("Warning"):Theme.Brush("TextMuted");
+  HeaderLinkGlyph.Visibility=LinkKind(row.Host) is "Unknown" or "SavedConnected"?Visibility.Hidden:Visibility.Visible;HeaderLinkGlyph.Kind=LinkKind(row.Host);HeaderLinkGlyph.Tint=LinkKind(row.Host)=="Connected"?Theme.Tone("Success"):LinkKind(row.Host) is "Access" or "Delayed" or "Recovering"?Theme.Tone("Warning"):Theme.Brush("TextMuted");
   HeaderLinkText.Text=Returning062(row.Host)?"Перезагрузка":LinkCaption064(LinkKind(row.Host));HeaderLink.ToolTip=LinkHint(row);
   HeaderTimes31.Text=(clientConnections.TryGetValue(row.Host,out var link)&&link.LastSuccess!=default?"Ответ: "+Age(DateTimeOffset.UtcNow-link.LastSuccess)+(DateTimeOffset.UtcNow-link.LastSuccess<TimeSpan.FromMinutes(1)?"  ·  ":" назад  ·  "):"")+UptimeText(row.Host);HeaderTimes31.ToolTip=UptimeHint(row.Host);
   RefreshClientReport35(row);

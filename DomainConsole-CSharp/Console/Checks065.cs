@@ -7,6 +7,7 @@ public partial class MainWindow {
  void VerifyReports065(ComputerRow[] rows){
   var now=DateTimeOffset.UtcNow;
   string fresh=now.AddMinutes(-20).ToString("o");
+  var originalTab=MainTabs.SelectedItem;
   var recent=recentHosts.ToArray();
   var work=workHosts.ToArray();
   bool expanded=RecentGroup.IsExpanded;
@@ -17,7 +18,10 @@ public partial class MainWindow {
    recentHosts.Clear();workHosts.Clear();
    recentHosts.AddRange(rows.Take(4).Select(r=>r.Host));
    RecentGroup.IsExpanded=true;
+   int index=0;
    foreach(var row in rows){
+    row.Target.Name=$"PC-{index++:000}";
+    row.Target.OS=row==sample?"Windows Server 2019":"Windows 10";
     reportCache[row.Host]=new(){Server=OverviewServer,Ssl242=activeWsus.Ssl,ReceivedUtc=now.ToString("o"),
      Report=new(){FullDomainName=row.Host,LastSyncResult="Succeeded",LastReportedUtc=fresh,NeededCount=0,RequiredComplete=true}};
    }
@@ -25,11 +29,11 @@ public partial class MainWindow {
    clientConnections[sample.Host]=new(){Lost38=true,Error="offline",NextLink064=due,LastSuccess=now.AddDays(-7)};
    clientConnections[rows[3].Host]=new(){Error="Access is denied"};
    clientConnections[rows[4].Host]=new(){LastSuccess=now};
-   Tree();RefreshOutcomes();RefreshRecent();UpdateLayout();
+   Tree();RefreshOutcomes();RefreshRecent();MainTabs.SelectedItem=WsusTab;ShowCurrent();UpdateLayout();
    foreach(var row in rows)
     if(row.DisplayOutcome51!="Success"||row.ResultVisibility064!=Visibility.Visible||!row.NavigationOutcomeHint.Contains("По данным WSUS"))
      throw new Exception($"Missing fresh WSUS evidence {row.Host} {row.LinkKind} {row.Outcome} {row.Report065.Kind}");
-   if(rows[0].LinkVisibility064!=Visibility.Collapsed||rows[1].LinkVisibility064!=Visibility.Collapsed||
+   if(!rows[1].RecentHint.StartsWith("WSUS · ")||rows[0].LinkVisibility064!=Visibility.Collapsed||rows[1].LinkVisibility064!=Visibility.Collapsed||
       rows[3].LinkKind!="Access"||rows[4].LinkKind!="Connected")throw new Exception("Connection proof changed");
    var cache=reportCache[sample.Host];var report=cache.Report;
    void Expect(string kind){
@@ -76,6 +80,7 @@ public partial class MainWindow {
    foreach(var row in rows){
     reportCache.Remove(row.Host);reportSeverity.Remove(row.Host);clientConnections.Remove(row.Host);
    }
+   MainTabs.SelectedItem=originalTab;
    recentHosts.Clear();recentHosts.AddRange(recent);
    workHosts.Clear();workHosts.AddRange(work);RecentGroup.IsExpanded=expanded;
   }

@@ -3,7 +3,7 @@ namespace DomainConsole;
 
 // A server result describes updates only. It never grants access to the
 // transport, changes a job, or refreshes a reboot/connection observation.
-internal readonly record struct ReportBadge065(string Kind,string Hint,int? Count=null){
+internal readonly record struct ReportBadge065(string Kind,string Hint,int? Count=null,string Stamp=""){
  public bool Error=>Kind is "Error" or "SyncError";
  public static ReportBadge065 Read(CachedWsusReport? cache,DateTimeOffset now,int hours,bool conflict){
   if(conflict)return new("Warning","Сверьте идентификатор клиента WSUS");
@@ -43,6 +43,8 @@ public partial class MainWindow {
      Guid.TryParse(rebootSnapshots.GetValueOrDefault(row.Host)?.Identity58?.SusClientId,out var client)&&
      client!=Guid.Empty&&client!=id)foreign=true;
   var badge=ReportBadge065.Read(cache,now,ReportPresentation35.FreshHours,foreign);
+  if(badge.Kind is "WsusHealthy" or "Error" or "SyncError" or "Needed" or "Reboot")
+   badge=badge with{Stamp=Display36.Date(report.LastReportedUtc)};
   if(badge.Kind=="Reboot"&&rebootSnapshots.TryGetValue(row.Host,out var boot)&&
       (Criteria45.Newer(boot.BootUtc,report.LastReportedUtc)||
        boot.Required==false&&Criteria45.Newer(boot.CollectedUtc,report.LastReportedUtc)))

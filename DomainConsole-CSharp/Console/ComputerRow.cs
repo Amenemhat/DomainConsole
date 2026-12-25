@@ -17,20 +17,20 @@ public sealed class ComputerRow : INotifyPropertyChanged {
  public string Status=>StatusText(Target.Status);public string Stage=>Target.State?.Stage??"";public int Progress=>Target.Status is "Completed" or "VerifiedAfterReboot" or "AwaitingReboot" or "RebootScheduled"?100:Target.State?.Progress??0;
  public bool Busy=>(Target.Status is "Sending" or "Submitted" or "Running") && Target.State?.Progress==null;
  public ComputerRow(TargetRecord target,string id=""){Target=target;JobId=id;}
- public void Refresh(){foreach(var name in new[]{"ResultVisibility064","LinkVisibility064","ServiceVisibility43","CountLabel065","CountHint065","Status","Stage","Progress","Busy","Outcome","DisplayOutcome51","OutcomeIcon","OutcomeBrush","OutcomeHint","NavigationOutcomeHint","NavigationStroke","OperationalVisibility","DisabledMarkVisibility","NameBrush","NameHint36","DeviceKind38","DeviceBrush39","NeededText37","NeededHint37","NeededVisibility37","NeededBrush37","UserText37","LinkBrush","ProgressBrush37","ActivityBrush"})PropertyChanged?.Invoke(this,new(name));}
+ public void Refresh(){foreach(var name in new[]{"RecentHint","ResultVisibility064","LinkVisibility064","ServiceVisibility43","CountLabel065","CountHint065","Status","Stage","Progress","Busy","Outcome","DisplayOutcome51","OutcomeIcon","OutcomeBrush","OutcomeHint","NavigationOutcomeHint","NavigationStroke","OperationalVisibility","DisabledMarkVisibility","NameBrush","NameHint36","DeviceKind38","DeviceBrush39","NeededText37","NeededHint37","NeededVisibility37","NeededBrush37","UserText37","LinkBrush","ProgressBrush37","ActivityBrush"})PropertyChanged?.Invoke(this,new(name));}
  bool working,focused,workBusy,interruptedTransfer,workFast;
  int workProgress;string recentHint="";
  public bool Booting064 {get;private set;}
  public bool Hold064=>LinkKind is "Access" or "Unreachable" or "ManualOff" or "Delayed" or "Recovering";
  internal ReportBadge065 Report065 {get;private set;}
  bool UseReport065=>Report065.Kind!=null&&!Booting064&&!linkGrace&&!Working&&!Target.AdDisabled&&
-  (Report065.Kind=="Warning"||Outcome is not ("Reboot" or "Working")&&
+  (Report065.Kind=="Warning"||Report065.Kind=="Reboot"&&Outcome=="Reboot"||Outcome is not ("Reboot" or "Working")&&
    (Hold064||Passive065||Report065.Error||Report065.Kind=="Stale"||
     Outcome is not ("Discrepancy" or "ReportPending" or "Warning" or "Error" or "SyncError")));
  internal string NavigationKind065=>UseReport065?Report065.Kind:Outcome;
  bool Passive065=>LinkKind is "Unknown" or "SavedConnected";
  bool HideLocal065=>!Booting064&&!linkGrace&&(Hold064||(LinkKind is "Unknown" or "SavedConnected")&&!Working);
- public bool Hide064=>HideLocal065&&!UseReport065&&!(Outcome=="Reboot"&&Report065.Kind=="Reboot");
+ public bool Hide064=>HideLocal065&&!UseReport065;
  public System.Windows.Visibility ResultVisibility064=>Hide064?System.Windows.Visibility.Collapsed:OperationalVisibility;
  public System.Windows.Visibility LinkVisibility064=>Booting064||Passive065&&!Hide064?System.Windows.Visibility.Collapsed:OperationalVisibility;
  public System.Windows.Visibility RestartDivider064 {get;private set;}=System.Windows.Visibility.Collapsed;
@@ -47,7 +47,7 @@ public sealed class ComputerRow : INotifyPropertyChanged {
  public bool Offline51=>Hold064;
  public string DisplayOutcome51=>Target.AdDisabled?"AdDisabled":Booting064?"Reboot":linkGrace?StatusGlyph.ForOperation50(recentHint):Working&&Outcome is not ("Error" or "SyncError")?StatusGlyph.ForOperation50(Outcome=="Working"?Stage:recentHint):Offline51&&NavigationKind065=="Working"?"Unknown":NavigationKind065=="Working"?StatusGlyph.ForOperation50(Stage):NavigationKind065=="WsusHealthy"?"Success":NavigationKind065=="WsusIncomplete"?"Unknown":NavigationKind065;
  public System.Windows.Media.Brush DeviceBrush39=>Target.AdDisabled?Theme.Brush("DisabledName36"):Booting064?Theme.Tone("Reboot"):(Hold064&&!linkGrace||Hide064)?Theme.Brush("TextMuted"):Working&&Outcome is not ("Error" or "SyncError")?Theme.Tone("Info"):Offline51&&NavigationKind065=="Working"?Theme.Brush("TextMuted"):NavigationKind065 switch {"Error" or "SyncError"=>Theme.Tone("Error"),"Warning" or "Discrepancy"=>Theme.Brush("AttentionIcon39"),"Reboot"=>Theme.Tone("Reboot"),"Success" or "WsusHealthy"=>Theme.Tone("Success"),"Stale" or "Unknown" or "WsusIncomplete" or ""=>Theme.Brush("TextMuted"),_=>Theme.Tone("Info")};
- public bool Working=>working&&(!Offline51||linkGrace);public bool WorkBusy=>workBusy&&!Offline51;public int WorkProgress=>workProgress;public string RecentHint=>Booting064?"Перезагрузка Windows":interruptedTransfer?recentHint:LinkKind is "ManualOff" or "Delayed" or "Recovering"?LinkHint.Split('\n')[0]:LinkKind is "Unreachable" or "Access"?(LinkKind is "Access" or "Delayed"?"Нет доступа":"Нет связи")+" · "+(LinkHint.Split('\n').FirstOrDefault(t=>t.StartsWith("Последний ответ:"))?.Split(" · ")[0].Replace("Последний ответ:","ответ")??"нет успешных ответов"):recentHint;
+ public bool Working=>working&&(!Offline51||linkGrace);public bool WorkBusy=>workBusy&&!Offline51;public int WorkProgress=>workProgress;public string RecentHint=>Booting064?"Перезагрузка Windows":interruptedTransfer?recentHint:LinkKind is "ManualOff" or "Delayed" or "Recovering"?LinkHint.Split('\n')[0]:LinkKind is "Unreachable" or "Access"?(LinkKind is "Access" or "Delayed"?"Нет доступа":"Нет связи")+" · "+(LinkHint.Split('\n').FirstOrDefault(t=>t.StartsWith("Последний ответ:"))?.Split(" · ")[0].Replace("Последний ответ:","ответ")??"нет успешных ответов"):UseReport065&&Report065.Stamp.Length>0?"WSUS · "+Report065.Stamp:recentHint;
  public System.Windows.Visibility ActivityVisibility=>!Target.AdDisabled&&Working?System.Windows.Visibility.Visible:System.Windows.Visibility.Collapsed;
  public System.Windows.Media.Brush ActivityBrush=>focused?(System.Windows.Media.Brush)System.Windows.Application.Current.FindResource("SelectionSurface"):Working?Theme.Brush("ActiveSurface"):System.Windows.Media.Brushes.Transparent;
  public string WorkMotionSpeed=>workFast?"fast":"slow";
