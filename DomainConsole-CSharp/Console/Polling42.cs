@@ -68,10 +68,10 @@ public sealed partial class RemoteService {
 
  public static PollWait42? SnapshotWait42(TargetRecord target)=>snapshotWait42.GetValueOrDefault(TransportBudget41.Key(target));
  public static bool SnapshotDue42(TargetRecord target)=>!snapshotWait42.TryGetValue(TransportBudget41.Key(target),out var wait)||DateTimeOffset.UtcNow>=wait.Next;
- string Read42(TargetRecord t,string script){
+ string Read42(TargetRecord t,string script,bool shared064){
   if(Local(t))return "# DC-READ42\n"+Invoke(t,script);
   ConnectionStore.EnsureCurrent54(t);
-  return "# DC-READ42\n"+SessionCode(ConnectionStore.Capture(t))+ReadPipeline060("param($connectMs255)\n"+script,true);
+  return "# DC-READ42\n"+SessionCode(ConnectionStore.Capture(t))+(shared064&&File.Exists(AgentFile064)?UpgradeRead064(script,AgentFile064,AgentId064.Value,new RetentionSettings()):ReadPipeline060("param($connectMs255)\n"+script,true));
  }
  public async Task<string> SnapshotPart42(TargetRecord target,string part,CancellationToken token=default,bool fresh259=false){
   using var json=JsonDocument.Parse(await SnapshotBundle42(target,token,fresh259));
@@ -110,7 +110,10 @@ public sealed partial class RemoteService {
   using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token,repairToken);deadline.CancelAfter(Limits234.Seconds("snapshot"));string initial=Local(target)?"Direct":"Shared";string mode=initial;bool retried=false;
   var trace=new Sample255(key);Sample255.Running[deadline]=trace;snapshotCancellation47[key]=deadline;
   using var timing=trace.Attach();
-  try{while(true){trace.Stage="Очередь · "+mode;using var request=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);request.CancelAfter(Limits234.Seconds("probe"));var raw=await PowerShellBridge.Execute(Read42(target,SnapshotScript42(mode,fresh259:fresh259&&mode==initial)),request.Token);trace.Stage="Разбор ответа";using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";
+  try{while(true){trace.Stage="Очередь · "+mode;using var request=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);request.CancelAfter(Limits234.Seconds("probe"));var start064=DateTimeOffset.UtcNow;var raw=await PowerShellBridge.Execute(Read42(target,SnapshotScript42(mode,fresh259:fresh259&&mode==initial),mode=="Shared"),request.Token);trace.Stage="Разбор ответа";using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;
+    if(root.TryGetProperty("Confirmed064",out var confirmed064)&&confirmed064.ValueKind==JsonValueKind.True&&ClientWire064.Window is {} window064)
+     await window064.Dispatcher.InvokeAsync(()=>window064.ConfirmAgent064(target,start064));
+    trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";
     if(status=="Ready") {deadline.Token.ThrowIfCancellationRequested();string bundle=root.GetProperty("Snapshot").GetRawText();using var parsed=JsonDocument.Parse(bundle);var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();snapshotCache42[key]=(bundle,CacheUntil255(stamp,DateTimeOffset.UtcNow));trace.Stage="Ответ обработан";trace.Finish("Получен снимок");snapshotWait42.TryRemove(key,out _);networkFailures42.TryRemove(key,out _);return bundle;}
     if(status is "Busy" or "Stopping"){ObserveCollector53(key,root,status,reason);mode="Read";await Task.Delay(TimeSpan.FromSeconds(Math.Max(1,Limits234.Get("busy"))),deadline.Token);continue;}
     if(status=="Idle"&&mode=="Read"&&!retried){retried=true;mode=initial;continue;}

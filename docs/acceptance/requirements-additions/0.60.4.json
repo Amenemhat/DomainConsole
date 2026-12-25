@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "issues": [
+    {
+      "issue": 266,
+      "title": "Приёмка 0.60.4 · достоверность связи, статусы AD, нагрузка, SYSTEM и сверка WUA",
+      "state_at_audit": "open",
+      "url": "https://github.com/Amenemhat/DomainConsole/issues/266",
+      "conditions": [
+        {
+          "id": "266.1",
+          "requirement": "Объединить подтверждения связи по цели и реальному запросу, различать ошибки сети, учётных данных, локальные отмены и отказы WUA.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/246"
+        },
+        {
+          "id": "266.2",
+          "requirement": "Соблюдать одно расписание восстановления 30 с, 2/5/15/30/60 мин, сохранять обрыв и срок, ограничить проверки TCP и WinRM.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/255"
+        },
+        {
+          "id": "266.3",
+          "requirement": "Приостанавливать клиентские шаги без расхода попыток, не мешать серверному обзору WSUS и ручным командам.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/215"
+        },
+        {
+          "id": "266.4",
+          "requirement": "Выполнять одну ручную проверку и продолжать команду при восстановлении, сохранять неизвестный исход передачи и контроль личности.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/247"
+        },
+        {
+          "id": "266.5",
+          "requirement": "Восстанавливать наблюдение исходного задания без повтора, сохранять отдельный режим перезагрузки и ограниченное окно обрыва.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/166"
+        },
+        {
+          "id": "266.6",
+          "requirement": "Использовать общие значки и подсказки для дерева и последних ПК, различать отключение AD и состояние сети.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/165"
+        },
+        {
+          "id": "266.7",
+          "requirement": "Поддерживать три группы последних ПК, выделение, прокрутку и приоритет активной работы независимо от вкладки.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/162"
+        },
+        {
+          "id": "266.8",
+          "requirement": "Добавить фильтры доступности и корректные счётчики по локальным данным.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/207"
+        },
+        {
+          "id": "266.9",
+          "requirement": "Исключить сетевую нагрузку от действий интерфейса и проверить 450 ПК.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/255"
+        },
+        {
+          "id": "266.10",
+          "requirement": "Обновлять собственный свободный SYSTEM при необходимом чтении в том же сеансе без дополнительного задания, уважать удаление и чужие регистрации.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "266.11",
+          "requirement": "Снять прежнее сообщение об отказе SYSTEM после подтверждения восстановления, сохранить историю.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265"
+        },
+        {
+          "id": "266.12",
+          "requirement": "Сверять недостающие назначения при штатной работе SYSTEM одним локальным запросом по ID и ревизии без повторных поисков.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/210"
+        },
+        {
+          "id": "266.13",
+          "requirement": "Сохранить результат и неполные данные для прежнего набора, показать Detection и безопасный ручной переход к восстановлению кэша.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/223"
+        },
+        {
+          "id": "266.14",
+          "requirement": "Привязать строку сценария и текущий этап к действующей операции, не переносить старые итоги.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/215"
+        },
+        {
+          "id": "266.15",
+          "requirement": "Согласовать время этапов, состояние связи, прогресс и окончание наблюдения.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/251"
+        },
+        {
+          "id": "266.16",
+          "requirement": "Учитывать настраиваемые сроки отчёта и готовности после загрузки.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/173"
+        },
+        {
+          "id": "266.17",
+          "requirement": "Исключить устаревшие подсказки BITS, различать актуальное и сохранённое состояние.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/221"
+        }
+      ]
+    }
+  ]
+}

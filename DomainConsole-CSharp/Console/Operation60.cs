@@ -58,7 +58,7 @@ public partial class MainWindow {
     if(predecessor!=null)stage="Ожидаем следующий этап · последний: "+predecessor.State!.Stage;
    }
    bool search=state!=null&&stage.Contains(" · поиск обновлений",StringComparison.Ordinal);
-   string since=search&&state!.StageStarted.Length>0?state.StageStarted:state?.Started??live.Job.Created;
+   string since=state?.StageStarted.Length>0?state.StageStarted:state?.Started??live.Job.Created;
    if(search&&state!.SearchLimit259>0&&live.Job.UpdateSource54!="WindowsUpdate")
     stage+=" · обмены WSUS — нет данных";
    return new(stage+(DateTimeOffset.TryParse(since,out var at)?" · "+Age(now-at):""),true,StatusReceiptFresh(live.Target)?state?.Progress:null,Fast:row.Target.Status=="Running"&&StatusReceiptFresh(live.Target)&&TransferStage(state));
@@ -67,7 +67,7 @@ public partial class MainWindow {
   maintenancePlans.TryGetValue(selected.Host,out var plan);
   if(plan is {Done:false,Phase:"Ожидается перезагрузка"})return new("Требуется перезагрузка",false,Reboot:true);
   if(CurrentReportWait61(selected.Host) is { } wait){
-   if(ReportWaitExpired61(wait))return new("Свежий отчёт WSUS не получен за 10 минут",false);
+   if(ReportWaitExpired61(wait))return new(ReportTimeout064(wait),false);
    if(TransportBudget41.Paused)return new("Ожидание отчёта WSUS · опрос приостановлен",false);
    int sec=Math.Max(0,(int)Math.Ceiling((wait.Until-now).TotalSeconds));
    return new((reportReading.ContainsKey(selected.Host)?"Получаем отчёт WSUS":"Ожидаем новый отчёт WSUS")+" · до срока ожидания "+sec/60+" мин "+sec%60+" с",true);

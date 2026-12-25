@@ -213,6 +213,7 @@ namespace DomainConsole.Agent {
       Revision=(int)option.Identity.RevisionNumber,Title=(string)option.Title});
     }
    }
+   if(useWsus&&!Cancelled()&&Job.Review064!=null)ReviewActions064((object)result,Job.Review064);
    int total=searchMatches.Count;
    State.Matched061=total;
    State.Allowed061=scanOnly&&!Job.AutoInstall54?0:installScope==null?total:

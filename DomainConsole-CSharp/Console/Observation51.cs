@@ -4,7 +4,8 @@ namespace DomainConsole;
 public partial class MainWindow {
  readonly HashSet<string> stoppedObservations51=new(Store.Read("stopped-observations51.json",new List<string>()),StringComparer.OrdinalIgnoreCase);
  static bool ObservationExpired51(string started,DateTimeOffset now)=>!DateTimeOffset.TryParse(started,out var at)||at>now.AddMinutes(1)||now>=at+Limits234.Hours("observe");
- bool LostObservation51(string host)=>clientConnections.TryGetValue(host,out var c)&&c.Error.Length>0&&(c.Lost38||c.Kind38(DateTimeOffset.UtcNow)=="Access");
+ bool LostObservation51(string host)=>clientConnections.TryGetValue(host,out var c)&&
+  (c.Lost38||c.Error.Length>0&&c.Kind38(DateTimeOffset.UtcNow) is ("Delayed" or "Access" or "Unreachable"));
  string ObservationKey51(ComputerRow row)=>Identity40.EndpointKey(ConnectionStore.Capture(row.Target))+"|"+row.JobId;
  bool ObservationStopped51(ComputerRow row)=>stoppedObservations51.Contains(ObservationKey51(row));
  bool ObservationExpired51(ComputerRow row)=>ObservationExpired51(History.FirstOrDefault(j=>j.Id==row.JobId)?.Created??row.Target.State?.Started??"",DateTimeOffset.UtcNow);

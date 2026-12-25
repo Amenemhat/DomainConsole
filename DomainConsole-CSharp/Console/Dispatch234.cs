@@ -102,6 +102,7 @@ public partial class MainWindow {
  async Task<bool> RepairIfNeeded234(ComputerRow row){
   var target=ConnectionStore.Capture(row.Target);
   var wait=RemoteService.SnapshotWait42(target);
+  if(LostObservation51(row.Host))return false;
   if(!RecoverableCollector53(wait))return true;
   if(repairs234.GetValueOrDefault(row.Host)>=Limits234.Get("repairs")||!repairingCollectors47.Add(row.Host))return false;
   try{

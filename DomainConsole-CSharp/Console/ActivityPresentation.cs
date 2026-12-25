@@ -7,7 +7,7 @@ public partial class MainWindow {
  public static bool IsCurrentExecution(string status)=>status is "Sending" or "SubmissionUnknown" or "Submitted" or "Running";
  public static string BackgroundLabel(LiveUpdateActivity live){if(!FreshActivity(live))return "Фоновая очередь · текущая активность не подтверждена · подробности";int moving=live.Downloads.Count(d=>d.State=="Transferring");int waiting=live.Downloads.Count(d=>d.State is "Queued" or "Connecting");int paused=live.Downloads.Count(d=>d.State=="Suspended");int errors=live.Downloads.Count(d=>d.State is "Error" or "TransientError");return "Отдельная активность клиента · "+(live.InstallerBusy?"установщик занят; ":"")+(moving>0?"BITS сообщает передачу: "+moving:"передача BITS не подтверждена")+" · в очереди: "+waiting+"; приостановлено: "+paused+"; ошибок: "+errors;}
  public static string DownloadSource(BackgroundDownload download,LiveUpdateActivity live)=>Uri.TryCreate(download.RemoteName,UriKind.Absolute,out var source)&&Uri.TryCreate(live.PolicySource,UriKind.Absolute,out var policy)&&source.Host.Equals(policy.Host,StringComparison.OrdinalIgnoreCase)&&source.Port==policy.Port&&source.AbsolutePath.StartsWith("/Content/",StringComparison.OrdinalIgnoreCase)?"Источник совпадает с WSUS из политики клиента":"Связь источника с настроенным WSUS не установлена";
- void UpdateWsusStage(){if(ComputerGrid.SelectedItem is not ComputerRow selected){PaintScenario215(null);CurrentStage.Text="Выберите компьютер.";CurrentProgress.Visibility=Visibility.Collapsed;BackgroundGroup.Visibility=Visibility.Collapsed;RecommendationButton.Visibility=Visibility.Collapsed;return;}
+ void UpdateWsusStage(){LinkCheck064.Visibility=RestoreCache064.Visibility=Visibility.Collapsed;OperationDetail38.ToolTip=null;if(ComputerGrid.SelectedItem is not ComputerRow selected){PaintScenario215(null);CurrentStage.Text="Выберите компьютер.";CurrentProgress.Visibility=Visibility.Collapsed;BackgroundGroup.Visibility=Visibility.Collapsed;RecommendationButton.Visibility=Visibility.Collapsed;return;}
   PaintScenario215(selected);
   var row=OperationRow38(selected);var state=row.Target.State;bool active=IsCurrentExecution(row.Target.Status);bool fresh=ConnectionFresh(row.Host)&&StatusReceiptFresh(row.Target);bool terminal=state!=null&&!active;
   OperationDetail38.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty,"TextMuted");
@@ -31,9 +31,12 @@ public partial class MainWindow {
   bool bitsAvailable=!selected.Target.AdDisabled&&!bitsPending187.Contains(row.Host);
   ContinueBits187.IsEnabled=bitsAvailable;RestartBits187.IsEnabled=bitsAvailable;BitsDiagnostics187.IsEnabled=!selected.Target.AdDisabled;
   BackgroundRelation.Text="Состояние загрузок можно проверить в управлении BITS.";
+  BackgroundSummary.ToolTip=null;
   var downloadReceipt=bitsReceipts187.GetValueOrDefault(row.Host);
   if(downloadReceipt?.Endpoint!=Identity40.EndpointKey(ConnectionStore.Capture(selected.Target)))downloadReceipt=null;
   backgroundUpdates.TryGetValue(row.Host,out var live);
+  if(live==null||!FreshActivity(live)||selected.Hold064||active&&state!=null&&!state.Stage.Contains("Скачивание",StringComparison.OrdinalIgnoreCase)||
+     downloadReceipt!=null&&!live.Downloads.Any(d=>d.Id==downloadReceipt.Id))downloadReceipt=null;
   if(downloadReceipt!=null||live!=null&&(live.Downloads.Count>0||live.InstallerBusy||live.InstallationEvidence.Length>0||live.Limitation.Length>0)){
    live??=new();
    BackgroundGroup.Visibility=Visibility.Visible;BackgroundSummary.Text="Фоновая активность клиента";BackgroundSummary.ToolTip=BackgroundLabel(live);BackgroundRelation.Text="Это отдельный снимок клиента, не результат выбранного задания. Связь записей BITS с этим запуском не установлена.";
@@ -41,8 +44,8 @@ public partial class MainWindow {
    var details=BackgroundText(row.Host,live)+"\n\n"+string.Join("\n\n",live.Downloads.Take(8).Select(d=>"Задание: "+d.Id+"\nФайл: "+d.LocalName+"\nИсточник: "+d.RemoteName+"\n"+DownloadSource(d,live)+"\nИзменено: "+LocalDateConverter.Format(d.ModifiedUtc)))+(live.Limitation.Length>0?"\nОшибка дополнительного опроса не меняет итог основного задания.":"");
    if(BackgroundDetails.Text!=details)BackgroundDetails.Text=details;
    var download=live.Downloads.FirstOrDefault(d=>d.State=="Transferring");
-   if(FreshActivity(live)&&download!=null){BackgroundProgress.Visibility=Visibility.Visible;BackgroundProgress.IsIndeterminate=!download.Total.HasValue||download.Total<=0||download.Received>download.Total;BackgroundProgress.Value=download.Total>0?Math.Clamp((double)download.Received*100/download.Total.Value,0,100):0;}
-   DownloadPriorityButton.Visibility=FreshActivity(live)&&live.Downloads.Any(d=>d.Accelerated||(d.State is "Queued" or "Connecting" or "Transferring"))?Visibility.Visible:Visibility.Collapsed;
+   if(!selected.Hold064&&FreshActivity(live)&&download!=null){BackgroundProgress.Visibility=Visibility.Visible;BackgroundProgress.IsIndeterminate=!download.Total.HasValue||download.Total<=0||download.Received>download.Total;BackgroundProgress.Value=download.Total>0?Math.Clamp((double)download.Received*100/download.Total.Value,0,100):0;}
+   DownloadPriorityButton.Visibility=!selected.Hold064&&FreshActivity(live)&&live.Downloads.Any(d=>d.Accelerated||(d.State is "Queued" or "Connecting" or "Transferring"))?Visibility.Visible:Visibility.Collapsed;
   }else if(BackgroundDetails.Text.Length>0)BackgroundDetails.Text="";
   var pieces38=CurrentStage.Text.Split(new[]{'\n'},2);CurrentStage.Text=pieces38[0];OperationDetail38.Text=pieces38.Length>1?pieces38[1]:"";OperationDetail38.Visibility=OperationDetail38.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
   ApplyTerminalTone39(row,active,reboot35,failed);
@@ -64,6 +67,19 @@ public partial class MainWindow {
   }
   if(active&&OperationGlyph38.Kind=="Working")OperationGlyph38.Kind=StatusGlyph.ForOperation50(CurrentStage.Text);
   RenderWork60(selected);
+  bool offline064=selected.Hold064&&!selected.Working&&!Returning062(selected.Host)&&!selected.Target.AdDisabled;
+  if(offline064||ResolvedSystem064(row)&&!active&&WorkState60(selected,true)==null){
+   CurrentStage.Text=offline064?LinkCaption064(selected.LinkKind):"Агент SYSTEM готов";
+   OperationDetail38.Text=offline064?LinkSummary064(selected):"Предыдущий отказ подготовки сохранён в истории.";
+   OperationDetail38.Visibility=Visibility.Visible;
+   CurrentStage.Foreground=Theme.Tone(offline064?"Warning":"Info");
+   OperationGlyph38.Kind=offline064?"Warning":"Info";OperationGlyph38.Tint=CurrentStage.Foreground;
+   CurrentProgress.IsIndeterminate=false;
+   CurrentProgress.Visibility=CurrentProgressMotion.Visibility=WsusProgress.Visibility=Visibility.Collapsed;
+   DiagnosticStage.Visibility=RecommendationButton.Visibility=Visibility.Collapsed;
+   if(offline064&&selected.LinkKind!="ManualOff")LinkCheck064.Visibility=Visibility.Visible;
+  }
+  PaintActions064(selected);
   RefreshMode39();
   RefreshHeader31(selected);
  }

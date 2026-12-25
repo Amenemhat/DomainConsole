@@ -213,7 +213,7 @@ public partial class MainWindow {
     Computers.OrderBy(row=>scenarios215.GetValueOrDefault(row.Host) is {WaitingLane234.Length:>0} waiting&&waiting.Next<=now?0:1)
       .ThenBy(row=>scenarios215.GetValueOrDefault(row.Host) is {WaitingLane234.Length:>0} run?run.WaitingSince234:scenarios215.GetValueOrDefault(row.Host)?.Next??DateTimeOffset.MinValue);
    foreach(var candidate in candidates){
-    if(immediate234.Contains(candidate.Host)||steps234.Contains(candidate.Host)||reviews234.Contains(candidate.Host)||bits234.Contains(candidate.Host)||candidate.Target.AdDisabled||ConnectionStore.Disconnected54(candidate.Host))continue;
+    if(LostObservation51(candidate.Host)||immediate234.Contains(candidate.Host)||steps234.Contains(candidate.Host)||reviews234.Contains(candidate.Host)||bits234.Contains(candidate.Host)||candidate.Target.AdDisabled||ConnectionStore.Disconnected54(candidate.Host))continue;
     var run=scenarios215.GetValueOrDefault(candidate.Host);
     if(Held259(candidate.Host)||Returning062(candidate.Host)||BlockReplay062(candidate.Host))continue;
     if(run is {Paused:true} && IsLegacyStop259(run)){
@@ -413,7 +413,7 @@ public partial class MainWindow {
     await SendQueue(manual?result.Job.Id:"");
     return;
    }
-   if(!Current()||run.Finished)return;
+   if(!Current()||run.Finished||LostObservation51(row.Host))return;
    run.StepStarted=default;
    if(result.Stop){CompleteScenario215(row,run,result.Detail,false);return;}
    if(result.DeferredUntil is {} until)DeferScenario223(run,DateTimeOffset.UtcNow,until,result.Detail);
@@ -484,7 +484,7 @@ public partial class MainWindow {
    return new(read.Success,read.Text,DeferredUntil:read.DeferredUntil);
   }
   if(step==ScenarioStep215.ClientState){
-   if(LostObservation51(row.Host)&&!await CheckConnectionObserved47(row))
+   if(LostObservation51(row.Host)&&(!PollingControl43.IsManual56||!await CheckConnectionObserved47(row)))
     return new(false,"Связь с клиентом не подтверждена");
    if(!current())return new(false);
    var observation=await ReadClientStatus(row,token,force:immediate234.Contains(row.Host));

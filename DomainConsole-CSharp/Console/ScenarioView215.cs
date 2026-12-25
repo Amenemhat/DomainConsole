@@ -21,6 +21,14 @@ public partial class MainWindow {
   var now=DateTimeOffset.UtcNow;
   string kind=ScenarioKind215(row,now);
   var run=scenarios215.GetValueOrDefault(row.Host);
+  if(!Returning062(row.Host)&&LostObservation51(row.Host))return LinkCaption064(LinkKind(row.Host))+" · "+LinkSummary064(row);
+  var active064=ActiveWork60(row.Host,true);
+  if(preparing60.ContainsKey(PreparationKey60(row.Host,"WSUS"))||
+     active064.Target!=null&&(active064.Job.Id!=run?.JobId||run?.Finished==true)||
+     active064.Target==null&&maintenancePlans.GetValueOrDefault(row.Host) is {Done:false}){
+   if(WorkState60(row,true) is {} current064)return current064.Text;
+   return "Выполняется обслуживание";
+  }
   if(run is {RetrySearch:true}&&kind is ("Error" or "SyncError" or "Warning" or "Stale"))kind=run.Kind;
   var rule=ScenarioRuleFor215(kind);
   if(Quiet259(row.Host,now)){
@@ -49,12 +57,12 @@ public partial class MainWindow {
      return caption+attempt+" · с начала поиска "+Age(now-started)+" · срок "+ScenarioTime215(deadline);
     }
     var progress=state!=null&&StatusReceiptFresh(target)&&state.Progress>0?" · "+state.Progress+"%":"";
-    return "Контрольный поиск · "+stage+progress;
+    return stage+progress;
    }
   }
   if(TransportBudget41.Paused)return "Сценарий на паузе · опрос выключен";
   if(!AutoServiceEnabled)return "Сценарий на паузе · «Авто» выключено";
-  if(run is {Finished:true,Resolved217:false}&&run.RetrySeriesAt!=default)
+  if(run is {Finished:true,Resolved217:false}&&run.RetrySeriesAt>now&&run.Scope==ScenarioScope215(row)&&kind is not ("Working" or "Reboot"))
    return "Серия "+run.Exhaustions+" завершена "+ScenarioTime215(run.Completed217)+" · попыток "+run.Attempts+
     " · повторная оценка "+ScenarioTime215(run.RetrySeriesAt)+" · "+run.Detail;
   if(kind=="Reboot")return RebootPollSummary203(row,now);
@@ -62,7 +70,7 @@ public partial class MainWindow {
   if(run!=null&&run.Scope==ScenarioScope215(row)&&
      (run.Kind==kind||!run.Finished&&run.Next>now&&kind!="Working"||
       run.Finished&&ScenarioExpired215(run,now)&&run.Kind is not ("Success" or "WsusHealthy"))){
-   if(run.Finished)return run.Detail;
+   if(run.Finished)return run.Kind==kind&&run.RetrySeriesAt>now?run.Detail:rule.Explanation;
    int steps=ScenarioRuleFor215(run.Kind).Steps.Length;
    if(run.Stagnant060>0&&run.Next>now&&!steps234.Contains(row.Host))
     return run.Detail+" · следующая оценка "+ScenarioTime215(run.Next);

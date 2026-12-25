@@ -20,7 +20,7 @@ public partial class MainWindow {
   try{
    await (check??remote.CheckConnection)(target);
    if(!Current52())return false;
-   ConnectionSucceeded(row.Host,started,verifiedEndpoint52:true);success=clientConnections.TryGetValue(row.Host,out var observed)&&observed.EvidenceStarted38==started&&observed.Error.Length==0;if(success)ipConnectionRetry52.Remove(key);return success;
+   ConnectionSucceeded(row.Host,started,verifiedEndpoint52:true);success=clientConnections.TryGetValue(row.Host,out var observed)&&observed.EvidenceStarted38>=started&&observed.Error.Length==0;if(success)ipConnectionRetry52.Remove(key);return success;
   }catch(Exception ex){
    if(Current52()){ConnectionFailed(row.Host,ex.Message,started);ipConnectionRetry52[key]=DateTimeOffset.UtcNow.AddMinutes(1);}
    return false;

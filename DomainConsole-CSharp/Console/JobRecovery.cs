@@ -19,6 +19,16 @@ public partial class MainWindow {
  }
  (RemoteJob Job,TargetRecord Target) Latest063(string host,string family)=>HostJobs39(host)
    .FirstOrDefault(x=>IsWsusJob(x.Job)&&Family063(x.Job)==family&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.Status is not ("Cancelled" or "LaunchRejected"));
+ bool ResolvedSystem064(ComputerRow row)=>row.JobId.Length>0&&row.Target.State?.Stage=="Подготовка SYSTEM"&&
+  (repaired062.GetValueOrDefault(row.Host)==row.JobId||repaired062.Any(p=>p.Value==row.JobId&&p.Key.StartsWith(row.Host+"|",StringComparison.OrdinalIgnoreCase)));
+ internal void ConfirmAgent064(TargetRecord target,DateTimeOffset started){
+  if(closing||!CurrentIdentity(target)||!CurrentEndpoint(target))return;
+  if(HostJobs39(target.Host).Any(x=>x.Target.State?.Stage=="Подготовка SYSTEM"&&DateTimeOffset.TryParse(x.Target.State.Ended,out var at)&&at>started))return;
+  if(!new[]{"updates","report","recovery","bits"}.Any(f=>Latest063(target.Host,f).Target?.State?.Stage=="Подготовка SYSTEM"&&BlockReplay062(target.Host,f)))return;
+  ReleasePreparation062(target.Host);
+  if((ComputerGrid.SelectedItem as ComputerRow)?.Host==target.Host)ShowCurrent();
+  RefreshOutcomes();
+ }
  void ReleasePreparation062(string host){
   foreach(string family in new[]{"bits","recovery","report","updates"}){
    var latest=Latest063(host,family);

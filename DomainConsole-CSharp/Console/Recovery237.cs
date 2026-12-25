@@ -66,6 +66,10 @@ public partial class MainWindow {
   }
  }
  async Task Deliver237(TargetRecord target,RemoteJob job){
+  if(job.Steps.Any(s=>s.Kind is "UpdateScan" or "Updates")&&job.UpdateSource54!="WindowsUpdate"){
+   job=RemoteService.ClientJob(target,job);
+   job.Review064=ActionScope064(target,job.InstallScope209);
+  }
   try{await remote.Deploy(target,job);}
   catch(Exception ex) when(job.Manual56&&job.OutputChannel=="WSUS"&&job.Steps.Count==1&&
      job.Steps[0].Kind=="UpdateScan"&&ex.Message.Contains("DC_ADMISSION38|",StringComparison.Ordinal)){

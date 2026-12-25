@@ -59,7 +59,7 @@ public partial class MainWindow {
 
  static string ApprovalReportKey210(CachedWsusReport cache)=>cache.Server+"|"+cache.Report.ComputerTargetId209+
   "|"+cache.Report.NeededCount+"|"+cache.Report.ApprovedUnknownCount+"|"+cache.Report.ApprovedFailedCount+"|"+
-  string.Join(",",cache.Report.RequiredUpdates.Select(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision)+":"+u.Superseded54+":"+u.PriorRevision210+":"+u.Publication54)
+  string.Join(",",cache.Report.RequiredUpdates.Select(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision)+":"+u.Superseded54+":"+u.PriorRevision210+":"+u.Publication54+":"+u.State)
    .OrderBy(key=>key,StringComparer.OrdinalIgnoreCase));
 
  static bool ApprovalEvidenceFresh210(string at,DateTimeOffset now)=>DateTimeOffset.TryParse(at,out var observed)&&
@@ -135,6 +135,7 @@ public partial class MainWindow {
   (state?.RevisionMismatch062>0?" · отличается ревизия":state?.OutsideIds062>0?" · другой UpdateID":" · причина расхождения пока не установлена");
  // A recent successful search can suppress a duplicate without asserting agreement or approving an install.
  bool ReuseEmpty062(ComputerRow row,CachedWsusReport? cache,DateTimeOffset now){
+  if(cache!=null&&SavedActions064(row) is {EmptyOffers064:true,Raw061:0})return true;
   if(Compared061(row,cache,now))return true;
   if(cache is not {Found:true}||!CacheMatches(cache)||cache.Report.NeededCount is not >0||
      !rebootSnapshots.TryGetValue(row.Host,out var snap)||!IdentityMatches061(cache.Report,snap))return false;

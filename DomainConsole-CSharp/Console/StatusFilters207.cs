@@ -15,7 +15,9 @@ public partial class MainWindow {
   (Warnings207,"Предупреждения","Warning","AttentionIcon39"),
   ("Reboot","Нужна перезагрузка","Reboot","RebootText"),
   (DownloadWait207,"Ожидание скачивания","Download","InfoText"),
-  (InstallWait207,"Ожидание установки","Install","InfoText")
+  (InstallWait207,"Ожидание установки","Install","InfoText"),
+  ("Unreachable","Нет связи","Unreachable","TextMuted"),
+  ("Access","Нет доступа","Access","WarningText")
  };
  readonly Dictionary<string,HashSet<string>> statusTags207=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,int> statusCounts207=new(StringComparer.OrdinalIgnoreCase);
@@ -38,10 +40,13 @@ public partial class MainWindow {
   }
   if(primary!="Reboot"&&(HeaderRebootJob(row)!=null||RebootReason(row).Length>0))yield return "Reboot";
   link??=LinkKind(row.Host);
-  if(link is ("Connected" or "Unreachable" or "Access")&&link!=primary)yield return link;
-  if(primary is "Error" or "SyncError")yield return Errors207;
+  if(!row.Target.AdDisabled&&!row.Booting064&&link is ("Connected" or "Unreachable" or "Access")&&link!=primary)yield return link;
+  if(!row.Target.AdDisabled&&link is not ("Access" or "Unreachable" or "ManualOff")){
+   if(primary is "Error" or "SyncError")yield return Errors207;
+  }else if(!row.Target.AdDisabled&&cache is {Found:true,Report.FailedCount:>0}&&CacheMatches(cache)&&
+    ReportPresentation35.Tone(cache.Report.LastReportedUtc,DateTimeOffset.UtcNow,ReportPresentation35.FreshHours)=="Success")yield return Errors207;
   if(conflict||primary is ("Warning" or "Discrepancy" or "WsusIncomplete" or "Stale" or "NoWsus"))yield return Warnings207;
-  if(row.Target.AdDisabled)yield break;
+  if(row.Target.AdDisabled||row.Hold064)yield break;
   var activity=AssessClient41(row).Activity221;
   var wait=activity==null?ReadWaitPhase207(row.Host):activity.WaitingForDownload?UpdateWaitPhase.Download:UpdateWaitPhase.None;
   if(wait==UpdateWaitPhase.Download)yield return DownloadWait207;

@@ -3,6 +3,16 @@ using System.Windows.Controls;
 using DomainConsole.Shared;
 namespace DomainConsole;
 public partial class MainWindow {
+ async void RestoreCache064_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
+  var row=Current();var saved=SavedActions064(row);if(saved?.Detection064!=true)return;
+  var dialog=new CacheChoice(this,row.Host);
+  if(dialog.ShowDialog()!=true||Current()!=row||SavedActions064(row)!=saved||row.Hold064)return;
+  if(dialog.OldOnly){await Submit(new(){new(){Name="Удаление старых временных кэшей",Kind="CacheResidueCleanup"}},"Commands",focusOnly:true,explicitTarget223:row);return;}
+  if(MessageBox.Show(this,"Применить выбранный режим "+dialog.Mode+" на "+row.Host+"? После очистки начнётся поиск Windows Update. При включённом автообслуживании возможна установка.","Восстановление кэша",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+  if(Current()!=row||SavedActions064(row)!=saved||row.Hold064)return;
+  MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;
+  await Submit(new(){new(){Name="Очистка кэша · "+dialog.Mode,Kind="CacheCleanup",Code=CacheScripts.Build(dialog.Mode,dialog.Backup,dialog.Catroot)},new(){Name="WSUS · поиск после очистки кэша",Kind="UpdateScan"}},"WSUS",focusOnly:true,explicitTarget223:row);
+ });
  async void CacheCleanup_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{var dialog=new CacheChoice(this);if(dialog.ShowDialog()!=true)return;if(dialog.OldOnly){await Submit(new(){new(){Name="Удаление старых временных кэшей",Kind="CacheResidueCleanup"}},"Commands");return;}MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;await Submit(new(){new(){Name="Очистка кэша: "+dialog.Mode+(dialog.Backup?" · резервная копия":""),Kind="CacheCleanup",Code=CacheScripts.Build(dialog.Mode,dialog.Backup,dialog.Catroot)},new(){Name="WSUS · поиск после очистки кэша",Kind="UpdateScan"}},"WSUS");});
  async void WaitingDiagnostics_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;await Submit(new(){new(){Name="Диагностика долгого выполнения",Kind="PowerShell",Code=DownloadDiagnosticScript}},"Commands");});
  async void BitsDiagnostics187_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{

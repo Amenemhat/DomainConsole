@@ -69,9 +69,10 @@ public partial class MainWindow {
   if(connectionReads.TryGetValue(key,out var pending))return await pending;
   var completion=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
   connectionReads.Add(key,completion.Task);
+  var oldRecovery=ClientWire064.Recovery.Value;ClientWire064.Recovery.Value=true;
   try{bool ok=await ReadConnectionObserved(row,check);completion.TrySetResult(ok);return ok;}
   catch(Exception ex){completion.TrySetException(ex);throw;}
-  finally{connectionReads.Remove(key);}
+  finally{ClientWire064.Recovery.Value=oldRecovery;connectionReads.Remove(key);}
  }
  async Task<bool> ReadConnectionObserved(ComputerRow row,Func<TargetRecord,Task<string>>? check){
   var target=ConnectionStore.Capture(row.Target);var generation=PollingControl43.Token;var started=DateTimeOffset.UtcNow;
@@ -81,7 +82,7 @@ public partial class MainWindow {
   var prior=link?.Lost38==true?RelevantActive61(HostJobs39(row.Host)):default;
   try{
    await (check??remote.CheckConnection)(target);if(!Current47())return false;
-   ReadSucceeded34(row.Host,"проверка связи");ConnectionSucceeded(row.Host,started,true);
+   ReadSucceeded34(row.Host,"проверка связи");ConnectionSucceeded(row.Host,started,true);if(LostObservation51(row.Host))return false;
    if(prior.Target!=null&&ActiveTarget(prior.Target)&&TransferStage(prior.Target.State)&&CurrentIdentity(prior.Target)&&CurrentEndpoint(prior.Target)){
     var original=new ComputerRow(prior.Target,prior.Job.Id);
     if(!ObservationStopped51(original)&&!ObservationExpired51(original))await Poll(original,afterLink:true);
@@ -98,7 +99,7 @@ public partial class MainWindow {
  }
  async void HeaderLink_Click(object sender,RoutedEventArgs e){using var manual56=PollingControl43.Manual56("control");if(PollingControl43.BackgroundPaused56){Notify("Опрос выключен. Включите его рядом с настройками.");return;}if(ComputerGrid.SelectedItem is not ComputerRow row||!manualLinkReads31.Add(row.Host))return;var generation=PollingControl43.Token;LinkBusy60.Visibility=Visibility.Visible;HeaderLinkText.Text="Проверка…";try{if(!await EnsureEndpointCredentials(new(){row})||generation.IsCancellationRequested||PollingControl43.BackgroundPaused56)return;await CheckConnectionObserved47(row);}catch(OperationCanceledException) when(generation.IsCancellationRequested||PollingControl43.BackgroundPaused56){return;}catch(Exception ex){if(!generation.IsCancellationRequested&&CurrentHost(row.Host))Notify(ShortConnectionError(ex.Message));}finally{manualLinkReads31.Remove(row.Host);LinkBusy60.Visibility=Visibility.Hidden;HeaderLink.IsEnabled=true;RefreshOutcomes();if(IsCurrent(row))UpdateWsusStage();}}
  async void HeaderAddress_Click(object sender,RoutedEventArgs e){if(ComputerGrid.SelectedItem is ComputerRow row)await EditConnection(row,"");}
- async Task PollBackgroundLinks31(){if(TransportBudget41.Paused||closing||!Store.Read("link-automatic31.json",true))return;var generation=PollingControl43.Token;
+ async Task PollBackgroundLinks31(){if(TransportBudget41.Paused||closing||!(automaticLinks064=Store.Read("link-automatic31.json",true)))return;var generation=PollingControl43.Token;
   async Task Check234(ComputerRow row){
    if(!links234.Add(row.Host))return;
    try{await CheckConnectionObserved47(row);}finally{links234.Remove(row.Host);}
@@ -113,7 +114,7 @@ public partial class MainWindow {
    var observed=new ComputerRow(active.Target,active.Job.Id);
    return TransferStage(active.Target.State)&&!ObservationStopped51(observed)&&!ObservationExpired51(observed)&&TransferObservedAtLoss(link,active.Target.State,active.Target.OutputReceivedUtc58);
   }
-  var fast=Computers.Where(r=>!Returning062(r.Host)&&!Held259(r.Host)&&!AgentActive259(r.Host)&&!links234.Contains(r.Host)&&!r.Target.AdDisabled&&!ConnectionStore.Disconnected54(r.Host)&&Eligible(r)).OrderBy(r=>clientConnections[r.Host].LastAttempt).Take(available).ToList();
+  var fast=Computers.Where(r=>!Returning062(r.Host)&&!Held259(r.Host)&&!links234.Contains(r.Host)&&!r.Target.AdDisabled&&!ConnectionStore.Disconnected54(r.Host)&&Eligible(r)).OrderBy(r=>clientConnections[r.Host].LastAttempt).Take(available).ToList();
   var checks=new List<Task>();
   foreach(var row in fast){
    if(closing||TransportBudget41.Paused||generation.IsCancellationRequested)return;
@@ -122,14 +123,36 @@ public partial class MainWindow {
    checks.Add(Check234(row));
   }
   int minutes=LinkMinutes31;
-  foreach(var row in Computers.Where(r=>!Returning062(r.Host)&&!Held259(r.Host)&&!AgentActive259(r.Host)&&!links234.Contains(r.Host)&&ReadDue34(r.Host+"|проверка связи")&&!fast.Contains(r)&&!r.Target.AdDisabled&&!ConnectionStore.Disconnected54(r.Host)).Where(r=>!clientConnections.TryGetValue(r.Host,out var fresh42)||DateTimeOffset.UtcNow-fresh42.LastSuccess>=TimeSpan.FromMinutes(2)).Where(r=>!clientConnections.TryGetValue(r.Host,out var c)||DateTimeOffset.UtcNow-c.LastAttempt>(c.Error.Length>0||c.Lost38?TimeSpan.FromSeconds(Limits234.Back(c.Failures38)):TimeSpan.FromMinutes(minutes))).Where(r=>NeedsRoutineClientDiagnosis(r,AssessClient41(r).Kind)).OrderBy(r=>clientConnections.GetValueOrDefault(r.Host)?.LastAttempt??DateTimeOffset.MinValue).Take(available-fast.Count).ToList()){if(closing||TransportBudget41.Paused||generation.IsCancellationRequested)return;checks.Add(Check234(row));}if(checks.Count>0){await Task.WhenAll(checks);RefreshOutcomes();}}
+  bool Due064(ComputerRow row){
+   var host=row.Host;
+   if(Returning062(host)||Held259(host)||AgentActive259(host)&&!LostObservation51(host)||links234.Contains(host)||
+      connectionReads.Count>0&&connectionReads.ContainsKey(TransportBudget41.Key(row.Target))||fast.Contains(row)||row.Target.AdDisabled||
+      ConnectionStore.Disconnected54(host)||!ConnectionStore.CanConnect(row.Target)||!ReadDue34(host+"|проверка связи"))return false;
+   var c=clientConnections.GetValueOrDefault(host);
+   if(c!=null&&LostObservation51(host)){
+    if(c.Kind38(now)=="Access"||Eligible(row))return false;
+    if(c.NextLink064<=now)return true;
+    if(reportCache.TryGetValue(host,out var cache)&&CacheMatches(cache)&&cache.Found&&!cache.LookupMissing53&&
+       !row.IdentityConflict58&&DateTimeOffset.TryParse(cache.Report.LastReportedUtc,out var at)&&at>c.LastAttempt&&at<=now&&
+       c.ReportHint064!=cache.Report.LastReportedUtc&&rebootSnapshots.TryGetValue(host,out var snapshot)&&IdentityMatches061(cache.Report,snapshot)){
+     c.ReportHint064=cache.Report.LastReportedUtc;QueueWrite236("client-connections.json",clientConnections);return true;
+    }
+    return false;
+   }
+   return (c==null||now-c.LastSuccess>=TimeSpan.FromMinutes(2)&&now-c.LastAttempt>TimeSpan.FromMinutes(minutes))&&NeedsRoutineClientDiagnosis(row,AssessClient41(row).Kind);
+  }
+  foreach(var row in Computers.Where(Due064).OrderBy(r=>clientConnections.GetValueOrDefault(r.Host)?.LastAttempt??DateTimeOffset.MinValue).Take(available-fast.Count).ToList()){
+   if(closing||TransportBudget41.Paused||generation.IsCancellationRequested)return;
+   checks.Add(Check234(row));
+  }
+  if(checks.Count>0){await Task.WhenAll(checks);RefreshOutcomes();}}
  void AutoService_Changed(object sender,RoutedEventArgs e){if(!IsLoaded)return;AutoServiceEnabled=AutoServiceToggle.IsChecked==true;Store.Write("auto-service31.json",AutoServiceEnabled);if(!AutoServiceEnabled){foreach(var p in maintenancePlans.Values.Where(p=>!p.Done)){p.Done=true;p.Phase="Автоматическое продолжение выключено";foreach(var id in new[]{p.JobId,p.NextJobId}){var job=History.FirstOrDefault(j=>j.Id==id&&j.AutomaticChild31);if(job==null)continue;foreach(var t in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null))t.Status="Cancelled";}}var keep=queue.Where(q=>q.Target.Status!="Cancelled").ToList();queue.Clear();foreach(var q in keep)queue.Enqueue(q);foreach(var w in rebootWatches.Values){if(w.ExplicitScan51)continue;w.Scan=false;var origin=History.FirstOrDefault(j=>j.Id==w.JobId);if(origin!=null)origin.ScanAfterReboot=false;var followup=History.FirstOrDefault(j=>j.Id==w.FollowupId);if(followup!=null)foreach(var t in followup.Targets.Where(t=>t.Status=="Queued"&&t.State==null))t.Status="Cancelled";}var watchKeep49=queue.Where(q=>q.Target.Status!="Cancelled").ToList();queue.Clear();foreach(var q in watchKeep49)queue.Enqueue(q);QueueWrite236("reboot-watches.json",rebootWatches);SaveMaintenance();Save();}RefreshAttentionButton();Notify(AutoServiceEnabled?"Автообслуживание включено для новых действий WSUS":"Будущие автоматические шаги выключены. Начатые операции продолжаются.");}
  void RestoreAutoMaintenance31(){if(!AutoServiceEnabled)return;foreach(var entry in rebootWatches.Where(x=>x.Value.Done&&x.Value.Scan&&x.Value.FollowupId.Length>0)){if(maintenancePlans.ContainsKey(entry.Key))continue;var job=History.FirstOrDefault(j=>j.Id==entry.Value.FollowupId);var target=job?.Targets.FirstOrDefault(t=>t.Host.Equals(entry.Key,StringComparison.OrdinalIgnoreCase));if(target?.State?.UpdatesRemaining>0&&target.Status=="Completed"&&DateTimeOffset.TryParse(target.State.Ended,out var ended)&&DateTimeOffset.UtcNow-ended<TimeSpan.FromDays(2)&&History.FirstOrDefault(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(entry.Key,StringComparison.OrdinalIgnoreCase)))?.Id==job!.Id)BeginMaintenance(job);}}
  void RefreshHeader31(ComputerRow row){RefreshPlan44(row.Host);RefreshIdentity58(row.Host);
   RefreshRebootHeader();RefreshAddress40(row);HeaderAddress40.Text=row.Address40;HeaderAddress40.ToolTip=row.AddressHint40;HeaderAddress40.Visibility=row.AddressVisibility40;
   CurrentDetails.Text=row.OS;CurrentDetails.ToolTip=row.OS+"\n"+row.Host+ConnectionStore.Description(row.Host);
   HeaderLinkGlyph.Kind=LinkKind(row.Host);HeaderLinkGlyph.Tint=LinkKind(row.Host)=="Connected"?Theme.Tone("Success"):LinkKind(row.Host) is "Access" or "Delayed"?Theme.Tone("Warning"):Theme.Brush("TextMuted");
-  HeaderLinkText.Text=LinkKind(row.Host) switch {"Connected"=>"Связь есть","SavedConnected"=>"Был доступен","Delayed"=>"Ответ задерживается","Access"=>"Нет доступа","Unreachable"=>"Нет ответа",_=>"Связь не проверена"};HeaderLink.ToolTip=LinkHint(row);
+  HeaderLinkText.Text=LinkCaption064(LinkKind(row.Host));HeaderLink.ToolTip=LinkHint(row);
   HeaderTimes31.Text=(clientConnections.TryGetValue(row.Host,out var link)&&link.LastSuccess!=default?"Ответ: "+Age(DateTimeOffset.UtcNow-link.LastSuccess)+(DateTimeOffset.UtcNow-link.LastSuccess<TimeSpan.FromMinutes(1)?"  ·  ":" назад  ·  "):"")+UptimeText(row.Host);HeaderTimes31.ToolTip=UptimeHint(row.Host);
   RefreshClientReport35(row);
   HeaderUpdateCount31.Text=UpdateCountText31(row.Host);HeaderUpdateCount31.Foreground=UpdateCountBrush31(row.Host);

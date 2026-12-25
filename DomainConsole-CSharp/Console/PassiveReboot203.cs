@@ -38,7 +38,7 @@ public partial class MainWindow {
   lastRebootProbe203[row.Host]=now;
   rebootPolls203[row.Host]=now.AddMinutes(5);
   try{
-   if(LostObservation51(row.Host)&&!await CheckConnectionObserved47(row))return;
+   if(LostObservation51(row.Host))return;
    if(!AutoInstallAllowed209())return;
    var snapshot=await ReadClientStatus(row,PollingControl43.Token);
    if(snapshot?.Required==true&&DateTimeOffset.TryParse(snapshot.CollectedUtc,out var at))

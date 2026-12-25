@@ -181,7 +181,7 @@ public partial class MainWindow {
    }
    if(LostObservation51(row.Host)){
     Explain("Проверяем доступность клиента");
-    await CheckConnectionObserved47(row);
+    if(PollingControl43.IsManual56)await CheckConnectionObserved47(row);
 
     return null;
    }

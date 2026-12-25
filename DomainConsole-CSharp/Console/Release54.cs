@@ -70,7 +70,7 @@ public partial class MainWindow {
    if(RemoveDeferredReportWait203(pair.Key,wait)){changed=true;continue;}
    if(wait.Stopped||wait.TimeoutRecorded61||!ReportWaitExpired61(wait))continue;
    wait.TimeoutRecorded61=true;changed=true;
-   Event31(pair.Key,"report-delay54",wait.Id,"Отчёт WSUS задерживается","Warning","Свежий отчёт WSUS не получен за 10 минут. Последний отчёт клиента: "+ReportPresentation35.Date(reportCache.GetValueOrDefault(pair.Key)?.Report.LastReportedUtc??"")+". Результат клиентской операции сохранён. Сервер: "+wait.Server54,scope:wait.Id);
+   Event31(pair.Key,"report-delay54",wait.Id,"Отчёт WSUS задерживается","Warning",ReportTimeout064(wait)+". Последний отчёт клиента: "+ReportPresentation35.Date(reportCache.GetValueOrDefault(pair.Key)?.Report.LastReportedUtc??"")+". Результат клиентской операции сохранён. Сервер: "+wait.Server54,scope:wait.Id);
   }
   if(changed)QueueWrite236("report-waits.json",reportWaiting);
  }
@@ -82,6 +82,10 @@ public partial class MainWindow {
  }
  bool CanStopReportWait(string host)=>CurrentReportWait61(host) is { } wait&&!ReportWaitExpired61(wait);
  static bool ReportWaitExpired61(ReportWait30 wait)=>wait.Delayed54||DateTimeOffset.UtcNow>=wait.Until;
+ static string ReportTimeout064(ReportWait30 wait){
+  int minutes=wait.Requested54!=default&&wait.Until>wait.Requested54?(int)Math.Ceiling((wait.Until-wait.Requested54).TotalMinutes):Limits234.Get("report");
+  return "Свежий отчёт WSUS не получен за "+minutes+(minutes==10?" минут":" мин");
+ }
  static ReportWait30 NewReportWait54(string id,string stamp,string server=""){var now=DateTimeOffset.UtcNow;var requested=DateTimeOffset.TryParse(stamp,out var at)&&at.Year>2000&&at<=now.AddMinutes(1)?at:now;return new(){Id=id,Server54=server,Requested54=requested,Until=requested+Limits234.Minutes("report"),Next=now+Limits234.Seconds("reportPoll")};}
  bool RegisterReportWait54(string host,string id,string requestedUtc){
   var wait=NewReportWait54(id,requestedUtc,OverviewServer);

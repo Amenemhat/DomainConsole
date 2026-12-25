@@ -8,6 +8,7 @@ namespace DomainConsole;
 
 public partial class MainWindow {
  void VerifyQuickStatusFilters207(){
+  Verify064();
   var now=DateTimeOffset.UtcNow;
   string Stamp(int seconds)=>now.AddSeconds(seconds).ToString("o");
   var waiting=new RemoteState{WaitPhase207=UpdateWaitPhase.Install,Updated=Stamp(-10)};
@@ -53,10 +54,10 @@ public partial class MainWindow {
    ComputerGrid.SelectedItem=rows[0];
    void Tags(int index,params string[] tags)=>statusTags207[rows[index].Host]=tags.ToHashSet(StringComparer.OrdinalIgnoreCase);
    Tags(0,Errors207,Warnings207);Tags(1,Warnings207);Tags(2,"Reboot");
-   Tags(3,DownloadWait207);Tags(4,InstallWait207);Tags(225,Errors207);
+   Tags(3,DownloadWait207);Tags(4,InstallWait207);Tags(225,Errors207);Tags(5,"Unreachable");Tags(6,"Access");
    RefreshNavigationFilter207();
    if(scopedHosts207.Count!=450||statusCounts207.GetValueOrDefault(Errors207)!=2||
-      statusCounts207.GetValueOrDefault(Warnings207)!=2||StatusIcons207.Children.Count!=5)
+      statusCounts207.GetValueOrDefault(Warnings207)!=2||StatusIcons207.Children.Count!=7)
     throw new Exception("The dashboard did not count each scoped status once across 450 rows");
    statusScope=west;
    RefreshNavigationFilter207();
@@ -69,6 +70,10 @@ public partial class MainWindow {
     button.IsChecked=button.IsChecked!=true;
     button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
    }
+   Click("Unreachable");Click("Access");
+   if(!visibleStatusHosts207.SetEquals(new[]{rows[5].Host,rows[6].Host})||History.Count!=jobs||queue.Count!=queued)
+    throw new Exception("Unavailable / access filters started work or lost a client");
+   Click("Unreachable");Click("Access");
    Click(Errors207);
    Click(Warnings207);
    clock.Stop();
@@ -90,7 +95,7 @@ public partial class MainWindow {
      CaptureContent38("status-filters207-"+color+"-"+size.Item1,size.Item1,size.Item2);
    }
    File.WriteAllText(Path.Combine(Path.GetTempPath(),"ui-status-filters207.txt"),
-    $"PASS 450 hosts; scope, five counters, union, selection, clear and WUA evidence. Two filter clicks: {clock.Elapsed.TotalMilliseconds:F1} ms.");
+    $"PASS 450 hosts; scope, seven counters, union, selection, clear and WUA evidence. Two filter clicks: {clock.Elapsed.TotalMilliseconds:F1} ms.");
   }finally{
    statusFilter.Clear();statusFilter.UnionWith(savedFilter);
    statusScope=savedScope;SearchBox.Text=savedSearch;

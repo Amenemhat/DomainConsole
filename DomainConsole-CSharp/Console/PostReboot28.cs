@@ -34,7 +34,7 @@ public partial class MainWindow {
  static string RebootHeadline51(RebootWatch w,DateTimeOffset now){
   if(!w.Confirmed)return "Назначение перезагрузки ещё не подтверждено клиентом";
   if(w.ReadyAfter!=default)return "Новая загрузка подтверждена · "+(now<w.ReadyAfter?"готовность служб после "+ScenarioTime215(w.ReadyAfter):
-   (w.LastError.Length>0?w.LastError:"проверка состояния")+" · до "+ScenarioTime215(w.ReadyAfter.AddMinutes(10)));
+   (w.LastError.Length>0?w.LastError:"проверка состояния")+" · до "+ScenarioTime215(w.ReadyAfter.Add(Limits234.Minutes("ready"))));
   if(w.ExpectedUtc>now){var left=w.ExpectedUtc-now;return "Перезагрузка назначена · через "+(left.TotalHours>=1?((int)left.TotalHours).ToString("00")+":":"")+left.Minutes.ToString("00")+":"+left.Seconds.ToString("00");}
 
   return w.Overdue?w.Phase:"Ожидается ответ после перезагрузки";
@@ -173,7 +173,7 @@ public partial class MainWindow {
   var host=entry.Key;var watch=entry.Value;var job=History.FirstOrDefault(j=>j.Id==watch.JobId);var target=job?.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));watch.Next=DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(postReboot.ProbeSeconds,30,600));var captured49=target==null?null:ConnectionStore.Capture(target);bool Current49()=>!closing&&!TransportBudget41.Paused&&!generation49.IsCancellationRequested&&!watch.Done&&captured49!=null&&CurrentEndpoint(captured49)&&CurrentIdentity(captured49)&&rebootWatches.TryGetValue(host,out var current49)&&ReferenceEquals(current49,watch);
   if(target==null||target.Status=="Cancelled"){watch.Done=true;watch.Phase="Наблюдение отменено";return;}
   if(Held259(host))return;
-  if(watch.ReadyAfter!=default&&DateTimeOffset.UtcNow>=watch.ReadyAfter.AddMinutes(10)){
+  if(watch.ReadyAfter!=default&&DateTimeOffset.UtcNow>=watch.ReadyAfter.Add(Limits234.Minutes("ready"))){
    FinishBoot061(host,watch,"Проверка после загрузки завершена частично",watch.LastError.Length>0?watch.LastError:"Срок ожидания готовности истёк");return;
   }
   if(DateTimeOffset.UtcNow>watch.Until){watch.Done=true;watch.Phase="Ожидание возврата/продолжения завершено по сроку";return;}
