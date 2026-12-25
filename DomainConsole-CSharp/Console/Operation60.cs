@@ -15,7 +15,7 @@ public partial class MainWindow {
   if(link==null||!link.Lost38||link.Error.Length==0||AccessError38(link.Error)||string.IsNullOrWhiteSpace(state?.Stage))return null;
   string last=state!.Stage+(state.Progress is int progress?" · "+progress+"%":"");
   string contact=link.LastSuccess==default?"время последней связи неизвестно":"последняя связь "+Display36.Date(link.LastSuccess.ToString("o"));
-  if(link.InLinkGrace(now)&&TransferObservedAtLoss(link,state,received))return new(last+" · связь временно отсутствует · получено "+Display36.Date(received.Length==0?state.Updated:received),true,state.Progress,Interrupted:true);
+  if(TransferStage(state)&&link.InLinkGrace(now)&&TransferObservedAtLoss(link,state,received))return new(last+" · связь временно отсутствует · получено "+Display36.Date(received.Length==0?state.Updated:received),true,state.Progress,Interrupted:true);
   return new("Последний этап: "+last+" · "+Display36.Date(received.Length==0?state.Updated:received)+" · "+contact+" · текущее состояние неизвестно",false,Interrupted:true);
  }
  Work60? ObservationGap60(RemoteJob job,TargetRecord target,DateTimeOffset now){

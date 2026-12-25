@@ -23,6 +23,7 @@ public static partial class PowerShellBridge {
  try{var xml=XDocument.Parse(value[start..(end+7)]);var errors=xml.Descendants().Where(x=>(string?)x.Attribute("S")=="Error").Select(x=>x.Name.LocalName=="Obj"?x.Descendants().FirstOrDefault(y=>y.Name.LocalName=="ToString")?.Value??x.Value:x.Value);var message=string.Join("\n",new[]{prefix}.Concat(errors).Append(value[(end+7)..].Trim()).Where(x=>x.Length>0).Distinct());return Regex.Replace(message,@"_x([0-9a-fA-F]{4})_",m=>((char)Convert.ToInt32(m.Groups[1].Value,16)).ToString());}catch{return prefix.Length>0?prefix:"Служебный ответ PowerShell не удалось разобрать; полный контекст сохранён в техническом журнале.";}
  }
  public static string Literal(string value)=>"'"+value.Replace("'","''")+"'";
+ // Used by the isolated 450-row navigation test before any transport can start.
  internal static long Requests064;
  public static async Task<string> Execute(string code,CancellationToken token=default){Interlocked.Increment(ref Requests064);using var bounded=PollingControl43.IsRead?CancellationTokenSource.CreateLinkedTokenSource(token,PollingControl43.Token):CancellationTokenSource.CreateLinkedTokenSource(token);if(PollingControl43.IsRead&&(PollingControl43.BackgroundPaused56||PollingControl43.Cancelled))throw new OperationCanceledException("Опрос выключен");bounded.CancelAfter(Limits234.Seconds("command"));
   try{return await TransportBudget41.Run(code,bounded.Token,t=>ExecuteCore41(code,t));}

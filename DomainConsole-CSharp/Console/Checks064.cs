@@ -11,6 +11,12 @@ public partial class MainWindow {
   link.Observe38(false,wire,now,now);
   if(!link.Lost38||link.NextLink064<=now||link.Kind38(now)!="Unreachable"||
      link.Observe38(true,"",now.AddMinutes(-1),now.AddSeconds(1)))throw new Exception("Stale evidence restored lost connection");
+  var paused=new ClientConnectionState{Lost38=true,Error=wire,FailureObservedSince=now,LossConfirmedUtc=now};
+  var stage=new RemoteState{Stage="Установка · KB fixture",Progress=24,Updated=now.ToString("o")};
+  if(InterruptedTransfer(paused,stage,now.AddMinutes(14)) is not {Busy:true,Interrupted:true,Percent:24}||
+     InterruptedTransfer(paused,stage,now.AddMinutes(15)) is not {Busy:false})throw new Exception("Stale transfer after grace");
+  stage.Stage="Поиск обновлений";
+  if(InterruptedTransfer(paused,stage,now.AddMinutes(1))?.Busy!=false)throw new Exception("Search shown as active during loss");
   var row=new ComputerRow(new TargetRecord{Host="offline064"});
   foreach(string kind in new[]{"Access","Unreachable","Recovering","Delayed","ManualOff","Unknown","SavedConnected"}){
    row.SetConnection(kind,"fixture");
