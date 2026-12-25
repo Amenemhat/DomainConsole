@@ -221,7 +221,7 @@ try{
   Write-Output 'PASS ownership transfer and installer check via SYSTEM'
  }finally{Remove-Item $controlFile063 -Force -ErrorAction SilentlyContinue}
  $preview063=& ([scriptblock]::Create((Read063 'inspect063')))
- if(($preview063 -join ' ') -notmatch '1\.0\.0\.1'){throw 'Preview failed'}
+ if(($preview063 -join ' ') -notmatch [regex]::Escape((Get-Item $source).VersionInfo.FileVersion)){throw 'Preview failed'}
  $stageCode063=Read063 'stage063'
  $executable063=Join-Path $cache 'DomainConsole.Agent.exe'
  function Deliver063($force063){

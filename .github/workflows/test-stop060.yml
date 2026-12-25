@@ -3,6 +3,7 @@ on:
   push:
     branches: ['release/0.60.0', 'release/0.60.1', 'release/0.60.2', 'release/0.60.3', 'release/0.60.4']
     paths:
+      - '.github/scripts/test-shared060.ps1'
       - 'DomainConsole-CSharp/Console/Services.cs'
       - '.github/scripts/test-executor54.ps1'
       - '.github/workflows/test-stop060.yml'

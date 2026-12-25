@@ -3,6 +3,7 @@ on:
   push:
     branches: ['release/0.59.9', 'release/0.60.0', 'release/0.60.1', 'release/0.60.2', 'release/0.60.3', 'release/0.60.4']
     paths:
+      - '.github/scripts/test-shared060.ps1'
       - 'DomainConsole-CSharp/Agent/**'
       - 'DomainConsole-CSharp/Console/**'
       - '.github/tests/wsus217-live.ps1'
