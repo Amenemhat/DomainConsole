@@ -119,7 +119,6 @@ try{
     Write-Output "PASS real SYSTEM WUA SystemInfo + Installer with thread culture $locale"
    }
   }
-  Test-Inline064
   & $register
   if((Export-ScheduledTask -TaskName $name) -ne $xml -or (Get-ScheduledTask -TaskName "DomainConsoleCSharp-$id" -ErrorAction SilentlyContinue)){throw 'Task churn'}
  }

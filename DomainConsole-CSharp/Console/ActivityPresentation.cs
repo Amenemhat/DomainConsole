@@ -68,7 +68,12 @@ public partial class MainWindow {
   if(active&&OperationGlyph38.Kind=="Working")OperationGlyph38.Kind=StatusGlyph.ForOperation50(CurrentStage.Text);
   RenderWork60(selected);
   bool offline064=selected.Hold064&&!selected.Working&&!Returning062(selected.Host)&&!selected.Target.AdDisabled;
-  if(offline064||ResolvedSystem064(row)&&!active&&WorkState60(selected,true)==null){
+  if(!offline064&&preparing60.TryGetValue(PreparationKey60(selected.Host,"WSUS"),out var preparing064)){
+   CurrentStage.Text=preparing064.Stage+" · "+Age(DateTimeOffset.UtcNow-preparing064.At);
+   CurrentStage.Foreground=Theme.Tone("Info");OperationGlyph38.Kind="Working";OperationGlyph38.Tint=CurrentStage.Foreground;
+   OperationDetail38.Visibility=DiagnosticStage.Visibility=RecommendationButton.Visibility=Visibility.Collapsed;
+  }
+  else if(offline064||ResolvedSystem064(row)&&!active&&WorkState60(selected,true)==null){
    CurrentStage.Text=offline064?LinkCaption064(selected.LinkKind):"Агент SYSTEM готов";
    OperationDetail38.Text=offline064?LinkSummary064(selected):"Предыдущий отказ подготовки сохранён в истории.";
    OperationDetail38.Visibility=Visibility.Visible;

@@ -49,7 +49,7 @@ public partial class MainWindow {
  async Task AdvanceMaintenance(Func<ComputerRow,Task<RebootSnapshot?>>? statusProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true,Func<TargetRecord,string,Task<bool>>? releaseProbe47=null,Func<TargetRecord,Task<string>>? resetProbe53=null,MaintenancePlan? runNow234=null){
   bool manual=runNow234!=null;
   if(App.RecoveryPending57||TransportBudget41.Paused&&!manual||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:manual||!maintenancePlans.TryGetValue(r.Host,out var plan062)||!plan062.SearchAfterBoot49);activityProbe??=remote.LiveUpdates;var generation49=PollingControl43.Token;
-  var due=maintenancePlans.Values.Where(p=>!p.Done&&(manual?ReferenceEquals(p,runNow234):!Returning062(p.Host)&&!boots234.Contains(p.Host)&&p.Next<=DateTimeOffset.UtcNow))
+  var due=maintenancePlans.Values.Where(p=>!p.Done&&(manual?ReferenceEquals(p,runNow234):!LostObservation51(p.Host)&&!Returning062(p.Host)&&!boots234.Contains(p.Host)&&p.Next<=DateTimeOffset.UtcNow))
    .OrderBy(p=>p.Next).Where(p=>!plans234.Contains(p.Host)).Take(manual?1:Math.Max(0,Limits234.Batch("plans",maintenancePlans.Count)-plans234.Count)).ToArray();
   if(due.Length==0){if(dispatch&&!manual)await ReleaseFinishedPlans37();return;}
   try{await Task.WhenAll(due.Select(async p=>{

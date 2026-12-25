@@ -64,6 +64,7 @@ public partial class MainWindow {
    if(scopedHosts207.Count!=225||QuickStatus207.Any(item=>statusCounts207.GetValueOrDefault(item.Key)!=(item.Key==Warnings207?2:1)))
     throw new Exception("A status badge counted rows outside the scoped OU");
    int jobs=History.Count,queued=queue.Count;
+   long count064=System.Threading.Interlocked.Read(ref PowerShellBridge.Requests064);
    var clock=Stopwatch.StartNew();
    void Click(string key){
     var button=statusButtons207[key].Button;
@@ -94,8 +95,20 @@ public partial class MainWindow {
     foreach(var size in new[]{(1000d,640d),(1920d,1080d)})
      CaptureContent38("status-filters207-"+color+"-"+size.Item1,size.Item1,size.Item2);
    }
+   var tab064=MainTabs.SelectedItem;
+   try{
+    foreach(var tab in new[]{CommandsTab,WsusTab,HistoryTab,WsusTab}){
+     MainTabs.SelectedItem=tab;
+     foreach(int i in new[]{0,5,6,2,225}){
+      ComputerGrid.SelectedItem=rows[i];
+      _=LinkHint(rows[i]);RefreshRecent();UpdateWsusStage();
+     }
+    }
+   }finally{MainTabs.SelectedItem=tab064;ComputerGrid.SelectedItem=rows[0];}
+   if(System.Threading.Interlocked.Read(ref PowerShellBridge.Requests064)!=count064||History.Count!=jobs||queue.Count!=queued)
+    throw new Exception("UI navigation started transport or work");
    File.WriteAllText(Path.Combine(Path.GetTempPath(),"ui-status-filters207.txt"),
-    $"PASS 450 hosts; scope, seven counters, union, selection, clear and WUA evidence. Two filter clicks: {clock.Elapsed.TotalMilliseconds:F1} ms.");
+    $"PASS 450 hosts; scope, seven counters, union, selection, clear and WUA evidence. Zero transport requests while filtering and navigating. Four filter clicks: {clock.Elapsed.TotalMilliseconds:F1} ms.");
   }finally{
    statusFilter.Clear();statusFilter.UnionWith(savedFilter);
    statusScope=savedScope;SearchBox.Text=savedSearch;

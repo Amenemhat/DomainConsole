@@ -137,7 +137,7 @@ public partial class MainWindow {
   var previousIndex=refreshJobs39;
   refreshJobs39??=IndexJobs39(History);
   try{
-   rows=Computers.Where(r=>!BlockReplay062(r.Host)&&!Returning062(r.Host)&&!Held259(r.Host)&&!immediate234.Contains(r.Host)&&!reviews234.Contains(r.Host)&&!steps234.Contains(r.Host)&&!bits234.Contains(r.Host)&&nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
+   rows=Computers.Where(r=>!LostObservation51(r.Host)&&!BlockReplay062(r.Host)&&!Returning062(r.Host)&&!Held259(r.Host)&&!immediate234.Contains(r.Host)&&!reviews234.Contains(r.Host)&&!steps234.Contains(r.Host)&&!bits234.Contains(r.Host)&&nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
      reportCache.TryGetValue(r.Host,out var cached)&&CanReviewInstall209(r,cached,now)&&!HoldsInstall209(r)&&
      !ScenarioGovernsInstall215(r,cached,now)&&PolicyDue060(r,now))
     .OrderBy(r=>nextInstallRead209.GetValueOrDefault(r.Host))
@@ -181,9 +181,7 @@ public partial class MainWindow {
    }
    if(LostObservation51(row.Host)){
     Explain("Проверяем доступность клиента");
-    if(PollingControl43.IsManual56)await CheckConnectionObserved47(row);
-
-    return null;
+    if(!PollingControl43.IsManual56||!await CheckConnectionObserved47(row)||!Current())return null;
    }
    var snapshot=rebootSnapshots.GetValueOrDefault(row.Host);
    if(!FreshPolicy209(snapshot,now)||snapshot?.Identity58?.Fresh(now)!=true){
