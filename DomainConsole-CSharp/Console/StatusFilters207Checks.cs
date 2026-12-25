@@ -105,6 +105,7 @@ public partial class MainWindow {
      }
     }
    }finally{MainTabs.SelectedItem=tab064;ComputerGrid.SelectedItem=rows[0];}
+   VerifyReports065(rows);
    if(System.Threading.Interlocked.Read(ref PowerShellBridge.Requests064)!=count064||History.Count!=jobs||queue.Count!=queued)
     throw new Exception("UI navigation started transport or work");
    File.WriteAllText(Path.Combine(Path.GetTempPath(),"ui-status-filters207.txt"),

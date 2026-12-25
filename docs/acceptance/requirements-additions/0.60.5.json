@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "issues": [
+    {
+      "issue": 268,
+      "title": "Приёмка 0.60.5 · актуальные результаты WSUS в дереве AD и последних ПК независимо от связи",
+      "state_at_audit": "open",
+      "url": "https://github.com/Amenemhat/DomainConsole/issues/268",
+      "conditions": [
+        {
+          "id": "268.1",
+          "requirement": "Показывать зелёную галочку по свежему полному нормальному отчёту при загрузке из кэша и после обзора, независимо от возраста ответа WinRM и доступности ПК.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8073033844"
+        },
+        {
+          "id": "268.2",
+          "requirement": "Разделить значки результата и связи. При обрыве показывать серое устройство, цветной результат и серый разорванный штекер. Не подменять результат вопросом.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/165#issuecomment-8073039833"
+        },
+        {
+          "id": "268.3",
+          "requirement": "Согласовать две строки одного ПК, подсказки, порядок групп и счётчик активных. Сохранить приоритет активной операции и перезагрузки.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/162#issuecomment-8073052615"
+        },
+        {
+          "id": "268.4",
+          "requirement": "Различать недоступность, отказ доступа, ручное отключение и административное отключение AD. Сохранить специальный знак отключённой учётной записи.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/164#issuecomment-8073053992"
+        },
+        {
+          "id": "268.5",
+          "requirement": "В карточке различать время последнего отчёта, прямой связи и прежней полной проверки. Не обновлять локальные флаги из WSUS.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/173#issuecomment-8073066919"
+        },
+        {
+          "id": "268.6",
+          "requirement": "Разделить срок достоверности связи и срок отчёта, не подтверждать WinRM отчётом и не изменять допуск к управлению.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/246#issuecomment-8073058625"
+        },
+        {
+          "id": "268.7",
+          "requirement": "Считать серверные ошибки и доступность независимо, исключить дубли и старые ошибки, сохранить достоверное количество.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/207#issuecomment-8073055032"
+        },
+        {
+          "id": "268.8",
+          "requirement": "Обновлять представление на 450 ПК локально без дополнительных запросов к клиентам, AD, WSUS и изменений расписания опроса.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/255#issuecomment-8073056174"
+        },
+        {
+          "id": "268.9",
+          "requirement": "Заменить безусловное скрытие в тестах проверками обеих строк WPF для свежих, просроченных, неполных и чужих данных и проследить смену статусов без повторного поиска.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/266#issuecomment-8073057394"
+        }
+      ]
+    }
+  ]
+}

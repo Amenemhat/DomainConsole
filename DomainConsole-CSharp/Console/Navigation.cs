@@ -51,8 +51,8 @@ public partial class MainWindow {
  var hosts=recentHosts.Where(h=>extra.Contains(h)||ordinary.Contains(h)).Concat(workHosts).Concat(active.OrderBy(h=>h,StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();var wanted=new List<ComputerRow>();foreach(var host in hosts){var row=Computers.FirstOrDefault(r=>r.Host.Equals(host,StringComparison.OrdinalIgnoreCase));if(row==null&&!navigationOnly){var identity=History.SelectMany(j=>j.Targets).FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));if(identity!=null){row=WithHistory(identity);Computers.Add(row);}}if(row!=null){row.SetRecentReason61((workHosts.Contains(host,StringComparer.OrdinalIgnoreCase)?"Закреплён вручную":"")+(active.Contains(host)?(workHosts.Contains(host,StringComparer.OrdinalIgnoreCase)?" · ":"")+"Активная операция":""));if(MatchesNavigation(row))wanted.Add(row);}}int Group064(ComputerRow row){
   if(active.Contains(row.Host))return 0;
   if(row.Target.AdDisabled||row.Hold064||row.IdentityConflict58)return 1;
-  if(row.Outcome=="Reboot")return 2;
-  return row.Outcome is "Success" or "WsusHealthy"?3:1;
+  if(row.NavigationKind065=="Reboot")return 2;
+  return row.NavigationKind065 is "Success" or "WsusHealthy"?3:1;
  }
  wanted=wanted.OrderBy(Group064).ToList();
  var ready064=wanted.FirstOrDefault(r=>Group064(r)==3);

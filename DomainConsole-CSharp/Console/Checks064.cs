@@ -18,10 +18,14 @@ public partial class MainWindow {
   stage.Stage="Поиск обновлений";
   if(InterruptedTransfer(paused,stage,now.AddMinutes(1))?.Busy!=false)throw new Exception("Search shown as active during loss");
   var row=new ComputerRow(new TargetRecord{Host="offline064"});
+  var health=new ReportBadge065("WsusHealthy","По данным WSUS · к установке 0",0);
   foreach(string kind in new[]{"Access","Unreachable","Recovering","Delayed","ManualOff","Unknown","SavedConnected"}){
-   row.SetConnection(kind,"fixture");
+   row.SetOutcome("Success","historical");row.SetConnection(kind,"fixture");
    if(row.ResultVisibility064!=Visibility.Collapsed||row.NeededVisibility37!=Visibility.Collapsed)
     throw new Exception("Stale result visible · "+kind);
+   row.SetOutcome("WsusHealthy","fresh",health);
+   if(row.ResultVisibility064!=Visibility.Visible||row.DisplayOutcome51!="Success"||row.OutcomeBrush.ToString()!=Theme.Brush("SuccessText").ToString())
+    throw new Exception("Fresh report was hidden by "+kind);
   }
   row.SetConnection("Connected","ok");
   if(row.ResultVisibility064!=Visibility.Visible)throw new Exception("Confirmed link hides result");

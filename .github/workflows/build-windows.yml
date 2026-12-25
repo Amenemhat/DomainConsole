@@ -45,6 +45,28 @@ jobs:
           New-Item Publish/Agent -ItemType Directory -Force | Out-Null
           Copy-Item DomainConsole-CSharp/Agent/bin/Release/net462/DomainConsole.Agent.exe Publish/Agent/
           Copy-Item DomainConsole-CSharp/README.txt Publish/README-source.txt
+      - name: Keep the verified SYSTEM binary for the console-only 0.60.5 release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $project = [xml](Get-Content DomainConsole-CSharp/Console/DomainConsole.csproj -Raw)
+          if ($project.Project.PropertyGroup.Version -ne '0.60.5') { return }
+          # The SDK embeds the commit ID even when no agent input changed. Reuse
+          # the published image before any tests, never swap it at packaging.
+          $inputs = @(git rev-parse HEAD:DomainConsole-CSharp/Agent HEAD:DomainConsole-CSharp/Shared HEAD:DomainConsole-CSharp/Console/Polling42)
+          if (($inputs -join ' ') -ne '5d832fa44e27f6fe39a36800cc99ed30bdec8913 b0fc7da9127ff6f5704180978ce87ea5a08dd2dd f67cb11fd8399711e01648b429f02f715a007cdf') {
+            throw 'Agent inputs differ from v0.60.4. Review the agent version before release.'
+          }
+          $zip = Join-Path $env:RUNNER_TEMP 'agent064.zip'
+          gh release download v0.60.4 --repo Amenemhat/DomainConsole --pattern 'DomainConsole-0.60.4-Windows-x64.zip' --output $zip
+          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne 'a0e5ccc1c8c8e979e6bd68534990abc43c176ca3fddb30d0fcebaa8eeb057863') { throw 'Archive mismatch' }
+          $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry('Agent/DomainConsole.Agent.exe'),(Resolve-Path 'Publish/Agent/DomainConsole.Agent.exe').Path,$true)
+          } finally { $archive.Dispose() }
+          if ((Get-FileHash 'Publish/Agent/DomainConsole.Agent.exe').Hash -ne '65b083775880060678ad334ba8ef59bdfa5461a0f7e052ba550faf39e39bc88b') { throw 'SYSTEM binary mismatch' }
+          Write-Host 'PASS 065 unchanged SYSTEM executable before Windows tests'
       - name: Verify the Microsoft download dialog when .NET Desktop Runtime is missing
         shell: pwsh
         run: ./.github/tests/compact-runtime.ps1

@@ -75,7 +75,7 @@ public partial class MainWindow {
   }
   else if(offline064||ResolvedSystem064(row)&&!active&&WorkState60(selected,true)==null){
    CurrentStage.Text=offline064?LinkCaption064(selected.LinkKind):"Агент SYSTEM готов";
-   OperationDetail38.Text=offline064?LinkSummary064(selected):"Предыдущий отказ подготовки сохранён в истории.";
+   OperationDetail38.Text=offline064?LinkSummary064(selected)+(selected.Report065.Kind!=null?"\n"+selected.Report065.Hint:""):"Предыдущий отказ подготовки сохранён в истории.";
    OperationDetail38.Visibility=Visibility.Visible;
    CurrentStage.Foreground=Theme.Tone(offline064?"Warning":"Info");
    OperationGlyph38.Kind=offline064?"Warning":"Info";OperationGlyph38.Tint=CurrentStage.Foreground;

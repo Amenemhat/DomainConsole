@@ -27,24 +27,21 @@ public partial class MainWindow {
  readonly Dictionary<TreeViewItem,bool> statusExpansion207=new();
  bool changingStatusExpansion207;
 
- IEnumerable<string> StatusTags(ComputerRow row,string? primary=null,string? link=null,bool? identityConflict=null){
+ IEnumerable<string> StatusTags(ComputerRow row,string? primary=null,string? link=null,bool? identityConflict=null,ReportBadge065? snapshot=null){
   bool conflict=identityConflict??IdentityConflict58(row.Host);
   if(conflict)yield return "IdentityConflict";
   if(row.Target.AdDisabled)yield return "AdDisabled";
+  var badge=snapshot??ReadBadge065(row,DateTimeOffset.UtcNow);
   primary??=OverviewStatus(row).Kind;
   yield return primary;
   if(reportCache.TryGetValue(row.Host,out var cache)&&CacheMatches(cache)){
    if(!cache.Found&&primary!="NoWsus")yield return "NoWsus";
-   if(cache.Found&&ReportPresentation35.Tone(cache.Report.LastReportedUtc,DateTimeOffset.UtcNow,ReportPresentation35.FreshHours)=="Success"&&
-      (EffectiveUpdateViewFor210(row,cache,DateTimeOffset.UtcNow)?.Offers.Count??cache.Report.NeededCount)>0&&primary!="Needed")yield return "Needed";
+   if(badge.Count>0&&primary!="Needed")yield return "Needed";
   }
   if(primary!="Reboot"&&(HeaderRebootJob(row)!=null||RebootReason(row).Length>0))yield return "Reboot";
   link??=LinkKind(row.Host);
   if(!row.Target.AdDisabled&&!row.Booting064&&link is ("Connected" or "Unreachable" or "Access")&&link!=primary)yield return link;
-  if(!row.Target.AdDisabled&&link is not ("Access" or "Unreachable" or "ManualOff")){
-   if(primary is "Error" or "SyncError")yield return Errors207;
-  }else if(!row.Target.AdDisabled&&cache is {Found:true,Report.FailedCount:>0}&&CacheMatches(cache)&&
-    ReportPresentation35.Tone(cache.Report.LastReportedUtc,DateTimeOffset.UtcNow,ReportPresentation35.FreshHours)=="Success")yield return Errors207;
+  if(!row.Target.AdDisabled&&(badge.Error||!row.Hold064&&primary is ("Error" or "SyncError")))yield return Errors207;
   if(conflict||primary is ("Warning" or "Discrepancy" or "WsusIncomplete" or "Stale" or "NoWsus"))yield return Warnings207;
   if(row.Target.AdDisabled||row.Hold064)yield break;
   var activity=AssessClient41(row).Activity221;

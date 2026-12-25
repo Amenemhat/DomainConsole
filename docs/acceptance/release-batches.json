@@ -1539,6 +1539,24 @@
         "266.17"
       ],
       "acceptance": "0.60.4.json"
+    },
+    {
+      "version": "0.60.5",
+      "issues": [
+        268
+      ],
+      "condition_ids": [
+        "268.1",
+        "268.2",
+        "268.3",
+        "268.4",
+        "268.5",
+        "268.6",
+        "268.7",
+        "268.8",
+        "268.9"
+      ],
+      "acceptance": "0.60.5.json"
     }
   ],
   "mandatory_scenarios_each_release": [
