@@ -51,7 +51,13 @@ namespace DomainConsole.Shared {
  }
  public enum UpdateWaitPhase {None,Download,Install}
  public class RemoteState {
-  public string Observation066 {get;set;}="" ;
+  public string Observation066 {get;set;}="";
+  public bool ObserverClosed066 {get;set;}
+  public string ObservationReason066 {get;set;}="";
+  public string ObservationKey066 {get;set;}="";
+  public string ObservationGuid066 {get;set;}="";
+  public int BitsReads066 {get;set;}
+  public int LocalRefreshes066 {get;set;}
 
   public string AgentVersion060 {get;set;}="";
   public UpdateWaitPhase WaitPhase207 {get;set;}

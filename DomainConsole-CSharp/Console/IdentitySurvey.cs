@@ -86,7 +86,18 @@ public partial class MainWindow {
     var target=ConnectionStore.Capture(row.Target);var began=DateTimeOffset.UtcNow;survey.ScopeMessage="Читаем "+host;refreshSurvey?.Invoke();
     try{
      if(!ConnectionStore.CanConnect(target))throw new InvalidOperationException("Проверьте адрес и учётные данные");
-     var result=await ReadIdentityWithRetry(target,readClient??(verifyRegistration?remote.ReadIdentity:remote.ReadIdentityForManualRepair),stop.Token,()=>!LostObservation51(host)&&!ConnectionStore.Disconnected54(host));
+     ClientIdentity58? shared066=null;
+     if(readClient==null&&statusReads.TryGetValue(host,out var active066)){
+      var snapshot066=await active066.WaitAsync(stop.Token);
+      if(!CurrentEndpoint(target)||!CurrentIdentity(target)||LostObservation51(host)||ConnectionStore.Disconnected54(host))
+       throw new InvalidOperationException("Состояние клиента изменилось во время инвентаризации");
+      if(snapshot066?.Identity58 is {} found066&&found066.Fresh(DateTimeOffset.UtcNow)&&IdentityPolicy58.Usable(found066)&&
+         found066.Name.TrimEnd('.').Equals(host.TrimEnd('.'),StringComparison.OrdinalIgnoreCase)&&
+         (verifyRegistration||IdentityPolicy58.HasAdapterEvidence(found066)&&Guid.TryParse(target.DirectoryId,out var expected066)&&
+          expected066==IdentityPolicy58.DirectoryObject(found066)))
+       shared066=Store.Clone(found066);
+     }
+     var result=shared066??await ReadIdentityWithRetry(target,readClient??(verifyRegistration?remote.ReadIdentity:remote.ReadIdentityForManualRepair),stop.Token,()=>!LostObservation51(host)&&!ConnectionStore.Disconnected54(host));
      stop.Token.ThrowIfCancellationRequested();
      if(!CurrentEndpoint(target)||!CurrentIdentity(target))throw new InvalidOperationException("Цель изменилась во время чтения");
      if(maintenancePlans.TryGetValue(host,out var plan))result.Activity+=" · план консоли: "+plan.Phase;
@@ -94,7 +105,7 @@ public partial class MainWindow {
      if(readClient==null)await ResolveIdentitySource(result,ReadWsus(),checkedSources,stop.Token);
      stop.Token.ThrowIfCancellationRequested();
      if(!CurrentEndpoint(target)||!CurrentIdentity(target))throw new InvalidOperationException("Цель изменилась во время проверки источника WSUS");
-     ConnectionSucceeded(host,began,true);
+     if(shared066==null)ConnectionSucceeded(host,began,true);
      ObserveIdentity58(host,result,false);
      if(!survey.VerifyRegistration&&host.Equals(selected.Host,StringComparison.OrdinalIgnoreCase)&&IdentityPolicy58.Usable(result)){
       try{

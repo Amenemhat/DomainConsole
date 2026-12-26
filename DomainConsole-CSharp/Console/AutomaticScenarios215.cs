@@ -145,7 +145,8 @@ public partial class MainWindow {
   DateTimeOffset.TryParse(state.Ended,out _)&&state.RebootEvidence?.Required!=true&&state.ServiceRecoveryError47.Length==0&&
   state.RestoreStatus is not ("Pending" or "InterventionRequired")&&
   state.StopStatus is ("" or "ObserverClosed237")&&
-  (state.Results.LastOrDefault() is {Kind:"UpdateScan" or "Updates",ExitCode:not 0} step&&
+  (state.ObserverClosed066&&state.StopStatus=="ObserverClosed237"||
+   state.Results.LastOrDefault() is {Kind:"UpdateScan" or "Updates",ExitCode:not 0} step&&
    step.Error.StartsWith("Ожидание передачи BITS завершено.",StringComparison.Ordinal)||
    state.StopStatus=="ObserverClosed237"&&state.Error.StartsWith("Ожидание передачи BITS завершено.",StringComparison.Ordinal));
 
@@ -405,6 +406,12 @@ public partial class MainWindow {
   void Progress(string message){if(Current()){run.Detail=message;PaintScenario215(row);}}
   try{
    PaintScenario215(row);
+   if(!manual&&!run.ReportOnly217&&step!=ScenarioStep215.ServerReport&&Current()&&ReusableScan066(row,DateTimeOffset.UtcNow) is {} recent066){
+    run.SearchJob217=recent066;run.RetrySearch=false;run.ReportOnly217=false;
+    ScheduleSeries(run,DateTimeOffset.UtcNow,row.Host);
+    CompleteScenario215(row,run,"Использован завершённый поиск · новых назначений нет · повтор не требуется",false);
+    return;
+   }
    if(step!=ScenarioStep215.ServerReport&&!run.ReportOnly217&&!manual&&!await RepairIfNeeded234(row)){
     CompleteScenario215(row,run,"Сборщик требует восстановления · доступно ручное восстановление",false);return;
    }
@@ -544,7 +551,6 @@ public partial class MainWindow {
 
  async Task<ScenarioResult215> SearchAndReport215(ComputerRow row,ClientScenario215 run,Func<bool> current,Action<string> progress,CancellationToken token){
   bool reportOnly=run.ReportOnly217;
-  bool restart=!reportOnly&&ShouldRestart217(run);
   ScenarioResult215 Wait(string reason,string lane=""){
    run.WaitingLane234=lane;
    return new(false,reason,DeferredUntil:DateTimeOffset.UtcNow+Limits234.Seconds("retry"));
@@ -589,33 +595,25 @@ public partial class MainWindow {
   if(!reportOnly&&backgroundUpdates.TryGetValue(row.Host,out var probe231)&&FreshActivity(probe231)&&
      (probe231.ServicingActive231||probe231.Jobs.Count>0))
    return Wait(probe231.ServicingActive231?"CBS выполняет обслуживание Windows":"Выполняется другое задание Windows Update");
-  // Service recovery needs a complete idle snapshot. A native search can
-  // proceed while BITS is queued, using the agent's installer gate.
-  if(restart&&(LastActivityRead221(row.Host)==default||!backgroundUpdates.TryGetValue(row.Host,out var live)||
-     !Admission231.Check(Action231.Maintenance,live,DateTimeOffset.UtcNow).Allowed))restart=false;
-  var downloadKeys=new List<string>(); // An ambient transfer never authorizes another download.
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
   if(!reportOnly&&!HasScenarioSearchSlot223())return Wait("Поиск Windows Update · заняты все места","search");
-  if(downloadKeys.Count>0&&!Free234("download"))return Wait("Заняты места скачивания","download");
   if(!immediate234.Contains(row.Host)&&(Returning062(row.Host)||BlockReplay062(row.Host,reportOnly?"report":"updates")||ManualPreparationPending(row.Host)||
      HostJobs39(row.Host).Any(x=>ActiveTarget(x.Target))))return Wait("Ручная операция или проверка уже обрабатывается");
   target.Status="Queued";target.State=null!;target.Output="";
   string name=reportOnly?"Авто · повтор запроса отчёта WSUS":
-   restart?"Авто · групповой перезапуск служб, поиск и отчёт WSUS":
-   downloadKeys.Count>0?"Авто · проверка обновлений и продолжение скачивания":"Авто · проверка обновлений и запрос отчёта WSUS";
+   "Авто · проверка обновлений и запрос отчёта WSUS";
   var steps=new List<CommandStep>();
-  if(restart)steps.Add(new(){Name="Групповой перезапуск UsoSvc, wuauserv, BITS и CryptSvc",Kind=RestartStep217,
-   TouchesUpdates=true,Code=AutomaticRestartScript217()});
   steps.Add(new(){Name=reportOnly?"Повтор запроса отчёта WSUS":"Поиск Windows и запрос отчёта WSUS",
    Kind=reportOnly?ReportStep217:"UpdateScan"});
-  var job=new RemoteJob{Name=name,OutputChannel="WSUS",UpdateSource54="WSUS",ExclusiveMaintenance=true,WaitForInstaller208=!restart,
+  var job=new RemoteJob{Name=name,OutputChannel="WSUS",UpdateSource54="WSUS",ExclusiveMaintenance=true,WaitForInstaller208=!reportOnly,
    SearchTimeoutMinutes37=Math.Clamp(Store.Read("search-minutes37.json",20),1,120),
    StallMinutes=Store.Read("stall-minutes.json",10),
    Targets=new(){target},Steps=steps,
    InstallScope209=new(){RequestReport215=true,ReportServer=OverviewServer+"|"+activeWsus.Ssl,Server=identity.Server,
     StatusServer=identity.StatusServer,ClientId=identity.SusClientId,PolicyKey=policy.Key,
     ReportKey210=reportCache.TryGetValue(row.Host,out var source066)&&CacheMatches(source066)?ApprovalReportKey210(source066):"",
-    ExpiresUtc=(DateTimeOffset.UtcNow+Limits234.Minutes("scopeSearch")).ToString("o"),InstallKeys210=new(),DownloadKeys223=downloadKeys}};
+    ReviewKey066=source066!=null&&CacheMatches(source066)?ReviewKey066(source066.Report):"",
+    ExpiresUtc=(DateTimeOffset.UtcNow+Limits234.Minutes("scopeSearch")).ToString("o"),InstallKeys210=new()}};
   History.Insert(0,job);queue.Enqueue((job,target));Save();
   Event31(row.Host,"scenario-search215",job.Id,"Запланирован контрольный поиск WSUS","Info",name,scope:job.Id);
   return new(true,name,job);

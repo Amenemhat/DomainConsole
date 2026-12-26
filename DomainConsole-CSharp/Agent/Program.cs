@@ -496,7 +496,7 @@ namespace DomainConsole.Agent {
          }catch(UpdateObservationTimeout ex){
           stepResult.ExitCode=1;stepResult.Error=State.Error=ex.Message;
           State.Status="InterventionRequired";
-          bitsTimeout237=ex.Bits;
+          bitsTimeout237=ex.Bits;State.ObserverClosed066=ex.Bits;
           if(bitsTimeout237){
            // The observer owns no Windows transfer. Persist its terminal checkpoint
            // before any further diagnostic calls, even if the notification log is busy.

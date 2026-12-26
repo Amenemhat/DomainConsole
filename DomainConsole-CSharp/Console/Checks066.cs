@@ -5,7 +5,11 @@ public partial class MainWindow {
   var ready=EligibleUpdates209(report).ToHashSet(StringComparer.OrdinalIgnoreCase);
   foreach(var u in report.RequiredUpdates.Where(u=>u.Superseded54!=false||u.State=="Failed")){
    ready.Remove(WsusInstallScope209.UpdateKey(u.Id,u.Revision));
-   foreach(var replacement in u.Replacements061)ready.RemoveWhere(k=>k.StartsWith(replacement,StringComparison.OrdinalIgnoreCase));
+   foreach(var replacement in u.Replacements061??new()){
+    foreach(var field in replacement.Split('·')){
+     if(Guid.TryParse(field.Trim(),out var bound))ready.RemoveWhere(k=>k.StartsWith(bound.ToString("D")+":",StringComparison.OrdinalIgnoreCase));
+    }
+   }
   }
   return ready;
  }
@@ -13,6 +17,18 @@ public partial class MainWindow {
   report.RequiredUpdates.Count(u=>u.State=="Failed"&&u.Superseded54==true)==report.ApprovedFailedCount&&
   report.RequiredUpdates.All(u=>u.State!="Failed"||u.Superseded54==true)&&IndependentKeys066(report).Count>0;
 
+ // Reporting a failed attempt changes the badge, but not the scope of a completed search.
+ // This key is never used to authorize an installation.
+ static string ReviewKey066(WsusReport report)=>report.RequiredComplete&&report.RequiredListComplete&&
+  report.RequiredError.Length==0&&report.ApprovedUnknownCount==0&&report.NeededCount==report.RequiredUpdates.Count&&
+  report.RequiredUpdates.All(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision).Length>0)?
+  string.Join(",",report.RequiredUpdates.Select(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision)+":"+u.Superseded54+":"+u.PriorRevision210+":"+u.Publication54)
+   .OrderBy(k=>k,StringComparer.OrdinalIgnoreCase)):"";
+ static bool SameReview066(WsusInstallScope209 scope,CachedWsusReport cache){
+  if(scope.ReportKey210==ApprovalReportKey210(cache))return true;
+  return scope.ReviewKey066.Length>0&&scope.ReviewKey066==ReviewKey066(cache.Report)&&
+    (scope.Updates.Count==0||EligibleUpdates209(cache.Report).All(k=>scope.Updates.Contains(k,StringComparer.OrdinalIgnoreCase)));
+ }
  static bool RecentScan066(RemoteState? state,string boot,DateTimeOffset now)=>
   state is {Status:"Completed",SearchCompleted217:true,ReportRequested:true,InstalledCount38:0,ManagedSource54:true,SearchMode062:"Scan"}&&
   DateTimeOffset.TryParse(state.Ended,out var end)&&end<=now&&now-end<TimeSpan.FromMinutes(15)&&
@@ -27,7 +43,7 @@ public partial class MainWindow {
      pair.Job.InstallScope209 is not {RequestReport215:true} scope||scope.ReportServer!=OverviewServer+"|"+activeWsus.Ssl||
      scope.PolicyKey!=snap.UpdatePolicy209?.Key||snap.Identity58 is not {} id||
      !WsusInstallScope209.SameUri(scope.StatusServer,id.StatusServer)||!WsusInstallScope209.SameUri(scope.Server,id.Server)||
-     !string.Equals(scope.ClientId,id.SusClientId,StringComparison.OrdinalIgnoreCase)||scope.ReportKey210!=ApprovalReportKey210(cache)||
+     !string.Equals(scope.ClientId,id.SusClientId,StringComparison.OrdinalIgnoreCase)||!SameReview066(scope,cache)||
      !RecentScan066(pair.Target.State,snap.BootUtc,now)||!SearchCompatible061(row.Host,pair.Target.State!))return null;
   return pair.Job.Id;
  }
@@ -49,6 +65,15 @@ public partial class MainWindow {
     new(){Id=Guid.NewGuid().ToString(),Revision=200,State="Failed",Superseded54=true,Publication54="Published"},
     new(){Id=Guid.NewGuid().ToString(),Revision=200,State="NotInstalled",Superseded54=false,Publication54="Published"}}};
   if(!Independent066(report)||IndependentKeys066(report).Count!=1)throw new Exception("Unrelated failure blocked independent update");
+  report.RequiredUpdates[0].Replacements061.Add("KB · "+report.RequiredUpdates[1].Id+" · рев. 200");
+  if(Independent066(report))throw new Exception("A linked replacement was classified as independent");
+  report.RequiredUpdates[0].Replacements061.Clear();
+  var key066=ReviewKey066(report);
+  report.RequiredUpdates[0].State="NotInstalled";report.ApprovedFailedCount=0;
+  if(key066.Length==0||key066!=ReviewKey066(report))throw new Exception("Reporting alone invalidated the WUA scan");
+  report.RequiredUpdates[0].Revision++;
+  if(key066==ReviewKey066(report))throw new Exception("A new revision retained an old scan");
+  report.RequiredUpdates[0].State="Failed";report.ApprovedFailedCount=1;
   report.RequiredUpdates[0].Superseded54=null;
   if(Independent066(report))throw new Exception("Unknown replacement allowed");
   var now=DateTimeOffset.UtcNow;

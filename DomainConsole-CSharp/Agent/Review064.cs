@@ -13,6 +13,7 @@ namespace DomainConsole.Agent {
    public string Key {get;set;}
    public string Summary {get;set;}
    public bool Detection {get;set;}
+   public bool Complete066 {get;set;}
   }
   static string ActionName064(int value){
    switch(value){
@@ -39,7 +40,7 @@ namespace DomainConsole.Agent {
     }
     if(missing.Count==0)return;
     State.ActionReport064=scope.ReportKey210;
-    State.EmptyOffers064=missing.Count==scope.Updates.Count;
+    State.EmptyOffers064=missing.Count<=16&&missing.Count==scope.Updates.Count;
     var where=new List<string>();
     foreach(string pair in missing.Take(16)){
      var parts=pair.Split(':');
@@ -58,9 +59,10 @@ namespace DomainConsole.Agent {
       cache=new ActionCache064{Key=key064,Summary=at+"результат проверки каталога не получен"};
       WriteJson(file,cache);
       try{ReadLocal064(cache,where,missing,at);}
-      catch(Exception error){cache.Detection=false;cache.Summary=at+"локальная проверка неполна · "+error.Message;}
+      catch(Exception error){cache.Detection=false;State.EmptyOffers064=false;cache.Summary=at+"локальная проверка неполна · "+error.Message;}
       WriteJson(file,cache);
      }
+     State.EmptyOffers064&=cache.Complete066;
      State.ActionSummary064=cache.Summary;State.Detection064=cache.Detection;
     }
    }catch(Exception e){State.ActionSummary064="Действия WUA не подтверждены · "+e.Message;}
@@ -93,7 +95,8 @@ namespace DomainConsole.Agent {
      lines.Add((string)u.Title+" · "+key+" · DeploymentAction="+action+" · "+ActionName064(action)+(installed?" · установлено":"")+(hidden?" · скрыто":""));
     }
     foreach(string key in pending)lines.Add(key+" · нужная ревизия не найдена");
-    if(missing.Count>16)lines.Add("Проверены первые 16 назначений из "+missing.Count);
+    if(missing.Count>16)lines.Add("Неполная проверка · первые 16 назначений из "+missing.Count);
+    cache.Complete066=pending.Count==0&&missing.Count<=16;
     cache.Summary=at+string.Join("\n",lines);
    }finally{if((bool)operation.IsCompleted)operation.CleanUp();GC.KeepAlive(callback);}
   }

@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'DomainConsole-CSharp/Console/IdentityRepair58.cs'
+      - 'DomainConsole-CSharp/Console/IdentitySurvey.cs'
       - 'DomainConsole-CSharp/Shared/Readiness231.cs'
       - '.github/tests/identity-repair58.ps1'
       - '.github/workflows/identity58-check.yml'

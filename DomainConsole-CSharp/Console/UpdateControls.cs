@@ -34,7 +34,14 @@ public partial class MainWindow {
   }
   if(!CurrentHost(row.Host)||!CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint))return;
   MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;
-  var code="$dcBitsDiagnostics187=$true;$dcSelectedBits187="+PowerShellBridge.Literal(id)+";\n"+DownloadDiagnosticScript;
+  string saved066="";
+  if(Guid.TryParse(id,out var guid066)&&bits187.TryGetValue(BitsKey187(row.Host,guid066),out var point066)&&
+     point066.Endpoint==Identity40.EndpointKey(endpoint)&&point066.PreviousBytes066>=0&&point066.Seen-point066.PreviousAt066>=TimeSpan.FromSeconds(10)&&
+     DateTimeOffset.UtcNow-point066.Seen<TimeSpan.FromSeconds(30)&&DateTimeOffset.UtcNow>=point066.Seen){
+   saved066="$dcRecent066="+PowerShellBridge.Literal(id)+";$dcAt066="+PowerShellBridge.Literal(point066.Seen.ToString("o"))+
+    ";$dcReceived066="+point066.Bytes+";$dcDelta066="+(point066.Bytes-point066.PreviousBytes066)+";\n";
+  }
+  var code=saved066+"$dcBitsDiagnostics187=$true;$dcSelectedBits187="+PowerShellBridge.Literal(id)+";\n"+DownloadDiagnosticScript;
   await Submit(new(){new(){Name="Диагностика BITS · замеры, события и источник",Kind="PowerShell",Code=code}},"Commands",true);
  });
  async void RestartBits187_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
@@ -76,12 +83,15 @@ if((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or (Test-DcServici
 $dcReadOnly37=$true
 $ProgressPreference='SilentlyContinue'
 Get-Service bits,wuauserv,UsoSvc|Select-Object Name,Status,StartType|Format-Table -AutoSize
-try {Import-Module BitsTransfer -ErrorAction Stop;$jobs=@(Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object {$_.DisplayName -eq 'WU Client Download'}|Select-Object -First 8)}catch{Write-Output ('Снимок BITS недоступен: '+$_.Exception.Message);$jobs=@()}
+try {Import-Module BitsTransfer -ErrorAction Stop;$jobs=@(Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object {$_.DisplayName -eq 'WU Client Download' -and (!$dcSelectedBits187 -or $_.JobId -eq $dcSelectedBits187)}|Select-Object -First 8)}catch{Write-Output ('Снимок BITS недоступен: '+$_.Exception.Message);$jobs=@()}
 if($dcSelectedBits187){$jobs=@($jobs|Where-Object JobId -eq $dcSelectedBits187)}
 if(!$jobs.Count){'Заданий BITS Windows Update не найдено.'}
 $before=@{}
 foreach($j in $jobs){$before[[string]$j.JobId]=[decimal]$j.BytesTransferred;'BITS '+$j.JobId+'; состояние: '+$j.JobState+'; приоритет: '+$j.Priority+'; получено: '+$j.BytesTransferred+'; размер: '+$(if($j.BytesTotal -eq [uint64]::MaxValue){'неизвестен'}else{$j.BytesTotal});'Создано: '+$j.CreationTime+'; изменено: '+$j.ModificationTime+'; политика стоимости: '+$j.TransferPolicy;if($j.ErrorDescription){'Ошибка BITS: '+$j.ErrorDescription};$j.FileList|Select-Object -First 1|ForEach-Object {'Источник: '+$_.RemoteName;'Файл: '+$_.LocalName}}
-if($jobs.Count){Start-Sleep -Seconds 10;try{$after=@(Get-BitsTransfer -AllUsers -ErrorAction Stop)}catch{'Второй снимок BITS не получен: '+$_.Exception.Message;$after=$null};if($null -ne $after){foreach($j in $jobs){$fresh=$after|Where-Object JobId -eq $j.JobId;if($fresh){$change=[decimal]$fresh.BytesTransferred-$before[[string]$j.JobId];'Повторный снимок '+$j.JobId+' · '+$fresh.JobState+' · прирост '+$change+' байт';if($fresh.ErrorDescription){'Ошибка BITS: '+$fresh.ErrorDescription};if($fresh.Error){'Код ошибки BITS: 0x'+([int]$fresh.Error.ErrorCode).ToString('X8')}}else{'Задание '+$j.JobId+' больше не найдено; результат проверяется в Windows Update.'}}}}
+if($dcRecent066 -and $jobs.Count -eq 1 -and $jobs[0].JobId -eq $dcRecent066 -and
+   $jobs[0].BytesTransferred -eq $dcReceived066 -and [DateTimeOffset]::Parse($dcAt066) -ge [DateTimeOffset]::UtcNow.AddSeconds(-30)){
+ 'По двум последним снимкам BITS · прирост '+$dcDelta066+' байт · '+$dcAt066
+}elseif($jobs.Count){Start-Sleep -Seconds 10;try{$after=@(Get-BitsTransfer -AllUsers -ErrorAction Stop)}catch{'Второй снимок BITS не получен: '+$_.Exception.Message;$after=$null};if($null -ne $after){foreach($j in $jobs){$fresh=$after|Where-Object JobId -eq $j.JobId;if($fresh){$change=[decimal]$fresh.BytesTransferred-$before[[string]$j.JobId];'Повторный снимок '+$j.JobId+' · '+$fresh.JobState+' · прирост '+$change+' байт';if($fresh.ErrorDescription){'Ошибка BITS: '+$fresh.ErrorDescription};if($fresh.Error){'Код ошибки BITS: 0x'+([int]$fresh.Error.ErrorCode).ToString('X8')}}else{'Задание '+$j.JobId+' больше не найдено; результат проверяется в Windows Update.'}}}}
 if($dcBitsDiagnostics187){
  '## Политика BITS и диск'
  Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\BITS' -ErrorAction SilentlyContinue|Select-Object EnableBITSMaxBandwidth,MaxTransferRateOnSchedule,MaxTransferRateOffSchedule,MaxBandwidthValidFrom,MaxBandwidthValidTo,UseSystemMaximum,MaxDownloadTime|Format-List|Out-String

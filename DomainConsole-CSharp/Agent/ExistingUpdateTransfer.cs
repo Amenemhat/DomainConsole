@@ -90,6 +90,7 @@ $snapshot
    if(fixtureCom54!=null)return fixtureTransfers54==null?Array.Empty<ExistingUpdateTransfer>():fixtureTransfers54();
    if(sampled066!=null&&sampled066.Elapsed.TotalSeconds<Math.Max(1,Job.SampleSeconds234))return transfers066;
    try{
+    State.BitsReads066++;
     var json=Probe066(InspectUpdateTransfers,12);
     transfers066=Json.Deserialize<ExistingUpdateTransfer[]>(json);
     try{WriteJson(prefix+"-bits-observation.json",transfers066);}
@@ -156,6 +157,7 @@ $snapshot
    dynamic search = session.CreateUpdateSearcher();
    search.ServerSelection = source;
    search.Online = false;
+   State.LocalRefreshes066++;
    var callback = new UpdateCallback();
    string key = "UpdateID='" + id.ToString("D") + "' and RevisionNumber=" + revision;
    dynamic operation = search.BeginSearch("(" + key + " and IsInstalled=0 and IsHidden=0) or (" + key + " and IsInstalled=1)", callback, null);
@@ -237,6 +239,9 @@ $snapshot
       (hits.Length==0?"NoMatch":"Unbound"):candidate066.State;
      string key=id.ToString("D")+":"+revision;
      if(inspect){
+      State.ObservationKey066=key;
+      State.ObservationReason066=why;
+      State.ObservationGuid066=candidate066?.Id??previous?.Id??"";
       State.Observation066=key+" · "+why+" · "+(hits==null?"?":hits.Length.ToString())+
        " · "+(candidate066?.Id??previous?.Id??"")+" · "+(candidate066?.Bytes??previous?.Bytes??0);
       if(previous==null||!active)Log("BITS · "+State.Observation066);

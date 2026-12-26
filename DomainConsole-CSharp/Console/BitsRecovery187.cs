@@ -67,7 +67,7 @@ try{
 }
 
 public partial class MainWindow {
- sealed record BitsSample187(string Endpoint,string State,string Url,string File,long Bytes,DateTimeOffset Seen,DateTimeOffset Changed,int Samples,double Speed,bool Gap234=false);
+ sealed record BitsSample187(string Endpoint,string State,string Url,string File,long Bytes,DateTimeOffset Seen,DateTimeOffset Changed,int Samples,double Speed,bool Gap234=false,long PreviousBytes066=-1,DateTimeOffset PreviousAt066=default);
  sealed record BitsReceipt187(string Id,string Endpoint,long Bytes,string Text,bool Accepted);
  sealed record BitsAutoRequest187(Guid Id,string Endpoint,long Bytes,int Count,DateTimeOffset Sent,bool Final=false);
  readonly Dictionary<(string Host,Guid Id),BitsSample187> bits187=new();
@@ -99,7 +99,7 @@ public partial class MainWindow {
    var speed=follows?(download.Received-old!.Bytes)/Math.Max(1,(at-old.Seen).TotalSeconds):0;
    bool gap=follows&&at-old!.Seen>Limits234.Seconds("gap");
    if(gap)bitsPolls219[host]=now+TimeSpan.FromSeconds(Math.Min(Limits234.Get("sample"),Limits234.Get("gap")));
-   bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows&&download.Received==old!.Bytes?old.Samples+1:1,speed,gap);
+   bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows&&download.Received==old!.Bytes?old.Samples+1:1,speed,gap,follows&&!gap?old!.Bytes:-1,follows&&!gap?old!.Seen:default);
   }
   foreach(var key in bits187.Keys.Where(k=>k.Host==host.ToUpperInvariant()&&!present.Contains(k.Id)).ToArray())bits187.Remove(key);
   if(!bitsReceipts187.TryGetValue(host,out var receipt)||receipt.Endpoint!=identity||!receipt.Accepted)return;

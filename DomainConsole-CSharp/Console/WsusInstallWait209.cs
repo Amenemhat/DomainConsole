@@ -281,7 +281,7 @@ public partial class MainWindow {
     Name=name,Targets=new(){target},
     Steps=new(){new(){Kind=install?"Updates":"UpdateScan",Name=name}},
     InstallScope209=new(){Server=identity.Server,StatusServer=identity.StatusServer,ClientId=identity.SusClientId,ReportServer=server+"|"+ssl,
-     ReportKey210=reportKey,PolicyKey=policy.Key,ExpiresUtc=(DateTimeOffset.UtcNow+Limits234.Minutes("scope")).ToString("o"),
+     ReportKey210=reportKey,ReviewKey066=ReviewKey066(report),PolicyKey=policy.Key,ExpiresUtc=(DateTimeOffset.UtcNow+Limits234.Minutes("scope")).ToString("o"),
      Updates=updates,InstallKeys210=toInstall,RequestReport215=requestReport}};
    watch.LastReview210=DateTimeOffset.UtcNow;watch.ReviewKey210=reportKey;
    QueueWrite236(InstallWatchFile209,installWatches209);
