@@ -65,6 +65,12 @@ if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy) { throw 'Уста
 if (Test-DcServicing231) { throw 'CBS выполняет обслуживание Windows.' }
 
 """;
+  public const string ServiceChange066 = MaintenanceScript + """
+if (@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {
+    $_.JobState -notin 'Transferred','Acknowledged','Cancelled'
+}).Count) { throw 'Есть незавершённые передачи BITS. Службы не изменены.' }
+
+""";
   public const string WaitScript = ServicingScript + """
 $ErrorActionPreference='Stop'
 if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy) { 'Занят установщик Windows Update'; return }

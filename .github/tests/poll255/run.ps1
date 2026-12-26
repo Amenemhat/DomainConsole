@@ -23,7 +23,7 @@ try {
  $secret | & $candidate.Path "$env:COMPUTERNAME\$account" $id 'none' 'none' 'clean'
  if($LASTEXITCODE -or (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue)){throw 'Unexpected task or error during fresh remote read'}
  # Compare the same already-installed collector in both versions, outside measured intervals.
- if($env:BASELINE060 -in '4fb0aebb4d1a5575a84c79742a63558346c89656','98fba06a30a5d9d001d61ee5c6bb17d33c5a0c72','ddb4298041204f288c163383c116edff121c3fed','e8addc5e5f1facfdeb73a251b90817fc417f2b10','0693fd1d714cfd63ef00ef1fd543c532aca95a03','e58899b484a1b9ecd2c102daeb57291a389b6df5'){
+ if($env:BASELINE060 -in '2a4a17ea947c61d76e7826679e8ad013205d88da','4fb0aebb4d1a5575a84c79742a63558346c89656','98fba06a30a5d9d001d61ee5c6bb17d33c5a0c72','ddb4298041204f288c163383c116edff121c3fed','e8addc5e5f1facfdeb73a251b90817fc417f2b10','0693fd1d714cfd63ef00ef1fd543c532aca95a03','e58899b484a1b9ecd2c102daeb57291a389b6df5'){
   $legacy=New-ScheduledTaskAction -Execute (Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe') -Argument ('-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$folder+'\collect.ps1"')
   $principal=New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount -RunLevel Highest
   $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::FromSeconds(60)) -MultipleInstances IgnoreNew
@@ -53,7 +53,7 @@ try {
   if(!$result.Complete){throw "Incomplete collection $($result.Error)"}
   Get-Content $out -Raw|ConvertFrom-Json
  }
- $peer060=$env:BASELINE060 -in '4fb0aebb4d1a5575a84c79742a63558346c89656','98fba06a30a5d9d001d61ee5c6bb17d33c5a0c72','ddb4298041204f288c163383c116edff121c3fed','e8addc5e5f1facfdeb73a251b90817fc417f2b10','0693fd1d714cfd63ef00ef1fd543c532aca95a03','e58899b484a1b9ecd2c102daeb57291a389b6df5'
+ $peer060=$env:BASELINE060 -in '2a4a17ea947c61d76e7826679e8ad013205d88da','4fb0aebb4d1a5575a84c79742a63558346c89656','98fba06a30a5d9d001d61ee5c6bb17d33c5a0c72','ddb4298041204f288c163383c116edff121c3fed','e8addc5e5f1facfdeb73a251b90817fc417f2b10','0693fd1d714cfd63ef00ef1fd543c532aca95a03','e58899b484a1b9ecd2c102daeb57291a389b6df5'
  if($peer060 -and ($rows[1].psStarts+$rows[3].psStarts -gt $rows[0].psStarts+$rows[2].psStarts -or $rows[5].psStarts -gt $rows[4].psStarts -or $rows[6].psStarts -gt $rows[7].psStarts)){throw 'More processes than the reference version'}
  if(!$peer060 -and $rows[1].psStarts+$rows[3].psStarts -ge $rows[0].psStarts+$rows[2].psStarts){throw 'No reduction in process starts'}
  if($rows[1].requests+$rows[3].requests -gt $rows[0].requests+$rows[2].requests){throw 'WinRM request count increased'}

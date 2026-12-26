@@ -198,7 +198,7 @@ $snapshot
    string title = (string)update.Title;
    Guid id = Guid.Parse((string)update.Identity.UpdateID);
    int revision = (int)update.Identity.RevisionNumber;
-   var readinessBudget = TimeSpan.FromMinutes(Math.Max(1,Job.PackageMinutes234));
+   var readinessBudget = fixtureCom54!=null&&fixtureTimeout066 ? TimeSpan.Zero : TimeSpan.FromMinutes(Math.Max(1,Job.PackageMinutes234));
    var limit = readinessBudget;
    var maximumTransferWait = TimeSpan.FromHours(Math.Max(1,Job.TransferHours234));
    var urls = new HashSet<string>(StringComparer.Ordinal);

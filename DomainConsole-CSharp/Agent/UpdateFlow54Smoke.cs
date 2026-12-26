@@ -23,6 +23,7 @@ namespace DomainConsole.Agent {
  internal static partial class Program {
   static Func<string,object> fixtureCom54;
   static Func<ExistingUpdateTransfer[]> fixtureTransfers54;
+  static bool fixtureTimeout066;
   static void UpdateFlow54Smoke(){
    var originalJob=Job;var originalState=State;
    try{
@@ -133,6 +134,25 @@ namespace DomainConsole.Agent {
      if(Grew066(t,new ExistingUpdateTransfer{Id=Guid.NewGuid().ToString(),Bytes=10}))throw new Exception("GUID rotation extended wait");
     }
     Console.WriteLine("PASS 066 isolated WUA / BITS: one search, one sample, no queue drain for eight cases");
+    var originalBusy066=InstallerBusy37;
+    try{
+     var session=new Session54Fixture();
+     var list=new Collection54Fixture();
+     list.Add(new Update54Fixture{Title="KB deferred A",Identity=new Identity54Fixture{UpdateID=Guid.NewGuid().ToString()}});
+     list.Add(new Update54Fixture{Title="KB cached B",IsDownloaded=true,Identity=new Identity54Fixture{UpdateID=Guid.NewGuid().ToString()}});
+     session.Search.Result=new Result54Fixture{Updates=list};
+     fixtureCom54=name=>name=="Microsoft.Update.Session"?(object)session:name=="Microsoft.Update.UpdateColl"?new Collection54Fixture():name=="Microsoft.Update.SystemInfo"?new Info54Fixture():throw new Exception(name);
+     fixtureTimeout066=true;InstallerBusy37=()=>false;
+     fixtureTransfers54=()=>new[]{new ExistingUpdateTransfer{Id=Guid.NewGuid().ToString(),Files=1,Urls=new[]{"http://wsus.invalid/Content/fixture.cab"},SystemOwned=true,Total=100,State="Transferring"}};
+     State=new RemoteState{Status="Running"};Job=new RemoteJob{UpdateSource54="WindowsUpdate",AutoInstall54=true};
+     try{Updates("two066",true);throw new Exception("Missing per-package timeout");}
+     catch(UpdateObservationTimeout e) when(e.Bits){}
+     string details066=File.ReadAllText(FilePath("two066.updates.json"));
+     if(session.Search.Queries064!=1||session.Downloads!=0||session.Installs!=1||State.InstalledCount38!=1||
+        !details066.Contains("KB deferred A")||!details066.Contains("KB cached B")||!details066.Contains("Observation066"))
+      throw new Exception("An isolated BITS wait lost or blocked a second package");
+     Console.WriteLine("PASS 066: first package deferred, cached second package installed with one search and zero downloads");
+    }finally{InstallerBusy37=originalBusy066;fixtureTimeout066=false;}
     var resumed=new Update54Fixture{Title="Approved fixture",Identity=new Identity54Fixture{UpdateID=Guid.NewGuid().ToString()}};
     var owned=new ExistingUpdateTransfer{Id=Guid.NewGuid().ToString(),Urls=new[]{"http://wsus.invalid/Content/fixture.cab"},
      Files=1,State="Queued",SystemOwned=true};

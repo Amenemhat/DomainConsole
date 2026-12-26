@@ -87,7 +87,8 @@ public partial class MainWindow {
  bool HasUnresolvedOffers215(ComputerRow row,CachedWsusReport? cache,DateTimeOffset now)=>
   cache is {Found:true}&&CacheMatches(cache)&&NeedsOfferReview210(row,cache.Report)&&EffectiveUpdateViewFor210(row,cache,now)==null;
  bool ScenarioGovernsInstall215(ComputerRow row,CachedWsusReport cache,DateTimeOffset now)=>
-  scenarios215.GetValueOrDefault(row.Host)?.Paused==true||HasUnresolvedOffers215(row,cache,now);
+  scenarios215.GetValueOrDefault(row.Host)?.Paused==true||
+   !(cache.Report.ApprovedFailedCount>0&&Independent066(cache.Report))&&HasUnresolvedOffers215(row,cache,now);
 
  string ScenarioKind215(ComputerRow row,DateTimeOffset now){
   if(row.Target.AdDisabled)return "AdDisabled";
@@ -382,7 +383,7 @@ public partial class MainWindow {
    }
    FinishPass060(row,run,now,detail);return;
   }
-  if(!immediate234.Contains(row.Host)&&kind is ("Compare" or "Discrepancy" or "Needed" or "WsusIncomplete" or "ReportPending" or "Stale")&&
+  if(!immediate234.Contains(row.Host)&&kind is ("Compare" or "Discrepancy" or "Needed" or "WsusIncomplete" or "ReportPending" or "Stale" or "Error")&&
      reportCache.TryGetValue(row.Host,out var seen061)&&(ReuseEmpty062(row,seen061,now)||seen061.Report.NeededCount>0&&EffectiveUpdateViewFor210(row,seen061,now) is {Offers.Count:0})){
    ScheduleSeries(run,now,row.Host);
    CompleteScenario215(row,run,(ReuseEmpty062(row,seen061,now)?ComparedText061(seen061.Report):"Нет совпадений для установки")+" · повтор поиска не требуется",false);return;
@@ -499,7 +500,7 @@ public partial class MainWindow {
   }
   if(step is ScenarioStep215.SearchAndReport or ScenarioStep215.EffectiveOffers){
    if(!immediate234.Contains(row.Host)&&!run.ReportOnly217&&ReusableScan066(row,DateTimeOffset.UtcNow) is {} prior066){
-    run.SearchJob217=prior066;run.RetrySearch=false;
+    run.SearchJob217=prior066;run.RetrySearch=false;run.ReportOnly217=true;
     return new(true,"Поиск уже завершён · сверяем полученный отчёт WSUS");
    }
    if(run.SearchJob217.Length==0&&CurrentReportWait61(row.Host) is {} delayed&&ReportWaitExpired61(delayed)&&

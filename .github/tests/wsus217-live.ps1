@@ -57,7 +57,7 @@ try {
         New-Item $dir -ItemType Directory | Out-Null
         @{
             Id=$jobId; Name='WSUS issue 217 integration'; OutputChannel='WSUS'; UpdateSource54='WSUS'
-            SearchTimeoutMinutes37=1; ExclusiveMaintenance=$true
+            SearchTimeoutMinutes37=1; ExclusiveMaintenance=$true; Manual56=($steps[0].Kind -eq 'PowerShell')
             InstallScope209=@{ RequestReport215=$true; Server=$source; StatusServer=$source; ClientId=$id.ToString()
                 PolicyKey=$key; ExpiresUtc=[DateTimeOffset]::UtcNow.AddMinutes(12).ToString('o')
                 Updates=@(); InstallKeys210=@() }
@@ -136,6 +136,15 @@ try {
     if (!$probe.Success) { throw 'Shared readiness check missing' }
     $restartSource = $probe.Groups[1].Value + "`n" + '$names=@(''UsoSvc'',''wuauserv'',''BITS'',''CryptSvc'');' + $body.Groups[1].Value
     $restartStep = @{Kind='WsusRestart217'; Name='Group restart'; Code=$restartSource}
+    # A legacy automatic command must never reach the script, even before a search.
+    $legacy066 = (Invoke-ScenarioRestart @($restartStep,$searchStep) 60000).State
+    if ($legacy066.Status -ne 'Failed' -or $legacy066.Results.Count -ne 1 -or $legacy066.SearchCompleted217 -or
+        $legacy066.Error -notmatch 'Автоматический перезапуск' -or (Get-Service WsusService).Status -ne 'Running') {
+        throw ('An obsolete automatic restart was not isolated. '+$legacy066.Error)
+    }
+    Write-Host 'PASS 066: legacy restart rejected before service changes and search.'
+    # Keep both dependency rejection and a real administrative intervention on the disposable machine.
+    $restartStep = @{Kind='PowerShell'; Name='Explicit maintenance'; Code=$restartSource; TouchesUpdates=$true}
     $blockedState = (Invoke-ScenarioRestart @($restartStep,$searchStep) 60000).State
     if ($blockedState.Status -ne 'Failed' -or $blockedState.Results.Count -ne 1 -or
         $blockedState.Error -notmatch 'WsusService' -or (Get-Service WsusService).Status -ne 'Running') {

@@ -16,7 +16,7 @@ public partial class MainWindow {
  static bool RecentScan066(RemoteState? state,string boot,DateTimeOffset now)=>
   state is {Status:"Completed",SearchCompleted217:true,ReportRequested:true,InstalledCount38:0,ManagedSource54:true,SearchMode062:"Scan"}&&
   DateTimeOffset.TryParse(state.Ended,out var end)&&end<=now&&now-end<TimeSpan.FromMinutes(15)&&
-  DateTimeOffset.TryParse(boot,out var started)&&started<end;
+  DateTimeOffset.TryParse(boot,out var started)&&DateTimeOffset.TryParse(state.Started,out var begin)&&started<=begin&&begin<=end;
 
  string? ReusableScan066(ComputerRow row,DateTimeOffset now){
   if(!reportCache.TryGetValue(row.Host,out var cache)||!CacheMatches(cache)||!cache.Found||cache.LookupError53.Length>0||
@@ -25,7 +25,9 @@ public partial class MainWindow {
   var pair=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&x.Target.Status!="LaunchRejected");
   if(pair.Target==null||!CurrentEndpoint(pair.Target)||!CurrentIdentity(pair.Target)||!TerminalSuccess(pair.Target)||
      pair.Job.InstallScope209 is not {RequestReport215:true} scope||scope.ReportServer!=OverviewServer+"|"+activeWsus.Ssl||
-     scope.PolicyKey!=snap.UpdatePolicy209?.Key||scope.ReportKey210!=ApprovalReportKey210(cache)||
+     scope.PolicyKey!=snap.UpdatePolicy209?.Key||snap.Identity58 is not {} id||
+     !WsusInstallScope209.SameUri(scope.StatusServer,id.StatusServer)||!WsusInstallScope209.SameUri(scope.Server,id.Server)||
+     !string.Equals(scope.ClientId,id.SusClientId,StringComparison.OrdinalIgnoreCase)||scope.ReportKey210!=ApprovalReportKey210(cache)||
      !RecentScan066(pair.Target.State,snap.BootUtc,now)||!SearchCompatible061(row.Host,pair.Target.State!))return null;
   return pair.Job.Id;
  }
@@ -50,7 +52,7 @@ public partial class MainWindow {
   report.RequiredUpdates[0].Superseded54=null;
   if(Independent066(report))throw new Exception("Unknown replacement allowed");
   var now=DateTimeOffset.UtcNow;
-  var s=new RemoteState{Status="Completed",SearchCompleted217=true,ReportRequested=true,ManagedSource54=true,SearchMode062="Scan",Ended=now.AddMinutes(-3).ToString("o")};
+  var s=new RemoteState{Status="Completed",SearchCompleted217=true,ReportRequested=true,ManagedSource54=true,SearchMode062="Scan",Started=now.AddMinutes(-4).ToString("o"),Ended=now.AddMinutes(-3).ToString("o")};
   if(!RecentScan066(s,now.AddHours(-1).ToString("o"),now)||RecentScan066(s,now.ToString("o"),now)||
      RecentScan066(s,now.AddHours(-1).ToString("o"),now.AddMinutes(13)))throw new Exception("Scan epoch invalid");
   var job=new RemoteJob{Manual56=true,Steps=new(){new(){Kind="UpdateScan"}}};
