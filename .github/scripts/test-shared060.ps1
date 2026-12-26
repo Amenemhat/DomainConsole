@@ -192,7 +192,7 @@ try{
  Write-Output "PASS actual SYSTEM $($snapshot.PrincipalSid061), WUA Installer and SystemInfo read"
  if(!$snapshot.Complete -or !$snapshot.Reboot.BootUtc -or !$snapshot.Activity.CollectedUtc -or
     (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue)){throw ("Snapshot incomplete "+$snapshot.Error)}
- if((Get-Item $source).VersionInfo.FileVersion -ne '1.0.0.2'){throw 'Agent build sequence mismatch'}
+ if((Get-Item $source).VersionInfo.FileVersion -ne '1.0.0.3'){throw 'Agent build sequence mismatch'}
  function Read063($part063){[IO.File]::ReadAllText((Join-Path $smoke ($part063+'.ps1'))).Replace('HASH060',$hash)}
  function Idle063 {
   $end063=[datetime]::UtcNow.AddSeconds(15)

@@ -71,5 +71,7 @@ Get-Service $names|Select-Object Name,Status|Format-Table
 """;
 
  async void RestartServices_Click(object s,RoutedEventArgs e)=>await Guard(async()=>{var d=new ServiceRestartChoice(this);if(d.ShowDialog()!=true)return;MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;// An explicitly confirmed service action must not wait for the collector it is intended to recover.
-  await Submit(new(){new(){Name="Перезапуск служб Windows Update",Kind="PowerShell",TouchesUpdates=true,Code=Readiness231.ServiceChange066+RestartServicesScript(d.Services,d.Force)}},"Commands");});
+  bool group066=!d.Force&&new HashSet<string>(d.Services,StringComparer.OrdinalIgnoreCase).SetEquals(RecoveryServices217);
+  await Submit(new(){new(){Name="Перезапуск служб Windows Update",Kind=group066?"ServiceRepair066":"PowerShell",TouchesUpdates=true,
+   Code=group066?AutomaticRestartScript217():Readiness231.ServiceChange066+RestartServicesScript(d.Services,d.Force)}},"Commands");});
 }

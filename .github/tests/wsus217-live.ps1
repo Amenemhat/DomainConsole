@@ -57,7 +57,7 @@ try {
         New-Item $dir -ItemType Directory | Out-Null
         @{
             Id=$jobId; Name='WSUS issue 217 integration'; OutputChannel='WSUS'; UpdateSource54='WSUS'
-            SearchTimeoutMinutes37=1; ExclusiveMaintenance=$true; Manual56=($steps[0].Kind -eq 'PowerShell')
+            SearchTimeoutMinutes37=1; ExclusiveMaintenance=$true; Manual56=($steps[0].Kind -eq 'ServiceRepair066')
             InstallScope209=@{ RequestReport215=$true; Server=$source; StatusServer=$source; ClientId=$id.ToString()
                 PolicyKey=$key; ExpiresUtc=[DateTimeOffset]::UtcNow.AddMinutes(12).ToString('o')
                 Updates=@(); InstallKeys210=@() }
@@ -87,7 +87,7 @@ try {
             $run = Start-ScenarioJob $steps
             if (!$run.Process.WaitForExit($waitMilliseconds)) { throw 'The group recovery job did not settle.' }
             $state = Read-State $run
-            if ($state.Error -notmatch 'Обслуживание Windows ещё не завершено|Windows сейчас устанавливает обновления') {
+            if ($state.Error -notmatch 'Обслуживание Windows ещё не завершено|Windows сейчас устанавливает обновления|CBS выполняет обслуживание|Установщик Windows Update занят') {
                 return @{ Run=$run; State=$state }
             }
             Write-Host 'The agent observed new Windows servicing and left services untouched. Waiting for the fixture to settle.'
@@ -144,8 +144,8 @@ try {
     }
     Write-Host 'PASS 066: legacy restart rejected before service changes and search.'
     # Keep both dependency rejection and a real administrative intervention on the disposable machine.
-    $restartStep = @{Kind='PowerShell'; Name='Explicit maintenance'; Code=$restartSource; TouchesUpdates=$true}
-    $blockedState = (Invoke-ScenarioRestart @($restartStep,$searchStep) 60000).State
+    $restartStep = @{Kind='ServiceRepair066'; Name='Explicit maintenance'; Code=$restartSource; TouchesUpdates=$true}
+    $blockedState = (Invoke-ScenarioRestart @($restartStep) 60000).State
     if ($blockedState.Status -ne 'Failed' -or $blockedState.Results.Count -ne 1 -or
         $blockedState.Error -notmatch 'WsusService' -or (Get-Service WsusService).Status -ne 'Running') {
         throw ('The recovery did not protect the running server dependency. '+$blockedState.Error)

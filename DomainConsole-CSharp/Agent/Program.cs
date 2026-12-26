@@ -461,6 +461,11 @@ namespace DomainConsole.Agent {
            stepResult.ExitCode=PowerShell(Readiness231.ServiceChange066+"$dcCacheResult50='"+cacheFile50.Replace("'","''")+"';"+step.Code,prefix,300000);
            if(stepResult.ExitCode==0&&File.Exists(cacheFile50)){try{stepResult.Cache50=Json.Deserialize<CacheResult50>(File.ReadAllText(cacheFile50));}catch(Exception ex){Log("Не удалось прочитать сводку очистки: "+ex.Message);}}
           }
+          else if(step.Kind=="ServiceRepair066"){
+           if(!Job.Manual56||Job.Steps.Count!=1||Job.AutoInstall54||Job.AutoReboot)
+            throw new InvalidOperationException("Для перезапуска служб требуется отдельная ручная команда.");
+           stepResult.ExitCode=PowerShell(Readiness231.ServiceChange066+step.Code,prefix,240000);
+          }
           else if(step.Kind=="ReportOnly066"){
            var policy066=ReadUpdatePolicy54();
            using(var key066=Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate")){

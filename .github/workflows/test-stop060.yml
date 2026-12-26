@@ -7,6 +7,7 @@ on:
       - 'DomainConsole-CSharp/Console/Services.cs'
       - 'DomainConsole-CSharp/Console/Checks065.cs'
       - 'DomainConsole-CSharp/Console/Checks066.cs'
+      - 'DomainConsole-CSharp/Agent/**'
       - '.github/scripts/test-executor54.ps1'
       - '.github/workflows/test-stop060.yml'
 permissions:
@@ -31,3 +32,18 @@ jobs:
           New-Item $root -ItemType Directory -Force|Out-Null
           [IO.File]::WriteAllText((Join-Path $root 'cancel-executor54.ps1'),$helper.Groups[1].Value+"`n"+$sid.Groups[1].Value+"`n"+$match.Groups[1].Value,[Text.UTF8Encoding]::new($true))
           & ./.github/scripts/test-executor54.ps1
+  isolated-updates:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check production update flow with independent packages and fake transfers
+        shell: pwsh
+        run: |
+          dotnet build DomainConsole-CSharp/Agent -c Release
+          if ($LASTEXITCODE) {throw 'Agent build failed'}
+          & ./DomainConsole-CSharp/Agent/bin/Release/net462/DomainConsole.Agent.exe update-smoke (Join-Path $env:RUNNER_TEMP 'isolated-updates')
+          if ($LASTEXITCODE) {throw 'Update smoke failed'}
