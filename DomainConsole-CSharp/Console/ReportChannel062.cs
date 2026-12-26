@@ -23,6 +23,7 @@ public partial class MainWindow {
   string key=ChannelKey062(settings);
   if(!lanes062.TryGetValue(key,out var lane))lanes062[key]=lane=new();
   var limit=DateTimeOffset.UtcNow+Limits234.Seconds("wsusRead");
+  int busy066=0;
   if(priority)lane.Priority++;
   try{
    while(true){
@@ -37,7 +38,7 @@ public partial class MainWindow {
     try{return await read();}
     catch(PollWait42 wait) when(wait.Kind is "Busy" or "ManualBusy" or "NotSent"){}
     finally{lane.Busy=false;lane.Wake();}
-    await Task.Delay(TimeSpan.FromSeconds(1),token);
+    await Task.Delay(TimeSpan.FromMilliseconds(Math.Min(left.TotalMilliseconds,Math.Min(4000,500*(1<<Math.Min(3,busy066++))))),token);
    }
   }finally{if(priority){lane.Priority--;lane.Wake();}}
  }

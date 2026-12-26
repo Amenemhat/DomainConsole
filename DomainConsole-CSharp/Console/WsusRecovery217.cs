@@ -87,7 +87,7 @@ if($restartErrors.Count){throw ($restartErrors -join ' | ')}
    new[]{"0x8024001E","0x80070426","0x8007041D"}.Any(code=>step.Error.Contains(code,StringComparison.OrdinalIgnoreCase));
  }
 
- static bool ShouldRestart217(ClientScenario215 run)=>run.LocalFailures217>=2&&!run.Restarted217;
+ static bool ShouldRestart217(ClientScenario215 run)=>false; // Common services require explicit operator action.
 
  static bool FreshScenarioReport217(WsusReport report,RemoteState? state,Guid expected,DateTimeOffset now){
   if(expected==Guid.Empty||!Guid.TryParse(report.ComputerTargetId209,out var id)||id!=expected||

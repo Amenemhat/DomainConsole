@@ -93,7 +93,9 @@ public partial class MainWindow {
   if(row.Target.AdDisabled)return "AdDisabled";
   if(IdentityConflict58(row.Host))return "IdentityConflict";
   var kind=row.Outcome;
-  if(kind is "Reboot" or "Working" or "Error" or "SyncError" or "Warning" or "Access")return kind;
+  if(kind is "Reboot" or "Working" or "Access")return kind;
+  if(CurrentReportWait61(row.Host) is {} awaiting066&&!ReportWaitExpired61(awaiting066))return "ReportPending";
+  if(kind is "Error" or "SyncError" or "Warning")return kind;
   if(CurrentReportWait61(row.Host) is {} wait)return ReportWaitExpired61(wait)?"Stale":"ReportPending";
   if(kind is "Success" or "WsusHealthy")return kind;
   if(kind is ("Needed" or "WsusIncomplete" or "Discrepancy" or "ReportPending")&&
@@ -153,7 +155,8 @@ public partial class MainWindow {
      (run.PendingJob237.Length>0?target.State!.Id!=run.PendingJob237:ended>run.Completed217))return false;
   if(ScenarioExpired215(run,now)){run.FirstDue060=run.Started=now;run.RetrySince223=default;}
   run.PendingJob237="";run.Completed217=default;run.Finished=false;run.Step=0;run.Next=now;
-  run.Detail="Наблюдение BITS завершено · запланирована повторная проверка";
+  run.RetrySearch=false;run.ReportOnly217=true;run.SearchJob217=target.State!.Id;
+  run.Detail="Наблюдение BITS завершено · сверяем отчёт WSUS";
   return true;
  }
 
@@ -306,10 +309,10 @@ public partial class MainWindow {
       CompleteScenario215(candidate,run,"Групповой перезапуск не подтверждён · "+ScenarioJobError217(observed),false);
       continue;
      }else if(RepeatBitsObservation223(observed)){
-      var steps=ScenarioRuleFor215(run.Kind).Steps;
-      run.Step=Math.Max(0,Array.FindIndex(steps,step=>step is ScenarioStep215.SearchAndReport or ScenarioStep215.EffectiveOffers));
-      run.ReportOnly217=false;run.RetrySearch=true;
-      DelayScenario215(candidate,run,now,"Наблюдение BITS завершено · повторим штатную проверку");
+      run.RetrySearch=false;run.ReportOnly217=false;
+      ScheduleSeries(run,now,candidate.Host);
+      CompleteScenario215(candidate,run,"Наблюдение BITS завершено · ожидаем новые данные WSUS без повторного поиска",false);
+      continue;
      }else if(observed.Status=="InterventionRequired"||observed.State is {Ended.Length:0}){
       run.PendingJob237=job.Id;
       CompleteScenario215(candidate,run,"Завершение прежней операции не подтверждено · "+ScenarioJobError217(observed),false);
@@ -495,6 +498,10 @@ public partial class MainWindow {
    return new(true,observation.Required==true?"Подтверждена необходимость перезагрузки":"Получены флаги и состояние клиента");
   }
   if(step is ScenarioStep215.SearchAndReport or ScenarioStep215.EffectiveOffers){
+   if(!immediate234.Contains(row.Host)&&!run.ReportOnly217&&ReusableScan066(row,DateTimeOffset.UtcNow) is {} prior066){
+    run.SearchJob217=prior066;run.RetrySearch=false;
+    return new(true,"Поиск уже завершён · сверяем полученный отчёт WSUS");
+   }
    if(run.SearchJob217.Length==0&&CurrentReportWait61(row.Host) is {} delayed&&ReportWaitExpired61(delayed)&&
       ReportWaitTarget54(row.Host,delayed)?.State is {} previous&&CompletedScenarioSearch217(previous)){
     run.SearchJob217=delayed.Id;
@@ -575,7 +582,9 @@ public partial class MainWindow {
   }
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
   var activity=AssessClient41(row).Activity221;
-  if(!reportOnly&&activity?.Busy==true&&activity.Glyph!="Working")return Wait(activity.Title);
+  if(!reportOnly&&activity?.Busy==true&&activity.Glyph!="Working"&&
+     !(backgroundUpdates.TryGetValue(row.Host,out var sample066)&&FreshActivity(sample066)&&
+       sample066.Downloads.Count>0&&!sample066.InstallerBusy&&!sample066.ServicingActive231&&sample066.Jobs.Count==0))return Wait(activity.Title);
   if(!reportOnly&&backgroundUpdates.TryGetValue(row.Host,out var probe231)&&FreshActivity(probe231)&&
      (probe231.ServicingActive231||probe231.Jobs.Count>0))
    return Wait(probe231.ServicingActive231?"CBS выполняет обслуживание Windows":"Выполняется другое задание Windows Update");
@@ -583,7 +592,7 @@ public partial class MainWindow {
   // proceed while BITS is queued, using the agent's installer gate.
   if(restart&&(LastActivityRead221(row.Host)==default||!backgroundUpdates.TryGetValue(row.Host,out var live)||
      !Admission231.Check(Action231.Maintenance,live,DateTimeOffset.UtcNow).Allowed))restart=false;
-  var downloadKeys=!reportOnly&&!restart?await ScenarioDownloadKeys223(row,policy,id,settings,token):new List<string>();
+  var downloadKeys=new List<string>(); // An ambient transfer never authorizes another download.
   if(!current()||HoldsInstall209(row))return Wait("Следующий поиск отложен до завершения другой операции клиента");
   if(!reportOnly&&!HasScenarioSearchSlot223())return Wait("Поиск Windows Update · заняты все места","search");
   if(downloadKeys.Count>0&&!Free234("download"))return Wait("Заняты места скачивания","download");
@@ -604,31 +613,12 @@ public partial class MainWindow {
    Targets=new(){target},Steps=steps,
    InstallScope209=new(){RequestReport215=true,ReportServer=OverviewServer+"|"+activeWsus.Ssl,Server=identity.Server,
     StatusServer=identity.StatusServer,ClientId=identity.SusClientId,PolicyKey=policy.Key,
+    ReportKey210=reportCache.TryGetValue(row.Host,out var source066)&&CacheMatches(source066)?ApprovalReportKey210(source066):"",
     ExpiresUtc=(DateTimeOffset.UtcNow+Limits234.Minutes("scopeSearch")).ToString("o"),InstallKeys210=new(),DownloadKeys223=downloadKeys}};
   History.Insert(0,job);queue.Enqueue((job,target));Save();
   Event31(row.Host,"scenario-search215",job.Id,"Запланирован контрольный поиск WSUS","Info",name,scope:job.Id);
   return new(true,name,job);
  }
- async Task<List<string>> ScenarioDownloadKeys223(ComputerRow row,WsusInstallPolicy209 policy,Guid id,WsusSettings settings,CancellationToken token){
-  if(!policy.AllowsBackgroundDownload223||LastActivityRead221(row.Host)==default||!backgroundUpdates.TryGetValue(row.Host,out var activity)||
-     !FreshActivity(activity)||activity.Limitation.Length>0||activity.InstallerBusy||
-     !activity.Downloads.Any(download=>download.State is ("Queued" or "Suspended" or "TransientError")&&WsusBits187(download,activity))||
-     !reportCache.TryGetValue(row.Host,out var cache)||!CacheMatches(cache)||!cache.Found||
-     !Guid.TryParse(cache.Report.ComputerTargetId209,out var reportedId)||reportedId!=id)return new();
-  var candidates=cache.Report.RequiredUpdates.Where(update=>!update.PriorRevision210&&update.Superseded54==false&&
-    update.Publication54=="Published"&&update.State is "Failed" or "NotInstalled")
-   .Select(update=>WsusInstallScope209.UpdateKey(update.Id,update.Revision)).Where(key=>key.Length>0)
-   .ToHashSet(StringComparer.OrdinalIgnoreCase);
-  if(candidates.Count==0)return new();
-  try{
-   var effective=await remote.ReadEffectiveUpdates210(settings,id,token);
-   return effective.Select(update=>WsusInstallScope209.UpdateKey(update.Id,update.Revision))
-    .Where(candidates.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-  }catch(Exception ex) when(!App.IsRenderFailure(ex)&&!token.IsCancellationRequested){
-   // Approval lookup can share a busy transport with another WSUS reader.
-   // The ordinary scan can still run with no download authorization.
-   return new();
-  }
- }
+
 
 }

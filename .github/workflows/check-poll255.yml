@@ -1,7 +1,7 @@
 name: Compare bounded Windows polling
 on:
   push:
-    branches: ['release/0.59.9', 'release/0.60.0', 'release/0.60.1', 'release/0.60.2', 'release/0.60.3', 'release/0.60.4', 'release/0.60.5']
+    branches: ['release/0.59.9', 'release/0.60.0', 'release/0.60.1', 'release/0.60.2', 'release/0.60.3', 'release/0.60.4', 'release/0.60.5', 'release/0.60.6']
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        baseline: ['4fb0aebb4d1a5575a84c79742a63558346c89656','98fba06a30a5d9d001d61ee5c6bb17d33c5a0c72','e58899b484a1b9ecd2c102daeb57291a389b6df5','0693fd1d714cfd63ef00ef1fd543c532aca95a03','89f504417523b52f16eb53da413d82dff45c8560','e8addc5e5f1facfdeb73a251b90817fc417f2b10','ddb4298041204f288c163383c116edff121c3fed']
+        baseline: ['2a4a17ea947c61d76e7826679e8ad013205d88da','4fb0aebb4d1a5575a84c79742a63558346c89656','98fba06a30a5d9d001d61ee5c6bb17d33c5a0c72','e58899b484a1b9ecd2c102daeb57291a389b6df5','0693fd1d714cfd63ef00ef1fd543c532aca95a03','89f504417523b52f16eb53da413d82dff45c8560','e8addc5e5f1facfdeb73a251b90817fc417f2b10','ddb4298041204f288c163383c116edff121c3fed']
     runs-on: windows-2025
     timeout-minutes: 18
     steps:

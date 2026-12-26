@@ -24,7 +24,7 @@ function Complete-DcServiceRestore47([string]$name){
 """;
  public const string Body=ServiceJournal47+"\n"+"""
 $ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
-if(!$dcAllowUpdateConflict -and (New-Object -ComObject Microsoft.Update.Installer).IsBusy){throw 'Установщик WUA занят. Очистка не начата.'}
+if((New-Object -ComObject Microsoft.Update.Installer).IsBusy){throw 'Установщик WUA занят. Очистка не начата.'}
 $root=Join-Path $env:windir 'SoftwareDistribution'
 $paths=if($mode -eq 'Download'){@(Join-Path $root 'Download')}elseif($mode -eq 'Queue'){@((Join-Path $root 'EventCache'),(Join-Path $root 'EventCache.v2'))}elseif($mode -eq 'Full'){@($root)}else{throw 'Неизвестный режим очистки'}
 if($catroot){$paths+=Join-Path $env:windir 'System32\catroot2'}

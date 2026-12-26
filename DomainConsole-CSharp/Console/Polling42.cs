@@ -115,7 +115,9 @@ public sealed partial class RemoteService {
      await window064.Dispatcher.InvokeAsync(()=>window064.ConfirmAgent064(target,start064));
     trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";
     if(status=="Ready") {deadline.Token.ThrowIfCancellationRequested();string bundle=root.GetProperty("Snapshot").GetRawText();using var parsed=JsonDocument.Parse(bundle);var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();snapshotCache42[key]=(bundle,CacheUntil255(stamp,DateTimeOffset.UtcNow));trace.Stage="Ответ обработан";trace.Finish("Получен снимок");snapshotWait42.TryRemove(key,out _);networkFailures42.TryRemove(key,out _);return bundle;}
-    if(status is "Busy" or "Stopping"){ObserveCollector53(key,root,status,reason);mode="Read";await Task.Delay(TimeSpan.FromSeconds(Math.Max(1,Limits234.Get("busy"))),deadline.Token);continue;}
+    if(status is "Busy" or "Stopping"){ObserveCollector53(key,root,status,reason);mode="Read";
+     int retry066=root.TryGetProperty("RetrySeconds",out var suggested066)&&suggested066.TryGetInt32(out var seconds066)?seconds066:Limits234.Get("busy");
+     await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(retry066,1,10)),deadline.Token);continue;}
     if(status=="Idle"&&mode=="Read"&&!retried){retried=true;mode=initial;continue;}
     var wait=new PollWait42(status,reason,status=="Idle"?Math.Max(1,Limits234.Get("back1")):root.GetProperty("RetrySeconds").GetInt32());snapshotWait42[key]=wait;throw wait;
    }}catch(PollWait42 wait53){trace.Finish(wait53.Kind);snapshotWait42[key]=wait53;throw;}catch(OperationCanceledException) when(PollingControl43.BackgroundPaused56||PollingControl43.Cancelled){trace.Finish("Опрос выключен");throw;}

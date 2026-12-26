@@ -77,6 +77,16 @@ foreach($t in @($tasks|Select-Object -First 500)){
 // Admission happens before PowerShell/New-PSSession. Shared file locks also
 // prevent separate console processes on this workstation from overlapping.
 public static class TransportBudget41 {
+ static readonly Dictionary<string,TaskCompletionSource> wake066=new(StringComparer.OrdinalIgnoreCase);
+ static Task Wait066(string endpoint){
+  lock(activeGate54){
+   if(!wake066.TryGetValue(endpoint,out var t))wake066[endpoint]=t=new(TaskCreationOptions.RunContinuationsAsynchronously);
+   return t.Task;
+  }
+ }
+ static void Signal066(string endpoint){
+  lock(activeGate54)if(wake066.Remove(endpoint,out var t))t.TrySetResult();
+ }
  static readonly Capacity234 slots=Capacity234.For("background");
  static readonly Capacity234 manualSlots56=Capacity234.For("manual"),controlSlots56=Capacity234.For("control");
  static readonly Capacity234 stopSlots195=Capacity234.For("stop");
@@ -144,6 +154,7 @@ public static class TransportBudget41 {
   int candidate=0;try{
   while(true){
    await Enter();
+   var released066=manual?Wait066(endpoint54):Task.CompletedTask;
    try{
     string suffix=candidate==0?"":"."+candidate;
     gate=new FileStream(path+suffix+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
@@ -155,11 +166,11 @@ public static class TransportBudget41 {
     if(wait56.Elapsed>=Limits234.Seconds("manualWait"))
      throw new PollWait42("ManualBusy","Канал занят. Команда не передана. Доступен повтор сейчас.",5);
     waiting56=true;PollingControl43.Show(endpoint54,"Ожидание ручного подключения · "+(int)wait56.Elapsed.TotalSeconds+" с");
-    await Task.Delay(150,waiting.Token);
+    try{await released066.WaitAsync(TimeSpan.FromMilliseconds(600),waiting.Token);}catch(TimeoutException){}
    }catch{Leave();throw;}
   }
   }catch(OperationCanceledException) when(manual&&!token.IsCancellationRequested&&admission?.Token.IsCancellationRequested!=true){throw Busy234();}
-  try{using(gate){admission?.Enter();token.ThrowIfCancellationRequested();if(Paused&&!manual&&PollingControl43.IsRead)throw new OperationCanceledException("Опрос выключен");Sample255.Active.Value?.Sent(wait56.ElapsedMilliseconds);string label=manual&&!PollingControl43.IsRead?"Ручное действие: передача запроса":code.Contains("# DC-HISTORY48")?"Чтение истории Windows Update":code.Contains("$dcJobId34=")?"Чтение состояния задания":code.Contains("# DC-READ42")?"Чтение флагов и активности":code.Contains("whoami;hostname")?"Проверка связи":"Получение данных WSUS";if(PollingControl43.IsRead||manual)PollingControl43.Show(match.Groups[1].Value,label);waiting56=false;return client063?await ClientWire064.Send(endpoint54,code,manual,token,execute):await execute(token);}}finally{if(PollingControl43.IsRead||manual)PollingControl43.Show(match.Groups[1].Value,"");Leave();}
+  try{using(gate){admission?.Enter();token.ThrowIfCancellationRequested();if(Paused&&!manual&&PollingControl43.IsRead)throw new OperationCanceledException("Опрос выключен");Sample255.Active.Value?.Sent(wait56.ElapsedMilliseconds);string label=manual&&!PollingControl43.IsRead?"Ручное действие: передача запроса":code.Contains("# DC-HISTORY48")?"Чтение истории Windows Update":code.Contains("$dcJobId34=")?"Чтение состояния задания":code.Contains("# DC-READ42")?"Чтение флагов и активности":code.Contains("whoami;hostname")?"Проверка связи":"Получение данных WSUS";if(PollingControl43.IsRead||manual)PollingControl43.Show(match.Groups[1].Value,label);waiting56=false;return client063?await ClientWire064.Send(endpoint54,code,manual,token,execute):await execute(token);}}finally{if(PollingControl43.IsRead||manual)PollingControl43.Show(match.Groups[1].Value,"");Leave();Signal066(endpoint54);}
   }finally{if(waiting56)PollingControl43.Show(endpoint54,"");lock(activeGate54){Sample255.Running.TryRemove(linked54,out _);if(readers259.TryGetValue(endpoint54,out var readers)){readers.Remove(linked54);if(readers.Count==0)readers259.Remove(endpoint54);}if(background56.TryGetValue(endpoint54,out var bg)){bg.Remove(linked54);if(bg.Count==0)background56.Remove(endpoint54);}if(active54.TryGetValue(endpoint54,out var runs)){runs.Remove(linked54);if(runs.Count==0)active54.Remove(endpoint54);}}}
  }
 }

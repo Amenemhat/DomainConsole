@@ -212,7 +212,7 @@ try {
         } finally { if ([IO.File]::Exists($temp231)) { [IO.File]::Delete($temp231) } }
     }
     if ($compensated234) { Reply 'После ошибки восстановлена передача, приостановленная консолью. Проверяем рост байтов.' $true; return }
-    Start-Sleep -Seconds 3
+    # One immediate receipt. Growth is confirmed by the next shared sample.
     try { $after=@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object JobId -eq $id) }
     catch { Reply ('Запрос принят. Повторное чтение BITS не удалось · '+$_.Exception.Message) $true; return }
     if ($after.Count -eq 0) {

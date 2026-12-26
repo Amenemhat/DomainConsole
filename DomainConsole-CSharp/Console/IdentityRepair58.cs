@@ -323,7 +323,7 @@ try {
   Write-Output 'Запуск wuauserv подтверждён. Запрашивается повторное получение авторизации WSUS.'
   & "$env:windir\System32\wuauclt.exe" /resetauthorization /detectnow
  }catch{throw ('Не удалось запросить авторизацию WSUS: '+$_.Exception.Message.Replace('DC_IDENTITY_NOT_STARTED|','')+'; резервная копия: '+$backup58)}
- if($scanBeforeReport58){Start-Sleep -Seconds 60}else{$new58=Wait-NewIdentity58 60}
+ if(!$scanBeforeReport58){$new58=Wait-NewIdentity58 60}
  if($scanBeforeReport58 -or !$new58){
   $searchResult58=$null
   try{

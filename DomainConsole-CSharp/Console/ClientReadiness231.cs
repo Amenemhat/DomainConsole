@@ -20,7 +20,7 @@ internal readonly record struct Admission231(Decision231 Decision,string Reason)
   if(live.ServicingError231.Length>0)return Wait("Не удалось проверить CBS · "+live.ServicingError231);
   if(action!=Action231.Resume&&live.Jobs.Count>0)return Wait("Выполняется другое задание Windows Update");
   if(action!=Action231.Search&&live.Limitation.Length>0)return Wait(live.Limitation);
-  if(action!=Action231.Resume&&live.Downloads.Any(d=>d.State is "Transferring" or "Connecting"))
+  if(action is (Action231.Maintenance or Action231.ResetIdentity)&&live.Downloads.Any(d=>d.State is "Transferring" or "Connecting"))
    return Wait("Идёт передача BITS или подключение к источнику");
   if(action==Action231.ResetIdentity&&live.Downloads.Any(d=>d.State is "Queued" or "TransientError" or "Suspended"))
    return Wait("Перед сменой ID нужно завершить загрузку Windows Update");
@@ -46,6 +46,12 @@ public partial class MainWindow {
    if(!Allowed(Action231.Resume)||!Allowed(Action231.Search)||!Allowed(Action231.Maintenance)||Allowed(Action231.ResetIdentity))
     throw new Exception("Stalled BITS mistaken for installer or ID protection lost");
   }
+  foreach(var state in new[]{"Connecting","Transferring"}){
+   live.Downloads[0].State=state;
+   if(!Allowed(Action231.Search)||!Allowed(Action231.Install)||Allowed(Action231.Maintenance)||Allowed(Action231.ResetIdentity))
+    throw new Exception("Foreign BITS must not gate native WUA, or permit system repair");
+  }
+  Check066();
   live.ServicingActive231=true;
   if(Allowed(Action231.Resume)||Allowed(Action231.Install)||!Allowed(Action231.Read))throw new Exception("CBS gate incorrect");
   live.ServicingActive231=false;

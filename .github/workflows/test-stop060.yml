@@ -1,11 +1,12 @@
 name: Check targeted Stop independently of WPF
 on:
   push:
-    branches: ['release/0.60.0', 'release/0.60.1', 'release/0.60.2', 'release/0.60.3', 'release/0.60.4', 'release/0.60.5']
+    branches: ['release/0.60.0', 'release/0.60.1', 'release/0.60.2', 'release/0.60.3', 'release/0.60.4', 'release/0.60.5', 'release/0.60.6']
     paths:
       - '.github/scripts/test-shared060.ps1'
       - 'DomainConsole-CSharp/Console/Services.cs'
       - 'DomainConsole-CSharp/Console/Checks065.cs'
+      - 'DomainConsole-CSharp/Console/Checks066.cs'
       - '.github/scripts/test-executor54.ps1'
       - '.github/workflows/test-stop060.yml'
 permissions:

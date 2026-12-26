@@ -101,16 +101,38 @@ namespace DomainConsole.Agent {
        }
       }
       else if(snapshots!=1)return Array.Empty<ExistingUpdateTransfer>();
-      return new[]{new ExistingUpdateTransfer{Id="background",Urls=new[]{"http://wsus.invalid/Content/fixture.cab"},Files=1,Bytes=snapshots==3?150:100,Total=200,State="Transferring"}};
+      return new[]{new ExistingUpdateTransfer{Id="c2bc645d-f9fb-4b89-b05e-0146512a6a11",SystemOwned=true,Urls=new[]{"http://wsus.invalid/Content/fixture.cab"},Files=1,Bytes=snapshots==3?150:100,Total=200,State="Transferring"}};
      };
      State=new RemoteState{Status="Running"};
      Job=new RemoteJob{UpdateSource54="WindowsUpdate",AutoInstall54=true};
      int code=Updates("flow54-"+mode,true);
      bool expectedInstall=mode is "background-download" or "background-disappeared";
      if(code!=0||session.Downloads!=(mode=="background-disappeared"?1:0)||session.Installs!=(expectedInstall?1:0)||State.InstalledCount38!=1||session.Search.Online||
-        (mode=="background-disappeared"&&snapshots!=3)||(mode=="background-download"&&snapshots!=4))
+        (mode=="background-disappeared"&&snapshots!=2)||(mode=="background-download"&&snapshots!=4))
       throw new Exception("Existing Windows Update operation was not reused: "+mode);
     }
+    foreach(string scenario in new[]{"foreign","ambiguous","paused","error","shared","unknown","queued","unrelated"}){
+     var update=new Update54Fixture{Title="KB isolated",Identity=new Identity54Fixture{UpdateID=Guid.NewGuid().ToString()}};
+     var session=new Session54Fixture();session.Search.Result=new Result54Fixture{Updates=new Collection54Fixture()};
+     session.Search.Result.Updates.Add(update);
+     fixtureCom54=name=>name=="Microsoft.Update.Session"?(object)session:name=="Microsoft.Update.UpdateColl"?new Collection54Fixture():name=="Microsoft.Update.SystemInfo"?new Info54Fixture():throw new Exception(name);
+     var t=new ExistingUpdateTransfer{Id=Guid.NewGuid().ToString(),Files=1,Urls=new[]{"http://wsus.invalid/Content/fixture.cab"},SystemOwned=scenario!="foreign",Total=50,State="Transferring"};
+     if(scenario=="paused")t.State="Suspended";
+     if(scenario=="queued")t.State="Queued";
+     if(scenario=="error")t.State="Error";
+     if(scenario=="shared"){t.Urls=new[]{t.Urls[0],"http://wsus.invalid/Content/extra"};t.Files=2;}
+     if(scenario=="unrelated")t.Urls[0]="http://wsus.invalid/Content/other";
+     int reads=0;
+     fixtureTransfers54=()=>{
+      if(++reads>1)throw new Exception("Repeated BITS read "+scenario);
+      return scenario=="unknown"?null:scenario=="ambiguous"?new[]{t,t}:new[]{t};
+     };
+     State=new RemoteState{Status="Running"};Job=new RemoteJob{UpdateSource54="WindowsUpdate",AutoInstall54=true};
+     if(Updates("isolated-"+scenario,true)!=0||session.Search.Queries064!=1||session.Downloads!=1||session.Installs!=1||reads!=1)
+      throw new Exception("Foreign BITS delayed or repeated WUA "+scenario);
+     if(Grew066(t,new ExistingUpdateTransfer{Id=Guid.NewGuid().ToString(),Bytes=10}))throw new Exception("GUID rotation extended wait");
+    }
+    Console.WriteLine("PASS 066 isolated WUA / BITS: one search, one sample, no queue drain for eight cases");
     var resumed=new Update54Fixture{Title="Approved fixture",Identity=new Identity54Fixture{UpdateID=Guid.NewGuid().ToString()}};
     var owned=new ExistingUpdateTransfer{Id=Guid.NewGuid().ToString(),Urls=new[]{"http://wsus.invalid/Content/fixture.cab"},
      Files=1,State="Queued",SystemOwned=true};

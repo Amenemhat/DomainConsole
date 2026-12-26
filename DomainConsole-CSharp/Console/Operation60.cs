@@ -138,6 +138,10 @@ public partial class MainWindow {
 
  async Task SubmitTargets60(RemoteJob template,List<ComputerRow> selected,List<ComputerRow> frozen,bool beginPlan,
   Func<TargetRecord,Task<string>>? inspect=null,Func<string,Task>? dispatch=null,Action<RemoteJob>? accepted223=null){
+  if(template.Manual56&&template.Steps.Count==1&&template.Steps[0].Kind is ("UpdateScan" or "Updates")&&inspect==null){
+   frozen=frozen.Where(r=>!FollowExisting066(template,r)).ToList();
+   if(frozen.Count==0)return;
+  }
   // Limit preparation across successive clicks as well as within a batch.
   if(template.Manual56&&template.Steps.Count==1&&template.Steps[0].Kind=="UpdateScan"&&inspect==null){
    if(frozen.Count>1){
@@ -150,9 +154,10 @@ public partial class MainWindow {
      Notify(r.Name+" · адрес или идентификатор компьютера изменился. Обновите карточку.");return false;
     }
     if(ForeignControl37(r.Host)){Notify(r.Name+" · управление у другой консоли. Проверка не запущена.");return false;}
-    if(stopping259.ContainsKey(r.Host)||preparing60.ContainsKey(PreparationKey60(r.Host,"WSUS"))||CanStopReportWait(r.Host)||
-       HostJobs39(r.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target)))
-     return await ReplaceCheck259(r);
+    if(preparing60.ContainsKey(PreparationKey60(r.Host,"WSUS"))||HostJobs39(r.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target))){
+     Notify(r.Name+" · выполняется другое задание WSUS. Для замены используйте «Остановить».");return false;
+    }
+    if(stopping259.ContainsKey(r.Host)||CanStopReportWait(r.Host))return await ReplaceCheck259(r);
     return true;
    }).ToArray();
    var accepted=await Task.WhenAll(requests);

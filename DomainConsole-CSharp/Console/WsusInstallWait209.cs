@@ -82,7 +82,7 @@ public partial class MainWindow {
   !row.Target.AdDisabled&&!ConnectionStore.Disconnected54(row.Host)&&CacheMatches(cache)&&
   cache.Found&&cache.LookupError53.Length==0&&liveReports.Contains(row.Host)&&
   cache.Report.LastSyncResult=="Succeeded"&&FreshInstallReport209(cache.Report,now)&&
-  cache.Report.InstalledPendingRebootCount==0&&cache.Report.ApprovedFailedCount==0&&
+  cache.Report.InstalledPendingRebootCount==0&&Independent066(cache.Report)&&
   Guid.TryParse(cache.Report.ComputerTargetId209,out var id)&&id!=Guid.Empty&&
   (cache.Report.NeededCount>0||NeedsOfferReview210(row,cache.Report));
 
@@ -243,7 +243,9 @@ public partial class MainWindow {
     return null;
    }
    noApprovals210.Remove(row.Host);
+   var independentKeys=IndependentKeys066(report);
    var toInstall=mayInstall?updates.Where(key=>
+    (report.ApprovedFailedCount==0||independentKeys.Contains(key))&&
     (policy.ManualInstall||reportedKeys.Contains(key)||watch.EffectiveKeys210.Contains(key)&&watch.EffectiveSeen210<previous))
     .ToList():new List<string>();
    if(!watch.EffectiveKeys210.Order(StringComparer.OrdinalIgnoreCase).SequenceEqual(updates.Order(StringComparer.OrdinalIgnoreCase))){
@@ -253,24 +255,25 @@ public partial class MainWindow {
    }
    bool install=toInstall.Count>0;
    if(!install&&!needsReview)return null;
-   progress?.Invoke("Проверяем занятость установщика Windows");
-   if(!manual&&!ActivityDue255(row.Host,target))return null;
-   var activity=await remote.ObserveActivity255(target,PollingControl43.Token,"Ожидание установки");
-   if(!Current()||!Enabled())return null;
-   AcceptActivity221(row,target,activity);
-   var admission=Admission231.Check(install?Action231.Install:Action231.Search,activity,DateTimeOffset.UtcNow);
-   if(!admission.Allowed){Explain(admission.Reason);return null;}
-   if(!HasScenarioSearchSlot223()){
-    if(requestReport&&scenarios215.TryGetValue(row.Host,out var waitingSearch))waitingSearch.WaitingLane234="search";
-    else waitingInstall234[row.Host]="search";
-    Explain("Заняты места поиска Windows Update");return null;
-   }
-   if(install&&(!Free234("install")||!Free234("download"))){
-    string lane=!Free234("install")?"install":"download";
+   bool needsDownload=install&&toInstall.Any(key=>!report.RequiredUpdates.Any(u=>u.State=="Downloaded"&&WsusInstallScope209.UpdateKey(u.Id,u.Revision)==key));
+   bool Capacity066(){
+    string lane=!HasScenarioSearchSlot223()?"search":install&&!Free234("install")?"install":needsDownload&&!Free234("download")?"download":"";
+    if(lane=="")return true;
     if(requestReport&&scenarios215.TryGetValue(row.Host,out var waiting))waiting.WaitingLane234=lane;
     else waitingInstall234[row.Host]=lane;
-    Explain(lane=="install"?"Все места установки заняты":"Все места скачивания заняты");return null;
+    Explain(lane=="search"?"Заняты места поиска Windows Update":lane=="install"?"Все места установки заняты":"Все места скачивания заняты");return false;
    }
+   if(!Capacity066())return null;
+   progress?.Invoke("Проверяем занятость установщика Windows");
+   if(!backgroundUpdates.TryGetValue(row.Host,out var activity)||!FreshActivity(activity)||ActivityReadDue221(LastActivityRead221(row.Host),DateTimeOffset.UtcNow)){
+    if(!manual&&!ActivityDue255(row.Host,target))return null;
+    activity=await remote.ObserveActivity255(target,PollingControl43.Token,"Ожидание установки");
+    if(!Current()||!Enabled())return null;
+    AcceptActivity221(row,target,activity);
+   }
+   var admission=Admission231.Check(install?Action231.Install:Action231.Search,activity,DateTimeOffset.UtcNow);
+   if(!admission.Allowed){Explain(admission.Reason);return null;}
+   if(!Capacity066())return null;
    target.Status="Queued";target.State=null!;target.Output="";
    string name=install?"Авто · установка доступных обновлений WSUS":"Авто · сверка доступных обновлений WSUS";
    var job=new RemoteJob{OutputChannel="WSUS",UpdateSource54="WSUS",ExclusiveMaintenance=true,

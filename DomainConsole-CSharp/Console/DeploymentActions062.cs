@@ -56,8 +56,9 @@ public partial class MainWindow {
  }
  static string ActionScript062(WsusReport report,string server){
   var keys=report.RequiredUpdates.Where(u=>u.Superseded54!=true&&!u.PriorRevision210&&u.Revision>0&&
-   Guid.TryParse(u.Id,out var id)&&id!=Guid.Empty).Select(u=>Guid.Parse(u.Id).ToString("D")+":"+u.Revision).Distinct().Take(17).ToArray();
-  if(keys.Length==0||keys.Length>16)throw new InvalidOperationException("Для проверки нужно от 1 до 16 назначений без подтверждённой замены.");
+   Guid.TryParse(u.Id,out var id)&&id!=Guid.Empty).Select(u=>Guid.Parse(u.Id).ToString("D")+":"+u.Revision).Distinct().ToArray();
+  if(keys.Length==0)throw new InvalidOperationException("Нет назначений для проверки.");
+  int total066=keys.Length;keys=keys.Take(16).ToArray();
   var client=Guid.Parse(report.ComputerTargetId209);
   var source=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(server.TrimEnd('/')));
   return $$"""
@@ -68,6 +69,7 @@ $au=Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU
 $target=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate').SusClientId
 if($au.UseWUServer -ne 1 -or ([string]$wu.WUServer).TrimEnd('/') -ne [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{source}}')) -or [guid]$target -ne [guid]'{{client:D}}'){throw 'Источник или идентификатор ПК изменился. Обновите отчёт WSUS.'}
 $keys=@('{{string.Join("','",keys)}}')
+if($keys.Count -lt {{total066}}){Write-Output 'Неполная проверка · выбрано {{keys.Length}} из {{total066}} назначений'}
 $filter=($keys|ForEach-Object {"(UpdateID='$($_.Split(':')[0])' and DeploymentAction=*)"}) -join ' or '
 $s=(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
 $s.ServerSelection=1

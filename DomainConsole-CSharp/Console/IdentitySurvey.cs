@@ -80,10 +80,13 @@ public partial class MainWindow {
     stop.Token.ThrowIfCancellationRequested();string host=survey.Hosts[i];if(survey.Results.ContainsKey(host))return;
     var row=Computers.FirstOrDefault(r=>r.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
     if(row==null||row.Target.AdDisabled){survey.Results[host]="Пропущен · отсутствует или отключён в AD";return;}
+    if(readClient==null&&(LostObservation51(host)||ConnectionStore.Disconnected54(host))){
+     survey.Results[host]="Нет связи · повторная инвентаризация после восстановления";return;
+    }
     var target=ConnectionStore.Capture(row.Target);var began=DateTimeOffset.UtcNow;survey.ScopeMessage="Читаем "+host;refreshSurvey?.Invoke();
     try{
      if(!ConnectionStore.CanConnect(target))throw new InvalidOperationException("Проверьте адрес и учётные данные");
-     var result=await ReadIdentityWithRetry(target,readClient??(verifyRegistration?remote.ReadIdentity:remote.ReadIdentityForManualRepair),stop.Token);
+     var result=await ReadIdentityWithRetry(target,readClient??(verifyRegistration?remote.ReadIdentity:remote.ReadIdentityForManualRepair),stop.Token,()=>!LostObservation51(host)&&!ConnectionStore.Disconnected54(host));
      stop.Token.ThrowIfCancellationRequested();
      if(!CurrentEndpoint(target)||!CurrentIdentity(target))throw new InvalidOperationException("Цель изменилась во время чтения");
      if(maintenancePlans.TryGetValue(host,out var plan))result.Activity+=" · план консоли: "+plan.Phase;
@@ -132,9 +135,9 @@ public partial class MainWindow {
    refreshSurvey?.Invoke();
   }
  }
- internal static async Task<ClientIdentity58> ReadIdentityWithRetry(TargetRecord target,Func<TargetRecord,CancellationToken,Task<ClientIdentity58>> read,CancellationToken token){
+ internal static async Task<ClientIdentity58> ReadIdentityWithRetry(TargetRecord target,Func<TargetRecord,CancellationToken,Task<ClientIdentity58>> read,CancellationToken token,Func<bool>? retry=null){
   try{return await read(target,token);}
-  catch(TimeoutException) when(!token.IsCancellationRequested){
+  catch(TimeoutException) when(!token.IsCancellationRequested&&retry?.Invoke()!=false){
    await Task.Delay(TimeSpan.FromMilliseconds(500),token);
    return await read(target,token);
   }

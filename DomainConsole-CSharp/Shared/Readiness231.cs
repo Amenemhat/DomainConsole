@@ -67,10 +67,12 @@ if (Test-DcServicing231) { throw 'CBS выполняет обслуживани�
 """;
   public const string WaitScript = ServicingScript + """
 $ErrorActionPreference='Stop'
-if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or (Test-DcServicing231)) { exit 2 }
+if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy) { 'Занят установщик Windows Update'; return }
+if (Test-DcServicing231) { 'Выполняется обслуживание CBS'; return }
 if (@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {
-    $_.DisplayName -eq 'WU Client Download' -and $_.JobState -in 'Connecting','Transferring'
-}).Count) { exit 2 }
+    $_.JobState -notin 'Transferred','Acknowledged','Cancelled'
+}).Count) { 'Системное обслуживание отложено · есть незавершённые передачи BITS'; return }
+'Ready'
 """;
  }
 }

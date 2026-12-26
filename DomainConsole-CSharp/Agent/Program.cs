@@ -233,9 +233,12 @@ namespace DomainConsole.Agent {
     // A scoped applicability check supplies its own evidence without waiting for WSUS reporting.
     return installScope is {RequestReport215:false}&&!Job.AutoInstall54?0:ReportUpdateResult(useWsus);
    }
+   sampled066=null;
+   UpdateObservationTimeout deferred066=null;
    for(int i=0;i<total;i++){
     if(Cancelled())break;
     dynamic update=result.Updates.Item(searchMatches[i]);
+    State.Observation066="";
     if(downloadOnly){
      string key=WsusInstallScope209.UpdateKey((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber);
      if(!installScope.DownloadKeys223.Contains(key,StringComparer.OrdinalIgnoreCase)||(bool)update.IsDownloaded)continue;
@@ -248,8 +251,22 @@ namespace DomainConsole.Agent {
      if(downloadOnly){
       // Submit the same approved package to WUA. An observation loop alone
       // cannot restart a queue whose progress already stopped.
-      if(InstallerBusy37()||!MatchingQueuedTransfer223((object)update,prefix,source))break;
-     }else update=ObserveExistingUpdate(session,(object)update,(int)search.ServerSelection,prefix,observation,installerWasBusy,!downloadedHere,source);
+      if(InstallerBusy37()||!MatchingQueuedTransfer223((object)update,prefix,source)){
+       var reason="Продолжение пропущено · активная очередь пакета не подтверждена либо установщик занят";
+       details.Add(new{Id=(string)update.Identity.UpdateID,Revision=(int)update.Identity.RevisionNumber,Title=(string)update.Title,Skipped066=reason});
+       State.ActivityMessage=reason;Log(reason);break;
+      }
+     }else{
+      try{update=ObserveExistingUpdate(session,(object)update,(int)search.ServerSelection,prefix,observation,installerWasBusy,!downloadedHere,source);}
+      catch(UpdateObservationTimeout e) when(e.Bits){
+       // No BeginDownload or BeginInstall is outstanding for this package.
+       details.Add(new{Id=(string)update.Identity.UpdateID,Revision=(int)update.Identity.RevisionNumber,Title=(string)update.Title,
+        Started54=updateStarted54,Ended54=DateTime.UtcNow.ToString("o"),Observation066=State.Observation066,Error=e.Message});
+       deferred066=e;Log(e.Message);
+       if(InstallerBusy37()||(bool)Com("Microsoft.Update.SystemInfo").RebootRequired)throw;
+       break;
+      }
+     }
      if(Cancelled())break;
      string title=(string)update.Title;
      string id=(string)update.Identity.UpdateID;
@@ -318,6 +335,7 @@ namespace DomainConsole.Agent {
     State.AutoInstallNoMatch209=true;Save();
     Log("Поиск Windows Update не подтвердил применимость согласованных с WSUS обновлений. Автоустановка не выполнялась.");
    }
+   if(deferred066!=null&&!Cancelled())throw deferred066;
    int report=ReportUpdateResult(useWsus);return failures>0?1:report;
   }
   static string UpdateLogCode(string prefix){DateTimeOffset start;if(!DateTimeOffset.TryParse(State.Started,out start))start=DateTimeOffset.UtcNow.AddHours(-1);
@@ -410,12 +428,30 @@ namespace DomainConsole.Agent {
           }finally{if(taken)maintenance.ReleaseMutex();}
          }
         }
-        if(Job.QueueAfterWsus){Stage("Ожидание завершения Windows Update");var readinessClock52=admissionClock52;while(true){if(Cancelled()){State.Status="Cancelled";return 0;}if(DeferWait52(readinessClock52.Elapsed,"Ожидание готовности Windows Update"))return 0;int waitCode=PowerShell(Readiness231.WaitScript,"wait-updates",15000);if(waitCode==0)break;if(waitCode!=2)throw new Exception("Не удалось проверить завершение фоновых обновлений; задание ожидания остановлено.");State.ActivityMessage="Ожидание установки или загрузки Windows Update; можно отменить.";Save();Thread.Sleep(3000);}}if(Job.MicrosoftSource)EnableMicrosoft();
+        if(Job.QueueAfterWsus){
+         Stage("Ожидание завершения Windows Update");
+         bool repair=Job.ExclusiveMaintenance||Job.MicrosoftSource||Job.Steps.Any(x=>x.Kind!="Updates"&&x.Kind!="UpdateScan");
+         if(!WaitForNativeInstaller208(admissionClock52.Elapsed))return 0;
+         if(repair){
+          while(true){
+           if(Cancelled()){State.Status="Cancelled";return 0;}
+           if(DeferWait52(admissionClock52.Elapsed,"Ожидание готовности Windows Update"))return 0;
+           var check=Probe066(Readiness231.WaitScript,15);
+           if(check=="Ready")break;
+           State.ActivityMessage=check;Save();
+           var next=admissionClock52.Elapsed+TimeSpan.FromSeconds(Math.Max(10,Job.SampleSeconds234));
+           while(!Cancelled()&&admissionClock52.Elapsed<next&&admissionClock52.Elapsed.TotalSeconds<Job.WaitBudgetSeconds52)Thread.Sleep(500);
+          }
+         }
+        }
+        if(Job.MicrosoftSource)EnableMicrosoft();
         foreach(var step in Job.Steps){
          if(step.Kind=="PS")step.Kind="PowerShell";
          if(Cancelled()){State.Status="Cancelled";break;}
          State.Step++;CurrentKind=step.Kind;Stage(step.Name);var prefix="step-"+State.Step;var stepResult=new StepResult{Kind=step.Kind,Name=step.Name,Started=DateTime.UtcNow.ToString("o")};
          try{
+          if(step.Kind is "WsusRestart217" or "BitsRestart219")
+           throw new InvalidOperationException("Автоматический перезапуск общих служб отключён. Проверьте состояние клиента.");
           if(step.Kind=="Updates"){State.UpdateOperationStarted=true;Save();stepResult.ExitCode=Updates(prefix);if(stepResult.ExitCode==0)stepResult.UpdatesFound50=State.UpdateTotal38;}
           else if(step.Kind=="UpdateScan"){State.UpdateOperationStarted=true;Save();stepResult.ExitCode=Updates(prefix,true);if(stepResult.ExitCode==0)stepResult.UpdatesFound50=State.UpdateTotal38;}
           else if(step.Kind=="Diagnostics")stepResult.ExitCode=PowerShell(UpdateLogCode(prefix),prefix,300000);
@@ -425,16 +461,27 @@ namespace DomainConsole.Agent {
            stepResult.ExitCode=PowerShell(Readiness231.MaintenanceScript+"$dcCacheResult50='"+cacheFile50.Replace("'","''")+"';"+step.Code,prefix,300000);
            if(stepResult.ExitCode==0&&File.Exists(cacheFile50)){try{stepResult.Cache50=Json.Deserialize<CacheResult50>(File.ReadAllText(cacheFile50));}catch(Exception ex){Log("Не удалось прочитать сводку очистки: "+ex.Message);}}
           }
-          else if(step.Kind=="WsusRestart217"||step.Kind=="WsusReport217"){
+          else if(step.Kind=="ReportOnly066"){
+           var policy066=ReadUpdatePolicy54();
+           using(var key066=Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate")){
+            string status066=Convert.ToString(key066?.GetValue("WUStatusServer",""));
+            if(Job.AutoInstall54||Job.AutoReboot||policy066.Item2!=1||string.IsNullOrWhiteSpace(policy066.Item1)||string.IsNullOrWhiteSpace(status066)||
+               !policy066.Item1.TrimEnd('/').Equals(Job.ExpectedRegistrationServer157.TrimEnd('/'),StringComparison.OrdinalIgnoreCase)||
+               !status066.TrimEnd('/').Equals(Job.ExpectedRegistrationStatusServer157.TrimEnd('/'),StringComparison.OrdinalIgnoreCase))
+             throw new InvalidOperationException("Источник отчётности WSUS изменился. Запрос отменён.");
+           }
+           State.ManagedSource54=true;State.UpdateSource54="WSUS";Save();
+           stepResult.ExitCode=ReportUpdateResult(true);
+          }
+          else if(step.Kind=="WsusReport217"){
            if(Job.InstallScope209 is not {RequestReport215:true}||Job.AutoInstall54)
             throw new InvalidOperationException("Служебное действие требует подтверждённого источника WSUS.");
            VerifyAutomaticInstall209(ReadUpdatePolicy54().Item1,true);
            State.ManagedSource54=true;
            State.UpdateSource54="WSUS";
            Save();
-           stepResult.ExitCode=step.Kind=="WsusRestart217"?PowerShell(step.Code,prefix,240000):ReportUpdateResult(true);
+           stepResult.ExitCode=ReportUpdateResult(true);
           }
-          else if(step.Kind=="BitsRestart219")stepResult.ExitCode=PowerShell(step.Code,prefix,120000);
           else if(step.Kind=="ReportRecovery")stepResult.ExitCode=PowerShell(Readiness231.MaintenanceScript+step.Code,prefix,120000);
           else if(step.Kind=="ReportQueueVerify")stepResult.ExitCode=PowerShell(step.Code,prefix,45000);
           else if(step.Kind=="ClientDiagnostics")stepResult.ExitCode=PowerShell("$dcFolder='"+Folder.Replace("'","''")+"';"+step.Code,prefix,120000);
@@ -449,7 +496,7 @@ namespace DomainConsole.Agent {
          }catch(UpdateObservationTimeout ex){
           stepResult.ExitCode=1;stepResult.Error=State.Error=ex.Message;
           State.Status="InterventionRequired";
-          bitsTimeout237=ex.Message.StartsWith("Ожидание передачи BITS завершено",StringComparison.Ordinal);
+          bitsTimeout237=ex.Bits;
           if(bitsTimeout237){
            // The observer owns no Windows transfer. Persist its terminal checkpoint
            // before any further diagnostic calls, even if the notification log is busy.

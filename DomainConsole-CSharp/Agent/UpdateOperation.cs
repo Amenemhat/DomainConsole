@@ -151,7 +151,7 @@ namespace DomainConsole.Agent {
    var scopedMovement=Stopwatch.StartNew();
    long confirmedBytes=0;
    int confirmedPercent=0;
-   long bytes=-1,lastBytes=0;DateTime sample=DateTime.UtcNow;int percent=-1;DateTime movement=DateTime.UtcNow;DateTime? abort=null;bool diagnosed=false,timedOut37=false;Task diagnostic=null;var timer=Stopwatch.StartNew();
+   long bytes=-1,lastBytes=0;DateTime sample=DateTime.UtcNow;int percent=-1;DateTime movement=DateTime.UtcNow;DateTime? abort=null;bool diagnosed=false,timedOut37=false;Task<Action> diagnostic=null;var timer=Stopwatch.StartNew();
    while(!(bool)operation.IsCompleted){
     if(phase=="Поиск"&&searchDeadline37!=default(DateTime)&&DateTime.UtcNow>=searchDeadline37&&!abort.HasValue){timedOut37=true;try{operation.RequestAbort();State.StopStatus="AbortRequested";State.StopMessage="Превышен срок поиска; отмена WUA запрошена, ожидается подтверждение";}catch(Exception ex){State.StopStatus="AwaitingSafePoint";State.StopMessage="Превышен срок поиска; WUA не принял отмену: "+ex.Message+". Клиент остаётся занят";}abort=DateTime.UtcNow;Save();}
     if(File.Exists(FilePath("stop-now.flag"))&&!abort.HasValue){try{operation.RequestAbort();State.StopStatus="AbortRequested";State.StopMessage="WUA принял запрос отмены; ожидается завершение текущей операции";}catch(Exception ex){State.StopStatus="AwaitingSafePoint";State.StopMessage="Запрос отмены WUA не принят: "+ex.Message;}abort=DateTime.UtcNow;Save();}
@@ -176,7 +176,7 @@ namespace DomainConsole.Agent {
     }
     bool measuredDownload=false;
     try{if(phase!="Поиск"){dynamic progress=operation.GetProgress();int current=(int)progress.PercentComplete;long transferred=phase=="Скачивание"?Convert.ToInt64(progress.TotalBytesDownloaded):-1;if(current!=percent||transferred!=bytes){percent=current;bytes=transferred;movement=DateTime.UtcNow;State.LastMovementUtc=movement.ToString("o");State.LastProgressUtc=State.LastMovementUtc;}State.Progress=current>=0&&current<=100?current:(int?)null;State.ProgressValue=current>=0&&current<=100?current.ToString():"";if(phase=="Скачивание"){long total=Convert.ToInt64(progress.TotalBytesToDownload);measuredDownload=bytes>=0&&bytes<total&&current>=0&&current<100;
-     if(measuredDownload&&scopedStall.HasValue&&(bytes>confirmedBytes||current>confirmedPercent)){
+     if((measuredDownload||total<=0)&&scopedStall.HasValue&&(bytes>confirmedBytes||current>confirmedPercent&&current<=100)){
       confirmedBytes=Math.Max(confirmedBytes,bytes);confirmedPercent=Math.Max(confirmedPercent,current);
       scopedMovement.Restart();
      }
@@ -193,9 +193,10 @@ namespace DomainConsole.Agent {
      }
     }
     bool monthlyPlateau=string.IsNullOrEmpty(State.Error)&&phase=="Установка"&&State.Progress==24&&(State.Stage.IndexOf("Накопительное",StringComparison.OrdinalIgnoreCase)>=0||State.Stage.IndexOf("Cumulative",StringComparison.OrdinalIgnoreCase)>=0);if(monthlyPlateau){State.ActivityMessage="Windows пока не обновляет процент установки. Для месячных обновлений длительная пауза на 24% возможна; перезапуск служб не предлагается.";State.Recommendation="";State.RecommendationAction="";}
-    int stall=Math.Max(1,Math.Min(120,Job.StallMinutes));if(phase!="Поиск"&&!monthlyPlateau&&DateTime.UtcNow-movement>TimeSpan.FromMinutes(stall)){State.ActivityMessage="Продвижение "+phase.ToLowerInvariant()+" не подтверждено "+(int)(DateTime.UtcNow-movement).TotalMinutes+" мин. Агент отвечает; это не доказательство зависания.";if(!diagnosed){diagnosed=true;diagnostic=Task.Run(()=>StallDiagnostic());}}else if(State.ActivityMessage.StartsWith("Продвижение"))State.ActivityMessage="";
+    int stall=Math.Max(1,Math.Min(120,Job.StallMinutes));if(phase!="Поиск"&&!monthlyPlateau&&DateTime.UtcNow-movement>TimeSpan.FromMinutes(stall)){State.ActivityMessage="Продвижение "+phase.ToLowerInvariant()+" не подтверждено "+(int)(DateTime.UtcNow-movement).TotalMinutes+" мин. Агент отвечает; это не доказательство зависания.";if(!diagnosed){diagnosed=true;diagnostic=Task.Run(()=>StallDiagnostic(State.Stage,State.StageStarted));}}else if(State.ActivityMessage.StartsWith("Продвижение"))State.ActivityMessage="";
     if(phase=="Поиск"){State.Progress=null;State.ActivityMessage="Поиск выполняется "+(int)timer.Elapsed.TotalMinutes+" мин; Windows не предоставляет процент выполнения. Агент отвечает."+(searchDeadline37!=default(DateTime)?" Срок поиска: "+Math.Max(1,Math.Min(120,Job.SearchTimeoutMinutes37))+" мин, включая повторы.":"");State.Recommendation="";State.RecommendationAction="";}
     if(abort.HasValue&&DateTime.UtcNow-abort.Value>TimeSpan.FromSeconds(30)&&State.ForceCandidatePid>0){State.StopStatus="ForceRequired";State.StopMessage="Отмена запрошена, MRT не завершён. Доступно отдельное принудительное прерывание MRT после подтверждения.";}
+    if(diagnostic!=null&&diagnostic.Status==TaskStatus.RanToCompletion){diagnostic.Result();diagnostic=null;}
     if(File.Exists(FilePath("force-stop.flag"))&&State.ForceCandidatePid>0){try{var p=Process.GetProcessById(State.ForceCandidatePid);if(MrtParentMatches(p.Id)&&p.ProcessName.Equals("MRT",StringComparison.OrdinalIgnoreCase)&&p.StartTime.ToUniversalTime().ToString("o")==State.ForceCandidateStarted){p.Kill();Log("Администратор подтвердил принудительное завершение MRT PID "+p.Id);State.ForceCandidatePid=0;State.StopMessage="MRT принудительно завершён; ожидается результат WUA, успех установки не подтверждён";Save();}}catch(Exception ex){Log("MRT не завершён: "+ex.Message);}File.Delete(FilePath("force-stop.flag"));}
     Pulse259();Thread.Sleep(1000);
    }
@@ -205,7 +206,7 @@ namespace DomainConsole.Agent {
     State.StopStatus="";State.StopMessage="";
     State.Stage="Завершение поиска WUA подтверждено";
    }
-   if(diagnostic!=null)diagnostic.Wait(15000);
+   // The end of this operation invalidates any late diagnostic result.
    if(downloadTimedOut&&!Cancelled()){
     State.StopStatus="";State.StopMessage="";State.ActivityMessage="";
     throw new DownloadProgressTimeout223();
@@ -213,13 +214,13 @@ namespace DomainConsole.Agent {
    State.ActivityMessage="";State.Recommendation="";State.RecommendationAction="";if(timedOut37)throw new SearchTimeout37(Job.ExpectedRegistrationId157==Guid.Empty?"Превышен срок поиска. Завершение операции WUA подтверждено.":"Превышен срок поиска. Завершение операции WUA подтверждено.");
   }
   static bool MrtParentMatches(int pid){try{using(var q=new System.Management.ManagementObjectSearcher("SELECT ParentProcessId FROM Win32_Process WHERE ProcessId="+pid)){foreach(System.Management.ManagementObject row in q.Get()){int parent=Convert.ToInt32(row["ParentProcessId"]);using(var pq=new System.Management.ManagementObjectSearcher("SELECT Name,CommandLine FROM Win32_Process WHERE ProcessId="+parent)){foreach(System.Management.ManagementObject p in pq.Get())if(Convert.ToString(p["Name"]).StartsWith("Windows-KB890830",StringComparison.OrdinalIgnoreCase)&&Convert.ToString(p["CommandLine"]).IndexOf("SoftwareDistribution",StringComparison.OrdinalIgnoreCase)>=0)return true;}}}return false;}catch{return false;}}
-  static void StallDiagnostic(){try{
-   var candidates=Process.GetProcessesByName("MRT").Where(p=>p.StartTime.ToUniversalTime()>=DateTime.Parse(State.StageStarted).ToUniversalTime().AddSeconds(-10)).ToArray();double cpu=0;int pid=0;string started="";if(candidates.Length==1&&State.Stage.Contains("KB890830")&&MrtParentMatches(candidates[0].Id)){pid=candidates[0].Id;cpu=candidates[0].TotalProcessorTime.TotalSeconds;started=candidates[0].StartTime.ToUniversalTime().ToString("o");Thread.Sleep(15000);try{var again=Process.GetProcessById(pid);if(again.StartTime.ToUniversalTime().ToString("o")==started&&again.TotalProcessorTime.TotalSeconds==cpu){State.ForceCandidatePid=pid;State.ForceCandidateStarted=started;}}catch{}}
+  static Action StallDiagnostic(string stage,string stageStarted){try{bool mrt=false;
+   var candidates=Process.GetProcessesByName("MRT").Where(p=>p.StartTime.ToUniversalTime()>=DateTime.Parse(stageStarted).ToUniversalTime().AddSeconds(-10)).ToArray();double cpu=0;int pid=0;string started="";if(candidates.Length==1&&stage.Contains("KB890830")&&MrtParentMatches(candidates[0].Id)){pid=candidates[0].Id;cpu=candidates[0].TotalProcessorTime.TotalSeconds;started=candidates[0].StartTime.ToUniversalTime().ToString("o");Thread.Sleep(15000);try{var again=Process.GetProcessById(pid);if(again.StartTime.ToUniversalTime().ToString("o")==started&&again.TotalProcessorTime.TotalSeconds==cpu){mrt=true;}}catch{}}
    string script="$ProgressPreference='SilentlyContinue';'## Диагностика долгой операции';Get-Date -Format 'dd.MM.yyyy HH:mm:ss zzz';Get-CimInstance Win32_Process -Filter \"Name='MRT.exe' OR Name='MsMpEng.exe' OR Name='TiWorker.exe'\"|Select-Object Name,ProcessId,ParentProcessId,CreationDate|Format-Table;foreach($log in @('System','Application')){Get-WinEvent -FilterHashtable @{LogName=$log;StartTime=(Get-Date).AddHours(-2);Id=7031,7034,1000,1001} -MaxEvents 100 -ErrorAction SilentlyContinue|Where-Object {$_.Message -match 'MsMpEng|Defender|Защитник'}|Select-Object -First 8 TimeCreated,Id,Message|Format-List};$p=Join-Path $env:windir 'debug\\mrt.log';if(Test-Path $p){Get-Item $p|Select-Object LastWriteTime,Length;Get-Content $p -Tail 25}";
-   int code=PowerShell(script,"stall-diagnostics",90000);var path=FilePath("stall-diagnostics.out");string text=File.Exists(path)?File.ReadAllText(path):"";State.Recommendation="Откройте диагностику долгой операции; проверьте текущий установщик и доступ к источникам. Очистка кэша при установке не рекомендуется.";State.RecommendationAction="Diagnosis";
+   int code=PowerShell(script,"stall-diagnostics",15000);var path=FilePath("stall-diagnostics.out");string text=File.Exists(path)?File.ReadAllText(path):"";return ()=>{if(mrt&&MrtParentMatches(pid)){State.ForceCandidatePid=pid;State.ForceCandidateStarted=started;}State.Recommendation="Откройте диагностику долгой операции; проверьте текущий установщик и доступ к источникам. Очистка кэша при установке не рекомендуется.";State.RecommendationAction="Diagnosis";
    if(text.Contains("MsMpEng.exe")&&text.Contains("c0000005")){State.RecommendationAction="Defender";State.Recommendation="Обнаружены падения Defender (MsMpEng.exe). Предлагается диагностика Defender, затем при подтверждённом сбое откат или сброс платформы после завершения установки; связь с ожиданием установки требует проверки. Очистка кэша не рекомендована.";}
-   if(text.Contains("Failed to submit MAPS report"))State.Recommendation+=" MRT сообщил о тайм-ауте отправки MAPS: проверьте доступ фонового процесса к Microsoft через Kerio. Это не ошибка доставки отчёта WSUS.";if(code!=0)State.Recommendation+=" Сбор диагностики неполный.";Save();
-  }catch(Exception ex){State.Recommendation="Диагностику ожидания получить не удалось: "+ex.Message;Save();}}
+   if(text.Contains("Failed to submit MAPS report"))State.Recommendation+=" MRT сообщил о тайм-ауте отправки MAPS: проверьте доступ фонового процесса к Microsoft через Kerio. Это не ошибка доставки отчёта WSUS.";if(code!=0)State.Recommendation+=" Сбор диагностики неполный.";Save();};
+  }catch(Exception ex){return ()=>{State.Recommendation="Диагностику ожидания получить не удалось: "+ex.Message;Save();};}}
  }
 }
 
