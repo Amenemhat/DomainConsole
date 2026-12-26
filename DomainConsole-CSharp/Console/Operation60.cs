@@ -165,7 +165,11 @@ public partial class MainWindow {
   }
   var epochs=frozen.ToDictionary(r=>r.Host,r=>Generation063(r.Host,template.OutputChannel),StringComparer.OrdinalIgnoreCase);
   var admitted=new List<(ComputerRow Selected,ComputerRow Frozen)>();
-  string Key234(string host)=>PreparationKey60(host,template.OutputChannel)+"|"+epochs[host]+"|"+System.Text.Json.JsonSerializer.Serialize(new{template.Steps,template.UpdateSource54,template.MicrosoftSource,template.AutoReboot});
+  // A second click can arrive during preparation, before a JobId exists.
+  var intent066=ManualInstall066(template)?
+   System.Text.Json.JsonSerializer.Serialize(new{Install=true,template.UpdateSource54,template.MicrosoftSource,template.AutoReboot,template.ScanAfterReboot}):
+   System.Text.Json.JsonSerializer.Serialize(new{template.Steps,template.UpdateSource54,template.MicrosoftSource,template.AutoReboot});
+  string Key234(string host)=>PreparationKey60(host,template.OutputChannel)+"|"+epochs[host]+"|"+intent066;
   foreach(var frozenRow in frozen){if(preparations234.Contains(Key234(frozenRow.Host))||History.Any(j=>j.OutputChannel==template.OutputChannel&&j.UpdateSource54==template.UpdateSource54&&j.MicrosoftSource==template.MicrosoftSource&&j.AutoReboot==template.AutoReboot&&j.Steps.Count==template.Steps.Count&&j.Steps.Zip(template.Steps).All(p=>p.First.Kind==p.Second.Kind&&p.First.Code==p.Second.Code)&&j.Targets.Any(t=>t.Host.Equals(frozenRow.Host,StringComparison.OrdinalIgnoreCase)&&SubmissionCanStillRun(t,queue.Any(q=>q.Job.Id==j.Id&&q.Target.Host.Equals(t.Host,StringComparison.OrdinalIgnoreCase)))))){Notify(frozenRow.Name+": это действие уже принято или его исход уточняется. Проверьте результат в истории.");continue;}preparations234.Add(Key234(frozenRow.Host));preparing60[PreparationKey60(frozenRow.Host,template.OutputChannel)]=(template.OutputChannel,"Подготовка · проверяем возможность запуска",DateTimeOffset.UtcNow);admitted.Add((selected.Single(r=>r.Host==frozenRow.Host),frozenRow));}
   PromoteRecent(admitted.Select(p=>p.Frozen.Host),true);
   RefreshActivity();UpdateWsusStage();

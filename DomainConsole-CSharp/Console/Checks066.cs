@@ -48,8 +48,11 @@ public partial class MainWindow {
   return pair.Job.Id;
  }
 
+ static bool ManualInstall066(RemoteJob job)=>job.Manual56&&job.OutputChannel=="WSUS"&&job.AutoInstall54&&
+  job.InstallScope209==null&&job.Steps.Count==1&&job.Steps[0].Kind is ("UpdateScan" or "Updates");
  static bool SameIntent066(RemoteJob a,RemoteJob b)=>a.Manual56&&b.Manual56&&a.Steps.Count==1&&b.Steps.Count==1&&
-  a.Steps[0].Kind==b.Steps[0].Kind&&a.UpdateSource54==b.UpdateSource54&&a.MicrosoftSource==b.MicrosoftSource&&
+  (a.Steps[0].Kind==b.Steps[0].Kind||ManualInstall066(a)&&ManualInstall066(b))&&
+  a.UpdateSource54==b.UpdateSource54&&a.MicrosoftSource==b.MicrosoftSource&&
   a.AutoInstall54==b.AutoInstall54&&a.AutoReboot==b.AutoReboot&&a.ScanAfterReboot==b.ScanAfterReboot&&
   a.InstallScope209==null&&b.InstallScope209==null&&a.OutputChannel==b.OutputChannel;
  bool FollowExisting066(RemoteJob template,ComputerRow row){
@@ -85,5 +88,18 @@ public partial class MainWindow {
   if(!SameIntent066(job,copy))throw new Exception("Identical click rejected");
   copy.AutoInstall54=true;
   if(SameIntent066(job,copy))throw new Exception("Different intent merged");
+  job.OutputChannel=copy.OutputChannel="WSUS";
+  copy.Steps[0].Kind="Updates";
+  if(SameIntent066(job,copy))throw new Exception("Read-only scan escalated");
+  job.AutoInstall54=true;
+  if(!SameIntent066(job,copy)||!SameIntent066(copy,job))throw new Exception("Compatible scan and installation not shared");
+  copy.Manual56=false;
+  if(SameIntent066(job,copy))throw new Exception("Background intent escalated");
+  copy.Manual56=true;copy.AutoReboot=!job.AutoReboot;
+  if(SameIntent066(job,copy))throw new Exception("Reboot permissions merged");
+  copy.AutoReboot=job.AutoReboot;copy.UpdateSource54="Another";
+  if(SameIntent066(job,copy))throw new Exception("Update sources merged");
+  copy.UpdateSource54=job.UpdateSource54;copy.InstallScope209=new();
+  if(SameIntent066(job,copy))throw new Exception("Scoped installation widened");
  }
 }
