@@ -51,7 +51,7 @@ public sealed class UpdateOutcome : UpdateAttempt54 {}
 public sealed class RetentionSettings {public int CopiedDays {get;set;}=7;public int UncopiedDays {get;set;}=30;}
 public sealed class CancellationReply {public string Message {get;set;}="";public string Status {get;set;}="";}
 public sealed class RemoteOutputFile {public string Name {get;set;}="";public string Body {get;set;}="";}
-public sealed class PollResult {public List<string> ReadWarnings47 {get;set;}=new();public RebootPlan? RebootPlan {get;set;}public string ClientUtc {get;set;}="";public List<RemoteOutputFile>? Files {get;set;}public string BootUtc {get;set;}="";public ClientReportProbe? Client {get;set;}public List<UpdateOutcome> Updates {get;set;}=new();public string TaskState {get;set;}="";public long? TaskResult {get;set;}public bool AgentAlive {get;set;}public RemoteState? State {get;set;}public string Output {get;set;}="";}
+public sealed class PollResult {public long StateMs067 {get;set;}public long ExtrasMs067 {get;set;}public List<string> ReadWarnings47 {get;set;}=new();public RebootPlan? RebootPlan {get;set;}public string ClientUtc {get;set;}="";public List<RemoteOutputFile>? Files {get;set;}public string BootUtc {get;set;}="";public ClientReportProbe? Client {get;set;}public List<UpdateOutcome> Updates {get;set;}=new();public string TaskState {get;set;}="";public long? TaskResult {get;set;}public bool AgentAlive {get;set;}public RemoteState? State {get;set;}public string Output {get;set;}="";}
 public sealed class WsusSettings {public string Host {get;set;}="";public int Port {get;set;}=8530;public bool Ssl {get;set;}}
 public sealed partial class RemoteService {
  public static bool IsLocal(string host){var name=host.Trim().TrimEnd('.');var machine=Environment.MachineName;var domain=System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().DomainName;return name.Equals(machine,StringComparison.OrdinalIgnoreCase)||(!string.IsNullOrEmpty(domain)&&name.Equals(machine+"."+domain,StringComparison.OrdinalIgnoreCase))||name.Equals("localhost",StringComparison.OrdinalIgnoreCase)||name==".";}
@@ -108,7 +108,7 @@ public sealed partial class RemoteService {
    var json=await PowerShellBridge.Execute(InvokeRead060(target,prefix+PollScript34),pollTimeout.Token);
    sample.Stage="Разбор результата";
    var result=ParseData34<PollResult>(json,"результат задания");
-   sample.Finish("Получен результат");return result;
+   sample.Poll067(result);sample.Finish("Получен результат");return result;
   }catch(Exception ex) when(ex is TimeoutException or OperationCanceledException){
    if(!sample.WasSent&&!PollingControl43.Cancelled)throw new PollWait42("NotSent","Очередь чтения · запрос не отправлен",Math.Max(1,Limits234.Get("busy")));
    var cause=sample.CancelCause??(PollingControl43.Cancelled?"Опрос выключен":pollTimeout.IsCancellationRequested?"Истёк срок чтения "+Limits234.Get("read")+" с":"Источник отмены не установлен");

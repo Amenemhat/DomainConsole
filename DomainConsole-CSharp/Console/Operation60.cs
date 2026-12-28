@@ -183,6 +183,12 @@ public partial class MainWindow {
     bool Valid()=>epochs[pair.Frozen.Host]==Generation063(pair.Frozen.Host,template.OutputChannel);
     async Task<(bool Accepted,bool Force,bool Wait)> Prepare(){
      if(!Valid())return (false,false,false);
+     if(template.OutputChannel=="WSUS"&&releaseWait067.TryGetValue(pair.Frozen.Host,out var releasing)){
+      var released=await releasing.Task;
+      if(!Valid()||!CurrentEndpoint(pair.Frozen.Target)||!CurrentIdentity(pair.Frozen.Target))return (false,false,false);
+      if(!released)throw new InvalidOperationException("Прежняя резервация не освобождена · "+
+       (maintenancePlans.GetValueOrDefault(pair.Frozen.Host)?.Detail??"проверьте задания и блокировки"));
+     }
      if(template.OutputChannel=="WSUS"&&job.WaitForInstaller208&&inspect==null){
       await VerifyRoutineWsusEndpoint208(pair.Frozen);
       if(!Valid())return (false,false,false);

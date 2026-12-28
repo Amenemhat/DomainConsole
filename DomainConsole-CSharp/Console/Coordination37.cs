@@ -60,14 +60,14 @@ public partial class MainWindow {
  readonly HashSet<string> releasing237=new(StringComparer.OrdinalIgnoreCase);
  async Task ReleaseFinishedPlans37(string? only=null){
   if(TransportBudget41.Paused||closing)return;
-  var due=maintenancePlans.Values.Where(p=>p.Done&&p.AwaitControl067==default&&(only==null||only==p.Host)&&!plans234.Contains(p.Host)&&!LostObservation51(p.Host)&&!Held259(p.Host)&&!ForeignControl37(p.Host)&&!Active067(p)&&p.ReleaseAttempts063<3&&!p.Released37&&p.PlanId37.Length>0&&
+  var due=maintenancePlans.Values.Where(p=>p.Done&&!p.Released37&&p.PlanId37.Length>0&&p.ReleaseAttempts063<3&&p.AwaitControl067==default&&(only==null||only==p.Host)&&!plans234.Contains(p.Host)&&!LostObservation51(p.Host)&&!Held259(p.Host)&&!ForeignControl37(p.Host)&&!ManualPreparationPending(p.Host)&&!Active067(p)&&
    !releasing237.Contains(p.Host)&&p.Next<=DateTimeOffset.UtcNow)
    .Select(p=>(Plan:p,Row:Computers.FirstOrDefault(r=>r.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase))))
    .Where(x=>x.Row!=null&&!x.Row.Target.AdDisabled&&!ConnectionStore.Disconnected54(x.Plan.Host))
    .OrderBy(x=>x.Plan.Next).Take(Math.Max(0,Limits234.Batch("plans",maintenancePlans.Count)-releasing237.Count)).ToArray();
   await Task.WhenAll(due.Select(async pair=>{
    var p=pair.Plan;
-   if(!releasing237.Add(p.Host))return;
+   if(!BeginRelease067(p.Host))return;
    try{
     using var read43=PollingControl43.Read();
     var target=ConnectionStore.Capture(pair.Row!.Target);var plan=p.PlanId37;
@@ -79,7 +79,7 @@ public partial class MainWindow {
    }catch(PollWait42){p.ReleaseAttempts063--;SaveMaintenance();}catch(OperationCanceledException){}catch(Exception ex){
     statusLimitations[p.Host]="Освобождение плана не подтверждено: "+ConnectionBrief31(ex.Message);
    }finally{
-    releasing237.Remove(p.Host);
+    EndRelease067(p.Host,p.Released37);
     if(!p.Released37&&p.ReleaseAttempts063>=3)Event31(p.Host,"release063",p.PlanId37,"Освобождение плана не подтверждено","Warning","Три попытки исчерпаны. Проверьте владельца через «Задания и блокировки».");
    }
   }));

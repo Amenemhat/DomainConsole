@@ -4,9 +4,33 @@ namespace DomainConsole;
 public sealed partial class MaintenancePlan {
  public DateTimeOffset VerifyUntil067 {get;set;}
  public DateTimeOffset AwaitControl067 {get;set;}
- public bool VerifyOnly067 {get;set;}
 }
 public partial class MainWindow {
+ readonly Dictionary<string,TaskCompletionSource<bool>> releaseWait067=new(StringComparer.OrdinalIgnoreCase);
+ bool BeginRelease067(string host){
+  if(!releasing237.Add(host))return false;
+  releaseWait067[host]=new(TaskCreationOptions.RunContinuationsAsynchronously);
+  return true;
+ }
+ void EndRelease067(string host,bool released){
+  releasing237.Remove(host);
+  if(releaseWait067.Remove(host,out var completion))completion.TrySetResult(released);
+ }
+ static string PackageSummary067(RemoteState state,IEnumerable<UpdateOutcome> results){
+  var rows=results.Where(x=>x.Id.Length>0).GroupBy(x=>(x.Id.ToUpperInvariant(),x.Revision)).Select(g=>g.Last()).ToArray();
+  int failed=rows.Count(x=>x.ResultCode is 3 or 4||x.Download is 3 or 4);
+  int cancelled=rows.Count(x=>x.ResultCode==5||x.Download==5||x.Skipped066.StartsWith("Отменено"));
+  int pending=rows.Count(x=>x.Skipped066.StartsWith("Отложено"));
+  int skipped=rows.Count(x=>x.Skipped066.StartsWith("Пропущено"));
+  int unknown=Math.Max(0,state.UpdateTotal38-state.InstalledCount38-failed-cancelled-pending-skipped);
+  var parts=new List<string>{"Найдено "+state.UpdateTotal38,"установлено "+state.InstalledCount38};
+  if(failed>0)parts.Add("с ошибкой или замечаниями "+failed);
+  if(cancelled>0)parts.Add("отменено "+cancelled);
+  if(pending>0)parts.Add("отложено до перезагрузки "+pending);
+  if(skipped>0)parts.Add("пропущено "+skipped);
+  if(unknown>0)parts.Add("без подтверждения "+unknown);
+  return string.Join(" · ",parts);
+ }
  static bool Recovering067(MaintenancePlan p)=>!p.Done&&p.Phase!="Ожидается перезагрузка"&&
   (p.RecoveryCheck47||p.RecoverySearch230&&p.RecoveryJob230.Length==0||
    p.ObservedReboot203&&!p.BootFlagsCleared203&&p.SearchAfterBoot49);
@@ -27,15 +51,17 @@ public partial class MainWindow {
  bool Active067(MaintenancePlan p)=>HostJobs39(p.Host).Any(x=>ActiveTarget(x.Target));
  bool Confirmed067(MaintenancePlan p,DateTimeOffset now){
   var row=Computers.FirstOrDefault(r=>r.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase));
+  var state=HostJobs39(p.Host).FirstOrDefault(x=>x.Job.Id==p.JobId).Target?.State;
   return row!=null&&!row.Target.AdDisabled&&ConnectionStore.Capture(row.Target).ConnectionIdentity==p.Identity&&
    p.UpdateSource54=="Policy"&&reportCache.TryGetValue(p.Host,out var c)&&
-   DateTimeOffset.TryParse(c.Report.LastReportedUtc,out var at)&&DateTimeOffset.TryParse(p.StartedUtc,out var start)&&at>start&&
+   DateTimeOffset.TryParse(c.Report.LastReportedUtc,out var at)&&DateTimeOffset.TryParse(p.StartedUtc,out var start)&&at>start&&(!DateTimeOffset.TryParse(state?.Ended,out var ended)||at>ended)&&
    ReadBadge065(row,now).Kind=="WsusHealthy"&&
    rebootSnapshots.GetValueOrDefault(p.Host) is not ({Required:true} or {PreservedRequired:true});
  }
  // Pure local pass, including plans not selected in the UI and offline hosts.
  bool RetireIfDue067(MaintenancePlan p,DateTimeOffset now){
-  if(!Recovering067(p)||plans234.Contains(p.Host)||releasing237.Contains(p.Host)||Active067(p))return false;
+  if(!Recovering067(p)||plans234.Contains(p.Host)||releasing237.Contains(p.Host))return false;
+  if(HostJobs39(p.Host).Any(x=>(x.Job.Id==p.JobId||x.Job.Id==p.NextJobId)&&ActiveTarget(x.Target)))return false;
   bool clean=p.RecoveryCheck47&&Confirmed067(p,now);
   if(!clean&&p.ReleaseAttempts063<3&&Until067(p,now)>now&&!PlanExpired44(p,now))return false;
   Retire067(p,now,clean?"По актуальному отчёту WSUS обновлений нет.":

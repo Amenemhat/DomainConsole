@@ -30,7 +30,7 @@ public partial class MainWindow {
  }
  static void MergeUpdateHistory54(RemoteJob? job,string host,PollResult data){
   var target=job?.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));if(target==null)return;
-  foreach(var update in data.Updates.Where(u=>u.ResultCode.HasValue||u.Download.HasValue)){
+  foreach(var update in data.Updates.Where(u=>u.ResultCode.HasValue||u.Download.HasValue||u.Skipped066.Length>0||u.Observation066.Length>0)){
    string key=update.Id+"|"+update.Revision+"|"+update.Title+"|"+update.Started54;
    var previous=target.UpdateHistory54.FindIndex(u=>u.Id+"|"+u.Revision+"|"+u.Title+"|"+u.Started54==key);
    if(previous<0)target.UpdateHistory54.Add(Store.Clone<UpdateAttempt54>(update));else if(!target.UpdateHistory54[previous].ResultCode.HasValue||update.ResultCode.HasValue)target.UpdateHistory54[previous]=Store.Clone<UpdateAttempt54>(update);

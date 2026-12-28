@@ -52,6 +52,8 @@ public partial class MainWindow {
     throw new Exception("Foreign BITS must not gate native WUA, or permit system repair");
   }
   Check066();
+  if(!PackageSummary067(new(){UpdateTotal38=2,InstalledCount38=1},new UpdateOutcome[]{new(){Id="second",Revision=1,Skipped066="Отложено до перезагрузки"}}).EndsWith("отложено до перезагрузки 1"))
+   throw new Exception("Missing reboot deferral");
   var fixture067=new MaintenancePlan{RecoveryCheck47=true,ReadyAfter=DateTimeOffset.UtcNow};
   var first067=Until067(fixture067,DateTimeOffset.UtcNow);
   for(int n=0;n<3;n++)ReserveAttempt067(fixture067,DateTimeOffset.UtcNow);

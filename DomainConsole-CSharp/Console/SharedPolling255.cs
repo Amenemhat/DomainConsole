@@ -61,6 +61,11 @@ internal sealed class Sample255(string key,string? operation=null) {
   }
   Stage="Ожидание готовности";
  }
+ internal void Poll067(PollResult data){
+  ms["Чтение состояния"]=data.StateMs067;
+  ms["Дополнительные данные"]=data.ExtrasMs067;
+  ms["Передача и запуск"]=Math.Max(0,clock.ElapsedMilliseconds-ms.Values.Sum());
+ }
  internal string Finish(string result){
   var text=$"{result} · {source} · {Stage} · {clock.ElapsedMilliseconds} мс · запросов передано в PowerShell {sends}";
   if(result is not ("Получен снимок" or "Получен результат")||clock.Elapsed>=Limits234.Seconds("activity")){
@@ -117,6 +122,8 @@ public partial class MainWindow {
  void RestoreDeferred249(){
   foreach(var job in History.Where(AutomaticSearch249))
    foreach(var target in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null&&t.RetryDelivery249!=default)){
+    if(job.AutomaticChild31&&job.PlanId37.Length>0&&(!maintenancePlans.TryGetValue(target.Host,out var p)||
+       p.Done||p.PlanId37!=job.PlanId37||PlanExpired44(p,DateTimeOffset.UtcNow)||(p.JobId!=job.Id&&p.NextJobId!=job.Id)))continue;
     if(!queue.Contains((job,target)))queue.Enqueue((job,target));
    }
   ExpireQueuedWsus();

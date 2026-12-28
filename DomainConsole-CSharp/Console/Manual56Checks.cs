@@ -55,10 +55,14 @@ public partial class MainWindow {
    var pendingJob=new RemoteJob{Targets=new(){pendingTarget}};var pendingRow=new ComputerRow(pendingTarget,pendingJob.Id);History.Insert(0,pendingJob);archivedJobs.Add(pendingJob.Id+pendingTarget.Host);
    try{
     var delayed=new TaskCompletionSource<PollResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-    var old=Poll(pendingRow,false,(_,_,_)=>delayed.Task);
+    int calls067=0;
+    Task<PollResult> Shared067(TargetRecord t,string jid,bool output){calls067++;return delayed.Task;}
+    var old=Poll(pendingRow,false,Shared067);
+    var joined=Poll(pendingRow,true,Shared067);
+    if(calls067!=1||joined.IsCompleted)throw new Exception("Compatible requests were not joined");
     await Poll(pendingRow,true,(_,_,_)=>Task.FromResult(new PollResult{State=new(){Id=pendingJob.Id,Status="Completed",Ended=DateTime.UtcNow.ToString("o")}}));
     if(pendingTarget.Status!="Completed")throw new Exception("Manual refresh blocked by previous observation");
-    delayed.SetResult(new(){State=new(){Id=pendingJob.Id,Status="Running"}});await old;
+    delayed.SetResult(new(){State=new(){Id=pendingJob.Id,Status="Running"}});await Task.WhenAll(old,joined);
     if(pendingTarget.Status!="Completed")throw new Exception("Late replaced observation overwrote manual result");
    }finally{History.Remove(pendingJob);archivedJobs.Remove(pendingJob.Id+pendingTarget.Host);clientConnections.Remove(pendingTarget.Host);liveConnections.Remove(pendingTarget.Host);}
    int theme56=Theme.Current;

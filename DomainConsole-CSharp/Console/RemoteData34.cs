@@ -7,7 +7,7 @@ public sealed class RemoteDataException:IOException {public string Fragment51 {g
 public sealed partial class RemoteService {
  internal static T ParseData34<T>(string json,string operation){try{return JsonSerializer.Deserialize<T>(json.TrimStart('\uFEFF'),Store.Options)??throw new JsonException("Пустое значение JSON");}catch(JsonException ex){throw new RemoteDataException(operation+": некорректный снимок JSON; размер "+json.Length+" символов; строка "+ex.LineNumber+", позиция "+ex.BytePositionInLine+". "+ex.Message,ex){SourceLength51=json.Length,Fragment51=json.Length<=1024?json:json[..512]+"\n…\n"+json[^512..]};}}
  public const string PollScript34=Readiness231.FileScript061+"""
-$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$warnings=@()
+$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$warnings=@();$time067=[Diagnostics.Stopwatch]::StartNew()
 function Read-DcJson34([string]$file){
  if(!(Test-Path -LiteralPath $file)){return $null}
  for($attempt=0;$attempt -lt 5;$attempt++){$body='';try{
@@ -16,6 +16,7 @@ function Read-DcJson34([string]$file){
  }catch{if($attempt -eq 4){if(($_.Exception.GetBaseException().HResult -band 65535) -in 32,33){throw ('DC_DATA_ERROR|'+(Split-Path $file -Leaf)+'|DC_BUSY061')};$originalError=$_.Exception.Message;try{$meta=Get-Item -LiteralPath $file -ErrorAction Stop;$fragment=if($body.Length -gt 1024){$body.Substring(0,512)+"`n…`n"+$body.Substring($body.Length-512)}else{$body};@{Source=$meta.Name;Length=$meta.Length;ModifiedUtc=$meta.LastWriteTimeUtc.ToString('o');ReadUtc=[DateTime]::UtcNow.ToString('o');Error=$originalError;Fragment=$fragment}|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $p 'snapshot-read-error.json') -Encoding UTF8 -ErrorAction Stop}catch{};throw ('DC_DATA_ERROR|'+(Split-Path $file -Leaf)+'|'+$originalError)};Start-Sleep -Milliseconds (100*($attempt+1))}}
 }
 $state=Read-DcJson34 (Join-Path $p 'status.json');if($state -and [string]$state.Id -ne $dcJobId34){throw 'DC_DATA_ERROR|status.json|Идентификатор снимка не совпадает с заданием'}
+$stateMs067=$time067.ElapsedMilliseconds
 function Read-DcTail34([string]$file,[int]$limit){
  $stream=$null;try{$stream=New-Object IO.FileStream($file,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete));$count=[int][Math]::Min($stream.Length,$limit);$truncated=$stream.Length -gt $count;$null=$stream.Seek(0,[IO.SeekOrigin]::Begin);$buffer=New-Object byte[] $count;$read=0;while($read -lt $count){$part=$stream.Read($buffer,$read,$count-$read);if($part -le 0){break};$read+=$part};$text=[Text.Encoding]::UTF8.GetString($buffer,0,$read).TrimStart([char]0xFEFF);return $text+$(if($truncated){[Environment]::NewLine+'… Вывод файла ограничен; полный файл доступен кнопкой «Журналы».'}else{''})}finally{if($stream){$stream.Dispose()}}
 }
@@ -66,7 +67,7 @@ if($client){$quality=@(Get-ChildItem -LiteralPath $p -Filter '*.quality.log');$e
 $boot='';if(!$fast067){try{$boot=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime().ToString('o')}catch{}}
 $plan=$null;try{$plan=Read-DcJson34 (Join-Path $p 'reboot-plan.json')}catch{$warnings+=$_.Exception.Message}
 if($warnings.Count){$text+=([Environment]::NewLine+'Ограничения дополнительного чтения: '+($warnings -join '; '))}
-@{ReadWarnings47=@($warnings);RebootPlan=$plan;ClientUtc=[DateTime]::UtcNow.ToString('o');BootUtc=$boot;Client=$client;State=$state;Output=$text;Files=@($files);Updates=@($updates);TaskState=$taskState;TaskResult=$taskResult;AgentAlive=$alive}|ConvertTo-Json -Depth 25 -Compress
+@{StateMs067=$stateMs067;ExtrasMs067=($time067.ElapsedMilliseconds-$stateMs067);ReadWarnings47=@($warnings);RebootPlan=$plan;ClientUtc=[DateTime]::UtcNow.ToString('o');BootUtc=$boot;Client=$client;State=$state;Output=$text;Files=@($files);Updates=@($updates);TaskState=$taskState;TaskResult=$taskResult;AgentAlive=$alive}|ConvertTo-Json -Depth 25 -Compress
 """;
 }
 public partial class MainWindow {

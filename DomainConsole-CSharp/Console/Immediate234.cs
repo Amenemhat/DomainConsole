@@ -88,6 +88,11 @@ public partial class MainWindow {
     await ReadWsusReports201(new[]{row});return;
    }
    if(maintenancePlans.TryGetValue(row.Host,out var plan)&&!plan.Done){
+    if(releaseWait067.TryGetValue(row.Host,out var held)){
+     if(!await held.Task){Notify(row.Name+" · "+plan.Detail);return;}
+     CheckTarget234(row);
+     if(maintenancePlans.GetValueOrDefault(row.Host)!=plan||plan.Done)return;
+    }
     if(plans234.Contains(row.Host)){Notify(row.Name+" · "+plan.Phase+" · "+plan.Detail);return;}
     if(LostObservation51(row.Host)&&!await CheckConnectionObserved47(row)){Notify("Клиент пока недоступен");return;}
     CheckTarget234(row);

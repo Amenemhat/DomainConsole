@@ -223,7 +223,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
      if(installScope.Match062((string)option.Identity.UpdateID,(int)option.Identity.RevisionNumber,State))searchMatches.Add(position);
     }
    }
-   if(installScope!=null&&!reportOnly){
+   if(installScope!=null&&!reportOnly||State.SearchMode062=="Install"){
     State.OfferedUpdates210=new List<InstalledUpdate45>();
     foreach(int position in searchMatches){
      dynamic option=result.Updates.Item(position);
@@ -245,22 +245,31 @@ if($lines.Count){[IO.File]::WriteAllText('";
    if(scanOnly&&(!Job.AutoInstall54&&!downloadOnly||total==0)){
     foreach(int position in searchMatches){
      dynamic candidate=result.Updates.Item(position);
-     details.Add(new{Title=(string)candidate.Title,Downloaded=(bool)candidate.IsDownloaded});
+     details.Add(new{Id=(string)candidate.Identity.UpdateID,Revision=(int)candidate.Identity.RevisionNumber,Title=(string)candidate.Title,Downloaded=(bool)candidate.IsDownloaded});
     }
     WriteJson(prefix+".updates.json",details);
     // A scoped applicability check supplies its own evidence without waiting for WSUS reporting.
     return installScope is {RequestReport215:false}&&!Job.AutoInstall54?0:ReportUpdateResult(useWsus);
    }
+   void Deferred067(int position,string reason){
+    dynamic u=result.Updates.Item(position);
+    details.Add(new{Id=(string)u.Identity.UpdateID,Revision=(int)u.Identity.RevisionNumber,Title=(string)u.Title,Skipped066=reason});
+   }
    sampled066=null;
    UpdateObservationTimeout deferred066=null;
    for(int i=0;i<total;i++){
-    if(Cancelled())break;
+    if(Cancelled()){
+     for(int j=i;j<total;j++)Deferred067(searchMatches[j],"Отменено до начала обработки");
+     break;
+    }
     dynamic update=result.Updates.Item(searchMatches[i]);
     State.Observation066="";
     if(downloadOnly){
      string key=WsusInstallScope209.UpdateKey((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber);
      if(!installScope.DownloadKeys223.Contains(key,StringComparer.OrdinalIgnoreCase)||(bool)update.IsDownloaded)continue;
-    }else if(installScope!=null&&!installScope.CanInstall((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber))continue;
+    }else if(installScope!=null&&!installScope.CanInstall((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber)){
+     Deferred067(searchMatches[i],"Пропущено по условиям задания");continue;
+    }
     State.UpdateIndex38=i+1;string updateStarted54=DateTime.UtcNow.ToString("o");
     var observation=Stopwatch.StartNew();
     bool installerWasBusy=false, downloadedHere=false;
@@ -298,7 +307,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
       Log("Штатная установка подтверждена Windows Update: "+title);
       break;
      }
-     if((bool)update.InstallationBehavior.CanRequestUserInput){Log("Skipped interactive update: "+title);break;}
+     if((bool)update.InstallationBehavior.CanRequestUserInput){Deferred067(searchMatches[i],"Пропущено · требуется участие пользователя");Log("Skipped interactive update: "+title);break;}
      VerifyAutomaticInstall209(source,downloadOnly);
      if(!(bool)update.EulaAccepted)update.AcceptEula();
      dynamic one=Com("Microsoft.Update.UpdateColl");
@@ -346,6 +355,13 @@ if($lines.Count){[IO.File]::WriteAllText('";
      }
      State.RebootRequired=State.RebootRequired||(bool)installed.RebootRequired;
      break;
+    }
+    if(State.RebootRequired&&!downloadOnly){
+     for(int j=i+1;j<total;j++){
+      dynamic next=result.Updates.Item(searchMatches[j]);
+      bool allowed=installScope==null||installScope.CanInstall((string)next.Identity.UpdateID,(int)next.Identity.RevisionNumber);
+      Deferred067(searchMatches[j],allowed?"Отложено до перезагрузки":"Пропущено по условиям задания");
+     }
     }
     State.UpdatesRemaining=total-State.InstalledCount38;WriteJson(prefix+".updates.json",details);Save();if(State.RebootRequired)break;
    }
