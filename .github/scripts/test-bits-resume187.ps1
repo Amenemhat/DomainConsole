@@ -173,6 +173,29 @@ try {
     $first=& $localScript|ConvertFrom-Json
     $second=& $localScript|ConvertFrom-Json
     if(!$first.AwaitGrowth -or $second.AwaitGrowth -or $script:calls.Count -ne 2){throw "Local stall failed · $($first.Message) · $($second.Message)"}
+    $script:job.JobId=[guid]::NewGuid()
+    $proof.Id=$script:job.JobId.ToString()
+    $proof.SystemOwned=$true;$proof.PolicySource=$request.PolicySource;$proof.LocalName=$request.LocalName
+    $proof.Total=$request.Total;$proof.Bytes=65
+    $request.Id=$proof.Id;$request.Local068=$false
+    $request|Add-Member NoteProperty Ended068 $true
+    $request|Add-Member NoteProperty At068 ([datetime]::UtcNow.ToString('o'))
+    $request|Add-Member NoteProperty Owner068 'fixture'
+    $state.Id=$operation.ToString();$state.Status='Failed';$state.Ended=$remoteTime;$state.LastTransfer068=$proof
+    $state|ConvertTo-Json -Depth 6|Set-Content (Join-Path $jobPath 'status.json') -Encoding UTF8
+    @{Id=$state.Id;ConsoleId37='fixture'}|ConvertTo-Json|Set-Content (Join-Path $jobPath 'job.json') -Encoding UTF8
+    $control=Join-Path (Split-Path $jobPath) 'control37.json'
+    @{Protocol=1;OwnerId='fixture';JobIds=@([guid]::NewGuid().ToString())}|ConvertTo-Json|Set-Content $control -Encoding UTF8
+    $literal="'"+($request | ConvertTo-Json -Depth 6 -Compress).Replace("'","''")+"'"
+    $endedScript=[ScriptBlock]::Create($raw.Replace("'{}'",$literal))
+    $script:calls=@()
+    $null=& $endedScript
+    if($script:calls.Count){throw 'Other reservation ignored'}
+    Remove-Item $control
+    $first=& $endedScript|ConvertFrom-Json
+    $second=& $endedScript|ConvertFrom-Json
+    if(!$first.AwaitGrowth -or $second.AwaitGrowth -or $script:calls.Count -ne 2){throw "Ended transfer failed · $($first.Message)"}
+    'PASS 068 ended transfer and conflicting reservation'
     'PASS 068 local agent stalled transfer, deduplication and Stop'
     Write-Output 'PASS four distinct BITS stalls to completion and duplicate suppression, update revision and offset timestamps'
 }finally{

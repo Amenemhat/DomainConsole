@@ -21,10 +21,11 @@ namespace DomainConsole.Agent {
 
    Guid guid;if(!Guid.TryParse(id,out guid))return false;var file=Path.Combine(Path.GetDirectoryName(Folder),id,"status.json");if(!File.Exists(file)&&!RecoverMissingResult49(file,id))return Pending067("Нет состояния задания "+id+" · проверьте исполнителя и планировщик");
    RemoteState state;try{state=Json.Deserialize<RemoteState>(File.ReadAllText(file));}catch{return false;}
-   if(state!=null&&string.IsNullOrEmpty(state.Ended)&&RecoverInterrupted46(file,state))state=Json.Deserialize<RemoteState>(File.ReadAllText(file));
    if(state==null||state.Id!=id)return Pending067("Идентификатор задания не подтверждён");
-   if(state.RestoreStatus=="Pending"||state.RestoreStatus=="InterventionRequired")return Pending067("Не завершено восстановление служб");
-   if(state.DiagnosticStatus=="Pending"||state.DiagnosticStatus=="Running")return Pending067("Диагностика ещё не завершена");
+   if(state.StopStatus=="Unconfirmed230"||state.StopStatus=="AbortRequested"||state.StopStatus=="ForceRequired")return Pending067("Остановка не подтверждена");
+   if(state.RestoreStatus=="Running"||state.RestoreStatus=="Pending"||state.RestoreStatus=="InterventionRequired")return Pending067("Не завершено восстановление служб");
+   if((string.IsNullOrEmpty(state.Ended)||DiagnosticsOpen068(state))&&RecoverInterrupted46(file,state))state=Json.Deserialize<RemoteState>(File.ReadAllText(file));
+   if(DiagnosticsOpen068(state))return Pending067("Диагностика ещё не завершена");
    if(string.IsNullOrEmpty(state.Ended))return false;
    if(state.Status=="RebootScheduled"){
     var receipt=Path.Combine(Path.GetDirectoryName(Folder),id,"reboot-plan.json");bool cancelled=false;DateTime requested;

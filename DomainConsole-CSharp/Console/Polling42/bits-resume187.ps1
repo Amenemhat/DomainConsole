@@ -239,6 +239,19 @@ try {
         Reply 'Передача изменилась. Восстановление пропущено.'
         return
     }
+    if($request.Automatic -and ($request.Local068 -or $request.Ended068)){
+        # Recheck the selected GUID immediately before changing its state.
+        $last068=@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {Matching-Files $_})
+        if($last068.Count -ne 1 -or $last068[0].JobId -ne $id -or !(Owns-BitsJob $last068[0]) -or
+           !(Same-Transfer $last068[0]) -or $last068[0].JobState -ne $request.State -or
+           $last068[0].BytesTransferred -ne $request.Received -or $last068[0].BytesTotal -ne $request.Total -or
+           $last068[0].ModificationTime.ToUniversalTime() -ne $modified -or
+           (Test-Path -LiteralPath (Join-Path $root ($request.Operation+'\stop-now.flag')))){
+            Reply 'Передача изменилась перед продолжением. Изменений нет.'
+            return
+        }
+        $job=$last068[0]
+    }
     $compensated234=$false
     $paused234=$false
     $before=[decimal]$job.BytesTransferred

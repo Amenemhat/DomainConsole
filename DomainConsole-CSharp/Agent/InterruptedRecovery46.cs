@@ -7,13 +7,18 @@ namespace DomainConsole.Agent {
  internal static partial class Program {
   // Called only while Coordination37 is held. This reconciles bookkeeping, never
   // retries an update, kills a process, or treats a missing result as success.
+  static bool DiagnosticsOpen068(RemoteState s)=>s.DiagnosticStatus=="Pending"||s.DiagnosticStatus=="Running"||s.DiagnosticStatus=="LegacyRunning";
   static bool RecoverInterrupted46(string file,RemoteState state){
-   if(!controlHeld46||state==null||!string.IsNullOrEmpty(state.Ended)||state.Status!="Running"&&state.Status!="Queued"||state.RestoreStatus=="Pending"||state.RestoreStatus=="InterventionRequired")return false;
+   if(!controlHeld46||state==null||state.RestoreStatus=="Running"||state.RestoreStatus=="Pending"||state.RestoreStatus=="InterventionRequired")return false;
+   bool ended=!string.IsNullOrEmpty(state.Ended);
+   if(ended?(!DiagnosticsOpen068(state)||!string.IsNullOrEmpty(state.ServiceRecoveryError47)):state.Status!="Running"&&state.Status!="Queued")return false;
    DateTimeOffset started,updated;if(!DateTimeOffset.TryParse(state.Started,out started)||!DateTimeOffset.TryParse(state.Updated,out updated)||DateTimeOffset.UtcNow-updated<TimeSpan.FromMinutes(2))return false;
    try{
     DateTime boot=DateTime.MinValue;using(var q=new ManagementObjectSearcher("SELECT LastBootUpTime FROM Win32_OperatingSystem"))foreach(ManagementObject os in q.Get())boot=ManagementDateTimeConverter.ToDateTime((string)os["LastBootUpTime"]).ToUniversalTime();
     bool afterBoot=boot>started.UtcDateTime;
-    bool diagnosis=state.DiagnosticStatus=="Pending"||state.DiagnosticStatus=="Running";
+    bool diagnosis=DiagnosticsOpen068(state);
+    if(ended&&(!DateTimeOffset.TryParse(state.Ended,out var end)||end.UtcDateTime>=boot||
+       (!string.IsNullOrEmpty(state.DiagnosticStarted)&&(!DateTimeOffset.TryParse(state.DiagnosticStarted,out var diag)||diag.UtcDateTime>=boot))))return false;
     if(diagnosis&&(!afterBoot||boot<=updated.UtcDateTime))return false;
     // Within the same boot, require a known executor identity and update operation
     // or an explicitly protected built-in service/cache step.
@@ -23,6 +28,25 @@ namespace DomainConsole.Agent {
     string folder=Path.GetDirectoryName(file);
     using(var q=new ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE Name='DomainConsole.Agent.exe'"))foreach(ManagementObject p in q.Get()){var command=p["CommandLine"] as string;if(command==null||command.IndexOf(folder,StringComparison.OrdinalIgnoreCase)>=0)return false;}
     dynamic scheduler=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));scheduler.Connect();dynamic root=scheduler.GetFolder("\\");if(TaskPresent063((object)scheduler,state.Id,true))return false;
+    if(ended){
+     if(File.Exists(Path.Combine(folder,"restore060.flag"))||File.Exists(Path.Combine(folder,"service-original.json"))||
+        (File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0)return false;
+     var snapshot=File.ReadAllText(file);
+     var current=Json.Deserialize<RemoteState>(snapshot);
+     var spec=Json.Deserialize<RemoteJob>(File.ReadAllText(Path.Combine(folder,"job.json")));
+     var owner=ReadControl37();
+     if(!owner.JobIds.Contains(state.Id)||spec.Id!=state.Id||spec.ConsoleId37!=owner.OwnerId||spec.PlanId37!=owner.PlanId||
+        Job.ConsoleId37!=owner.OwnerId||Json.Serialize(current)!=Json.Serialize(state))return false;
+     current.DiagnosticStatus="Failed";current.DiagnosticEnded=DateTime.UtcNow.ToString("o");
+     current.DiagnosticError="Диагностика прервана перезагрузкой Windows";
+     var staging=file+"."+Guid.NewGuid()+".tmp";
+     try{
+      File.WriteAllText(staging,Json.Serialize(current));
+      if(File.ReadAllText(file)!=snapshot)return false;
+      File.Replace(staging,file,file+".before-diagnostic-"+Guid.NewGuid()+".bak");
+     }finally{if(File.Exists(staging))File.Delete(staging);}
+     return true;
+    }
     if(InstallerBusy37())return false;
     if(!RecoverInterruptedServices47(folder))return false;
     string original=File.ReadAllText(file),backup=file+".interrupted46.bak";

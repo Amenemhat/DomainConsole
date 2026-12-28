@@ -48,8 +48,10 @@ if($tool063 -eq 'Inspect'){
  if($note063){"Последняя операция · $note063"}
  return
 }
+try{
 if($before063 -and $before063.State -notin @('Ready','Disabled')){throw "Задача занята · $($before063.State). Откройте «Задания и блокировки»."}
 Assert-Idle063
+}catch{throw ('DC_PREPARE062|'+$_.Exception.Message)}
 $idleChecked063=$true
 $last063=Join-Path $root 'agent-last063.txt'
 Assert-Plain063 $last063

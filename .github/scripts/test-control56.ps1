@@ -76,6 +76,17 @@ try {
  if(!(Get-Content $file -Raw|ConvertFrom-Json).PlanId){throw 'Active plan lost'}
  $done068=$true;$null=& $body
  if((Get-Content $file -Raw|ConvertFrom-Json).PlanId){throw 'Finished empty plan retained'}
+ foreach($pending in 'Running','LegacyRunning','Pending'){
+  $after.JobIds=@($pick068);$after.LastJobId=$pick068
+  $after|ConvertTo-Json|Set-Content $file -Encoding UTF8
+  $old=@{Id=$pick068;Status='Failed';Error='original';Updated=$stamp;Ended=$stamp;DiagnosticStatus=$pending;DiagnosticStarted=[datetime]::UtcNow.ToString('o')}
+  $old|ConvertTo-Json|Set-Content $otherFile -Encoding UTF8
+  if((& $body|ConvertFrom-Json).Removed.Count){throw 'Current diagnostics released'}
+  $old.DiagnosticStarted=$stamp;$old|ConvertTo-Json|Set-Content $otherFile -Encoding UTF8
+  if((& $body|ConvertFrom-Json).Removed.Count -ne 1){throw 'Old diagnostics retained'}
+  $repaired=Get-Content $otherFile -Raw|ConvertFrom-Json
+  if($repaired.Error -ne 'original' -or $repaired.Status -ne 'Failed' -or $repaired.DiagnosticStatus -ne 'Failed' -or !$repaired.DiagnosticEnded){throw 'Changed primary result'}
+ }
  'PASS 068 scoped release, stale sibling, foreign owner, empty and active plans'
  'Control60 repair: orphan and prior-boot dead task released; same-boot, active and recovery-pending jobs retained; backups and idempotence verified.'
 } finally {

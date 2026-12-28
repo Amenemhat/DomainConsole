@@ -18,7 +18,8 @@ public sealed partial class RemoteService {
 }
 public partial class MainWindow {
  void EndedTransfer068(ComputerRow row,TargetRecord target,LiveUpdateActivity live){
-  remote.resume068.TryRemove(row.Host,out _);
+  if(remote.resume068.TryRemove(row.Host,out var unused)&&unused.Endpoint==Identity40.EndpointKey(target))
+   bitsAutoRequests187.Remove(row.Host);
   if(!string.IsNullOrEmpty(live.Receipt068))
    Event31(row.Host,"receipt068",live.CollectedUtc,"Восстановление загрузки BITS","Info",live.Receipt068);
   if(!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery||live.Downloads.Count==0||
@@ -40,10 +41,14 @@ public partial class MainWindow {
      !bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||sample.Seen!=at||sample.Gap234||
      sample.Samples<Limits234.Get("samples")||at-sample.Changed<TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180)))return;
   string endpoint=Identity40.EndpointKey(target);
-  if(bitsAutoRequests187.TryGetValue(row.Host,out var previous)&&previous.Id==id&&previous.Endpoint==endpoint&&previous.Bytes>=item.Received)return;
+  if(bitsAutoRequests187.TryGetValue(row.Host,out var previous)&&previous.Id==id&&previous.Endpoint==endpoint&&previous.Bytes>=item.Received&&
+     (previous.Final||previous.Count>=2||!string.IsNullOrEmpty(live.Receipt068)||at-previous.Sent<TimeSpan.FromMinutes(15))){
+   if(!string.IsNullOrEmpty(live.Receipt068))bitsAutoRequests187[row.Host]=previous with {Final=true};
+   return;
+  }
   string body=JsonSerializer.Serialize(new{item.Id,item.State,item.Received,item.Total,item.RemoteName,item.LocalName,item.ModifiedUtc,
    live.PolicySource,Proof=proof,Operation=state.Id,Automatic=true,Ended068=true,Owner068=RemoteService.ConsoleId37,At068=at});
   remote.resume068[row.Host]=new(endpoint,body,at.AddSeconds(90));
-  bitsAutoRequests187[row.Host]=new(id,endpoint,item.Received,1,at);
+  bitsAutoRequests187[row.Host]=new(id,endpoint,item.Received,previous?.Id==id&&previous.Bytes==item.Received?previous.Count+1:1,at);
  }
 }

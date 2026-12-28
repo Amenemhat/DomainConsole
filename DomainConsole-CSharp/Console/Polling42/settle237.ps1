@@ -30,7 +30,7 @@ function TimedOut237($s) {
  $s.Error -like 'Ожидание передачи BITS завершено*' -and
  $s.WaitPhase207 -notin @(2,'Install') -and $s.Stage -like 'Скачивание*BITS*' -and $s.Step -ge 1 -and $s.Step -le @($job.Steps).Count -and
  $job.Steps[$s.Step-1].Kind -in @('UpdateScan','Updates') -and !$s.ServiceRecoveryError47 -and
- $s.RestoreStatus -notin @('Pending','InterventionRequired') -and
+ $s.RestoreStatus -notin @('Pending','Running','InterventionRequired') -and
  $s.DiagnosticStatus -notin @('Running','Pending','LegacyRunning') -and
  $s.StopStatus -notin @('Unconfirmed230','AbortRequested','ForceRequired') -and !$s.RebootRequired
 }
@@ -156,7 +156,7 @@ try{
           (Test-Path -LiteralPath (Join-Path $p 'restore060.flag'))){
   Reply237 'Held' 'Отмена или восстановление ещё не подтверждены';return
  }elseif((!$manualRepair -and $s.StopStatus -notin @('Forced','Unconfirmed230') -and $s.Error -notlike 'Ожидание передачи BITS завершено*' -and $s.Error -notlike 'Регистрация прервана*') -or !$s.Ended -or $s.Status -notin @('Completed','CompletedWithErrors','Failed','Cancelled','InterventionRequired','VerifiedAfterReboot') -or
-         $s.DiagnosticStatus -in @('Running','Pending','LegacyRunning') -or $s.RestoreStatus -in @('Pending','InterventionRequired') -or
+         $s.DiagnosticStatus -in @('Running','Pending','LegacyRunning') -or $s.RestoreStatus -in @('Pending','Running','InterventionRequired') -or
          $s.ServiceRecoveryError47 -or $s.RebootRequired -or $agents.Count){
   Reply237 'Held' 'Есть незавершённая операция. Проверьте задание и блокировки';return
  }
@@ -167,7 +167,7 @@ try{
     @($c.JobIds|Where-Object{$_ -eq $id}).Count -ne 1){Reply237 'Held' 'Изменился план или состав заданий';return}
  $c.JobIds=@($c.JobIds|Where-Object{$_ -ne $id})
  if($c.LastJobId -eq $id){$c.LastJobId=''}
- if(!$c.JobIds.Count -and (!$c.PlanId -or $manualRepair -or $s.Status -notin 'Completed','VerifiedAfterReboot')){$c.OwnerId='';$c.OwnerLabel='';$c.PlanId='';$c|Add-Member NoteProperty Operation '' -Force}
+ if(!$keep068 -and !$c.JobIds.Count -and (!$c.PlanId -or $manualRepair -or $s.Status -notin 'Completed','VerifiedAfterReboot')){$c.OwnerId='';$c.OwnerLabel='';$c.PlanId='';$c|Add-Member NoteProperty Operation '' -Force}
  Write237 $file $c
  Reply237 'Released' 'Завершение подтверждено. Прежняя резервация снята'
 }finally{if($held){$guard.ReleaseMutex()};$guard.Dispose()}

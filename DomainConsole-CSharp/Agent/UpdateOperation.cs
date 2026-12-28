@@ -187,7 +187,10 @@ namespace DomainConsole.Agent {
       scopedMovement.Restart();
      }
      double seconds=Math.Max(0.1,(DateTime.UtcNow-sample).TotalSeconds);double speed=Math.Max(0,bytes-lastBytes)/seconds/1024.0;State.TransferText=bytes>total||current>100?string.Format("WUA: объём передачи {0:F1} МБ; ожидаемый размер {1:F1} МБ · прогресс уточняется (возможна повторная передача)",bytes/1048576.0,total/1048576.0):string.Format("Скачано {0:F1} / {1:F1} МБ · {2:F1} КБ/с (последний замер)",bytes/1048576.0,total/1048576.0,speed);sample=DateTime.UtcNow;lastBytes=bytes;}}}catch(Exception ex){State.ActivityMessage="Промежуточный прогресс WUA недоступен: "+ex.Message;}
-    if(download068!=null&&!abort.HasValue&&!(bool)operation.IsCompleted)download068.Progress(bytes,observed068);
+    if(download068!=null&&!abort.HasValue&&!(bool)operation.IsCompleted){
+     download068.Progress(bytes,observed068);
+     if(download068.Moved){scopedMovement.Restart();movement=DateTime.UtcNow;}
+    }
     // Compatibility deadline for old background jobs. Missing telemetry is
     // never proof of a stalled transfer. Allow time for a targeted recovery.
     if(scopedStall.HasValue&&!abort.HasValue&&(measuredDownload||fixtureStall223.HasValue)&&scopedMovement.Elapsed>=

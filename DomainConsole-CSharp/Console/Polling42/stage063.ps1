@@ -26,7 +26,8 @@ function Assert-Idle063 {
    Assert-Plain063 $status063
    if(!(Test-Path -LiteralPath $status063)){throw "Результат не подтверждён · $id063 · $($control063.OwnerLabel). Откройте «Задания и блокировки»."}
    $s063=Get-Content -LiteralPath $status063 -Raw -Encoding UTF8|ConvertFrom-Json
-   if(!$s063.Ended -or $s063.Id -ne $id063 -or $s063.RestoreStatus -in @('Pending','InterventionRequired') -or $s063.DiagnosticStatus -in @('Pending','Running')){throw "Не завершено задание $id063 · $($control063.OwnerLabel). Откройте «Задания и блокировки»."}
+   $why063=if($s063.Id -ne $id063){'Несовпадение ID'}elseif(!$s063.Ended){'Нет подтверждения завершения'}elseif($s063.RestoreStatus -in 'Pending','Running','InterventionRequired' -or $s063.ServiceRecoveryError47){'Восстановление не завершено'}elseif($s063.DiagnosticStatus -in 'Pending','Running','LegacyRunning'){'Диагностика не завершена'}elseif($s063.StopStatus -in 'Unconfirmed230','AbortRequested','ForceRequired'){'Остановка не подтверждена'}
+   if($why063){throw "$why063 · задание $id063 · $($control063.OwnerLabel). Откройте «Задания и блокировки»."}
   }
  }
  $live063=@(Get-CimInstance Win32_Process -Filter "Name='DomainConsole.Agent.exe'" -ErrorAction Stop|Where-Object{!$_.ExecutablePath -or $_.ExecutablePath.StartsWith($agents063+'\',[StringComparison]::OrdinalIgnoreCase)})

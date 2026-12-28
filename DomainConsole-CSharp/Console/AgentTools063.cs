@@ -62,6 +62,10 @@ public partial class MainWindow {
    Event31(row.Host,"agent063",id,"Агент SYSTEM","Success",result);
    ShowCurrent();MessageBox.Show(this,result,"Агент SYSTEM · "+row.Host);
   }catch(Exception ex){
+   if(PreparationFailure062(ex.Message) is {} reason){
+    Event31(row.Host,"agent063",id,"Подготовка SYSTEM не выполнена","Error",reason);
+    throw new InvalidOperationException(reason,ex);
+   }
    Event31(row.Host,"agent063",id,"Состояние агента требует проверки","Error",ex.Message+"\nПовторно откройте «Агент SYSTEM» для сверки. Команда не повторялась.");throw;
   }
  }

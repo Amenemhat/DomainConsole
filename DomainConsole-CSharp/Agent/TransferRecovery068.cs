@@ -36,21 +36,32 @@ namespace DomainConsole.Agent {
    TimeSpan lastRead,quiet;
    long high=-1;
    bool attempted;int misses;
+   string lastId;
+   long lastBits=-1;
+   public bool Moved {get;private set;}
    public Watch068(string server,string update,int revision,string name,HashSet<string> files){
     source=server;id=update;rev=revision;prefix=name;urls=files;
    }
    public void Progress(long bytes,bool valid){
-    if(!valid){quiet=clock.Elapsed;return;}
+    Moved=false;
+    if(!valid){quiet=clock.Elapsed;checkpoint.Due(null,quiet,stall,stall);return;}
     if(bytes!=high){misses=0;high=bytes;quiet=clock.Elapsed;attempted=false;return;}
     // No additional client connections. Only inspect the local queue when
     // normal WUA progress has stopped, never on each progress callback.
     var now=clock.Elapsed;
-    if(attempted||now-quiet<TimeSpan.FromTicks(stall.Ticks/2)||now-lastRead<TimeSpan.FromTicks(stall.Ticks/2))return;
+    if(misses>=3||now-quiet<TimeSpan.FromTicks(stall.Ticks/2)||now-lastRead<TimeSpan.FromTicks(stall.Ticks/2))return;
     lastRead=now;
     var list=ReadUpdateTransfers(prefix);
     var matches=list?.Where(t=>HasObservedUrl(t,urls)).ToArray();
     var match=matches?.Length==1&&Bound066(matches[0],urls,source)?matches[0]:null;
-    if(match==null&&++misses>=3)attempted=true;
+    if(match==null||attempted)misses++;
+    if(match!=null){
+     if(match.Id==lastId&&match.Bytes>lastBits){
+      misses=0;attempted=false;Moved=true;
+      State.LastMovementUtc=DateTime.UtcNow.ToString("o");
+     }
+     lastId=match.Id;lastBits=match.Bytes;
+    }
     Sample(Proof068(match,id,rev,source),stall+TimeSpan.FromSeconds(30));
    }
    public void Sample(ManagedBitsTransfer proof,TimeSpan gap){

@@ -2,6 +2,10 @@ $ErrorActionPreference='Stop'
 $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
 $file=Join-Path $root 'control37.json'
 $repair=@@REPAIR@@
+function Time068($value){
+ if($value -is [datetime]){return $value.ToString('o')}
+ return [string]$value
+}
 function Sharing-Denied($record){
  $cause=$record.Exception.GetBaseException()
  return ($cause -is [IO.IOException] -and ($cause.HResult -band 65535) -in @(11,32,33))
@@ -62,7 +66,7 @@ try {
   }
   @{Rows=@();Removed=@();Owner=$c.OwnerLabel;Plan=$c.PlanId;PreviousPlan=$initialPlan068;Message='Сохранённых резерваций нет.'}|ConvertTo-Json -Compress;return
  }
- if($inline068 -and $c.JobIds.Count -gt 1){return}
+ if($inline068 -and $c.JobIds.Count -gt 1 -and !$plan068){return}
  $ids068=if($inline068){$pick068}else{$c.JobIds}
  $tasks=@(foreach($taskId063 in $ids068){
   $parsed063=[guid]::Empty
@@ -96,33 +100,53 @@ try {
   $oldBoot=$false
   $safe068=$state -and $state.Id -eq $id -and !$state.ServiceRecoveryError47 -and
    $state.RestoreStatus -notin 'Pending','Running','InterventionRequired' -and
-   $state.DiagnosticStatus -notin 'Pending','Running','LegacyRunning' -and
    $state.StopStatus -notin 'Unconfirmed230','AbortRequested','ForceRequired' -and
    !(Test-Path -LiteralPath (Join-Path $p 'restore060.flag'))
   if($safe068 -and $owner068){
    $job068=Read-JobStatus (Join-Path $p 'job.json')
    $safe068=$job068 -and $job068.Id -eq $id -and $job068.ConsoleId37 -eq $initialOwner068 -and [string]$job068.PlanId37 -eq $initialPlan068
   }
+  $diag068=$state.DiagnosticStatus -in 'Pending','Running','LegacyRunning'
+  $fixDiag068=$false
+  $quiet068=!$agents.Count -and !@($related|Where-Object{$_.State -notin 'Ready','Disabled' -or ($_.State -eq 'Ready' -and $_.Triggers)}).Count
+  if($diag068 -and $safe068 -and $quiet068 -and $state.Ended -and $state.Updated -and
+     $state.Status -in 'Completed','CompletedWithErrors','Failed','Cancelled','InterventionRequired','VerifiedAfterReboot' -and
+     !(Test-Path -LiteralPath (Join-Path $p 'service-original.json'))){
+   if(!$boot){$boot=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime()}
+   $fixDiag068=$true
+   foreach($when068 in @($state.Ended,$state.Updated,$state.DiagnosticStarted)){
+    if(!$when068){continue}
+    $dt068=[datetimeoffset]::MinValue
+    if(![datetimeoffset]::TryParse((Time068 $when068),[ref]$dt068) -or $dt068.UtcDateTime -ge $boot){$fixDiag068=$false}
+   }
+  }
+  $safe068=$safe068 -and (!$diag068 -or $fixDiag068)
   $terminal068=$safe068 -and $state.Ended -and $state.Status -in 'Completed','CompletedWithErrors','Failed','Cancelled','InterventionRequired','VerifiedAfterReboot' -and
-   !$agents.Count -and !@($related|Where-Object{$_.State -notin 'Ready','Disabled'}).Count -and ($done068 -or !$c.PlanId -or $state.Error -like 'DC_INTERRUPTED46:*')
-  if($safe068 -and !(Test-Path -LiteralPath (Join-Path $p 'service-original.json')) -and !$linked -and !$agents.Count -and !@($related|Where-Object {$_.State -in @('Running','Queued','Unknown')}).Count -and $state.Status -in @('Running','Queued','Submitted') -and !$state.Ended -and $state.RestoreStatus -notin @('Pending','InterventionRequired') -and $state.DiagnosticStatus -notin @('Pending','Running')){
+   $quiet068 -and ($done068 -or !$c.PlanId -or $state.Error -like 'DC_INTERRUPTED46:*')
+  if($safe068 -and !(Test-Path -LiteralPath (Join-Path $p 'service-original.json')) -and !$linked -and $quiet068 -and $state.Status -in @('Running','Queued','Submitted') -and !$state.Ended -and $state.RestoreStatus -notin @('Pending','InterventionRequired') -and $state.DiagnosticStatus -notin @('Pending','Running')){
    if(!$boot){$boot=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime()}
    $started=[datetimeoffset]::MinValue;$updated=[datetimeoffset]::MinValue
-   $oldBoot=[datetimeoffset]::TryParse([string]$state.Started,[ref]$started) -and [datetimeoffset]::TryParse([string]$state.Updated,[ref]$updated) -and $started.UtcDateTime -lt $boot -and $updated.UtcDateTime -lt $boot -and !((Get-Item -LiteralPath $stateFile).Attributes -band [IO.FileAttributes]::ReparsePoint)
+   $oldBoot=[datetimeoffset]::TryParse((Time068 $state.Started),[ref]$started) -and [datetimeoffset]::TryParse((Time068 $state.Updated),[ref]$updated) -and $started.UtcDateTime -lt $boot -and $updated.UtcDateTime -lt $boot -and !((Get-Item -LiteralPath $stateFile).Attributes -band [IO.FileAttributes]::ReparsePoint)
   }
-  if($selected068 -and ($oldBoot -or $terminal068)){
+  if($selected068 -and ($oldBoot -or $terminal068 -or $fixDiag068)){
    $last068=Read-JobStatus $stateFile
    if(!$last068 -or ($last068|ConvertTo-Json -Depth 80 -Compress) -cne ($state|ConvertTo-Json -Depth 80 -Compress) -or
       [IO.File]::ReadAllText($file) -cne $original068){throw 'Состояние задания изменилось'}
   }
-  if($selected068 -and $oldBoot){
+  if($selected068 -and ($oldBoot -or $fixDiag068)){
    # Only reconcile a prior-boot executor. Never resume installation or stop Windows services.
    $backupState=$stateFile+'.before-reconcile60-'+[guid]::NewGuid()+'.bak'
    $now=[datetime]::UtcNow.ToString('o')
+   if($fixDiag068){
+    $state|Add-Member NoteProperty DiagnosticStatus 'Failed' -Force
+    $state|Add-Member NoteProperty DiagnosticEnded $now -Force
+    $state|Add-Member NoteProperty DiagnosticError 'Диагностика прервана перезагрузкой Windows' -Force
+   }else{
    $state|Add-Member NoteProperty Status 'InterventionRequired' -Force
    $state|Add-Member NoteProperty Ended $now -Force
    $state|Add-Member NoteProperty Updated $now -Force
    $state|Add-Member NoteProperty Error 'DC_INTERRUPTED46: Исполнитель отсутствует после новой загрузки Windows. Исход установки неизвестен; повтор установки не назначен.' -Force
+   }
    $tempState=$stateFile+'.'+[guid]::NewGuid()+'.tmp'
    try{
     [IO.File]::WriteAllText($tempState,($state|ConvertTo-Json -Depth 80),[Text.UTF8Encoding]::new($false))
@@ -133,8 +157,9 @@ try {
    }finally{if(Test-Path $tempState){Remove-Item -LiteralPath $tempState -Force}}
   }
   $eligible=(!$statusLocked -and (($eligible -and !$inline068) -or $oldBoot -or $terminal068))
+  $reason068=if($statusLocked){'Статус занят'}elseif($agents.Count){'Есть исполнитель'}elseif(!$quiet068){'Активна задача планировщика'}elseif(!$state){'Нет состояния'}elseif($state.Id -ne $id){'Другой идентификатор'}elseif($state.ServiceRecoveryError47){$state.ServiceRecoveryError47}elseif($diag068 -and !$fixDiag068){'Диагностика не завершена'}elseif(!$state.Ended){'Нет времени завершения'}elseif(!$eligible){'Не подтверждено освобождение плана или восстановление'}
   $phase239=if($state){'Получен результат исполнителя'}elseif($agents.Count){'Исполнитель запущен, ожидается статус'}elseif(Test-Path -LiteralPath (Join-Path $p 'submitted.flag')){'Запуск запрошен, ответ не подтверждён'}elseif($related.Count){'Задача зарегистрирована, запуск не подтверждён'}else{'Есть резервация, регистрация не подтверждена'}
-  $rows+=@{Id=$id;AgentVersion060=$state.AgentVersion060;Delivery=$phase239;Status=$(if($statusLocked){'Файл статуса занят; резервация сохранена'}elseif($state){$state.Status}else{'Результат отсутствует'});Started=$state.Started;Error=$state.Error;StopMessage=$state.StopMessage;Stage=$state.Stage;Updated=$state.Updated;Ended=$state.Ended;Restore=$state.RestoreStatus;Diagnostics=$state.DiagnosticStatus;Tasks=@($related|Select-Object TaskName,State);Processes=@($agents|Select-Object ProcessId,CreationDate);CanRelease=$eligible;StatusLocked=$statusLocked}
+  $rows+=@{Id=$id;Reason068=[string]$reason068;AgentVersion060=$state.AgentVersion060;Delivery=$phase239;Status=$(if($statusLocked){'Файл статуса занят; резервация сохранена'}elseif($state){$state.Status}else{'Результат отсутствует'});Started=$state.Started;Error=$state.Error;StopMessage=$state.StopMessage;Stage=$state.Stage;Updated=$state.Updated;Ended=$state.Ended;Restore=$state.RestoreStatus;Diagnostics=$state.DiagnosticStatus;Tasks=@($related|Select-Object TaskName,State);Processes=@($agents|Select-Object ProcessId,CreationDate);CanRelease=$eligible;StatusLocked=$statusLocked}
   if($selected068 -and $eligible){$removed+=@($id)}
  }
  $backup=''

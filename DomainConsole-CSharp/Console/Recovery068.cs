@@ -31,7 +31,7 @@ public sealed partial class RemoteService {
   var reason="Не подтверждено завершение задания "+id;
   foreach(var row in result.GetProperty("Rows").EnumerateArray()){
    if(row.GetProperty("Id").GetString()!=id)continue;
-   reason+=" · "+row.GetProperty("Status")+" · исполнителей "+row.GetProperty("Processes").GetArrayLength()+
+   reason+=" · "+row.GetProperty("Reason068")+" · "+row.GetProperty("Status")+" · исполнителей "+row.GetProperty("Processes").GetArrayLength()+
     " · задач "+row.GetProperty("Tasks").GetArrayLength()+" · восстановление "+row.GetProperty("Restore");
   }
   throw new InvalidOperationException(reason);

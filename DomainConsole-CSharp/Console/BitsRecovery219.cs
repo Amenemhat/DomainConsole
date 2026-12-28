@@ -120,6 +120,7 @@ public partial class MainWindow {
    var due=bitsPolls219.GetValueOrDefault(row.Host);
    return reason+(due>now?" · проверка "+ScenarioTime215(due):" · ожидается свежий замер");
   }
+  if(bits.TrackingOnly231)return "";
   if(bits.NeedsAttention)return bits.Detail;
   if(bits.SearchQueued)return "";
   var next=bitsPolls219.GetValueOrDefault(row.Host);

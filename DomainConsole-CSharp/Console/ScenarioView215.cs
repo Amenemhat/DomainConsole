@@ -62,6 +62,8 @@ public partial class MainWindow {
   }
   if(TransportBudget41.Paused)return "Сценарий на паузе · опрос выключен";
   if(!AutoServiceEnabled)return "Сценарий на паузе · «Авто» выключено";
+  if(run is {Finished:true,Resolved217:false}&&run.Detail.Contains("Клиент недоступен")&&
+     clientConnections.TryGetValue(row.Host,out var online068)&&online068.LastSuccess>run.Completed217)run=null;
   if(run is {Finished:true,Resolved217:false}&&run.RetrySeriesAt>now&&run.Scope==ScenarioScope215(row)&&kind is not ("Working" or "Reboot"))
    return "Серия "+run.Exhaustions+" завершена "+ScenarioTime215(run.Completed217)+" · попыток "+run.Attempts+
     " · повторная оценка "+ScenarioTime215(run.RetrySeriesAt)+" · "+run.Detail;

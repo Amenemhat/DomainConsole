@@ -11,10 +11,10 @@ public sealed partial class RemoteService {
   return "$id="+PowerShellBridge.Literal(id)+";$owner="+PowerShellBridge.Literal(ConsoleId37)+
    ";$grace="+Limits234.Get("stopGrace")+";$manualRepair="+(manual?"$true":"$false")+";\n"+SettlementBody061();
  }
- public async Task<Settlement237> Settle237(TargetRecord target,string id,bool manual=false){
+ public async Task<Settlement237> Settle237(TargetRecord target,string id,bool manual=false,bool keepPlan=false){
   using var lane=PollingControl43.Manual56("control");
   using var timeout=new CancellationTokenSource(Limits234.Seconds("controlTime"));
-  string json=await PowerShellBridge.Execute(Invoke(ConnectionStore.Capture(target),SettlementScript237(id,manual)),timeout.Token);
+  string json=await PowerShellBridge.Execute(Invoke(ConnectionStore.Capture(target),(keepPlan?"$keep068=$true;":"")+SettlementScript237(id,manual)),timeout.Token);
   return JsonSerializer.Deserialize<Settlement237>(json,Store.Options)??throw new InvalidOperationException("Сверка не подтверждена");
  }
 }
@@ -37,7 +37,7 @@ public partial class MainWindow {
   if(closing||!CurrentEndpoint(target)||!CurrentIdentity(target)||target.AdDisabled||ConnectionStore.Disconnected54(target.Host))
    return new("Held","Цель изменилась или отключена");
   var original068=maintenancePlans.GetValueOrDefault(target.Host);
-  var task=remote.Settle237(target,id,manual);settling237[key]=task;
+  var task=remote.Settle237(target,id,manual,original068 is {Done:false,RecoveryCheck47:false});settling237[key]=task;
   try{
    var result=await task;
    if(!CurrentEndpoint(target)||!CurrentIdentity(target))return new("Held","Подключение изменилось");
