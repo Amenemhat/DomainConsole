@@ -84,7 +84,7 @@ public partial class MainWindow {
  void RememberBits(string host,TargetRecord endpoint,LiveUpdateActivity live,DateTimeOffset? received=null){
   var now=received??DateTimeOffset.UtcNow;
   var identity=Identity40.EndpointKey(endpoint);
-  if(!DateTimeOffset.TryParse(live.CollectedUtc,out var at)||at>now||now-at>TimeSpan.FromSeconds(90)||live.Limitation.Length!=0){
+  if(!DateTimeOffset.TryParse(live.CollectedUtc,out var at)||at>now||now-at>=TimeSpan.FromSeconds(90)||live.Limitation.Length!=0){
    return;
   }
   var present=new HashSet<Guid>();
@@ -98,6 +98,7 @@ public partial class MainWindow {
    var changed=follows&&download.Received==old!.Bytes?old.Changed:at;
    var speed=follows?(download.Received-old!.Bytes)/Math.Max(1,(at-old.Seen).TotalSeconds):0;
    bool gap=follows&&at-old!.Seen>Limits234.Seconds("gap");
+   if(gap){changed=at;follows=false;}
    if(gap)bitsPolls219[host]=now+TimeSpan.FromSeconds(Math.Min(Limits234.Get("sample"),Limits234.Get("gap")));
    bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows&&download.Received==old!.Bytes?old.Samples+1:1,speed,gap,follows&&!gap?old!.Bytes:-1,follows&&!gap?old!.Seen:default);
   }
@@ -136,9 +137,12 @@ public partial class MainWindow {
   live.Downloads.Any(d=>Guid.TryParse(d.Id,out var id)&&bits187.TryGetValue(BitsKey187(endpoint.Host,id),out var sample)
     &&sample.Endpoint==Identity40.EndpointKey(endpoint)&&sample.Seen==at);
 
- string BitsResumeBlock187(TargetRecord endpoint,BackgroundDownload download,LiveUpdateActivity live,int minutes,DateTimeOffset now,bool manual=false){
+ string BitsResumeBlock187(TargetRecord endpoint,BackgroundDownload download,LiveUpdateActivity live,int minutes,DateTimeOffset now,bool manual=false,bool validateOnClient=false){
   if(live.Limitation.Length>0)return "Не удалось проверить BITS и установщик Windows Update. "+live.Limitation.Trim(' ',';');
-  if(!FreshBitsActivity187(live,now,out var at))return "Снимок BITS устарел. Нажмите «Продолжить скачивание» ещё раз для проверки.";
+  if(!FreshBitsActivity187(live,now,out var at)){
+   if(manual&&validateOnClient&&at!=default&&at<=now&&WsusBits187(download,live)&&!BitsPolicyBlocked219(download))return "";
+   return "Нет достоверного времени снимка BITS. Передача сохранена.";
+  }
   var admission=Admission231.Check(Action231.Resume,live,now);
   if(!admission.Allowed)return admission.Reason;
   if(!WsusBits187(download,live)||!Guid.TryParse(download.Id,out var id)||id==Guid.Empty)
@@ -166,7 +170,7 @@ public partial class MainWindow {
   if(!settings.AutomaticRecovery||scenarios215.GetValueOrDefault(row.Host)?.Paused==true){ResetJobBits187(row.Host);return;}
   var proof=row.Target.State?.ManagedBits187;
   var now=DateTimeOffset.UtcNow;
-  if(row.Target.Status!="Running"||row.Target.State?.ManagedSource54!=true||proof==null||proof.State!="Queued"||
+  if(row.Target.State?.LocalRecovery068==true||row.Target.Status!="Running"||row.Target.State?.ManagedSource54!=true||proof==null||proof.State!="Queued"||
      !Guid.TryParse(proof.Id,out var id)||!Guid.TryParse(proof.UpdateId,out _)||proof.Revision<1
      ||!DateTimeOffset.TryParse(proof.ObservedUtc,out var at)||at>now||now-at>=TimeSpan.FromSeconds(90)){
    return;
@@ -266,7 +270,10 @@ public partial class MainWindow {
     matching.RemoteName!=download.RemoteName||matching.LocalName!=download.LocalName||matching.Total!=download.Total||matching.State!=download.State||
      (download.State=="Transferring"?matching.Received<download.Received:matching.Received!=download.Received||matching.ModifiedUtc!=download.ModifiedUtc)||
      latest.PolicySource!=live.PolicySource?"Источник, состояние или байты передачи изменились. Проверьте загрузку повторно.":
-    BitsResumeBlock187(endpoint,matching,latest,minimum,DateTimeOffset.UtcNow,manual:true);
+    matching.Received>download.Received?"Скачивание уже продолжается. Передача сохранена.":
+    // The same manual request validates this exact file, GUID and byte count
+    // on the client under its mutex, even if the dialog outlived the sample.
+    BitsResumeBlock187(endpoint,matching,latest,minimum,DateTimeOffset.UtcNow,manual:true,validateOnClient:true);
    if(blocked.Length>0||matching==null){
     RecordBitsReceipt187(row,endpoint,download.Id,download.Received,"Продолжение не запущено · "+blocked,"Warning");
     return;

@@ -46,7 +46,7 @@ function Start-Sleep { param($Seconds) }
 
 $id=[guid]::NewGuid()
 $at=[datetime]::UtcNow
-foreach($name in 'own-pause','now-transient','paused','queued','moving','active-reconnect','foreign','duplicate','busy','bytes-changed','missing','denied','growth','disappear','read-fails','manual-old','manual-young','manual-time-changed'){
+foreach($name in 'own-pause','now-transient','paused','queued','moving','active-reconnect','active-growing','foreign','duplicate','busy','bytes-changed','missing','denied','growth','disappear','read-fails','manual-old','manual-young','manual-time-changed'){
     $script:case=$name
     $request=Get-Content -LiteralPath $Fixture -Raw -Encoding UTF8 | ConvertFrom-Json
     $request.Id=$id.ToString()
@@ -55,12 +55,12 @@ foreach($name in 'own-pause','now-transient','paused','queued','moving','active-
     if($name -like 'manual-*'){$request.ManualJobAgeMinutes=10}
     if($name -eq 'now-transient'){$request.State='TransientError'}
     if($name -eq 'paused'){$request.State='Suspended'}
-    if($name -eq 'active-reconnect'){$request.State='Transferring'}
+    if($name -in 'active-reconnect','active-growing'){$request.State='Transferring'}
     $state=if($name -eq 'moving'){'Transferring'}else{$request.State}
     $owner=if($name -eq 'foreign'){'NT AUTHORITY\LOCAL SERVICE'}else{'NT AUTHORITY\SYSTEM'}
     $script:job=[pscustomobject]@{
         DisplayName='WU Client Download'; OwnerAccount=$owner; JobId=if($name -eq 'missing'){[guid]::NewGuid()}else{$id}
-        JobState=$state; BytesTransferred=if($name -in 'bytes-changed','active-reconnect'){[long]$request.Received+1}else{[long]$request.Received}
+        JobState=$state; BytesTransferred=if($name -in 'bytes-changed','active-growing'){[long]$request.Received+1}else{[long]$request.Received}
         BytesTotal=[long]$request.Total; CreationTime=$at.AddHours(-1)
         ModificationTime=if($name -eq 'manual-time-changed'){$at}else{$modified}
         FileList=@(@{RemoteName=$request.RemoteName;LocalName=$request.LocalName})
@@ -155,6 +155,25 @@ try {
     if ($done.Attempt -ne 4 -or $script:calls.Count -ne 8 -or $script:job.BytesTransferred -ne $script:job.BytesTotal -or $late.Attempt -ne 0) {
         throw "Did not finish multi-day transfer or retried after completion: $($done.Message)"
     }
+    $script:case='local068'
+    $script:job.JobState='Transferring'
+    $script:job.BytesTransferred=65
+    $script:job.JobId=[guid]::NewGuid()
+    $proof.Id=$script:job.JobId.ToString()
+    $request.Id=$proof.Id;$request.State='Transferring';$request.Received=65
+    $request|Add-Member NoteProperty Local068 $true
+    $state|ConvertTo-Json -Depth 6|Set-Content (Join-Path $jobPath 'status.json') -Encoding UTF8
+    $literal="'"+($request | ConvertTo-Json -Depth 6 -Compress).Replace("'","''")+"'"
+    $localScript=[ScriptBlock]::Create($raw.Replace("'{}'",$literal))
+    $script:calls=@()
+    New-Item (Join-Path $jobPath 'stop-now.flag') -ItemType File|Out-Null
+    $denied=& $localScript|ConvertFrom-Json
+    if($script:calls.Count){throw 'Stop was ignored'}
+    Remove-Item (Join-Path $jobPath 'stop-now.flag')
+    $first=& $localScript|ConvertFrom-Json
+    $second=& $localScript|ConvertFrom-Json
+    if(!$first.AwaitGrowth -or $second.AwaitGrowth -or $script:calls.Count -ne 2){throw "Local stall failed · $($first.Message) · $($second.Message)"}
+    'PASS 068 local agent stalled transfer, deduplication and Stop'
     Write-Output 'PASS four distinct BITS stalls to completion and duplicate suppression, update revision and offset timestamps'
 }finally{
     $env:ProgramData=$previousRoot

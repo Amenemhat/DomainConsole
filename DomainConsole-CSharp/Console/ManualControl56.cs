@@ -14,7 +14,7 @@ public sealed partial class RemoteService {
   return check;
  }
  public static string ControlScript56(bool repair=false)=>Resource42("control56.ps1").Replace("@@REPAIR@@",repair?"$true":"$false");
- public async Task<string> InspectControl56(TargetRecord target,bool repair=false,bool preparing259=false){using var manual=PollingControl43.Manual56(preparing259?"prepare":"control");using var read=preparing259?PollingControl43.Read():null;using var timeout=new CancellationTokenSource(Limits234.Seconds("controlTime"));return await PowerShellBridge.Execute(Invoke(ConnectionStore.Capture(target),repair?GuardControlScript37(ControlScript56(true)):ControlScript56(false)),timeout.Token);}
+ public async Task<string> InspectControl56(TargetRecord target,bool repair=false,bool preparing259=false,string selected068=""){using var manual=PollingControl43.Manual56(preparing259?"prepare":"control");using var read=preparing259?PollingControl43.Read():null;using var timeout=new CancellationTokenSource(Limits234.Seconds("controlTime"));return await PowerShellBridge.Execute(Invoke(ConnectionStore.Capture(target),repair?GuardControlScript37("$owner068="+PowerShellBridge.Literal(ConsoleId37)+";$pick068="+PowerShellBridge.Literal(selected068)+";\n"+ControlScript56(true)):ControlScript56(false)),timeout.Token);}
 }
 public partial class MainWindow {
  async void ManualResult56_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
@@ -39,7 +39,7 @@ public partial class MainWindow {
   void EnableStop(){force.IsEnabled=stop.IsEnabled=!cancelling&&choose.SelectedItem is string;}
   choose.SelectionChanged+=(_,_)=>EnableStop();EnableStop();
   bool busy=false;
-  async Task Read(bool repair=false){int ticket=++generation;using var manual56=PollingControl43.Manual56("control");var raw=await (inspect56!=null?inspect56(repair):remote.InspectControl56(target,repair));if(ticket!=generation||!window.IsVisible||!CurrentIdentity(target)||!CurrentEndpoint(target))return;using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;var previous=choose.SelectedItem as string??blocked238.GetValueOrDefault(row.Host);choose.Items.Clear();var lines=new List<string>{root.GetProperty("Message").GetString()??""};
+  async Task Read(bool repair=false){int ticket=++generation;using var manual56=PollingControl43.Manual56("control");var raw=await (inspect56!=null?inspect56(repair):remote.InspectControl56(target,repair,selected068:choose.SelectedItem as string??""));if(ticket!=generation||!window.IsVisible||!CurrentIdentity(target)||!CurrentEndpoint(target))return;using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;var previous=choose.SelectedItem as string??blocked238.GetValueOrDefault(row.Host);choose.Items.Clear();var lines=new List<string>{root.GetProperty("Message").GetString()??""};
    if(root.TryGetProperty("Owner",out var owner))lines.Add("Владелец: "+owner.GetString());
    foreach(var item in root.GetProperty("Rows").EnumerateArray()){string id=item.GetProperty("Id").GetString()!;string Field(string name)=>item.TryGetProperty(name,out var v)?v.ToString():"";
     choose.Items.Add(id);lines.Add("\nЗадание: "+id+"\nВерсия исполнителя: "+(Field("AgentVersion060").Length>0?Field("AgentVersion060"):"не сообщена")+"\n"+item.GetProperty("Status").GetString()+" · "+item.GetProperty("Stage").GetString()+(Field("Delivery").Length>0?"\nПередача: "+Field("Delivery"):"")+"\nНачало: "+Display36.Date(Field("Started"))+" · "+(Field("Ended").Length==0?"завершение не подтверждено":"завершено "+Display36.Date(Field("Ended")))+"\nПоследний статус: "+Display36.Date(item.GetProperty("Updated").GetString()??"")+"\nДиагностика: "+item.GetProperty("Diagnostics").GetString()+"; восстановление: "+item.GetProperty("Restore").GetString()+"\nЗадач: "+item.GetProperty("Tasks").GetArrayLength()+"; исполнителей: "+item.GetProperty("Processes").GetArrayLength()+(Field("Error").Length>0?"\nПричина: "+Field("Error"):"")+(Field("StopMessage").Length>0?"\nОстановка: "+Field("StopMessage"):"")+"\n"+(item.GetProperty("CanRelease").GetBoolean()?"Можно снять резервацию":"Снятие требует проверки завершения"));}
@@ -56,7 +56,7 @@ public partial class MainWindow {
     if(result.Kind=="Released"&&History.FirstOrDefault(x=>x.Id==id)?.Targets.FirstOrDefault(x=>x.Host==target.Host) is {} prior)
      await Poll(new ComputerRow(prior,id),true);
    }
-   await Read(true);if(result!=null&&(result.Kind!="Held"||choose.Items.Count>0))log.Text=result.Message+"\n"+log.Text;
+   await Read(result?.Kind!="Released"&&result?.Kind!="Gone");if(result!=null&&(result.Kind!="Held"||choose.Items.Count>0))log.Text=result.Message+"\n"+log.Text;
   });
   async Task Cancel(string mode){if(choose.SelectedItem is not string id)return;if(mode=="executor"&&MessageBox.Show(window,"Принудительно завершить исполнитель задания "+id+"? Результат прерванной операции может остаться неизвестным.","Завершение исполнителя",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;if(cancelling||!CurrentEndpoint(target)||!CurrentIdentity(target))return;
    var key=StopKey195(id,target.Host);if(!stoppingJobs.Add(key))return;

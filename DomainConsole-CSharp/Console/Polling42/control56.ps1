@@ -1,9 +1,10 @@
+$ErrorActionPreference='Stop'
 $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
 $file=Join-Path $root 'control37.json'
 $repair=@@REPAIR@@
 function Sharing-Denied($record){
  $cause=$record.Exception.GetBaseException()
- return ($cause -is [IO.IOException] -and ($cause.HResult -band 65535) -in @(32,33))
+ return ($cause -is [IO.IOException] -and ($cause.HResult -band 65535) -in @(11,32,33))
 }
 function Read-JobStatus([string]$path){
  for($attempt=0;$attempt -lt 3;$attempt++){
@@ -28,10 +29,42 @@ try {
  if(!$held){throw 'Координатор занят более 10 секунд. Изменений нет.'}
  foreach($protected in @($root,$file)){if((Test-Path -LiteralPath $protected) -and ((Get-Item -LiteralPath $protected).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Каталог или файл координации является ссылкой. Изменений нет.'}}
  if(!(Test-Path -LiteralPath $file)){@{Rows=@();Removed=@();Message='Сохранённых резерваций нет.'}|ConvertTo-Json -Depth 8 -Compress;return}
- $c=Get-Content -LiteralPath $file -Raw -Encoding UTF8|ConvertFrom-Json
+ $original068=[IO.File]::ReadAllText($file)
+ $c=$original068|ConvertFrom-Json
+ $initialPlan068=[string]$c.PlanId
+ $initialOwner068=[string]$c.OwnerId
+ if($repair -and $owner068 -and $c.OwnerId -ne $owner068){$repair=$false}
+ if($repair -and $plan068 -and $c.PlanId -ne $plan068){$repair=$false}
+ if($repair -and !$pick068 -and $c.JobIds.Count -eq 1){$pick068=$c.JobIds[0]}
+ if($inline068 -and (!$repair -or ($c.JobIds.Count -and $pick068 -notin @($c.JobIds)))){return}
+ function Save-Control068 {
+  if([IO.File]::ReadAllText($file) -cne $original068){throw 'Резервация изменилась во время сверки'}
+  $backup=$file+'.before-orphan56-'+[guid]::NewGuid()+'.bak'
+  $temp=$file+'.'+[guid]::NewGuid()+'.tmp'
+  try{
+   [IO.File]::WriteAllText($temp,($c|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+   [IO.File]::Replace($temp,$file,$backup)
+  }finally{if(Test-Path $temp){Remove-Item -LiteralPath $temp -Force}}
+  return $backup
+ }
+ function Clear-Owner068 {
+  foreach($field in 'OwnerId','OwnerLabel','Operation','PlanId','LastJobId','StartedUtc'){
+   $c|Add-Member NoteProperty $field '' -Force
+  }
+  $c.UpdatedUtc=[datetime]::UtcNow.ToString('o')
+ }
  if($c.Protocol -ne 1){throw 'Неизвестный протокол координации.'}
- if(!$c.JobIds.Count){@{Rows=@();Removed=@();Owner=$c.OwnerLabel;Plan=$c.PlanId;Message='Сохранённых резерваций нет.'}|ConvertTo-Json -Compress;return}
- $tasks=@(foreach($taskId063 in $c.JobIds){
+ if(!$c.JobIds.Count){
+  if($repair -and $done068 -and $plan068 -and $c.PlanId -eq $plan068 -and $c.OwnerId -eq $owner068 -and
+     (!$c.LastJobId -or $c.LastJobId -eq $pick068)){
+   Clear-Owner068
+   $null=Save-Control068
+  }
+  @{Rows=@();Removed=@();Owner=$c.OwnerLabel;Plan=$c.PlanId;PreviousPlan=$initialPlan068;Message='Сохранённых резерваций нет.'}|ConvertTo-Json -Compress;return
+ }
+ if($inline068 -and $c.JobIds.Count -gt 1){return}
+ $ids068=if($inline068){$pick068}else{$c.JobIds}
+ $tasks=@(foreach($taskId063 in $ids068){
   $parsed063=[guid]::Empty
   if([guid]::TryParseExact([string]$taskId063,'D',[ref]$parsed063)){
    try{Get-ScheduledTask -TaskPath '\' -TaskName ('DomainConsoleCSharp-'+$taskId063) -ErrorAction Stop}
@@ -41,12 +74,15 @@ try {
  $processes=@(Get-CimInstance Win32_Process -Filter "Name='DomainConsole.Agent.exe'" -ErrorAction Stop)
  $boot=$null
  $rows=@();$removed=@()
- foreach($id in @($c.JobIds)){
+ foreach($id in @($ids068)){
   $guid=[guid]::Empty
   if(![guid]::TryParse($id,[ref]$guid)){throw 'Некорректный ID резервации.'}
   $p=Join-Path $root $id
   $state=$null;$statusLocked=$false
   $stateFile=Join-Path $p 'status.json'
+  foreach($check068 in @($p,$stateFile,(Join-Path $p 'job.json'))){
+   if((Test-Path -LiteralPath $check068) -and ((Get-Item -LiteralPath $check068 -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Ссылка вместо данных задания'}
+  }
   if(Test-Path -LiteralPath $stateFile){
    try{$state=Read-JobStatus $stateFile}catch{if(!(Sharing-Denied $_)){throw};$statusLocked=$true}
   }
@@ -56,20 +92,37 @@ try {
   $age=[datetimeoffset]::UtcNow-[datetimeoffset]::Parse($c.UpdatedUtc)
   $linked=(Test-Path $p) -and ((Get-Item -LiteralPath $p).Attributes -band [IO.FileAttributes]::ReparsePoint)
   $eligible=$missing -and !$linked -and !$related.Count -and !$agents.Count -and $age.TotalMinutes -ge 5
+  $selected068=$repair -and $pick068 -eq $id -and @($c.JobIds|Where-Object{$_ -eq $id}).Count -eq 1
   $oldBoot=$false
-  if($state -and !$linked -and !$agents.Count -and !@($related|Where-Object {$_.State -in @('Running','Queued','Unknown')}).Count -and $state.Status -in @('Running','Queued','Submitted') -and !$state.Ended -and $state.RestoreStatus -notin @('Pending','InterventionRequired') -and $state.DiagnosticStatus -notin @('Pending','Running')){
+  $safe068=$state -and $state.Id -eq $id -and !$state.ServiceRecoveryError47 -and
+   $state.RestoreStatus -notin 'Pending','Running','InterventionRequired' -and
+   $state.DiagnosticStatus -notin 'Pending','Running','LegacyRunning' -and
+   $state.StopStatus -notin 'Unconfirmed230','AbortRequested','ForceRequired' -and
+   !(Test-Path -LiteralPath (Join-Path $p 'restore060.flag'))
+  if($safe068 -and $owner068){
+   $job068=Read-JobStatus (Join-Path $p 'job.json')
+   $safe068=$job068 -and $job068.Id -eq $id -and $job068.ConsoleId37 -eq $initialOwner068 -and [string]$job068.PlanId37 -eq $initialPlan068
+  }
+  $terminal068=$safe068 -and $state.Ended -and $state.Status -in 'Completed','CompletedWithErrors','Failed','Cancelled','InterventionRequired','VerifiedAfterReboot' -and
+   !$agents.Count -and !@($related|Where-Object{$_.State -notin 'Ready','Disabled'}).Count -and ($done068 -or !$c.PlanId -or $state.Error -like 'DC_INTERRUPTED46:*')
+  if($safe068 -and !(Test-Path -LiteralPath (Join-Path $p 'service-original.json')) -and !$linked -and !$agents.Count -and !@($related|Where-Object {$_.State -in @('Running','Queued','Unknown')}).Count -and $state.Status -in @('Running','Queued','Submitted') -and !$state.Ended -and $state.RestoreStatus -notin @('Pending','InterventionRequired') -and $state.DiagnosticStatus -notin @('Pending','Running')){
    if(!$boot){$boot=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime()}
    $started=[datetimeoffset]::MinValue;$updated=[datetimeoffset]::MinValue
    $oldBoot=[datetimeoffset]::TryParse([string]$state.Started,[ref]$started) -and [datetimeoffset]::TryParse([string]$state.Updated,[ref]$updated) -and $started.UtcDateTime -lt $boot -and $updated.UtcDateTime -lt $boot -and !((Get-Item -LiteralPath $stateFile).Attributes -band [IO.FileAttributes]::ReparsePoint)
   }
-  if($repair -and $oldBoot){
+  if($selected068 -and ($oldBoot -or $terminal068)){
+   $last068=Read-JobStatus $stateFile
+   if(!$last068 -or ($last068|ConvertTo-Json -Depth 80 -Compress) -cne ($state|ConvertTo-Json -Depth 80 -Compress) -or
+      [IO.File]::ReadAllText($file) -cne $original068){throw 'Состояние задания изменилось'}
+  }
+  if($selected068 -and $oldBoot){
    # Only reconcile a prior-boot executor. Never resume installation or stop Windows services.
    $backupState=$stateFile+'.before-reconcile60-'+[guid]::NewGuid()+'.bak'
    $now=[datetime]::UtcNow.ToString('o')
    $state|Add-Member NoteProperty Status 'InterventionRequired' -Force
    $state|Add-Member NoteProperty Ended $now -Force
    $state|Add-Member NoteProperty Updated $now -Force
-   $state|Add-Member NoteProperty Error 'DC_INTERRUPTED46: Исполнитель отсутствует после новой загрузки Windows. Исход установки неизвестен; необходим свежий поиск.' -Force
+   $state|Add-Member NoteProperty Error 'DC_INTERRUPTED46: Исполнитель отсутствует после новой загрузки Windows. Исход установки неизвестен; повтор установки не назначен.' -Force
    $tempState=$stateFile+'.'+[guid]::NewGuid()+'.tmp'
    try{
     [IO.File]::WriteAllText($tempState,($state|ConvertTo-Json -Depth 80),[Text.UTF8Encoding]::new($false))
@@ -79,18 +132,17 @@ try {
     $statusLocked=$true;$oldBoot=$false;$state=$null
    }finally{if(Test-Path $tempState){Remove-Item -LiteralPath $tempState -Force}}
   }
-  $eligible=(!$statusLocked -and ($eligible -or $oldBoot))
+  $eligible=(!$statusLocked -and (($eligible -and !$inline068) -or $oldBoot -or $terminal068))
   $phase239=if($state){'Получен результат исполнителя'}elseif($agents.Count){'Исполнитель запущен, ожидается статус'}elseif(Test-Path -LiteralPath (Join-Path $p 'submitted.flag')){'Запуск запрошен, ответ не подтверждён'}elseif($related.Count){'Задача зарегистрирована, запуск не подтверждён'}else{'Есть резервация, регистрация не подтверждена'}
   $rows+=@{Id=$id;AgentVersion060=$state.AgentVersion060;Delivery=$phase239;Status=$(if($statusLocked){'Файл статуса занят; резервация сохранена'}elseif($state){$state.Status}else{'Результат отсутствует'});Started=$state.Started;Error=$state.Error;StopMessage=$state.StopMessage;Stage=$state.Stage;Updated=$state.Updated;Ended=$state.Ended;Restore=$state.RestoreStatus;Diagnostics=$state.DiagnosticStatus;Tasks=@($related|Select-Object TaskName,State);Processes=@($agents|Select-Object ProcessId,CreationDate);CanRelease=$eligible;StatusLocked=$statusLocked}
-  if($repair -and $eligible){$removed+=@($id)}
+  if($selected068 -and $eligible){$removed+=@($id)}
  }
  $backup=''
  if($removed.Count){
-  $backup=$file+'.before-orphan56-'+[guid]::NewGuid()+'.bak'
   $c.JobIds=@($c.JobIds|Where-Object{$_ -notin $removed})
   if($c.LastJobId -in $removed){$c.LastJobId=''}
-  $temp=$file+'.'+[guid]::NewGuid()+'.tmp'
-  try{[IO.File]::WriteAllText($temp,($c|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false));[IO.File]::Replace($temp,$file,$backup)}finally{if(Test-Path $temp){Remove-Item -LiteralPath $temp -Force}}
+  if(!$c.JobIds.Count -and (!$c.PlanId -or $done068 -or ($oldBoot -and !$keep068))){Clear-Owner068}
+  $backup=Save-Control068
  }
- @{Rows=@($rows);Removed=@($removed);Backup=$backup;Owner=$c.OwnerLabel;Plan=$c.PlanId;Updated=$c.UpdatedUtc;Message=$(if($repair){'Снято оставшихся резерваций: '+$removed.Count}else{'Прочитано резерваций: '+$rows.Count})}|ConvertTo-Json -Depth 8 -Compress
+ @{PreviousPlan=$initialPlan068;PreviousOwner=$initialOwner068;Rows=@($rows);Removed=@($removed);Backup=$backup;Owner=$c.OwnerLabel;Plan=$c.PlanId;Updated=$c.UpdatedUtc;Message=$(if($repair){'Снято оставшихся резерваций: '+$removed.Count}else{'Прочитано резерваций: '+$rows.Count})}|ConvertTo-Json -Depth 8 -Compress
 }finally{if($held){$mutex.ReleaseMutex()};$mutex.Dispose()}

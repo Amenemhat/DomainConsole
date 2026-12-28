@@ -1,7 +1,7 @@
 using System.Text.Json;
 using DomainConsole.Shared;
 namespace DomainConsole;
-public sealed class LiveUpdateActivity {public bool ServicingActive231 {get;set;}public string ServicingError231 {get;set;}="";public string InstallerError061 {get;set;}="";public string BitsPolicy219 {get;set;}="";public bool UseWsus {get;set;}public string PolicySource {get;set;}="";public string CollectedUtc {get;set;}="";public bool InstallerBusy {get;set;}public bool InstallerRead221 {get;set;}public string InstallerObservedUtc221 {get;set;}="";public List<ServicingProcess221> Servicing221 {get;set;}=new();public string BitsService221 {get;set;}="";public bool Busy {get;set;}public List<string> Jobs {get;set;}=new();public List<BackgroundDownload> Downloads {get;set;}=new();public string Limitation {get;set;}="";public string InstallationEvidence {get;set;}="";}
+public sealed class LiveUpdateActivity {public string Receipt068 {get;set;}="";public bool ServicingActive231 {get;set;}public string ServicingError231 {get;set;}="";public string InstallerError061 {get;set;}="";public string BitsPolicy219 {get;set;}="";public bool UseWsus {get;set;}public string PolicySource {get;set;}="";public string CollectedUtc {get;set;}="";public bool InstallerBusy {get;set;}public bool InstallerRead221 {get;set;}public string InstallerObservedUtc221 {get;set;}="";public List<ServicingProcess221> Servicing221 {get;set;}=new();public string BitsService221 {get;set;}="";public bool Busy {get;set;}public List<string> Jobs {get;set;}=new();public List<BackgroundDownload> Downloads {get;set;}=new();public string Limitation {get;set;}="";public string InstallationEvidence {get;set;}="";}
 public sealed class BackgroundDownload {public bool SystemOwned {get;set;}public int Files {get;set;}public string Label=>System.IO.Path.GetFileName(LocalName)+" · "+State+" · "+Priority+" · "+Id;public string Id {get;set;}="";public string State {get;set;}="";public long Received {get;set;}public long? Total {get;set;}public string Priority {get;set;}="";public string CreatedUtc {get;set;}="";public string ModifiedUtc {get;set;}="";public string RemoteName {get;set;}="";public string LocalName {get;set;}="";public bool Accelerated {get;set;}public string Error {get;set;}="";public string Code {get;set;}="";}
 public sealed partial class RemoteService {
  const string InstallerProbe221=DomainConsole.Shared.Readiness231.SidScript+Readiness231.ServicingScript+"""
@@ -118,6 +118,7 @@ public partial class MainWindow {
   ObserveInstaller53(row,live);
   RememberBits(row.Host,target,live);
   TrackTransfer231(row,live);
+  EndedTransfer068(row,target,live);
   ObserveBitsHandoff219(row,previous,live);
   return true;
  }

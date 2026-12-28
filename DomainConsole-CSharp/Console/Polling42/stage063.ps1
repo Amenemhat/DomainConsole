@@ -13,6 +13,7 @@ function Assert-Enabled063 {
  if(!$force063 -and (Test-Path -LiteralPath $disabled063)){throw 'Агент удалён вручную. Выберите «Диагностика и восстановление → Агент SYSTEM → Установить».'}
 }
 function Assert-Idle063 {
+ # Reconcile068
  $file063=Join-Path $root 'control37.json'
  if(Test-Path -LiteralPath $file063){
   $control063=Get-Content -LiteralPath $file063 -Raw -Encoding UTF8|ConvertFrom-Json

@@ -205,6 +205,7 @@ $snapshot
    var maximumTransferWait = TimeSpan.FromHours(Math.Max(1,Job.TransferHours234));
    var urls = new HashSet<string>(StringComparer.Ordinal);
    if(inspectDownloads&&!(bool)update.IsDownloaded&&!AddDownloadUrls(update,urls,0))urls.Clear();
+   var watch068=WatchTransfer068(candidate,id.ToString("D"),revision,wsusSource,prefix);
    ExistingUpdateTransfer previous = null;
    DateTime sample = default(DateTime);
    bool refresh = installerWasBusy;
@@ -247,6 +248,8 @@ $snapshot
       if(previous==null||!active)Log("BITS · "+State.Observation066);
      }
      if(wait.Elapsed>=limit&&installerWasBusy)throw new UpdateObservationTimeout("Истёк срок ожидания установщика Windows Update · "+title);
+     if(candidate066!=null&&State.ManagedSource54==true)
+      State.LastTransfer068=Proof068(candidate066,id.ToString("D"),revision,wsusSource);
      if(!active&&!staleTransfer){
       // A foreign, paused or ambiguous job is not a reason to block WUA.
       // Refresh only on an actual installer/transfer transition, once for this revision.
@@ -290,6 +293,7 @@ $snapshot
      State.ActivityMessage = busy ? "Windows не предоставила сведения о пакете и проценте текущей установки."
       : "Прогресс этого пакета не подтверждён. Проверяется готовность обновления в Windows Update.";
     }
+    if(watch068!=null)watch068.Sample(staleTransfer?null:State.ManagedBits187,TimeSpan.FromSeconds(Math.Max(90,Job.SampleSeconds234*2)));
     if (match!=null) { previous = match; sample = now; }
     refresh = true;
     Save();

@@ -3,7 +3,7 @@ using System.Windows;
 using DomainConsole.Shared;
 namespace DomainConsole;
 
-public sealed record Settlement237(string Kind,string Message,int Wait=0);
+public sealed record Settlement237(string Kind,string Message,int Wait=0,string PreviousPlan="",bool Empty=false);
 public sealed partial class RemoteService {
  internal static string SettlementBody061()=>Readiness231.SidScript+Resource42("settle237.ps1");
  public static string SettlementScript237(string id,bool manual){
@@ -36,13 +36,14 @@ public partial class MainWindow {
   if(settling237.TryGetValue(key,out var pending))return await pending;
   if(closing||!CurrentEndpoint(target)||!CurrentIdentity(target)||target.AdDisabled||ConnectionStore.Disconnected54(target.Host))
    return new("Held","Цель изменилась или отключена");
+  var original068=maintenancePlans.GetValueOrDefault(target.Host);
   var task=remote.Settle237(target,id,manual);settling237[key]=task;
   try{
    var result=await task;
    if(!CurrentEndpoint(target)||!CurrentIdentity(target))return new("Held","Подключение изменилось");
    if(result.Kind=="Released"){
     nextSettle237.Remove(key);
-    if(maintenancePlans.TryGetValue(target.Host,out var p)&&p.JobId==id){p.Done=true;p.Released37=true;p.Phase="Прежний исполнитель завершён";SaveMaintenance();}
+    if(original068==maintenancePlans.GetValueOrDefault(target.Host))PlanReceipt068(target.Host,id,result.PreviousPlan,result.Empty);
    }else nextSettle237[key]=DateTimeOffset.UtcNow.AddSeconds(result.Wait>0?result.Wait:Math.Max(10,Limits234.Get("retry")));
    Event31(target.Host,"settlement237",id+result.Kind,result.Message,result.Kind=="Released"?"Info":"Warning",scope:id);
    return result;
@@ -66,6 +67,8 @@ public partial class MainWindow {
   }
  }
  async Task Deliver237(TargetRecord target,RemoteJob job){
+  job=RemoteService.ClientJob(target,job);
+  job.RecoverMinutes068=AutoInstallAllowed209()&&downloadSettings231.AutomaticRecovery&&scenarios215.GetValueOrDefault(target.Host)?.Paused!=true?Math.Clamp(downloadSettings231.NoMovementMinutes,5,180):0;
   if(job.Steps.Any(s=>s.Kind is "UpdateScan" or "Updates")&&job.UpdateSource54!="WindowsUpdate"){
    job=RemoteService.ClientJob(target,job);
    job.Review064=ActionScope064(target,job.InstallScope209);

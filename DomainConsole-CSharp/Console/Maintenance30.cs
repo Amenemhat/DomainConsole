@@ -48,7 +48,7 @@ public partial class MainWindow {
  }
  async Task AdvanceMaintenance(Func<ComputerRow,Task<RebootSnapshot?>>? statusProbe=null,Func<TargetRecord,Task<LiveUpdateActivity>>? activityProbe=null,bool dispatch=true,Func<TargetRecord,string,Task<bool>>? releaseProbe47=null,Func<TargetRecord,Task<string>>? resetProbe53=null,MaintenancePlan? runNow234=null){
   bool manual=runNow234!=null;
-  if(App.RecoveryPending57||TransportBudget41.Paused&&!manual||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p);statusProbe??=r=>ReadClientStatus(r,force:manual);activityProbe??=remote.LiveUpdates;var generation49=PollingControl43.Token;
+  if(App.RecoveryPending57||TransportBudget41.Paused&&!manual||closing)return;releaseProbe47??=(t,p)=>remote.Control37(t,"release37",p,maintenancePlans.GetValueOrDefault(t.Host)?.JobId??"");statusProbe??=r=>ReadClientStatus(r,force:manual);activityProbe??=remote.LiveUpdates;var generation49=PollingControl43.Token;
   var due=maintenancePlans.Values.Where(p=>!p.Done&&(manual?ReferenceEquals(p,runNow234):!LostObservation51(p.Host)&&!Returning062(p.Host)&&!boots234.Contains(p.Host)&&p.Next<=DateTimeOffset.UtcNow))
    .OrderBy(p=>p.Next).Where(p=>!plans234.Contains(p.Host)&&!releasing237.Contains(p.Host)&&(manual||!Held259(p.Host))).Take(manual?1:Math.Max(0,Limits234.Batch("plans",maintenancePlans.Count)-plans234.Count)).ToArray();
   if(due.Length==0){if(dispatch&&!manual)await ReleaseFinishedPlans37();return;}
@@ -117,13 +117,13 @@ public partial class MainWindow {
     try{
      if(!manual){ReserveAttempt067(p,DateTimeOffset.UtcNow);SaveMaintenance();}
      var released=await releaseProbe47(captured,owner);
-     if(!Current49()||p.PlanId37!=owner||Active067(p))return;
+     if(!Current49()||p.Released37||p.PlanId37!=owner||Active067(p))return;
      if(!released){p.Detail="Агент не подтвердил завершение прежнего задания или восстановления служб";return;}
     confirmed067=true;
     }catch(PollWait42 ex){
      if(!manual)p.ReleaseAttempts063--;
      p.Detail=ex.Message;return;
-    }catch(Exception ex){if(Current49())p.Detail="Освобождение не подтверждено · "+ShortConnectionError(ex.Message);return;}
+    }catch(Exception ex){if(Current49()&&!p.Released37)p.Detail="Освобождение не подтверждено · "+ShortConnectionError(ex.Message);return;}
     finally{EndRelease067(p.Host,confirmed067);}
     p.PlanId37="";p.JobId="";p.Released37=false;p.ReleaseAttempts063=0;target=null;p.Phase="После прерывания: проверка готовности";SaveMaintenance();
    }

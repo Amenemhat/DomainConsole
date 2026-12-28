@@ -263,7 +263,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
      break;
     }
     dynamic update=result.Updates.Item(searchMatches[i]);
-    State.Observation066="";
+    State.Observation066=""; State.LastTransfer068=null;State.RecoveryDetail068="";State.LocalRecovery068=Job.RecoverMinutes068>0;
     if(downloadOnly){
      string key=WsusInstallScope209.UpdateKey((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber);
      if(!installScope.DownloadKeys223.Contains(key,StringComparer.OrdinalIgnoreCase)||(bool)update.IsDownloaded)continue;
@@ -319,7 +319,10 @@ if($lines.Count){[IO.File]::WriteAllText('";
      if(!(bool)update.IsDownloaded&&!downloadedHere){
       Stage("Скачивание · "+title);
       intent54.Phase54="Download";Save();
-      dynamic downloader=session.CreateUpdateDownloader();downloader.Updates=one;dynamic downloaded=AsyncDownload(downloader);
+      dynamic downloader=session.CreateUpdateDownloader();downloader.Updates=one;dynamic downloaded;
+      download068=WatchTransfer068((object)update,id,revision,source,prefix);
+      try{downloaded=AsyncDownload(downloader);}
+      finally{download068=null;State.ManagedBits187=null;}
       dynamic downloadItem=downloaded.GetUpdateResult(0);
       if((int)downloadItem.ResultCode!=2||(int)downloadItem.HResult!=0){
        failures++;int hr=(int)downloadItem.HResult;if(hr==0)hr=(int)downloaded.HResult;

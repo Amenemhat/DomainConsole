@@ -69,6 +69,10 @@ public sealed partial class RemoteService {
  public static PollWait42? SnapshotWait42(TargetRecord target)=>snapshotWait42.GetValueOrDefault(TransportBudget41.Key(target));
  public static bool SnapshotDue42(TargetRecord target)=>!snapshotWait42.TryGetValue(TransportBudget41.Key(target),out var wait)||DateTimeOffset.UtcNow>=wait.Next;
  string Read42(TargetRecord t,string script,bool shared064){
+  if(pending068.TryGetValue(t.Host,out var pending)&&pending.Identity==t.ConnectionIdentity&&
+     (shared064||Local(t))&&pending068.TryRemove(new KeyValuePair<string,Release068>(t.Host,pending))){
+   script="try{"+Inline068(pending)+"}catch{Write-Verbose $_.Exception.Message}\n"+script;
+  }
   if(Local(t))return "# DC-READ42\n"+Invoke(t,script);
   ConnectionStore.EnsureCurrent54(t);
   return "# DC-READ42\n"+SessionCode(ConnectionStore.Capture(t))+(shared064&&File.Exists(AgentFile064)?UpgradeRead064(script,AgentFile064,AgentId064.Value,new RetentionSettings()):ReadPipeline060("param($connectMs255)\n"+script,true));
@@ -110,7 +114,7 @@ public sealed partial class RemoteService {
   using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token,repairToken);deadline.CancelAfter(Limits234.Seconds("snapshot"));string initial=Local(target)?"Direct":"Shared";string mode=initial;bool retried=false;
   var trace=new Sample255(key);Sample255.Running[deadline]=trace;snapshotCancellation47[key]=deadline;
   using var timing=trace.Attach();
-  try{while(true){trace.Stage="Очередь · "+mode;using var request=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);request.CancelAfter(Limits234.Seconds("probe"));var start064=DateTimeOffset.UtcNow;var raw=await PowerShellBridge.Execute(Read42(target,SnapshotScript42(mode,fresh259:fresh259&&mode==initial),mode=="Shared"),request.Token);trace.Stage="Разбор ответа";using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;
+  try{while(true){trace.Stage="Очередь · "+mode;using var request=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);request.CancelAfter(Limits234.Seconds("probe"));var start064=DateTimeOffset.UtcNow;var raw=await PowerShellBridge.Execute(Read42(target,SnapshotScript42(mode,activity:mode==initial&&!retried?SharedActivity068(target):null,fresh259:fresh259&&mode==initial),mode=="Shared"),request.Token);trace.Stage="Разбор ответа";using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;
     if(root.TryGetProperty("Confirmed064",out var confirmed064)&&confirmed064.ValueKind==JsonValueKind.True&&ClientWire064.Window is {} window064)
      await window064.Dispatcher.InvokeAsync(()=>window064.ConfirmAgent064(target,start064));
     trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";

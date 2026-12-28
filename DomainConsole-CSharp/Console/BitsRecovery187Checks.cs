@@ -30,7 +30,7 @@ public partial class MainWindow {
    Sample(now.AddMinutes(-2));
    if(CanResumeBits187(endpoint,download,live,10,now.AddMinutes(-2)))throw new Exception("Two gaps proved movement incorrectly");
    Sample(now.AddMinutes(-1));
-   if(!CanResumeBits187(endpoint,download,live,10,now.AddMinutes(-1)))throw new Exception("Fresh pair after outage lost the known byte baseline");
+   if(CanResumeBits187(endpoint,download,live,10,now.AddMinutes(-1)))throw new Exception("Gap counted as verified inactivity");
    ForgetBits(host);
    Sample(now.AddMinutes(-10));
    if(Eligible())throw new Exception("A single queued sample was treated as a stalled download.");

@@ -71,6 +71,7 @@ public partial class MainWindow {
  }
  void ReconcileSaved067(){
   var now=DateTimeOffset.UtcNow;
+  foreach(var p in maintenancePlans.Values.Where(p=>p.Done&&!p.Released37&&p.PlanId37.Length>0))Park068(p,now);
   foreach(var p in maintenancePlans.Values.Where(Recovering067).ToArray()){
    NormalizePlan44(p);
    if(!RetireIfDue067(p,now))Until067(p,now);
@@ -83,9 +84,12 @@ public partial class MainWindow {
     p.AwaitControl067==default||!DateTimeOffset.TryParse(snapshot.CollectedUtc,out var at)||
     at<p.AwaitControl067||at>DateTimeOffset.UtcNow.AddMinutes(1)||Active067(p))return;
   var c=snapshot.Control37;
-  if(c==null||c.PlanId!=p.PlanId37)p.Released37=true;
-  else if(c.OwnerId!=RemoteService.ConsoleId37||snapshot.ExternalJobs37.Any(x=>x.Ended.Length==0&&x.Id!=p.JobId))return;
-  p.AwaitControl067=default;p.Next=DateTimeOffset.UtcNow;SaveMaintenance();
+  if(c==null||c.PlanId!=p.PlanId37){CompleteRelease068(p);return;}
+  if(c.OwnerId!=RemoteService.ConsoleId37||c.JobIds.Any(id=>id!=p.JobId))return;
+  var evidence=snapshot.BootUtc+"|"+c.UpdatedUtc+"|"+string.Join(",",snapshot.ExternalJobs37.Select(j=>j.Id+"/"+j.Status+"/"+j.Ended));
+  if(evidence==p.ReleaseEvidence068)return;
+  p.ReleaseEvidence068=evidence;
+  Park068(p,at);SaveMaintenance();
  }
  static void ReserveAttempt067(MaintenancePlan p,DateTimeOffset now){
   p.ReleaseAttempts063++;

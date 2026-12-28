@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using DomainConsole.Shared;
+
+namespace DomainConsole.Agent {
+ internal static partial class Program {
+  // A checkpoint is local to one update revision. Neither heartbeat nor a
+  // pre-existing partial download counts as progress in the current attempt.
+  sealed class Checkpoint068 {
+   string key,attempt;
+   TimeSpan first,last;
+   public bool Due(ManagedBitsTransfer t,TimeSpan now,TimeSpan stall,TimeSpan gap){
+    if(t==null||!t.SystemOwned||t.Bytes<0||t.Total<=t.Bytes||
+       (t.State!="Queued"&&t.State!="Transferring"&&t.State!="TransientError")){
+     key=null;return false;
+    }
+    string next=t.UpdateId+"|"+t.Revision+"|"+t.Id+"|"+t.Url+"|"+t.LocalName+"|"+t.Total+"|"+t.Bytes;
+    bool again=key==next&&now>last&&now-last<=gap;
+    last=now;
+    if(!again){key=next;first=now;return false;}
+    if(now-first<stall||attempt==key)return false;
+    attempt=key;return true;
+   }
+  }
+  static Watch068 download068;
+  sealed class Watch068 {
+   readonly string source,id,prefix;
+   readonly int rev;
+   readonly HashSet<string> urls;
+   readonly Stopwatch clock=Stopwatch.StartNew();
+   readonly Checkpoint068 checkpoint=new Checkpoint068();
+   readonly TimeSpan stall=TimeSpan.FromMinutes(Math.Max(5,Math.Min(180,Job.RecoverMinutes068)));
+   TimeSpan lastRead,quiet;
+   long high=-1;
+   bool attempted;int misses;
+   public Watch068(string server,string update,int revision,string name,HashSet<string> files){
+    source=server;id=update;rev=revision;prefix=name;urls=files;
+   }
+   public void Progress(long bytes,bool valid){
+    if(!valid){quiet=clock.Elapsed;return;}
+    if(bytes!=high){misses=0;high=bytes;quiet=clock.Elapsed;attempted=false;return;}
+    // No additional client connections. Only inspect the local queue when
+    // normal WUA progress has stopped, never on each progress callback.
+    var now=clock.Elapsed;
+    if(attempted||now-quiet<TimeSpan.FromTicks(stall.Ticks/2)||now-lastRead<TimeSpan.FromTicks(stall.Ticks/2))return;
+    lastRead=now;
+    var list=ReadUpdateTransfers(prefix);
+    var matches=list?.Where(t=>HasObservedUrl(t,urls)).ToArray();
+    var match=matches?.Length==1&&Bound066(matches[0],urls,source)?matches[0]:null;
+    if(match==null&&++misses>=3)attempted=true;
+    Sample(Proof068(match,id,rev,source),stall+TimeSpan.FromSeconds(30));
+   }
+   public void Sample(ManagedBitsTransfer proof,TimeSpan gap){
+    if(proof!=null)State.LastTransfer068=proof;
+    if(!checkpoint.Due(proof,clock.Elapsed,stall,gap)||Cancelled())return;
+    attempted=true;
+    State.ManagedBits187=proof;
+    Save();
+    try{
+     var input=Json.Serialize(new {proof.Id,proof.State,Received=proof.Bytes,proof.Total,RemoteName=proof.Url,
+      proof.LocalName,proof.ModifiedUtc,proof.PolicySource,Automatic=true,Local068=true,Proof=proof,Operation=Job.Id});
+     string script;
+     using(var reader=new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Bits060.ps1")))script=reader.ReadToEnd();
+     var json=Probe066(Readiness231.SidScript+Readiness231.ServicingScript+"\n"+script.Replace("@@REQUEST@@","'"+input.Replace("'","''")+"'"),12);
+     State.RecoveryDetail068=Convert.ToString(Json.Deserialize<Dictionary<string,object>>(json)["Message"]);
+    }catch(OperationCanceledException){throw;}
+    catch(Exception e){State.RecoveryDetail068="Исход возобновления не подтверждён · "+e.GetBaseException().Message;}
+    Log("BITS · "+proof.Id+" · "+proof.Bytes+" · "+State.RecoveryDetail068);
+    State.ActivityMessage=State.RecoveryDetail068;Save();
+   }
+  }
+  static ManagedBitsTransfer Proof068(ExistingUpdateTransfer t,string id,int revision,string source){
+   if(t==null||!t.SystemOwned||t.Files!=1||t.Urls?.Length!=1||string.IsNullOrEmpty(t.LocalName))return null;
+   return new ManagedBitsTransfer{Id=t.Id,UpdateId=id,Revision=revision,Url=t.Urls[0],ObservedUtc=DateTime.UtcNow.ToString("o"),
+    State=t.State,Bytes=t.Bytes,Total=t.Total,LocalName=t.LocalName,ModifiedUtc=t.ModifiedUtc,SystemOwned=true,PolicySource=source};
+  }
+  static Watch068 WatchTransfer068(object candidate,string id,int rev,string source,string prefix){
+   if(fixtureCom54!=null||Job.RecoverMinutes068<=0||State.ManagedSource54!=true||string.IsNullOrEmpty(source))return null;
+   var urls=new HashSet<string>(StringComparer.Ordinal);
+   if(!AddDownloadUrls((dynamic)candidate,urls,0)||urls.Count!=1)return null;
+   return new Watch068(source,id,rev,prefix,urls);
+  }
+  static void CheckRecovery068(){
+   var sample=new ManagedBitsTransfer{SystemOwned=true,Id="a",State="Queued",Bytes=50,Total=100};
+   var c=new Checkpoint068();
+   bool Due(int n)=>c.Due(sample,TimeSpan.FromMinutes(n),TimeSpan.FromMinutes(5),TimeSpan.FromMinutes(3));
+   if(Due(0)||Due(2)||!Due(5)||Due(7))throw new Exception("Recovery deduplication");
+   sample.State="Transferring";sample.Bytes++;
+   if(Due(8)||Due(12)||Due(14))throw new Exception("Recovery gap or movement");
+   sample.Id="b";
+   if(Due(17)||Due(19)||!Due(22))throw new Exception("Changed transfer");
+   sample.State="Suspended";
+   if(Due(23))throw new Exception("Operator pause");
+   Console.WriteLine("PASS 068 queued, stalled, moving, gaps, changed GUID and manual pause");
+  }
+ }
+}

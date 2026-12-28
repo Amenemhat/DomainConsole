@@ -16,6 +16,7 @@ try {
  '{}'|Set-Content (Join-Path (Join-Path $root $knownId) 'job.json') -Encoding UTF8
  function Get-ScheduledTask { [pscustomobject]@{TaskName="DomainConsoleCSharp-$taskId";State='Ready';Actions=@()} }
  function Get-CimInstance { param($ClassName,$Filter) if($ClassName -eq 'Win32_OperatingSystem'){return [pscustomobject]@{LastBootUpTime=(Get-Date).AddHours(-1)}}; [pscustomobject]@{ProcessId=1234;CommandLine="agent run $agentId";CreationDate=Get-Date} }
+ $pick068=$orphan
  $reply=(& $body)|ConvertFrom-Json
  if(@($reply.Removed).Count -ne 1 -or $reply.Removed[0] -ne $orphan){throw 'Repair removed wrong reservation'}
  $after=Get-Content $file -Raw|ConvertFrom-Json
@@ -37,6 +38,7 @@ try {
  $before=Get-FileHash $lockedPath
  $lock=[IO.File]::Open($lockedPath,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
  try{
+  $pick068=$oldId
   $recovered=(& $body)|ConvertFrom-Json
   $lockedRow=@($recovered.Rows|Where-Object Id -eq $sameBootId)
   if($lockedRow.Count -ne 1 -or $lockedRow[0].CanRelease -or !$lockedRow[0].StatusLocked){
@@ -48,6 +50,33 @@ try {
  $old=Get-Content (Join-Path (Join-Path $root $oldId) 'status.json') -Raw|ConvertFrom-Json
  if($old.Status -ne 'InterventionRequired' -or !$old.Ended -or !$old.Error.StartsWith('DC_INTERRUPTED46:')){throw 'Interrupted outcome not preserved'}
  if(!@(Get-ChildItem (Join-Path $root $oldId) -Filter '*.bak').Count){throw 'Interrupted status backup missing'}
+ # Two provably stale siblings. Select exactly one under the mutex.
+ $owner068='fixture-owner';$plan068=$after.PlanId;$done068=$true
+ $pair=@([guid]::NewGuid().ToString(),[guid]::NewGuid().ToString())
+ foreach($n in $pair){
+  $f=Join-Path $root $n;New-Item $f -ItemType Directory|Out-Null
+  @{Id=$n;ConsoleId37=$owner068;PlanId37=$plan068}|ConvertTo-Json|Set-Content (Join-Path $f 'job.json') -Encoding UTF8
+  $stamp=[datetime]::UtcNow.AddDays(-1).ToString('o')
+  @{Id=$n;Status='Running';Started=$stamp;Updated=$stamp;Ended='';RestoreStatus='NotRequested';DiagnosticStatus='NotRequested'}|ConvertTo-Json|Set-Content (Join-Path $f 'status.json') -Encoding UTF8
+ }
+ $after.JobIds=$pair;$after.LastJobId=$pair[0];$after|ConvertTo-Json|Set-Content $file -Encoding UTF8
+ $otherFile=Join-Path (Join-Path $root $pair[1]) 'status.json'
+ $h=(Get-FileHash $otherFile).Hash
+ $pick068=$pair[0]
+ $one=& $body|ConvertFrom-Json
+ if($one.Removed.Count -ne 1 -or $one.Removed[0] -ne $pick068 -or (Get-FileHash $otherFile).Hash -ne $h -or $one.Plan -ne $plan068){throw 'Wrong sibling released'}
+ $pick068=$pair[1];$owner068='another'
+ if((& $body|ConvertFrom-Json).Removed.Count){throw 'Foreign owner'}
+ $owner068='fixture-owner';$inline068=$true
+ $two=& $body|ConvertFrom-Json
+ $final=Get-Content $file -Raw|ConvertFrom-Json
+ if($two.Removed.Count -ne 1 -or $final.OwnerId -or $final.OwnerLabel -or $final.PlanId -or $final.JobIds.Count -or $final.LastJobId){throw 'Stranded owner'}
+ $final.OwnerId=$owner068;$final.PlanId=$plan068;$final|ConvertTo-Json|Set-Content $file -Encoding UTF8
+ $done068=$false;$null=& $body
+ if(!(Get-Content $file -Raw|ConvertFrom-Json).PlanId){throw 'Active plan lost'}
+ $done068=$true;$null=& $body
+ if((Get-Content $file -Raw|ConvertFrom-Json).PlanId){throw 'Finished empty plan retained'}
+ 'PASS 068 scoped release, stale sibling, foreign owner, empty and active plans'
  'Control60 repair: orphan and prior-boot dead task released; same-boot, active and recovery-pending jobs retained; backups and idempotence verified.'
 } finally {
  $env:ProgramData=$oldProgramData

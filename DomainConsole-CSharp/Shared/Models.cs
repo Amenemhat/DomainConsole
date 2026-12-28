@@ -13,6 +13,7 @@ namespace DomainConsole.Shared {
   public int TransferHours234 {get;set;}=12;
   public int PackageMinutes234 {get;set;}=25;
   public int EffectMinutes234 {get;set;}=3;
+  public int RecoverMinutes068 {get;set;}
   public int SampleSeconds234 {get;set;}=60;
   public bool Immediate234 {get;set;}
   public WsusInstallScope209 InstallScope209 {get;set;}public bool Manual56 {get;set;}public string UpdateSource54 {get;set;}="Policy";public bool AutoInstall54 {get;set;}public bool BeginPlan38 {get;set;}public int InstallerSeconds234 {get;set;}public int WaitBudgetSeconds52 {get;set;}=300;public bool WaitForInstaller208 {get;set;}
@@ -51,6 +52,9 @@ namespace DomainConsole.Shared {
  }
  public enum UpdateWaitPhase {None,Download,Install}
  public class RemoteState {
+  public bool LocalRecovery068 {get;set;}
+  public string RecoveryDetail068 {get;set;}="";
+  public ManagedBitsTransfer LastTransfer068 {get;set;}
   public string Observation066 {get;set;}="";
   public bool ObserverClosed066 {get;set;}
   public string ObservationReason066 {get;set;}="";

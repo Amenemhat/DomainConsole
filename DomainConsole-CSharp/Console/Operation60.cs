@@ -117,6 +117,9 @@ public partial class MainWindow {
  }
  void ApplyReconciled60(string host,System.Text.Json.JsonElement result){
   var removed=result.GetProperty("Removed").EnumerateArray().Select(x=>x.GetString()).ToHashSet();if(removed.Count==0)return;
+  if(result.TryGetProperty("PreviousPlan",out var plan068)&&result.TryGetProperty("Plan",out var after068)&&
+     result.TryGetProperty("PreviousOwner",out var owner068)&&owner068.GetString()==RemoteService.ConsoleId37)
+   foreach(var id in removed)if(id!=null)PlanReceipt068(host,id,plan068.GetString(),string.IsNullOrEmpty(after068.GetString()));
   foreach(var job in History.Where(j=>removed.Contains(j.Id)))foreach(var target in job.Targets.Where(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t))){
    target.State??=new(){Id=job.Id};target.Status=target.State.Status="InterventionRequired";target.State.Ended=target.State.Updated=DateTime.UtcNow.ToString("o");target.State.Error="DC_INTERRUPTED46: Прежняя резервация освобождена после проверки исполнителя. Результат задания не подтверждён; требуется свежая проверка.";Sync(job);
   }

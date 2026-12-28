@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "issues": [
+    {
+      "issue": 273,
+      "title": "Приёмка 0.60.8 · автоматическая докачка BITS и адресное освобождение резерваций",
+      "state_at_audit": "open",
+      "url": "https://github.com/Amenemhat/DomainConsole/issues/273",
+      "conditions": [
+        {
+          "id": "273.1",
+          "requirement": "Автовосстановление только выбранной передачи BITS по подтверждённому отсутствию роста байтов",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/273"
+        },
+        {
+          "id": "273.2",
+          "requirement": "Изоляция чужих заданий, однократное действие, пауза, политика и защита от дублей",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/273"
+        },
+        {
+          "id": "273.3",
+          "requirement": "Ручное продолжение при устаревании снимка, учёт фактического результата WUA",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/273"
+        },
+        {
+          "id": "273.4",
+          "requirement": "Адресная сверка резервации, подтверждение перезагрузки и защита восстановления",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/273"
+        },
+        {
+          "id": "273.5",
+          "requirement": "Сохранение соседних заданий и владельца действующего плана, освобождение последней записи",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/273"
+        },
+        {
+          "id": "273.6",
+          "requirement": "Согласование локального плана и защиты от запоздалого ответа при ручном освобождении",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/273"
+        },
+        {
+          "id": "273.7",
+          "requirement": "Сохранённые планы, исчерпанные попытки и повторная оценка только по изменению фактов",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/273"
+        },
+        {
+          "id": "273.8",
+          "requirement": "Подготовка SYSTEM без повторной отправки и защита от подмены цели",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/273"
+        },
+        {
+          "id": "273.9",
+          "requirement": "Нагрузка штатного опроса и отсутствие дополнительных циклов ради докачки и снятия блокировки",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/273"
+        },
+        {
+          "id": "273.10",
+          "requirement": "Компактный пакет, сохранение Data и регрессионные проверки",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/273"
+        }
+      ]
+    }
+  ]
+}

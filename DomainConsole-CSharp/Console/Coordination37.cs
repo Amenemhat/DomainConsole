@@ -9,7 +9,8 @@ public sealed partial class RemoteService {
  public static string ConsoleId37=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(installation37+"|"+Environment.MachineName+"|"+Environment.UserDomainName+"|"+Environment.UserName)));
  public static void StampConsole37(RemoteJob job){if(job.ConsoleId37.Length>0){if(job.ConsoleId37!=ConsoleId37)throw new InvalidOperationException("Задание создано другой консолью; доступен просмотр. Для нового запуска создайте отдельное задание.");return;}job.ConsoleId37=ConsoleId37;job.ConsoleLabel37=Environment.MachineName;}
  public static string GuardControlScript37(string body)=>"$dcGate37=New-Object Threading.Mutex($false,'Global\\DomainConsoleCSharp.Coordination37');$dcOwns37=$false;try{try{$dcOwns37=$dcGate37.WaitOne(10000)}catch [Threading.AbandonedMutexException]{$dcOwns37=$true};if(!$dcOwns37){throw 'Проверка владельца занята; действие не выполнялось'};$dcControlFile37=Join-Path $env:ProgramData 'DomainConsoleCSharp\\control37.json';if(Test-Path -LiteralPath $dcControlFile37){$dcOwner37=Get-Content -LiteralPath $dcControlFile37 -Raw -Encoding UTF8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop;if(($dcOwner37.PlanId -or $dcOwner37.JobIds.Count) -and $dcOwner37.OwnerId -and $dcOwner37.OwnerId -ne "+PowerShellBridge.Literal(ConsoleId37)+"){throw 'Управление принадлежит другой консоли; действие не выполнялось'}};\n"+body+"\n}finally{if($dcOwns37){$dcGate37.ReleaseMutex()};$dcGate37.Dispose()}";
- public async Task<bool> Control37(TargetRecord target,string operation,string plan=""){
+ public async Task<bool> Control37(TargetRecord target,string operation,string plan="",string jobId=""){
+  if(operation=="release37"&&jobId.Length>0)return await ReleaseScoped068(target,plan,jobId);
   if(operation is not ("release37" or "claim37"))throw new ArgumentException("Unknown control operation");
   var request=new RemoteJob{PlanId37=plan};StampConsole37(request);var payload=JsonSerializer.Serialize(request,Store.Options);
   string agent=System.IO.Path.Combine(AppContext.BaseDirectory,"Agent","DomainConsole.Agent.exe");string hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.IO.File.ReadAllBytes(agent))).ToLowerInvariant();
@@ -68,19 +69,29 @@ public partial class MainWindow {
   await Task.WhenAll(due.Select(async pair=>{
    var p=pair.Plan;
    if(!BeginRelease067(p.Host))return;
+   var plan=p.PlanId37;var job=p.JobId;
+   bool Current068()=>maintenancePlans.GetValueOrDefault(p.Host)==p&&p.PlanId37==plan&&p.JobId==job&&!p.Released37;
    try{
     using var read43=PollingControl43.Read();
-    var target=ConnectionStore.Capture(pair.Row!.Target);var plan=p.PlanId37;
+    var target=ConnectionStore.Capture(pair.Row!.Target);
     if(target.ConnectionIdentity!=p.Identity||!CurrentEndpoint(target)||!CurrentIdentity(target))return;
     ReserveAttempt067(p,DateTimeOffset.UtcNow);SaveMaintenance();
-    if(await remote.Control37(target,"release37",plan)&&CurrentEndpoint(target)&&CurrentIdentity(target)&&p.PlanId37==plan&&maintenancePlans.GetValueOrDefault(p.Host)==p){
-     p.Released37=true;SaveMaintenance();
+    if(await remote.Control37(target,"release37",plan,job)&&CurrentEndpoint(target)&&CurrentIdentity(target)&&Current068()){
+     CompleteRelease068(p);
     }
-   }catch(PollWait42){p.ReleaseAttempts063--;SaveMaintenance();}catch(OperationCanceledException){}catch(Exception ex){
-    statusLimitations[p.Host]="Освобождение плана не подтверждено: "+ConnectionBrief31(ex.Message);
+   }catch(PollWait42 ex){
+    if(Current068()){p.ReleaseAttempts063=Math.Max(0,p.ReleaseAttempts063-1);p.ReleaseError068="До отправки · "+ex.Message;SaveMaintenance();}
+   }catch(Exception ex){
+    if(Current068()){
+     var reason=ex is OperationCanceledException?"Ответ не получен":ex is InvalidOperationException?"Сверка резервации":"Ошибка передачи";
+     p.ReleaseError068=Display36.Date(DateTime.UtcNow.ToString("o"),true)+" · "+reason+" · "+ConnectionBrief31(ex.Message)+" · 0x"+ex.HResult.ToString("X8");
+     statusLimitations[p.Host]="Освобождение плана не подтверждено · "+p.ReleaseError068;
+     Event31(p.Host,"release068",plan+"|"+p.ReleaseAttempts063,reason,"Warning",p.ReleaseError068);
+     Park068(p,DateTimeOffset.UtcNow);SaveMaintenance();
+    }
    }finally{
     EndRelease067(p.Host,p.Released37);
-    if(!p.Released37&&p.ReleaseAttempts063>=3)Event31(p.Host,"release063",p.PlanId37,"Освобождение плана не подтверждено","Warning","Три попытки исчерпаны. Проверьте владельца через «Задания и блокировки».");
+    if(Current068()&&p.ReleaseAttempts063>=3)Event31(p.Host,"release063",plan,"Освобождение плана не подтверждено","Warning","Три попытки исчерпаны. "+p.ReleaseError068);
    }
   }));
  }

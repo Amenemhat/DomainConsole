@@ -6,7 +6,7 @@ $p=Join-Path $root $id
 $status=Join-Path $p 'status.json'
 $jobFile=Join-Path $p 'job.json'
 function Reply237($kind,$message,$wait=0){
- @{Kind=$kind;Message=$message;Wait=$wait}|ConvertTo-Json -Compress
+ @{Kind=$kind;Message=$message;Wait=$wait;PreviousPlan=[string]$previous068;Empty=($kind -eq 'Released' -and !$c.JobIds.Count -and !$c.PlanId)}|ConvertTo-Json -Compress
 }
 function Read237($path){
  if((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Обнаружена ссылка вместо записи задания'}
@@ -45,6 +45,7 @@ try{
   if((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Каталог является ссылкой'}
  }
  $c=Read237 $file
+ $previous068=$c.PlanId
  if($c.Protocol -ne 1){throw 'Неизвестный протокол управления'}
  if($id -notin @($c.JobIds)){Reply237 'Gone' 'Задание уже не удерживает клиент';return}
  if(!(Test-Path -LiteralPath $jobFile)){Reply237 'Held' 'Файл задания отсутствует';return}
@@ -151,6 +152,9 @@ try{
   $s|Add-Member NoteProperty Progress $null -Force
   $s.Stage='Наблюдение BITS завершено по таймауту'
   Write237 $status $s
+ }elseif($s.StopStatus -in @('Unconfirmed230','AbortRequested','ForceRequired') -or $s.RestoreStatus -eq 'Running' -or
+          (Test-Path -LiteralPath (Join-Path $p 'restore060.flag'))){
+  Reply237 'Held' 'Отмена или восстановление ещё не подтверждены';return
  }elseif((!$manualRepair -and $s.StopStatus -notin @('Forced','Unconfirmed230') -and $s.Error -notlike 'Ожидание передачи BITS завершено*' -and $s.Error -notlike 'Регистрация прервана*') -or !$s.Ended -or $s.Status -notin @('Completed','CompletedWithErrors','Failed','Cancelled','InterventionRequired','VerifiedAfterReboot') -or
          $s.DiagnosticStatus -in @('Running','Pending','LegacyRunning') -or $s.RestoreStatus -in @('Pending','InterventionRequired') -or
          $s.ServiceRecoveryError47 -or $s.RebootRequired -or $agents.Count){
@@ -158,9 +162,12 @@ try{
  }
  $check=@(Read-Task063|Where-Object{$_.TaskName -eq $name -and $_.State -in @('Running','Unknown','Queued')})
  if($check.Count -or @(Agents237).Count){Reply237 'Stopping' 'Ожидается подтверждение завершения задачи' 3;return}
+ $lastControl068=Read237 $file
+ if(($lastControl068|ConvertTo-Json -Depth 20 -Compress) -cne ($c|ConvertTo-Json -Depth 20 -Compress) -or
+    @($c.JobIds|Where-Object{$_ -eq $id}).Count -ne 1){Reply237 'Held' 'Изменился план или состав заданий';return}
  $c.JobIds=@($c.JobIds|Where-Object{$_ -ne $id})
  if($c.LastJobId -eq $id){$c.LastJobId=''}
- if(!$c.JobIds.Count){$c.OwnerId='';$c.OwnerLabel='';$c.PlanId='';$c.Operation=''}
+ if(!$c.JobIds.Count -and (!$c.PlanId -or $manualRepair -or $s.Status -notin 'Completed','VerifiedAfterReboot')){$c.OwnerId='';$c.OwnerLabel='';$c.PlanId='';$c|Add-Member NoteProperty Operation '' -Force}
  Write237 $file $c
  Reply237 'Released' 'Завершение подтверждено. Прежняя резервация снята'
 }finally{if($held){$guard.ReleaseMutex()};$guard.Dispose()}

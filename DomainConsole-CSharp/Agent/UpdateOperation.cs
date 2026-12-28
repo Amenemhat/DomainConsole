@@ -112,7 +112,13 @@ namespace DomainConsole.Agent {
    try{
     try{WaitUpdate(operation,"Скачивание");}
     catch(DownloadProgressTimeout223){
-     try{downloader.EndDownload(operation);}catch(Exception ex){Log("Завершение остановленного скачивания: "+ex.Message);}
+     try{
+      dynamic result=downloader.EndDownload(operation);
+      dynamic item=result.GetUpdateResult(0);
+      State.RecoveryDetail068="EndDownload · ResultCode="+item.ResultCode+" · HRESULT "+ExecutionDiagnosis.Code((int)item.HResult);
+      Log(State.RecoveryDetail068);
+      if((int)item.ResultCode==2&&(int)item.HResult==0)return result;
+     }catch(Exception ex){Log("Завершение остановленного скачивания: "+ex.Message);}
      throw;
     }
     return downloader.EndDownload(operation);
@@ -174,15 +180,18 @@ namespace DomainConsole.Agent {
       continue;
      }
     }
-    bool measuredDownload=false;
-    try{if(phase!="Поиск"){dynamic progress=operation.GetProgress();int current=(int)progress.PercentComplete;long transferred=phase=="Скачивание"?Convert.ToInt64(progress.TotalBytesDownloaded):-1;if(current!=percent||transferred!=bytes){percent=current;bytes=transferred;movement=DateTime.UtcNow;State.LastMovementUtc=movement.ToString("o");State.LastProgressUtc=State.LastMovementUtc;}State.Progress=current>=0&&current<=100?current:(int?)null;State.ProgressValue=current>=0&&current<=100?current.ToString():"";if(phase=="Скачивание"){long total=Convert.ToInt64(progress.TotalBytesToDownload);measuredDownload=bytes>=0&&bytes<total&&current>=0&&current<100;
+    bool measuredDownload=false;bool observed068=false;
+    try{if(phase!="Поиск"){dynamic progress=operation.GetProgress();int current=(int)progress.PercentComplete;long transferred=phase=="Скачивание"?Convert.ToInt64(progress.TotalBytesDownloaded):-1;if(current!=percent||transferred!=bytes){percent=current;bytes=transferred;movement=DateTime.UtcNow;State.LastMovementUtc=movement.ToString("o");State.LastProgressUtc=State.LastMovementUtc;}State.Progress=current>=0&&current<=100?current:(int?)null;State.ProgressValue=current>=0&&current<=100?current.ToString():"";if(phase=="Скачивание"){long total=Convert.ToInt64(progress.TotalBytesToDownload);observed068=bytes>=0&&bytes<total;measuredDownload=bytes>=0&&bytes<total&&current>=0&&current<100;
      if((measuredDownload||total<=0)&&scopedStall.HasValue&&(bytes>confirmedBytes||current>confirmedPercent&&current<=100)){
       confirmedBytes=Math.Max(confirmedBytes,bytes);confirmedPercent=Math.Max(confirmedPercent,current);
       scopedMovement.Restart();
      }
      double seconds=Math.Max(0.1,(DateTime.UtcNow-sample).TotalSeconds);double speed=Math.Max(0,bytes-lastBytes)/seconds/1024.0;State.TransferText=bytes>total||current>100?string.Format("WUA: объём передачи {0:F1} МБ; ожидаемый размер {1:F1} МБ · прогресс уточняется (возможна повторная передача)",bytes/1048576.0,total/1048576.0):string.Format("Скачано {0:F1} / {1:F1} МБ · {2:F1} КБ/с (последний замер)",bytes/1048576.0,total/1048576.0,speed);sample=DateTime.UtcNow;lastBytes=bytes;}}}catch(Exception ex){State.ActivityMessage="Промежуточный прогресс WUA недоступен: "+ex.Message;}
-    if(scopedStall.HasValue&&!abort.HasValue&&scopedMovement.Elapsed>=
-       (measuredDownload?scopedStall.Value:scopedStall.Value+scopedStall.Value)){
+    if(download068!=null&&!abort.HasValue&&!(bool)operation.IsCompleted)download068.Progress(bytes,observed068);
+    // Compatibility deadline for old background jobs. Missing telemetry is
+    // never proof of a stalled transfer. Allow time for a targeted recovery.
+    if(scopedStall.HasValue&&!abort.HasValue&&(measuredDownload||fixtureStall223.HasValue)&&scopedMovement.Elapsed>=
+       (download068==null?scopedStall.Value:scopedStall.Value+TimeSpan.FromMinutes(Job.RecoverMinutes068*2))){
      downloadTimedOut=true;abort=DateTime.UtcNow;
      try{
       operation.RequestAbort();State.StopStatus="AbortRequested";

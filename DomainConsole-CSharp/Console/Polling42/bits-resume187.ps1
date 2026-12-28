@@ -40,12 +40,32 @@ function Confirm-ActiveUpdate($folder) {
         }
     }
     $state=Read-DcText061 $statusPath | ConvertFrom-Json
+    if($request.Ended068){
+        $age068=[datetimeoffset]::UtcNow-([datetimeoffset]$request.At068)
+        if($age068.TotalSeconds -lt 0 -or $age068.TotalSeconds -ge 90 -or $state.Id -ne $request.Operation -or
+           !$state.Ended -or $state.Status -notin 'Failed','CompletedWithErrors','InterventionRequired' -or
+           $state.StopStatus -or $state.RebootRequired -or !$state.ManagedSource54 -or $state.ServiceRecoveryError47 -or
+           $state.RestoreStatus -in 'Pending','Running','InterventionRequired' -or
+           $state.DiagnosticStatus -in 'Pending','Running','LegacyRunning'){return $false}
+        $spec=Read-DcText061 (Join-Path $jobFolder 'job.json')|ConvertFrom-Json -ErrorAction Stop
+        if($spec.Id -ne $state.Id -or !$spec.ConsoleId37 -or $spec.ConsoleId37 -ne $request.Owner068){return $false}
+        $ctrlPath068=Join-Path $folder 'control37.json'
+        if(Test-Path -LiteralPath $ctrlPath068){
+            $ctrl=Read-DcText061 $ctrlPath068|ConvertFrom-Json -ErrorAction Stop
+            if($ctrl.Protocol -ne 1 -or ($ctrl.OwnerId -and $ctrl.OwnerId -ne $request.Owner068) -or
+               ($ctrl.PlanId -and $ctrl.PlanId -ne $spec.PlanId37) -or @($ctrl.JobIds|Where-Object{$_ -ne $state.Id}).Count){return $false}
+        }
+        $old=$state.LastTransfer068
+        return ($old -and $old.Id -eq $request.Id -and $old.UpdateId -eq $request.Proof.UpdateId -and
+          $old.Revision -gt 0 -and $old.Revision -eq $request.Proof.Revision -and $old.LocalName -eq $request.LocalName -and
+          $old.Url -eq $request.RemoteName -and $old.PolicySource -eq $request.PolicySource -and $old.SystemOwned)
+    }
     $proof=$state.ManagedBits187
     if ($state.Status -ne 'Running' -or $state.ManagedSource54 -ne $true -or !$proof -or
         [guid]$proof.Id -ne $id -or [guid]$proof.UpdateId -ne [guid]$request.Proof.UpdateId -or
         $proof.Revision -lt 1 -or $proof.Revision -ne $request.Proof.Revision -or [uri]$proof.Url -ne $url) { return $false }
     $seen=[DateTimeOffset]$proof.ObservedUtc
-    if ($seen -gt [DateTimeOffset]::UtcNow -or [DateTimeOffset]::UtcNow-$seen -gt [TimeSpan]::FromSeconds(90)) { return $false }
+    if ($seen -gt [DateTimeOffset]::UtcNow -or [DateTimeOffset]::UtcNow-$seen -ge [TimeSpan]::FromSeconds(90)) { return $false }
     $executor=Get-Process -Id ([int]$state.ExecutorPid37) -ErrorAction SilentlyContinue
     if (!$executor -or $executor.ProcessName -ne 'DomainConsole.Agent') { return $false }
     return ([Math]::Abs(($executor.StartTime.ToUniversalTime()-([datetime]$state.ExecutorStarted37).ToUniversalTime()).TotalSeconds) -lt 2)
@@ -144,8 +164,12 @@ try {
         Reply 'BITS откладывает передачу по политике · 0x8020003E.'
         return
     }
-    $reconnect=(!$request.Automatic -and $request.State -eq 'Transferring' -and $job.JobState -eq 'Transferring')
-    $observedRetry=$request.Automatic -and $request.Observed219 -and $job.JobState -in 'Queued','TransientError','Transferring'
+    $reconnect=((!$request.Automatic -or $request.Local068 -or $request.Ended068) -and $request.State -eq 'Transferring' -and $job.JobState -eq 'Transferring')
+    if ([decimal]$job.BytesTransferred -gt [decimal]$request.Received) {
+        Reply 'Скачивание уже продолжается. Передача сохранена.'
+        return
+    }
+    $observedRetry=$false
     if ($job.JobState -ne $request.State -or (!$reconnect -and !$observedRetry -and $job.JobState -notin 'Suspended','Queued','TransientError') -or
         [decimal]$job.BytesTransferred -lt [decimal]$request.Received -or (!$unknown067 -and [decimal]$job.BytesTotal -ne [decimal]$request.Total) -or
         [decimal]$job.BytesTransferred -ge [decimal]$job.BytesTotal -or
@@ -170,7 +194,9 @@ try {
 
     if ($request.Automatic) {
         $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
-        if (!$observedRetry -and ($job.JobState -ne 'Queued' -or !(Confirm-ActiveUpdate $root))) {
+        $permitted068=$job.JobState -eq 'Queued' -or (($request.Local068 -or $request.Ended068) -and $job.JobState -in 'Transferring','TransientError')
+        if (!$permitted068 -or !(Confirm-ActiveUpdate $root) -or
+            (Test-Path -LiteralPath (Join-Path $root ($request.Operation+'\stop-now.flag')))) {
             Reply 'Пропущено · текущее скачивание выбранного пакета не подтверждено.'
             return
         }
@@ -207,6 +233,12 @@ try {
         } | Select-Object -First 16 | Remove-Item -ErrorAction SilentlyContinue
     }
 
+    if ($request.Automatic -and ($request.Local068 -or $request.Ended068) -and
+        ($modified -ne ([datetime]$request.ModifiedUtc).ToUniversalTime() -or
+         [decimal]$job.BytesTransferred -ne [decimal]$request.Received)) {
+        Reply 'Передача изменилась. Восстановление пропущено.'
+        return
+    }
     $compensated234=$false
     $paused234=$false
     $before=[decimal]$job.BytesTransferred
