@@ -20,7 +20,9 @@ try{
    $dcReceipt=Join-Path $dcRoot ($dcGuid.ToString()+'\reboot-plan.json')
    $dcOld=if(Test-Path -LiteralPath $dcReceipt){Get-Content -LiteralPath $dcReceipt -Raw|ConvertFrom-Json}
    if(!$dcOld -or ($dcOld.DispatchUtc -and !$dcOld.Cancelled -and !$dcOld.DispatchError -and (!$dcOld.DispatchExitCode -or $dcOld.DispatchExitCode -eq 0))){
-    throw ('Перезагрузка уже запрошена для этой загрузки Windows. Проверьте исходное задание '+$dcGuid)
+    if($dcGuid.ToString() -ne '{{PREVIOUS067}}' -or ($dcOld.DueUtc -and ([datetimeoffset]$dcOld.DueUtc) -gt [datetimeoffset]::UtcNow)){
+     throw ('Перезагрузка уже запрошена для этой загрузки Windows. Проверьте исходное задание '+$dcGuid)
+    }
    }
   }
  }

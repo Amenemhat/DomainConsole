@@ -7,6 +7,8 @@ public sealed class PostRebootSettings {public int ProbeSeconds {get;set;}=60;pu
 public partial class MainWindow {
  PostRebootSettings postReboot=Store.Read("post-reboot-settings.json",new PostRebootSettings());
  void RegisterRebootPlan(RemoteJob? job,ComputerRow row,PollResult data){if(job==null)return;if(data.RebootPlan==null)return;bool header=job.Name=="Перезагрузка текущего компьютера";if(!header&&data.State?.Status!="RebootScheduled")return;
+  if(header&&rebootWatches.TryGetValue(row.Host,out var prior067)&&prior067.JobId!=job.Id&&
+     History.IndexOf(job)>History.ToList().FindIndex(j=>j.Id==prior067.JobId))return;
   if(!rebootWatches.TryGetValue(row.Host,out var watch)||watch.JobId!=job.Id){if(rebootWatches.TryGetValue(row.Host,out var existing)&&existing.JobId!=job.Id&&DateTimeOffset.TryParse(existing.RequestedUtc,out var newer)&&DateTimeOffset.TryParse(data.RebootPlan.RequestedUtc,out var older)&&newer>older)return;WatchReboot(job,row.Host,0);watch=rebootWatches[row.Host];}
   if(watch.Done||watch.ReadyAfter!=default)return;
   var plan=data.RebootPlan;watch.DispatchUtc=plan.DispatchUtc;watch.DispatchExitCode=plan.DispatchExitCode??(!header&&data.State?.Status=="RebootScheduled"?0:null);watch.DispatchError=plan.DispatchError;
@@ -57,6 +59,13 @@ public partial class MainWindow {
   var now=DateTimeOffset.UtcNow;
   if(!DateTimeOffset.TryParse(snapshot.BootUtc,out var boot)||!DateTimeOffset.TryParse(snapshot.CollectedUtc,out var at)||at<boot||at>now.AddMinutes(1)||now-at>TimeSpan.FromMinutes(5))return;
   bool returned=false;
+  if(rebootWatches.TryGetValue(host,out var missed)&&!missed.Done&&!missed.Confirmed&&RebootReturned(missed,snapshot)&&
+    History.FirstOrDefault(j=>j.Id==missed.JobId&&j.Name=="Перезагрузка текущего компьютера") is {} original&&
+    original.Targets.Any(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&CurrentIdentity(t)&&CurrentEndpoint(t))){
+   missed.Confirmed=true;missed.Scan=original.ScanAfterReboot;missed.ExplicitScan51=original.ExplicitRebootScan51;
+   missed.LastError="Смена загрузки подтверждена. Инициатор не установлен.";
+   Event31(host,"external067",missed.JobId,"Новая загрузка Windows", "Info",missed.LastError);
+  }
   if(rebootWatches.TryGetValue(host,out var watch)&&!watch.Done&&watch.Confirmed&&RebootReturned(watch,snapshot)){
    returned=true;ObserveWatchBoot(watch,snapshot,now);
    if(watch.ReadyAfter==default){

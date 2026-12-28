@@ -70,6 +70,24 @@ namespace DomainConsole.Agent {
     if(State!=null){lock(Gate){if(group!=null)State.DiagnosticProcessId=0;else{State.ProcessId=0;State.ProcessName="";}Save();}}return timeout?124:process.ExitCode;
    }
   }
+  static string network067;
+  static string Network067(){
+   if(network067!=null)return network067;
+   network067=" Состояние сети BITS не уточнено.";
+   try{
+    const string script=@"$ErrorActionPreference='Stop'
+$lines=@()
+try{$lines+=@(Get-NetConnectionProfile | ForEach-Object { 'IPv4 '+$_.IPv4Connectivity+' · IPv6 '+$_.IPv6Connectivity })}catch{}
+try{$d=Get-MpComputerStatus;$lines+=('Defender '+$d.AntivirusSignatureVersion+' · возраст, дн. '+$d.AntivirusSignatureAge+' · обновлены '+$d.AntivirusSignatureLastUpdated+' · устарели '+$d.DefenderSignaturesOutOfDate)}catch{}
+if($lines.Count){[IO.File]::WriteAllText('";
+    var path=FilePath("network067-"+Guid.NewGuid().ToString("N")+".txt");
+    if(PowerShell(script+path.Replace("'","''")+"',($lines -join ' · '))}","network067",8000)==0&&File.Exists(path)){
+     network067=" Снимок BITS "+DateTime.UtcNow.ToString("o")+" · "+File.ReadAllText(path)+". Доступность WinRM учитывается отдельно.";
+     File.Delete(path);
+    }
+   }catch{}
+   return network067;
+  }
   static int PowerShell(string code,string prefix,int diagnosticTimeout=0){
    foreach(var suffix47 in new[]{".powershell-started.txt",".failure.txt",".native.json"})if(File.Exists(FilePath(prefix+suffix47)))File.Delete(FilePath(prefix+suffix47));
    var file=FilePath(prefix+".command.txt");File.WriteAllText(file,code,new UTF8Encoding(true));
@@ -297,6 +315,7 @@ namespace DomainConsole.Agent {
       if((int)downloadItem.ResultCode!=2||(int)downloadItem.HResult!=0){
        failures++;int hr=(int)downloadItem.HResult;if(hr==0)hr=(int)downloaded.HResult;
        string failure="Не скачано: "+title+"; HRESULT "+ExecutionDiagnosis.Code(hr)+"; ResultCode="+downloadItem.ResultCode+". "+ExecutionDiagnosis.Explain(hr);
+       if(hr==unchecked((int)0x80200010))failure+=Network067();
        Log(failure);if(string.IsNullOrEmpty(State.Error))State.Error=failure;ApplyRecommendation(failure);
        details.Add(new{Id=id,Revision=revision,Started54=updateStarted54,Ended54=DateTime.UtcNow.ToString("o"),Title=title,Download=(int)downloadItem.ResultCode,HResult=hr});
        break;
@@ -398,7 +417,7 @@ namespace DomainConsole.Agent {
    if(args.Length==2&&args[0]=="output-smoke")return VerifyOutput(args[1]);
    if(args.Length!=2)return 2;Folder=Path.GetFullPath(args[1]);if(!Directory.Exists(Folder))return 2;
    try{Job=Json.Deserialize<RemoteJob>(File.ReadAllText(FilePath("job.json")));Guid parsed;if(!Guid.TryParse(Job.Id,out parsed))throw new Exception("Invalid job ID");
-    if(args[0]=="claim38"){Admission38(true);return 0;}if(args[0]=="reserve38"){Admission38();return 0;}if(args[0]=="reserve37"){ReserveControl37();return 0;}if(args[0]=="release37"){Console.WriteLine(ReleaseControl37()?"released37":"busy37");return 0;}if(args[0]=="claim37"){ClaimControl37();return 0;}
+    if(args[0]=="claim38"){Admission38(true);return 0;}if(args[0]=="reserve38"){Admission38();return 0;}if(args[0]=="reserve37"){ReserveControl37();return 0;}if(args[0]=="release37"){Console.WriteLine(ReleaseControl37()?"released37":"busy37|"+reason067);return 0;}if(args[0]=="claim37"){ClaimControl37();return 0;}
     if(args[0]=="restore"||args[0]=="verify"){
      if(File.Exists(FilePath("status.json")))State=Json.Deserialize<RemoteState>(DomainConsole.Shared.Readiness231.ReadText061(FilePath("status.json")));else State=new RemoteState{Id=Job.Id};
     if(args[0]=="restore")Restore();else Verify();return 0;

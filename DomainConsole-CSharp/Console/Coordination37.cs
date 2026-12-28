@@ -16,10 +16,11 @@ public sealed partial class RemoteService {
   string code="$root=Join-Path $env:ProgramData 'DomainConsoleCSharp';$exe=Join-Path $root 'Agent\\"+hash+"\\DomainConsole.Agent.exe';if(!(Test-Path -LiteralPath $exe)){if("+(operation=="release37"?"$true":"$false")+"){return};throw 'На клиенте ещё нет агента 0.38 этой сборки. Сначала передайте диагностическое задание.'};$p=Join-Path $root "+PowerShellBridge.Literal(request.Id)+";New-Item $p -ItemType Directory -Force|Out-Null;try{[IO.File]::WriteAllText((Join-Path $p 'job.json'),"+PowerShellBridge.Literal(payload)+",(New-Object Text.UTF8Encoding($false)));$result=& $exe "+(operation=="claim37"?"claim38":operation)+" $p 2>&1;if($LASTEXITCODE -ne 0){throw 'Проверка управления завершилась без результата'};if(Test-Path (Join-Path $p 'admission38.json')){$admit=Get-Content (Join-Path $p 'admission38.json') -Raw -Encoding UTF8|ConvertFrom-Json;if(!$admit.Allowed){throw ('DC_ADMISSION38|'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Get-Content (Join-Path $p 'admission38.json') -Raw -Encoding UTF8))))}}}finally{Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue};$result";
   using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
   if(operation=="release37"){
-   var release="$hash063="+PowerShellBridge.Literal(hash)+";$mode063='Tools';$null=& {\n"+Stage063+"\n};"+
-    "$exe063=Join-Path $env:ProgramData 'DomainConsoleCSharp\\Agent\\"+hash+"\\DomainConsole.Agent.exe';"+
-    "if(!(Test-Path -LiteralPath $exe063) -or (Get-FileHash -LiteralPath $exe063).Hash -ne $hash063){return};"+code;
-   return (await PowerShellBridge.Execute(Invoke(target,release),timeout.Token)).Contains("released37",StringComparison.Ordinal);
+   // Use the existing verified transfer on a cache miss, without re-registering SYSTEM.
+   var reply=await DeployAgent47(target,agent,hash,code,timeout.Token);
+   if(reply.Contains("busy37|",StringComparison.Ordinal))
+    throw new InvalidOperationException(reply.Split("busy37|").Last().Trim());
+   return reply.Trim()=="released37";
   }
   code=SharedRegistration060(hash,Store.Read("retention.json",new RetentionSettings()))+"\n"+
    code.Replace("$result=& $exe claim38 $p 2>&1;if($LASTEXITCODE -ne 0)",Claim063);
@@ -57,9 +58,9 @@ public partial class MainWindow {
  void RefreshControl37(ComputerRow row){HeaderControl37.Text=ControlText37(row.Host);HeaderControl37.ToolTip=rebootSnapshots.TryGetValue(row.Host,out var snap)&&snap.Control37!=null?"План: "+snap.Control37.Operation+"\n"+string.Join("\n",snap.ExternalJobs37.Select(x=>ComputerRow.StatusText(x.Status)+" · "+x.Stage+" · "+Display36.Date(x.Updated,true)))+"\nПередача управления доступна в меню подключения после подтверждённого завершения заданий":"";}
  async void ClaimControl37_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{var row=Current();if(MessageBox.Show(this,"Принять управление клиентом "+row.Host+"?\nПередача разрешается только после подтверждённого завершения всех заданий. Продолжения прежнего плана будут отклонены клиентом.","Передача управления",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;await remote.Control37(row.Target,"claim37");await ReadClientStatus(row,force:true);RefreshOutcomes();ShowCurrent();Notify("Управление передано этой консоли");});
  readonly HashSet<string> releasing237=new(StringComparer.OrdinalIgnoreCase);
- async Task ReleaseFinishedPlans37(){
+ async Task ReleaseFinishedPlans37(string? only=null){
   if(TransportBudget41.Paused||closing)return;
-  var due=maintenancePlans.Values.Where(p=>p.Done&&p.ReleaseAttempts063<3&&!p.Released37&&p.PlanId37.Length>0&&
+  var due=maintenancePlans.Values.Where(p=>p.Done&&p.AwaitControl067==default&&(only==null||only==p.Host)&&!plans234.Contains(p.Host)&&!LostObservation51(p.Host)&&!Held259(p.Host)&&!ForeignControl37(p.Host)&&!Active067(p)&&p.ReleaseAttempts063<3&&!p.Released37&&p.PlanId37.Length>0&&
    !releasing237.Contains(p.Host)&&p.Next<=DateTimeOffset.UtcNow)
    .Select(p=>(Plan:p,Row:Computers.FirstOrDefault(r=>r.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase))))
    .Where(x=>x.Row!=null&&!x.Row.Target.AdDisabled&&!ConnectionStore.Disconnected54(x.Plan.Host))
@@ -70,11 +71,12 @@ public partial class MainWindow {
    try{
     using var read43=PollingControl43.Read();
     var target=ConnectionStore.Capture(pair.Row!.Target);var plan=p.PlanId37;
-    p.ReleaseAttempts063++;p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("latePoll")*p.ReleaseAttempts063;SaveMaintenance();
-    if(await remote.Control37(target,"release37",plan)&&CurrentEndpoint(target)&&CurrentIdentity(target)&&p.PlanId37==plan){
+    if(target.ConnectionIdentity!=p.Identity||!CurrentEndpoint(target)||!CurrentIdentity(target))return;
+    ReserveAttempt067(p,DateTimeOffset.UtcNow);SaveMaintenance();
+    if(await remote.Control37(target,"release37",plan)&&CurrentEndpoint(target)&&CurrentIdentity(target)&&p.PlanId37==plan&&maintenancePlans.GetValueOrDefault(p.Host)==p){
      p.Released37=true;SaveMaintenance();
     }
-   }catch(OperationCanceledException){}catch(Exception ex){
+   }catch(PollWait42){p.ReleaseAttempts063--;SaveMaintenance();}catch(OperationCanceledException){}catch(Exception ex){
     statusLimitations[p.Host]="Освобождение плана не подтверждено: "+ConnectionBrief31(ex.Message);
    }finally{
     releasing237.Remove(p.Host);

@@ -47,7 +47,7 @@ public partial class MainWindow:Window {
    if(History.Count==0){var j=new RemoteJob{Name="History smoke test"};var t=Store.Clone(samples[0]);t.Status="Completed";t.Output="SMOKE_RESULT";t.State=new(){Status="Completed",Progress=100};j.Targets.Add(t);History.Add(j);Save();}
    LoadRows(samples);if(Computers[0].JobId!=History[0].Id||Computers[0].Target.Output!="SMOKE_RESULT")throw new Exception("AD refresh lost saved job association.");
    OpenJob(History[0],false);if(OutputBox.Text!="SMOKE_RESULT")throw new Exception("History result did not open: selected="+(ComputerGrid.SelectedItem as ComputerRow)?.Name+"; output="+OutputBox.Text);LoadRows(samples);Dispatcher.BeginInvoke(new Action(VerifyLayout),DispatcherPriority.ApplicationIdle);
-  }else {SearchBox.Text=viewState.Search;LoadRows(Store.Read("computers.json",new List<TargetRecord>()));MainTabs.SelectedIndex=Math.Clamp(viewState.Tab,0,2);if(ReconcileSavedReportWaits54())RefreshOutcomes();ShowCurrent();SetupOverview();RestoreDeferred249();RestoreMaintenanceQueues();RestoreReportRecoveryQueues();RestoreAutoMaintenance31();RefreshAttentionButton();_=ObserveIdentityRepairs157();}};
+  }else {SearchBox.Text=viewState.Search;LoadRows(Store.Read("computers.json",new List<TargetRecord>()));MainTabs.SelectedIndex=Math.Clamp(viewState.Tab,0,2);if(ReconcileSavedReportWaits54())RefreshOutcomes();ShowCurrent();SetupOverview();ReconcileSaved067();RestoreDeferred249();RestoreMaintenanceQueues();RestoreReportRecoveryQueues();RestoreAutoMaintenance31();RefreshAttentionButton();_=ObserveIdentityRepairs157();}};
   timer.Tick+=async(s,e)=>await Guard(async()=>{if(fixture236){RefreshOutcomes();UpdateWsusStage();return;}ExpirePlans44();ExpireQueuedWsus();ExpireReportWaits61();RefreshOutcomes();UpdateWsusStage();if(refreshTick39)return;refreshTick39=true;try{await SendQueue();if(!TransportBudget41.Paused){_=Guard(ConfirmPendingReports);await ArchiveSavedResults();}RefreshReportAge41();UpdateWsusStage();RefreshBranches();OverviewTick();_=CleanOutput58();}finally{refreshTick39=false;}});if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")!="1"&&Environment.GetEnvironmentVariable("DOMAINCONSOLE_LOCAL_SMOKE")!="1")timer.Start();rebootTimer.Tick+=(s,e)=>Dispatch234();if(Environment.GetEnvironmentVariable("DOMAINCONSOLE_UI_SMOKE")!="1"&&Environment.GetEnvironmentVariable("DOMAINCONSOLE_LOCAL_SMOKE")!="1")rebootTimer.Start();Initialize236();Closing+=OnClosing;
  }
  void VerifyLayout(){
@@ -360,7 +360,7 @@ void Sync(RemoteJob job){foreach(var target in job.Targets.Where(t=>!ActiveTarge
  void ExpireQueuedWsus(){
   var now=DateTimeOffset.UtcNow;
   var expired=queue.Where(q=>q.Target.Status=="Queued"&&!q.Target.Priority234&&q.Target.State==null&&IsWsusJob(q.Job)&&
-   q.Job.Steps.Any(s=>s.Kind is "UpdateScan" or "Updates" or "ReportRecovery" or ReportStep217)&&
+   q.Job.Steps.Any(s=>s.Kind is "UpdateScan" or "Updates" or "ReportRecovery" or "ReportOnly066" or ReportStep217)&&
    DateTimeOffset.TryParse(q.Job.Created,out var created)&&Limits234.Get("queued")>0&&now-created>=Limits234.Minutes("queued")).ToList();
   if(expired.Count==0)return;
   foreach(var (job,target) in expired){
@@ -442,7 +442,11 @@ async Task SendOne(RemoteJob job,TargetRecord target,RebootAdmission? admission=
   bool CurrentPoll47()=>epoch==epoch259.GetValueOrDefault(host)&&OwnsObservation56()&&!closing&&!PollingControl43.BackgroundPaused56&&!generation47.IsCancellationRequested&&CurrentEndpoint(pollTarget)&&CurrentIdentity(pollTarget);
   RefreshActivity();UpdateWsusStage();var started38=DateTimeOffset.UtcNow;var readClock=System.Diagnostics.Stopwatch.StartNew();try{if(!CurrentPoll47())return;var data=await (pollOverride47!=null?pollOverride47(pollTarget,id,IsCurrent(row)):remote.Poll(pollTarget,id,IsCurrent(row)));if(!CurrentPoll47())return;JobPollObserved42(row,data,readClock.Elapsed);ReadSucceeded34(host,"результат задания",id);ConnectionSucceeded(host,started38);var sourceJob=History.FirstOrDefault(j=>j.Id==id);if(sourceJob!=null)ReconcileMissing(data,sourceJob,DateTimeOffset.UtcNow);if(data.State!=null){
    if(pollOverride47==null&&sourceJob!=null){await WatchTimeout237(pollTarget,id,data);if(!CurrentPoll47())return;}
-   Reconcile(data);ReconcilePlan44(host,id,data);RegisterRebootPlan(sourceJob,row,data);await ObserveRebootAfterJob(row,sourceJob,data);if(!CurrentPoll47())return;ApplyPostBootResult(row,data);
+   Reconcile(data);
+   if(sourceJob?.Name=="Перезагрузка текущего компьютера"&&InterruptedByBoot(data.State,data)&&InactiveEvidence(data)&&data.State.Status=="InterventionRequired"){
+    data.State.Status="RebootObserved";data.State.Error="";data.State.Stage="Новая загрузка подтверждена. Инициатор не установлен.";
+   }
+   ReconcilePlan44(host,id,data);RegisterRebootPlan(sourceJob,row,data);await ObserveRebootAfterJob(row,sourceJob,data);if(!CurrentPoll47())return;ApplyPostBootResult(row,data);
    if(pollOverride47==null){await RecoverInstallHistory54(pollTarget,sourceJob,data);if(!CurrentPoll47())return;}
    confirmedJobs.Add(key);MergeUpdateHistory54(sourceJob,host,data);var output=await Task.Run(()=>PresentResult(host,data));if(!CurrentPoll47())return;RecordJobEvents50(host,id,data);
 

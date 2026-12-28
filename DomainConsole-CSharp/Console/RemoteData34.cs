@@ -19,7 +19,21 @@ $state=Read-DcJson34 (Join-Path $p 'status.json');if($state -and [string]$state.
 function Read-DcTail34([string]$file,[int]$limit){
  $stream=$null;try{$stream=New-Object IO.FileStream($file,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete));$count=[int][Math]::Min($stream.Length,$limit);$truncated=$stream.Length -gt $count;$null=$stream.Seek(0,[IO.SeekOrigin]::Begin);$buffer=New-Object byte[] $count;$read=0;while($read -lt $count){$part=$stream.Read($buffer,$read,$count-$read);if($part -le 0){break};$read+=$part};$text=[Text.Encoding]::UTF8.GetString($buffer,0,$read).TrimStart([char]0xFEFF);return $text+$(if($truncated){[Environment]::NewLine+'… Вывод файла ограничен; полный файл доступен кнопкой «Журналы».'}else{''})}finally{if($stream){$stream.Dispose()}}
 }
+# A fresh heartbeat plus the exact PID/start pair is positive evidence only.
+# Any mismatch falls back to the full scheduler, process and boot checks.
+$fast067=$false
+if($state.Status -eq 'Running' -and !$state.Ended -and $state.HasUpdateSteps -and $state.ExecutorPid37 -gt 0 -and !$state.StopStatus){
+ $process067=$null
+ try{
+  $age067=[datetimeoffset]::UtcNow-([datetimeoffset]$state.Updated)
+  if($age067.TotalSeconds -ge 0 -and $age067.TotalSeconds -lt 60){
+   $process067=[Diagnostics.Process]::GetProcessById([int]$state.ExecutorPid37)
+   $fast067=($process067.ProcessName -eq 'DomainConsole.Agent' -and $process067.StartTime.ToUniversalTime().ToString('o') -eq $state.ExecutorStarted37 -and !$process067.HasExited)
+  }
+ }catch{}finally{if($process067){$process067.Dispose()}}
+}
 $text='';$files=@();$remaining=if($includeOutput34){1048576}else{65536}
+if($fast067){$remaining=65536}
 if($includeOutput34 -or ($state -and $state.Ended)){
  foreach($file in @(Get-ChildItem -LiteralPath $p -File -ErrorAction SilentlyContinue|Where-Object {$_.Name -match '\.(log|out|err)$'}|Sort-Object @{Expression={if($_.Name -match '^step-(\d+)\.(out|err)$'){0}else{1}}},@{Expression={if($_.Name -match '^step-(\d+)'){[int]$Matches[1]}else{999}}},Name)){
   if($remaining -le 0){break};try{$body=Read-DcTail34 $file.FullName $remaining}catch{$warnings+=('Не удалось прочитать '+$file.Name+': '+$_.Exception.Message);continue};if($body.Length -gt $remaining){$body=$body.Substring(0,[Math]::Max(0,$remaining-100))+"`n… Вывод ограничен; полный файл — кнопка «Журналы»."};$remaining-=$body.Length;$files+=@{Name=$file.Name;Body=$body};$text+=('--- '+$file.Name+' ---'+[Environment]::NewLine+$body+[Environment]::NewLine)
@@ -27,6 +41,7 @@ if($includeOutput34 -or ($state -and $state.Ended)){
  if($remaining -le 0){$notice='Объём чтения ограничен (1 МиБ для полного вывода). Полные исходные журналы доступны кнопкой «Журналы».';$text+=$notice;$files+=@{Name='output-limit.out';Body=$notice}}
 }
 $taskState='Unknown';$taskResult=$null;$alive=$true
+if($fast067){$taskState='Running'}else{
 try{
  $shared062=Test-Path -LiteralPath (Join-Path $p 'shared060.flag')
  $name062=if($shared062){'DomainConsoleCSharp-Maintenance'}else{'DomainConsoleCSharp-'+$dcJobId34}
@@ -44,10 +59,11 @@ try{
  if(!$alive -and @($agents062|Where-Object {!$_.CommandLine}).Count){$taskState='Unknown'}
  if(!$state -and !$task -and !$shared062 -and !(Test-Path -LiteralPath (Join-Path $p 'job.json'))){$taskState='NoReceipt'}
 }catch{$taskState='Unknown';$warnings+='Проверка исполнителя недоступна: '+$_.Exception.Message}
+}
 $updates=@();foreach($file in @(Get-ChildItem -LiteralPath $p -Filter '*.updates.json' -ErrorAction SilentlyContinue)){try{foreach($item in @(Read-DcJson34 $file.FullName)){if($null -ne $item){$updates+=$item}}}catch{$warnings+=$_.Exception.Message}}
 $client=$null;try{$client=Read-DcJson34 (Join-Path $p 'delivery-client.json')}catch{$warnings+=$_.Exception.Message}
 if($client){$quality=@(Get-ChildItem -LiteralPath $p -Filter '*.quality.log');$etl=@(Get-ChildItem -LiteralPath $p -Filter '*.WindowsUpdate.log');$client|Add-Member NoteProperty EtlStatus $(if($quality.Count){'Неполный / недоступен'}elseif($etl.Count){'Получен'}else{'Не получен'})}
-$boot='';try{$boot=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime().ToString('o')}catch{}
+$boot='';if(!$fast067){try{$boot=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime().ToString('o')}catch{}}
 $plan=$null;try{$plan=Read-DcJson34 (Join-Path $p 'reboot-plan.json')}catch{$warnings+=$_.Exception.Message}
 if($warnings.Count){$text+=([Environment]::NewLine+'Ограничения дополнительного чтения: '+($warnings -join '; '))}
 @{ReadWarnings47=@($warnings);RebootPlan=$plan;ClientUtc=[DateTime]::UtcNow.ToString('o');BootUtc=$boot;Client=$client;State=$state;Output=$text;Files=@($files);Updates=@($updates);TaskState=$taskState;TaskResult=$taskResult;AgentAlive=$alive}|ConvertTo-Json -Depth 25 -Compress

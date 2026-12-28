@@ -52,6 +52,15 @@ public partial class MainWindow {
     throw new Exception("Foreign BITS must not gate native WUA, or permit system repair");
   }
   Check066();
+  var fixture067=new MaintenancePlan{RecoveryCheck47=true,ReadyAfter=DateTimeOffset.UtcNow};
+  var first067=Until067(fixture067,DateTimeOffset.UtcNow);
+  for(int n=0;n<3;n++)ReserveAttempt067(fixture067,DateTimeOffset.UtcNow);
+  if(fixture067.ReleaseAttempts063!=3||Until067(Store.Clone(fixture067),DateTimeOffset.UtcNow.AddHours(1))!=first067)
+   throw new Exception("Recovery budget lost after restart");
+  var prior067=Guid.NewGuid().ToString();
+  if(HeaderRebootCode(0,"test",false).Contains("/f ")||!HeaderRebootCode(0,"test",true,prior067).Contains(prior067))
+   throw new Exception("Reboot confirmation scope");
+  if(!RemoteService.BitsResumeScript187("{}").Contains("AllowAutoRedirect=$false"))throw new Exception("Unsafe HEAD");
   live.ServicingActive231=true;
   if(Allowed(Action231.Resume)||Allowed(Action231.Install)||!Allowed(Action231.Read))throw new Exception("CBS gate incorrect");
   live.ServicingActive231=false;

@@ -23,7 +23,7 @@ public sealed partial class RemoteService {
  }
 
  public async Task<string> ResumeBits187(TargetRecord target,BackgroundDownload download,LiveUpdateActivity live,
-  ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes,bool observed219=false) {
+  ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes,bool observed219=false,bool head067=false) {
   using var lane=automatic?null:PollingControl43.Manual56("control");
   using var read=automatic?PollingControl43.Read():null;
   using var timeout=new CancellationTokenSource(Limits234.Seconds("bitsRead"));
@@ -31,7 +31,7 @@ public sealed partial class RemoteService {
   var input=JsonSerializer.Serialize(new {
    download.Id,download.State,download.Received,download.Total,download.RemoteName,download.LocalName,
    download.ModifiedUtc,live.PolicySource,Automatic=automatic,Proof=proof,Operation=operation,ManualJobAgeMinutes=manualJobAgeMinutes,
-   Observed219=observed219
+   Observed219=observed219,Head067=head067
   });
   var agent=System.IO.Path.Combine(AppContext.BaseDirectory,"Agent","DomainConsole.Agent.exe");
   var hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.IO.File.ReadAllBytes(agent))).ToLowerInvariant();
@@ -112,10 +112,10 @@ public partial class MainWindow {
 
  static bool WsusBits187(BackgroundDownload download,LiveUpdateActivity live)=>
   live.UseWsus&&download.SystemOwned&&download.Files==1&&download.LocalName.Length>0&&download.Received>=0
-  &&download.Total>download.Received&&Uri.TryCreate(download.RemoteName,UriKind.Absolute,out var file)
+  &&(download.Total>download.Received||download.Total==null&&download.State=="TransientError")&&Uri.TryCreate(download.RemoteName,UriKind.Absolute,out var file)
   &&Uri.TryCreate(live.PolicySource,UriKind.Absolute,out var wsus)
   &&file.Scheme is "http" or "https"&&file.Scheme==wsus.Scheme&&file.Host.Equals(wsus.Host,StringComparison.OrdinalIgnoreCase)
-  &&file.Port==wsus.Port&&file.AbsolutePath.StartsWith("/Content/",StringComparison.OrdinalIgnoreCase)
+  &&file.UserInfo.Length==0&&file.Query.Length==0&&file.Fragment.Length==0&&file.Port==wsus.Port&&file.AbsolutePath.StartsWith("/Content/",StringComparison.OrdinalIgnoreCase)
   &&live.Downloads.Count(d=>Uri.TryCreate(d.RemoteName,UriKind.Absolute,out var u)&&u.Equals(file)
      ||d.LocalName.Equals(download.LocalName,StringComparison.OrdinalIgnoreCase))==1;
 
@@ -240,18 +240,22 @@ public partial class MainWindow {
     return;
    }
    var panel=new StackPanel{Margin=new(16)};
-   panel.Children.Add(new TextBlock{Text="Выберите загрузку Windows Update. Активная передача будет приостановлена и возобновлена. Уже полученные данные сохранятся.",TextWrapping=TextWrapping.Wrap});
+   panel.Children.Add(new TextBlock{Text="Выберите загрузку Windows Update. HEAD проверяет только файл. Восстановление затронет только выбранный GUID. Активная передача будет приостановлена и возобновлена. Уже полученные данные сохранятся.",TextWrapping=TextWrapping.Wrap});
    var list=new ComboBox{ItemsSource=candidates,DisplayMemberPath="Label",SelectedIndex=0,Margin=new(0,8,0,8)};
    panel.Children.Add(list);
    var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
-   var ok=new Button{Content="Возобновить передачу",IsDefault=true};
+   bool headOnly=false;
+   var head=new Button{Content="Проверить файл WSUS (HEAD)",ToolTip="Один запрос без скачивания и изменения BITS"};
+   actions.Children.Add(head);
+   var ok=new Button{Content="Восстановить загрузку BITS"};
    var cancel=new Button{Content="Отмена",IsCancel=true};
    actions.Children.Add(cancel);actions.Children.Add(ok);panel.Children.Add(actions);
    var dialog=new Window{Owner=this,Title="Управление BITS · "+row.Name,Width=560,
     SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=panel};
+   head.Click+=(s,args)=>{headOnly=true;dialog.DialogResult=true;};
    ok.Click+=(s,args)=>dialog.DialogResult=true;
    BackgroundDownload download=candidates[0];
-   if(candidates.Count>1||download.State=="Transferring"){
+   {
     if(dialog.ShowDialog()!=true||list.SelectedItem is not BackgroundDownload choice)return;
     download=choice;
    }
@@ -266,6 +270,14 @@ public partial class MainWindow {
    if(blocked.Length>0||matching==null){
     RecordBitsReceipt187(row,endpoint,download.Id,download.Received,"Продолжение не запущено · "+blocked,"Warning");
     return;
+   }
+   if(headOnly){
+    var reply=await remote.ResumeBits187(endpoint,matching,latest,null,"",false,0,head067:true);
+    if(!CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint))return;
+    using var payload=JsonDocument.Parse(reply);
+    var message=payload.RootElement.GetProperty("Message").GetString()??"Ответ HEAD отсутствует";
+    Event31(row.Host,"head067",Guid.NewGuid().ToString(),"Проверка файла WSUS","Info",message,scope:matching.Id);
+    Notify(message);return;
    }
    var proof=ExecutionRow(row,true).Target.State?.ManagedBits187;
    const int manualJobAgeMinutes=0;

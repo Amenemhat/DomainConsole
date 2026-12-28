@@ -155,7 +155,7 @@ namespace DomainConsole.Agent {
    while(!(bool)operation.IsCompleted){
     if(phase=="Поиск"&&searchDeadline37!=default(DateTime)&&DateTime.UtcNow>=searchDeadline37&&!abort.HasValue){timedOut37=true;try{operation.RequestAbort();State.StopStatus="AbortRequested";State.StopMessage="Превышен срок поиска; отмена WUA запрошена, ожидается подтверждение";}catch(Exception ex){State.StopStatus="AwaitingSafePoint";State.StopMessage="Превышен срок поиска; WUA не принял отмену: "+ex.Message+". Клиент остаётся занят";}abort=DateTime.UtcNow;Save();}
     if(File.Exists(FilePath("stop-now.flag"))&&!abort.HasValue){try{operation.RequestAbort();State.StopStatus="AbortRequested";State.StopMessage="WUA принял запрос отмены; ожидается завершение текущей операции";}catch(Exception ex){State.StopStatus="AwaitingSafePoint";State.StopMessage="Запрос отмены WUA не принят: "+ex.Message;}abort=DateTime.UtcNow;Save();}
-    if(phase=="Поиск"&&abort.HasValue){
+    if((phase=="Поиск"||phase=="Скачивание")&&abort.HasValue){
      State.AbortRequested230=abort.Value.ToString("o");
      if(DateTime.UtcNow-abort.Value>=grace230){
       if(DateTime.UtcNow>=nextObservation){
@@ -164,7 +164,7 @@ namespace DomainConsole.Agent {
        State.Progress=null;State.ProgressValue="";State.TransferText="";
        State.Stage="Отмена WUA не подтверждена";
        State.Recommendation="";State.RecommendationAction="";
-       try{State.ActivityMessage=(probe230??ProbeSearch230)();}
+       try{State.ActivityMessage=phase=="Поиск"?(probe230??ProbeSearch230)():"Передача ещё не завершена · повтор не запускается";}
        catch(Exception ex){State.ActivityMessage="Состояние клиента не подтверждено · "+ex.Message;}
        nextObservation=DateTime.UtcNow.AddSeconds(Math.Max(1,Job.RecheckSeconds234));
        State.NextObservation230=nextObservation.ToString("o");
@@ -206,6 +206,7 @@ namespace DomainConsole.Agent {
     State.StopStatus="";State.StopMessage="";
     State.Stage="Завершение поиска WUA подтверждено";
    }
+   if(phase=="Скачивание"&&abort.HasValue){State.StopStatus="";State.NextObservation230="";State.StopMessage="";}
    // The end of this operation invalidates any late diagnostic result.
    if(downloadTimedOut&&!Cancelled()){
     State.StopStatus="";State.StopMessage="";State.ActivityMessage="";

@@ -81,6 +81,8 @@ public partial class MainWindow {
     return new("Обслуживание · "+plan.Phase+" · "+cause+" · проверка "+ScenarioTime215(now<plan.ReadyAfter?plan.ReadyAfter:plan.Next)+" · до тайм-аута "+minutes+" мин",!LostObservation51(selected.Host));
    }
 
+   if(Recovering067(plan)&&!TransportBudget41.Paused)
+    return new(plan.Phase+" · "+plan.Detail+" · попыток освобождения "+plan.ReleaseAttempts063+"/3 · "+(LostObservation51(selected.Host)?"ожидается связь":"следующая проверка "+ScenarioTime215(plan.Next)),false);
    bool waiting=plan.Phase=="Требуется действие";
    return new(TransportBudget41.Paused?"Наблюдение за обслуживанием приостановлено":waiting?plan.Phase:"Обслуживание · "+plan.Phase, !waiting&&!TransportBudget41.Paused&&!LostObservation51(selected.Host));
   }

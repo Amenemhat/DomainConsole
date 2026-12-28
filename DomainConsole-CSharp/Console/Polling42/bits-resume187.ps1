@@ -85,7 +85,7 @@ if (![guid]::TryParse([string]$request.Id,[ref]$id) -or $id -eq [guid]::Empty -o
     ![uri]::TryCreate([string]$request.RemoteName,[UriKind]::Absolute,[ref]$url) -or
     ![uri]::TryCreate([string]$request.PolicySource,[UriKind]::Absolute,[ref]$policy) -or
     $url.Scheme -notin 'http','https' -or $url.Scheme -ne $policy.Scheme -or $url.Host -ne $policy.Host -or
-    $url.Port -ne $policy.Port -or !$url.AbsolutePath.StartsWith('/Content/',[StringComparison]::OrdinalIgnoreCase)) {
+    $url.Port -ne $policy.Port -or $url.UserInfo -or $url.Query -or $url.Fragment -or !$url.AbsolutePath.StartsWith('/Content/',[StringComparison]::OrdinalIgnoreCase)) {
     Reply 'Пропущено · источник выбранного задания WSUS не подтверждён.'
     return
 }
@@ -110,7 +110,36 @@ try {
         Reply 'Пропущено · изменился состав передачи или обнаружен дубль.'
         return
     }
+    if($request.Head067){
+        if($request.Automatic -or $url.AbsolutePath -notmatch '^/Content/[0-9a-f]{2}/[0-9a-f]{32,64}\.[a-z0-9]{1,10}$'){
+            Reply 'Не подтверждён путь файла WSUS. Проверка не выполнялась.'
+            return
+        }
+        $response067=$null
+        try{
+            $head067=[Net.HttpWebRequest]::Create($url)
+            $head067.Method='HEAD'
+            $head067.Timeout=7000
+            $head067.AllowAutoRedirect=$false
+            $head067.UseDefaultCredentials=$false
+            $head067.Proxy=$null
+            $response067=$head067.GetResponse()
+            Reply ('HEAD · HTTP '+[int]$response067.StatusCode+' · содержимое не скачивалось')
+        }catch{
+            $response067=$_.Exception.GetBaseException().Response
+            if($response067){Reply ('HEAD · HTTP '+[int]$response067.StatusCode)}
+            else{Reply ('HEAD · '+$_.Exception.GetBaseException().Message)}
+        }finally{if($response067){$response067.Close()}}
+        return
+    }
     $modified=$job.ModificationTime.ToUniversalTime()
+    $unknown067=($null -eq $request.Total -and $job.JobState -eq 'TransientError' -and [decimal]$job.BytesTotal -eq [decimal][uint64]::MaxValue)
+    if($job.JobState -eq 'TransientError' -and ($unknown067 -or ($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '80200010'))){
+        if($request.Automatic){Reply 'Ожидается восстановление сети BITS. Повтор не создан.';return}
+        if(!@(Get-NetConnectionProfile -ErrorAction Stop | Where-Object { $_.IPv4Connectivity -in 'Subnet','LocalNetwork','Internet' -or $_.IPv6Connectivity -in 'Subnet','LocalNetwork','Internet' }).Count){
+            Reply 'Сетевой профиль пока не подтверждает связь BITS. Задание сохранено.';return
+        }
+    }
     if ($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '8020003E') {
         Reply 'BITS откладывает передачу по политике · 0x8020003E.'
         return
@@ -118,7 +147,7 @@ try {
     $reconnect=(!$request.Automatic -and $request.State -eq 'Transferring' -and $job.JobState -eq 'Transferring')
     $observedRetry=$request.Automatic -and $request.Observed219 -and $job.JobState -in 'Queued','TransientError','Transferring'
     if ($job.JobState -ne $request.State -or (!$reconnect -and !$observedRetry -and $job.JobState -notin 'Suspended','Queued','TransientError') -or
-        [decimal]$job.BytesTransferred -lt [decimal]$request.Received -or [decimal]$job.BytesTotal -ne [decimal]$request.Total -or
+        [decimal]$job.BytesTransferred -lt [decimal]$request.Received -or (!$unknown067 -and [decimal]$job.BytesTotal -ne [decimal]$request.Total) -or
         [decimal]$job.BytesTransferred -ge [decimal]$job.BytesTotal -or
         (!$reconnect -and ([decimal]$job.BytesTransferred -ne [decimal]$request.Received -or
         $modified -ne ([datetime]$request.ModifiedUtc).ToUniversalTime()))) {

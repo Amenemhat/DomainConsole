@@ -235,7 +235,10 @@ public partial class MainWindow {
      }
      if(run.RetrySeriesAt!=default?now>=run.RetrySeriesAt||ChangedEvidence060(candidate,run):NeedsNewRun217(candidate,run)){
       if(HostJobs39(candidate.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target)))continue;
-      if(run.PendingJob237.Length>0&&HostJobs39(candidate.Host).FirstOrDefault(x=>x.Job.Id==run.PendingJob237).Target?.State is not {Ended.Length:>0})continue;
+      if(run.PendingJob237.Length>0&&HostJobs39(candidate.Host).FirstOrDefault(x=>x.Job.Id==run.PendingJob237).Target?.State is not {Ended.Length:>0}){
+       run.Detail="Итог прежнего задания не найден. Повторная отправка отключена.";
+       run.RetrySeriesAt=default;run.PendingJob237="";run.Resolved217=true;upgraded=true;continue;
+      }
       var previous=run;
       scenarios215[candidate.Host]=run=NextSeries(previous,now);upgraded=true;
       Event31(candidate.Host,"series259",now.ToString("o"),"Повторная оценка сценария","Info",
@@ -373,7 +376,7 @@ public partial class MainWindow {
    bool sameReport=run.Kind is ("Stale" or "WsusIncomplete" or "NoWsus" or "ReportPending")&&
     kind is ("Stale" or "WsusIncomplete" or "NoWsus" or "ReportPending")&&!run.Finished;
    run.Kind=kind;if(!sameReport)run.Step=0;run.Finished=false;run.RetrySearch=false;run.StepStarted=default;
-   if(!sameReport)Event31(row.Host,"scenario215",kind+"|"+run.Started.ToString("o"),"Авто · "+rule.Name,"Info",rule.Explanation);
+   if(!sameReport)Event31(row.Host,"scenario215",kind+"|"+run.Started.ToString("o"),"Авто · оценка сценария","Info",rule.Name+" · решение о запуске ещё не принято");
   }
   if(run.Step>=rule.Steps.Length){
    // A completed pass is not step one. Only the missing evidence may be retried.
@@ -406,6 +409,10 @@ public partial class MainWindow {
   void Progress(string message){if(Current()){run.Detail=message;PaintScenario215(row);}}
   try{
    PaintScenario215(row);
+   if(!manual&&!run.ReportOnly217&&step!=ScenarioStep215.ServerReport&&Current()&&UnchangedFailure067(row)){
+    ScheduleSeries(run,DateTimeOffset.UtcNow,row.Host);
+    CompleteScenario215(row,run,"Состав обновлений прежний · ошибка скачивания BITS · поиск не повторяется",false);return;
+   }
    if(!manual&&!run.ReportOnly217&&step!=ScenarioStep215.ServerReport&&Current()&&ReusableScan066(row,DateTimeOffset.UtcNow) is {} recent066){
     run.SearchJob217=recent066;run.RetrySearch=false;run.ReportOnly217=false;
     ScheduleSeries(run,DateTimeOffset.UtcNow,row.Host);

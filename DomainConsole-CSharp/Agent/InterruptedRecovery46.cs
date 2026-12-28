@@ -8,11 +8,13 @@ namespace DomainConsole.Agent {
   // Called only while Coordination37 is held. This reconciles bookkeeping, never
   // retries an update, kills a process, or treats a missing result as success.
   static bool RecoverInterrupted46(string file,RemoteState state){
-   if(!controlHeld46||state==null||!string.IsNullOrEmpty(state.Ended)||state.Status!="Running"&&state.Status!="Queued"||state.RestoreStatus=="Pending"||state.RestoreStatus=="InterventionRequired"||state.DiagnosticStatus=="Pending"||state.DiagnosticStatus=="Running")return false;
+   if(!controlHeld46||state==null||!string.IsNullOrEmpty(state.Ended)||state.Status!="Running"&&state.Status!="Queued"||state.RestoreStatus=="Pending"||state.RestoreStatus=="InterventionRequired")return false;
    DateTimeOffset started,updated;if(!DateTimeOffset.TryParse(state.Started,out started)||!DateTimeOffset.TryParse(state.Updated,out updated)||DateTimeOffset.UtcNow-updated<TimeSpan.FromMinutes(2))return false;
    try{
     DateTime boot=DateTime.MinValue;using(var q=new ManagementObjectSearcher("SELECT LastBootUpTime FROM Win32_OperatingSystem"))foreach(ManagementObject os in q.Get())boot=ManagementDateTimeConverter.ToDateTime((string)os["LastBootUpTime"]).ToUniversalTime();
     bool afterBoot=boot>started.UtcDateTime;
+    bool diagnosis=state.DiagnosticStatus=="Pending"||state.DiagnosticStatus=="Running";
+    if(diagnosis&&(!afterBoot||boot<=updated.UtcDateTime))return false;
     // Within the same boot, require a known executor identity and update operation
     // or an explicitly protected built-in service/cache step.
     // Unknown arbitrary scripts may have detached children and stay blocked.
@@ -31,7 +33,12 @@ namespace DomainConsole.Agent {
      string backupTemp=backup+"."+Guid.NewGuid()+".tmp";
      try{File.WriteAllText(backupTemp,original);File.Move(backupTemp,backup);}finally{if(File.Exists(backupTemp))File.Delete(backupTemp);}
     }
-    state=Json.Deserialize<RemoteState>(original);state.Status="InterventionRequired";state.Ended=DateTime.UtcNow.ToString("o");state.Updated=state.Ended;state.StageEnded=state.Ended;
+    var confirmed=Json.Deserialize<RemoteState>(original);
+    if(confirmed.Id!=state.Id||confirmed.Updated!=state.Updated||confirmed.Status!=state.Status||!string.IsNullOrEmpty(confirmed.Ended)||
+       confirmed.RestoreStatus!=state.RestoreStatus||confirmed.DiagnosticStatus!=state.DiagnosticStatus||File.ReadAllText(file)!=original)return false;
+    state=confirmed;
+    if(diagnosis){state.DiagnosticStatus="Failed";state.DiagnosticError="Сбор прерван перезагрузкой";}
+    state.Status="InterventionRequired";state.Ended=DateTime.UtcNow.ToString("o");state.Updated=state.Ended;state.StageEnded=state.Ended;
     state.Error="DC_INTERRUPTED46: "+(afterBoot?"Исполнитель прерван до новой загрузки Windows.":"Исполнитель отсутствует, задача не выполняется, конечный результат не сохранён.")+" Результат операции неизвестен; повторная установка автоматически не запускается. Выполните свежую проверку результата.";
     string temp=file+"."+Guid.NewGuid()+".tmp";try{File.WriteAllText(temp,Json.Serialize(state));File.Replace(temp,file,null);}finally{if(File.Exists(temp))File.Delete(temp);}return true;
    }catch{return false;}

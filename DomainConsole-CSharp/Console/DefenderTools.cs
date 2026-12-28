@@ -8,7 +8,7 @@ $ProgressPreference='SilentlyContinue'
 '## Диагностика Defender'
 Get-CimInstance Win32_OperatingSystem|Select-Object Caption,Version,BuildNumber|Format-List
 Get-Service WinDefend,WdNisSvc -ErrorAction SilentlyContinue|Select-Object Name,Status,StartType|Format-Table
-try{Get-MpComputerStatus -ErrorAction Stop|Select-Object AMProductVersion,AMEngineVersion,AntivirusSignatureVersion,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureLastUpdated|Format-List}catch{'Состояние Defender недоступно: '+$_.Exception.Message;'Зарегистрированные антивирусы (регистрация не подтверждает работоспособность):';Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntivirusProduct -ErrorAction SilentlyContinue|Select-Object displayName,pathToSignedProductExe|Format-List;'Сохранённые версии баз (не текущий статус защиты):';Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Defender\Signature Updates' -ErrorAction SilentlyContinue|Select-Object AVSignatureVersion,ASSignatureVersion,EngineVersion|Format-List}
+try{Get-MpComputerStatus -ErrorAction Stop|Select-Object AMProductVersion,AMEngineVersion,AntivirusSignatureVersion,AntivirusSignatureAge,DefenderSignaturesOutOfDate,AntivirusEnabled,RealTimeProtectionEnabled,AntivirusSignatureLastUpdated|Format-List}catch{'Состояние Defender недоступно: '+$_.Exception.Message;'Зарегистрированные антивирусы (регистрация не подтверждает работоспособность):';Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntivirusProduct -ErrorAction SilentlyContinue|Select-Object displayName,pathToSignedProductExe|Format-List;'Сохранённые версии баз (не текущий статус защиты):';Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Defender\Signature Updates' -ErrorAction SilentlyContinue|Select-Object AVSignatureVersion,ASSignatureVersion,EngineVersion|Format-List}
 $platform=Join-Path $env:ProgramData 'Microsoft\Windows Defender\Platform'
 Get-ChildItem $platform -Directory -ErrorAction SilentlyContinue|Select-Object Name,LastWriteTime|Format-Table
 $before=@(Get-Process MsMpEng,MRT -ErrorAction SilentlyContinue|Select-Object Name,Id,CPU,StartTime)
@@ -43,7 +43,7 @@ $hex='0x'+[BitConverter]::ToUInt32([BitConverter]::GetBytes([int]$code),0).ToStr
 $reason=if($hex -eq '0x800106BA'){'Defender не смог воспользоваться своей службой. Проверьте WinDefend, режим защиты и сторонний антивирус; это не код ошибки RPC 0x800706BA.'}else{'Причина требует проверки журнала MpCmdRun.'}
 if($code -ne 0){$log=Join-Path $env:TEMP 'MpCmdRun.log';try{if(Test-Path $log){Get-Content $log -Encoding Unicode -Tail 40}}catch{'Журнал MpCmdRun недоступен: '+$_.Exception.Message};throw ('Восстановление не выполнено; код '+$code+' ('+$hex+'). '+$reason+' Дальнейшие действия автоматически не запускаются.')}
 Get-Service WinDefend|Select-Object Name,Status,StartType|Format-Table
-try{Get-MpComputerStatus -ErrorAction Stop|Select-Object AMProductVersion,AMEngineVersion,AntivirusSignatureVersion,AntivirusEnabled,RealTimeProtectionEnabled|Format-List}catch{'После восстановления статус пока недоступен: '+$_.Exception.Message}
+try{Get-MpComputerStatus -ErrorAction Stop|Select-Object AMProductVersion,AMEngineVersion,AntivirusSignatureVersion,AntivirusSignatureAge,DefenderSignaturesOutOfDate,AntivirusEnabled,RealTimeProtectionEnabled|Format-List}catch{'После восстановления статус пока недоступен: '+$_.Exception.Message}
 'Команда завершена. Проверьте устойчивость службы и повторите обновление через WSUS. Перезагрузка автоматически не выполняется.'
 """;
 }

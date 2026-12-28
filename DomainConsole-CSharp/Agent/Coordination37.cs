@@ -14,11 +14,18 @@ namespace DomainConsole.Agent {
   static void WriteControl37(ControlRecord37 value){var temp=ControlFile37+"."+Guid.NewGuid()+".tmp";try{File.WriteAllText(temp,Json.Serialize(value));if(File.Exists(ControlFile37))File.Replace(temp,ControlFile37,null);else File.Move(temp,ControlFile37);}finally{if(File.Exists(temp))File.Delete(temp);}}
   [ThreadStatic] static bool controlHeld46;
   static T ControlGate37<T>(Func<T> action){using(var mutex=new Mutex(false,@"Global\DomainConsoleCSharp.Coordination37")){bool owns=false;try{try{owns=mutex.WaitOne(10000);}catch(AbandonedMutexException){owns=true;}if(!owns)throw new TimeoutException("Проверка владельца клиента занята; действие не начато.");bool previous=controlHeld46;controlHeld46=true;try{return action();}finally{controlHeld46=previous;}}finally{if(owns)mutex.ReleaseMutex();}}}
+  static string reason067="Не подтверждено завершение прежнего задания";
+  static bool Pending067(string reason){reason067=reason;return false;}
   static bool JobFinished37(string id){
-   Guid guid;if(!Guid.TryParse(id,out guid))return false;var file=Path.Combine(Path.GetDirectoryName(Folder),id,"status.json");if(!File.Exists(file)&&!RecoverMissingResult49(file,id))return false;
+   reason067="Не подтверждено завершение задания "+id;
+
+   Guid guid;if(!Guid.TryParse(id,out guid))return false;var file=Path.Combine(Path.GetDirectoryName(Folder),id,"status.json");if(!File.Exists(file)&&!RecoverMissingResult49(file,id))return Pending067("Нет состояния задания "+id+" · проверьте исполнителя и планировщик");
    RemoteState state;try{state=Json.Deserialize<RemoteState>(File.ReadAllText(file));}catch{return false;}
    if(state!=null&&string.IsNullOrEmpty(state.Ended)&&RecoverInterrupted46(file,state))state=Json.Deserialize<RemoteState>(File.ReadAllText(file));
-   if(state==null||string.IsNullOrEmpty(state.Ended)||state.RestoreStatus=="Pending"||state.RestoreStatus=="InterventionRequired"||state.DiagnosticStatus=="Pending"||state.DiagnosticStatus=="Running")return false;
+   if(state==null||state.Id!=id)return Pending067("Идентификатор задания не подтверждён");
+   if(state.RestoreStatus=="Pending"||state.RestoreStatus=="InterventionRequired")return Pending067("Не завершено восстановление служб");
+   if(state.DiagnosticStatus=="Pending"||state.DiagnosticStatus=="Running")return Pending067("Диагностика ещё не завершена");
+   if(string.IsNullOrEmpty(state.Ended))return false;
    if(state.Status=="RebootScheduled"){
     var receipt=Path.Combine(Path.GetDirectoryName(Folder),id,"reboot-plan.json");bool cancelled=false;DateTime requested;
     if(File.Exists(receipt)){try{var data=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(receipt));cancelled=data.ContainsKey("Cancelled")&&Convert.ToBoolean(data["Cancelled"]);}catch{return false;}}
@@ -26,7 +33,7 @@ namespace DomainConsole.Agent {
      bool newBoot=false;using(var query=new System.Management.ManagementObjectSearcher("SELECT LastBootUpTime FROM Win32_OperatingSystem"))foreach(System.Management.ManagementObject os in query.Get())newBoot=System.Management.ManagementDateTimeConverter.ToDateTime((string)os["LastBootUpTime"]).ToUniversalTime()>requested.ToUniversalTime();if(!newBoot)return false;
     }
    }
-   if(state.ExecutorPid37>0){try{using(var p=Process.GetProcessById(state.ExecutorPid37)){if(!p.HasExited&&p.StartTime.ToUniversalTime().ToString("o")==state.ExecutorStarted37)return false;}}catch(ArgumentException){}catch{return false;}}
+   if(state.ExecutorPid37>0){try{using(var p=Process.GetProcessById(state.ExecutorPid37)){if(!p.HasExited&&p.StartTime.ToUniversalTime().ToString("o")==state.ExecutorStarted37)return Pending067("Исполнитель задания продолжает работу");}}catch(ArgumentException){}catch{return false;}}
    if(!string.IsNullOrEmpty(state.ServiceRecoveryError47)&&!RecoverTerminalServices47(file,state))return false;
    return true;
   }
@@ -47,7 +54,7 @@ namespace DomainConsole.Agent {
    if(Job.PlanId37.Length>0)record.PlanId=Job.PlanId37;record.LastJobId=Job.Id;record.Operation=Job.Name;record.UpdatedUtc=DateTime.UtcNow.ToString("o");if(record.StartedUtc.Length==0)record.StartedUtc=record.UpdatedUtc;
    if(!record.JobIds.Contains(Job.Id))record.JobIds.Add(Job.Id);WriteControl37(record);return true;
   });}
-  static bool ReleaseControl37(){return ControlGate37(()=>{var record=ReadControl37();if(record.OwnerId!=Job.ConsoleId37||record.PlanId!=Job.PlanId37)return true;if(!NoActiveJobs37(record))return false;WriteControl37(new ControlRecord37());return true;});}
+  static bool ReleaseControl37(){return ControlGate37(()=>{var record=ReadControl37();if(record.OwnerId!=Job.ConsoleId37||record.PlanId!=Job.PlanId37)return true;if(!NoActiveJobs37(record))return false;if(InstallerBusy37())return Pending067("Установщик Windows Update занят");WriteControl37(new ControlRecord37());return true;});}
   static Func<bool> InstallerBusy37=()=> (bool)Com("Microsoft.Update.Installer").IsBusy;
   static void ClaimControl37(){ControlGate37(()=>{
    var record=ReadControl37();if(!NoActiveJobs37(record))throw new InvalidOperationException("Передача невозможна: есть незавершённое задание либо его завершение не подтверждено.");

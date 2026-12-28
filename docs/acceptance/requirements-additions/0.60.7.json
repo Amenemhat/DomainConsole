@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "issues": [
+    {
+      "issue": 272,
+      "title": "Приёмка 0.60.7 · восстановление планов, повтор перезагрузки и ограничение нагрузки",
+      "state_at_audit": "open",
+      "url": "https://github.com/Amenemhat/DomainConsole/issues/272",
+      "conditions": [
+        {
+          "id": "272.1",
+          "requirement": "Начальная локальная сверка прежних планов без сетевых обращений, устаревшие состояния и повторный старт",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        },
+        {
+          "id": "272.2",
+          "requirement": "Общий бюджет и срок восстановления, время загрузки, безопасное освобождение и явные причины отказа",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        },
+        {
+          "id": "272.3",
+          "requirement": "Ручной повтор при устаревшей резервации, изоляция активных заданий, снижение нагрузки",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        },
+        {
+          "id": "272.4",
+          "requirement": "Приоритет отчёта WSUS и разделение предыдущего исхода, ожидания, текущего прогресса и истории",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        },
+        {
+          "id": "272.5",
+          "requirement": "Повтор перезагрузки, предупреждение о принудительном закрытии, раздельный учёт принятия и возврата",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        },
+        {
+          "id": "272.6",
+          "requirement": "Одно продолжение после новой загрузки, без дублирующих автоматических поисков и повторной установки прерванного задания",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        },
+        {
+          "id": "272.7",
+          "requirement": "Сеть BITS, безопасный ручной HEAD и адресное возобновление без влияния на соседние задания",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        },
+        {
+          "id": "272.8",
+          "requirement": "Возраст сигнатур и повторная оценка без повторного поиска по прежней ошибке скачивания",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        },
+        {
+          "id": "272.9",
+          "requirement": "Истечение очереди отчётности, запрет и отсрочка, независимость от чужой загрузки",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        },
+        {
+          "id": "272.10",
+          "requirement": "Предельные сроки, пропавшие задания, неподтверждённая отмена и восстановление групповых целей",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        },
+        {
+          "id": "272.11",
+          "requirement": "Общая проверка аналогов и регрессий, компактная поставка, совместимость с Data",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/272"
+        }
+      ]
+    }
+  ]
+}
