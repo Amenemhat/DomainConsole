@@ -23,7 +23,7 @@ function Get-BitsTransfer {
     if($script:case -eq 'disappear' -and $script:reads -gt 1){return}
     if($script:case -eq 'read-fails' -and $script:reads -gt 1){throw 'snapshot denied'}
     $script:job
-    if($script:case -eq 'duplicate'){$script:duplicate}
+    if($script:case -eq 'duplicate' -or ($script:case -eq 'late-duplicate' -and $script:reads -gt 1)){$script:duplicate}
 }
 function Suspend-BitsTransfer {
     param($BitsJob,[switch]$Confirm)
@@ -101,7 +101,7 @@ try {
     $script:executorStart=[DateTime]::UtcNow
     $remoteTime=([DateTimeOffset]$script:executorStart).ToOffset([TimeSpan]::FromHours(3)).ToString('o')
     $proof=@{Id=$id.ToString();UpdateId=[guid]::NewGuid().ToString();Revision=4;Url=$request.RemoteName;ObservedUtc=$remoteTime}
-    $state=@{Status='Running';ManagedSource54=$true;ManagedBits187=$proof
+    $state=@{Id=$operation.ToString('D');Status='Running';ManagedSource54=$true;ManagedBits187=$proof
              ExecutorPid37=42;ExecutorStarted37=$remoteTime}
     $state | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $jobPath 'status.json') -Encoding UTF8
     $request | Add-Member -NotePropertyName Proof -NotePropertyValue $proof
@@ -115,6 +115,11 @@ try {
     $script:calls=@()
     $literal="'"+($request | ConvertTo-Json -Depth 6 -Compress).Replace("'","''")+"'"
     $autoScript=[ScriptBlock]::Create($raw.Replace("'{}'",$literal))
+    $script:case='late-duplicate'
+    $race069=& $autoScript | ConvertFrom-Json
+    if($race069.AwaitGrowth -or $script:calls.Count -or $race069.Attempt -or $race069.Message -notmatch 'Изменений нет'){throw 'Second transfer appeared before dispatch'}
+    $script:case='automatic'
+    $script:reads=0
     $accepted=& $autoScript | ConvertFrom-Json
     $again=& $autoScript | ConvertFrom-Json
     if(!$accepted.AwaitGrowth -or $accepted.Attempt -ne 1 -or $again.AwaitGrowth -or ($script:calls -join ',') -ne 'Suspend,Resume' -or

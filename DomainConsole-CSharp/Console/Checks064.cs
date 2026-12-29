@@ -6,6 +6,12 @@ public partial class MainWindow {
   var now=DateTimeOffset.UtcNow;
   if(!Enumerable.Range(1,8).Select(n=>(int)ResultPause069(n).TotalSeconds).SequenceEqual(new[]{30,60,120,240,900,1800,3600,3600}))
    throw new Exception("Result retry budget changed");
+  int calls069=0;var next069=now;
+  for(var clock=now;clock<now.AddMinutes(773);clock=clock.AddSeconds(1)){
+   if(clock<next069)continue;
+   calls069++;next069=clock.AddSeconds(20)+ResultPause069(calls069);
+  }
+  if(calls069!=18)throw new Exception("Overnight reading budget · "+calls069);
   var sample069=new RemoteState{Status="InterventionRequired",Ended=now.AddMinutes(-2).ToString("o"),
    Error="Результат штатного обновления не подтверждён: выбранная ревизия больше не видна однозначно."};
   string at069=now.AddMinutes(-1).ToString("o");

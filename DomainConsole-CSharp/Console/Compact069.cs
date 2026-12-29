@@ -68,24 +68,38 @@ public partial class MainWindow {
  }
  string bitsView069="";
  void CompactBits069(string host,LiveUpdateActivity? live){
-  BackgroundProgress.Visibility=Visibility.Collapsed;
+  bool single=live?.Downloads.Count==1&&BackgroundProgress.Visibility==Visibility.Visible;
+  if(!single)BackgroundProgress.Visibility=Visibility.Collapsed;
+  if(BackgroundProgress.IsIndeterminate)BackgroundProgress.Visibility=Visibility.Collapsed;
   BackgroundRelation.TextWrapping=TextWrapping.NoWrap;BackgroundRelation.TextTrimming=TextTrimming.CharacterEllipsis;
   BackgroundRelation.ToolTip=BackgroundRelation.Text;
-  var key=host+"|"+live?.CollectedUtc+"|"+BackgroundDetails.Text+"|"+Theme.Current;
+  var key=host+"|"+single+"|"+live?.CollectedUtc+"|"+BackgroundDetails.Text+"|"+Theme.Current;
   if(bitsView069!=key){
    bitsView069=key;BitsRows069.Children.Clear();
    if(live!=null){
-    foreach(var item in live.Downloads){
+    foreach(var item in live.Downloads.OrderBy(x=>x.LocalName,StringComparer.OrdinalIgnoreCase).ThenBy(x=>x.Id)){
      var status=item.State switch{"Queued"=>"В очереди","Connecting"=>"Подключение","Transferring"=>"Передача",
        "Suspended"=>"Пауза","TransientError"=>"Временная ошибка","Transferred"=>"Получено",_=>item.State};
      string bytes=$"{item.Received/1048576d:N1} МиБ";
      if(item.Total is long total&&total>0&&item.Received>=0&&item.Received<=total)
       bytes=$"{100d*item.Received/total:N1}%   ·   {item.Received/1048576d:N1} / {total/1048576d:N1} МиБ";
+     if(item.Total>item.Received&&item.Received>=0)bytes+=$"   ·   осталось {(item.Total.Value-item.Received)/1048576d:N1} МиБ";
+     if(Guid.TryParse(item.Id,out var id)&&bits187.TryGetValue(BitsKey187(host,id),out var sample)&&
+        !sample.Gap234&&sample.PreviousAt066!=default&&sample.Bytes==item.Received&&sample.Speed>0&&
+        DateTimeOffset.TryParse(live.CollectedUtc,out var at)&&sample.Seen==at&&FreshActivity(live))
+       bytes+=$"   ·   {sample.Speed/1024:N1} КиБ/с";
+     bool known=Uri.TryCreate(item.RemoteName,UriKind.Absolute,out var file)&&Uri.TryCreate(live.PolicySource,UriKind.Absolute,out _);
+     if(!known)status+=" · источник не установлен";
+     else if(!DownloadSource(item,live).StartsWith("Источник совпадает"))status+=" · другой источник";
      string label=item.Id[..Math.Min(8,item.Id.Length)]+"   ·   "+System.IO.Path.GetFileName(item.LocalName);
      var block=new TextBlock{TextTrimming=TextTrimming.CharacterEllipsis,Margin=new(3,2,3,2),ToolTip=item.Id+"\n"+item.LocalName+"\n"+item.RemoteName+"\n"+item.Error};
      block.Inlines.Add(new System.Windows.Documents.Run(status+"   ·   "+bytes){FontWeight=FontWeights.SemiBold,Foreground=Theme.Tone(item.Error.Length>0?"Error":item.State=="Queued"?"Warning":"Info")});
      block.Inlines.Add("   ·   "+label);
-     BitsRows069.Children.Add(block);
+     var container=new StackPanel();
+     container.Children.Add(block);
+     if(!single&&item.Total is long limit&&limit>0&&item.Received>=0&&item.Received<=limit)
+      container.Children.Add(new ProgressBar{Maximum=100,Value=100d*item.Received/limit,Height=3,Margin=new(3,0,3,3),IsHitTestVisible=false});
+     BitsRows069.Children.Add(container);
     }
     if(live.Downloads.Count==0)BitsRows069.Children.Add(new TextBlock{Text=BackgroundDetails.Text.Trim(),TextWrapping=TextWrapping.Wrap});
    }
@@ -95,7 +109,7 @@ public partial class MainWindow {
     .GroupBy(x=>x.LocalName+"|"+x.RemoteName,StringComparer.OrdinalIgnoreCase).Any(g=>g.Select(x=>x.Id).Distinct().Count()>1);
   BackgroundSummary.Text="Фоновая активность · BITS "+live.Downloads.Count+" · снимок "+Display36.Date(live.CollectedUtc)+(FreshActivity(live)?"":" · сохранённый");
   if(duplicates){
-   BackgroundRelation.Text="Несколько заданий одного файла · автоматическое продолжение пропущено для этого файла";
+   BackgroundRelation.Text="Несколько заданий одного файла · докачка этого файла пропущена · связь с текущим запуском не подтверждена";
    BackgroundRelation.Foreground=Theme.Tone("Warning");
   }else BackgroundRelation.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
  }

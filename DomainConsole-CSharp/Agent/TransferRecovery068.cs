@@ -49,12 +49,18 @@ namespace DomainConsole.Agent {
     // No additional client connections. Only inspect the local queue when
     // normal WUA progress has stopped, never on each progress callback.
     var now=clock.Elapsed;
-    if(misses>=3||now-quiet<TimeSpan.FromTicks(stall.Ticks/2)||now-lastRead<TimeSpan.FromTicks(stall.Ticks/2))return;
+    if(now-quiet<TimeSpan.FromTicks(stall.Ticks/2)||now-lastRead<TimeSpan.FromTicks(stall.Ticks/2))return;
+    if(misses>=3&&now-lastRead<stall)return;
     lastRead=now;
     var list=ReadUpdateTransfers(prefix);
     var matches=list?.Where(t=>HasObservedUrl(t,urls)).ToArray();
     var match=matches?.Length==1&&Bound066(matches[0],urls,source)?matches[0]:null;
     if(match==null||attempted)misses++;
+    if(matches!=null&&matches.Length>1&&misses==1){
+     State.RecoveryDetail068="Несколько передач одного пакета. Восстановление отложено до однозначного совпадения.";
+     Log(State.RecoveryDetail068);State.ActivityMessage=State.RecoveryDetail068;
+    }
+    if(match!=null&&lastId!=match.Id){attempted=false;misses=0;}
     if(match!=null){
      if(match.Id==lastId&&match.Bytes>lastBits){
       misses=0;attempted=false;Moved=true;

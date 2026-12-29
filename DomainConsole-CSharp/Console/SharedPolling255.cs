@@ -62,6 +62,7 @@ internal sealed class Sample255(string key,string? operation=null) {
   Stage="Ожидание готовности";
  }
  internal void Poll067(PollResult data){
+  if(data.ConnectMs069 is long connect)ms["WinRM"]=connect;
   ms["Чтение состояния"]=data.StateMs067;
   ms["Дополнительные данные"]=data.ExtrasMs067;
   ms["Передача и запуск"]=Math.Max(0,clock.ElapsedMilliseconds-ms.Values.Sum());
@@ -69,7 +70,8 @@ internal sealed class Sample255(string key,string? operation=null) {
  internal string Finish(string result){
   var text=$"{result} · {source} · {Stage} · {clock.ElapsedMilliseconds} мс · запросов передано в PowerShell {sends}";
   if(result is not ("Получен снимок" or "Получен результат")||clock.Elapsed>=Limits234.Seconds("activity")){
-   var data=new{Id=id,At=DateTimeOffset.UtcNow,Source=source,Result=result,Stage,Requests=sends,ElapsedMs=clock.ElapsedMilliseconds,
+   var data=new{Id=id,ConfirmedConnections=ms.ContainsKey("WinRM")?1:0,Replies=result is "Получен снимок" or "Получен результат"?1:0,
+    ReadTimeout=ReadDeadline?.IsCancellationRequested==true&&sends>0&&!PollingControl43.Cancelled,At=DateTimeOffset.UtcNow,Source=source,Result=result,Stage,Requests=sends,ElapsedMs=clock.ElapsedMilliseconds,
     ReadSeconds=Limits234.Get("read"),SnapshotSeconds=Limits234.Get("snapshot"),ProbeSeconds=Limits234.Get("probe"),SlowSeconds=Limits234.Get("activity"),Milliseconds=new Dictionary<string,long>(ms)};
    try{Directory.CreateDirectory(Path.Combine(Store.Root,"Diagnostics"));Store.Write("Diagnostics/timing-"+key+".json",data);}catch(IOException){}catch(UnauthorizedAccessException){}
   }

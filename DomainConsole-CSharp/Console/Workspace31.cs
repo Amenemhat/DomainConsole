@@ -112,13 +112,15 @@ public partial class MainWindow {
  async Task PollBackgroundLinks31(){if(TransportBudget41.Paused||closing||!(automaticLinks064=Store.Read("link-automatic31.json",true)))return;var generation=PollingControl43.Token;
   async Task Check234(ComputerRow row){
    if(!links234.Add(row.Host))return;
+   if(clientConnections.TryGetValue(row.Host,out var checked069)&&reportCache.TryGetValue(row.Host,out var report069)&&CacheMatches(report069))
+    checked069.ReportHint064=report069.Report.LastReportedUtc;
    try{await CheckConnectionObserved47(row);}finally{links234.Remove(row.Host);}
   }
   int available=Math.Max(0,Limits234.Batch("links",Computers.Count)-links234.Count);if(available==0)return;
   var now=DateTimeOffset.UtcNow;
   bool Eligible(ComputerRow row){
    var link=clientConnections.GetValueOrDefault(row.Host);
-   if(!ConnectionStore.CanConnect(row.Target)||!ReadDue34(row.Host+"|проверка связи")||link?.RecoveryDue(now)!=true||link.WinRmAfter064>now)return false;
+   if(link?.Kind38(now)=="Access"||!ConnectionStore.CanConnect(row.Target)||!ReadDue34(row.Host+"|проверка связи")||link?.RecoveryDue(now)!=true||link.WinRmAfter064>now)return false;
    var active=RelevantActive61(HostJobs39(row.Host));
    if(active.Target==null||!CurrentIdentity(active.Target)||!CurrentEndpoint(active.Target))return false;
    var observed=new ComputerRow(active.Target,active.Job.Id);

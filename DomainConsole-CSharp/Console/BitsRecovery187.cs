@@ -120,7 +120,10 @@ public partial class MainWindow {
  sealed record BitsAutoRequest187(Guid Id,string Endpoint,long Bytes,int Count,DateTimeOffset Sent,bool Final=false);
  readonly Dictionary<(string Host,Guid Id),BitsSample187> bits187=new();
  readonly Dictionary<string,BitsReceipt187> bitsReceipts187=new(StringComparer.OrdinalIgnoreCase);
- readonly Dictionary<string,BitsAutoRequest187> bitsAutoRequests187=new(StringComparer.OrdinalIgnoreCase);
+ const string Requests069="bits-checkpoint069.json";
+ readonly Dictionary<string,BitsAutoRequest187> bitsAutoRequests187=new(Store.Read(Requests069,new Dictionary<string,BitsAutoRequest187>())
+  .Where(p=>p.Value!=null&&p.Value.Sent>DateTimeOffset.UtcNow.AddDays(-7)),StringComparer.OrdinalIgnoreCase);
+ void SaveBits069()=>QueueWrite236(Requests069,new Dictionary<string,BitsAutoRequest187>(bitsAutoRequests187));
  readonly Dictionary<string,(Guid Id,BitsSample187 Sample)> bitsJobSamples187=new(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> bitsPending187=new(StringComparer.OrdinalIgnoreCase);
 
@@ -151,7 +154,11 @@ public partial class MainWindow {
    bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows&&download.Received==old!.Bytes?old.Samples+1:1,speed,gap,follows&&!gap?old!.Bytes:-1,follows&&!gap?old!.Seen:default);
   }
   foreach(var key in bits187.Keys.Where(k=>k.Host==host.ToUpperInvariant()&&!present.Contains(k.Id)).ToArray())bits187.Remove(key);
-  if(!bitsReceipts187.TryGetValue(host,out var receipt)||receipt.Endpoint!=identity||!receipt.Accepted)return;
+  if(!bitsReceipts187.TryGetValue(host,out var receipt)||receipt.Endpoint!=identity)return;
+  if(!receipt.Accepted){
+   if(!bitsPending187.Contains(host)&&!live.Downloads.Any(d=>d.Id==receipt.Id&&d.Received<=receipt.Bytes))bitsReceipts187.Remove(host);
+   return;
+  }
   var same=live.Downloads.FirstOrDefault(d=>d.Id.Equals(receipt.Id,StringComparison.OrdinalIgnoreCase));
   if(same!=null&&same.Received>receipt.Bytes)
    bitsReceipts187[host]=receipt with {Text="Передача продолжилась · получено "+(same.Received-receipt.Bytes).ToString("N0")+" новых байт.",Accepted=false};
@@ -226,7 +233,11 @@ public partial class MainWindow {
   var download=new BackgroundDownload{Id=proof.Id,State=proof.State,Received=proof.Bytes,Total=proof.Total,
    RemoteName=proof.Url,LocalName=proof.LocalName,ModifiedUtc=proof.ModifiedUtc,SystemOwned=proof.SystemOwned,Files=1};
   var live=new LiveUpdateActivity{UseWsus=true,PolicySource=proof.PolicySource,CollectedUtc=proof.ObservedUtc,Downloads=new(){download}};
-  if(!WsusBits187(download,live)){ResetJobBits187(row.Host);return;}
+  if(!WsusBits187(download,live)||ForeignControl37(row.Host)||Held259(row.Host)||row.Target.State.StopStatus.Length>0){ResetJobBits187(row.Host);return;}
+  if(backgroundUpdates.TryGetValue(row.Host,out var snapshot069)&&FreshBitsActivity187(snapshot069,now,out var captured069)&&
+     captured069>=at&&snapshot069.Downloads.Any(x=>x.Id!=proof.Id&&(x.LocalName.Equals(proof.LocalName,StringComparison.OrdinalIgnoreCase)||x.RemoteName==proof.Url))){
+   ResetJobBits187(row.Host);return;
+  }
   var key=Identity40.EndpointKey(endpoint);
   var prior=bitsJobSamples187.GetValueOrDefault(row.Host);
   var old=prior.Sample;
@@ -248,6 +259,7 @@ public partial class MainWindow {
    return;
   }
   bitsAutoRequests187[row.Host]=new(id,key,proof.Bytes,(sent?.Count??0)+1,now);
+  SaveBits069();
   await ApplyBits187(row,endpoint,download,live,proof,row.JobId,true);
  }
 
@@ -369,7 +381,9 @@ public partial class MainWindow {
    }
    using var result=JsonDocument.Parse(json);
    var payload=result.RootElement;
-   if(automatic&&payload.GetProperty("Attempt").GetInt32()==0){
+   if(automatic&&payload.GetProperty("Attempt").GetInt32()==0&&
+      bitsAutoRequests187.TryGetValue(row.Host,out var prior069)&&prior069.Endpoint==key&&
+      Guid.TryParse(download.Id,out var previous069)&&prior069.Id==previous069){
     bitsAutoRequests187.Remove(row.Host);
     ResetJobBits187(row.Host);
    }
@@ -392,10 +406,12 @@ public partial class MainWindow {
       Guid.TryParse(download.Id,out var id)&&request.Id==id&&request.Bytes==download.Received){
     bitsAutoRequests187.Remove(row.Host);ResetJobBits187(row.Host);
    }
+   if(!refused&&automatic&&bitsAutoRequests187.TryGetValue(row.Host,out var unknown)&&unknown.Endpoint==key)
+    bitsAutoRequests187[row.Host]=unknown with {Final=true};
    var text=(refused?"Команда не передана. ":"Исход запроса не подтверждён. ")+ShortConnectionError(cause[^1]);
    RecordBitsReceipt187(row,endpoint,download.Id,download.Received,text,"Warning",notify:!automatic);
   }finally{
-   if(automatic)bitsPending187.Remove(row.Host);
+   if(automatic){bitsPending187.Remove(row.Host);SaveBits069();}
    if(IsCurrent(row))UpdateWsusStage();
   }
  }

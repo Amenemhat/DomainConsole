@@ -72,7 +72,7 @@ try{
 }
 """;
  string InvokeRead060(TargetRecord target,string body)=>Local(target)?Invoke(target,body):
-   SessionCode(ConnectionStore.Capture(target))+ReadPipeline060(body);
+   SessionCode(ConnectionStore.Capture(target))+ReadPipeline060("param($connect069)\n"+body,true);
  string Invoke(TargetRecord target,string body){ConnectionStore.EnsureCurrent54(target);return Local(target)?"# DC-ENDPOINT41:"+TransportBudget41.Key(target)+"\n& { "+body+" }":SessionCode(ConnectionStore.Capture(target))+"try{Invoke-Command -Session $s -ScriptBlock { "+body+" } -ErrorAction Stop}finally{Remove-PSSession $s}";}
  string Invoke(string host,string body)=>Invoke(new TargetRecord{Host=host},body);
  public async Task<ConnectionIdentity> ProbeEndpoint(TargetRecord t,Action<string>? progress=null){using var read49=PollingControl43.Read();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token);timeout.CancelAfter(TimeSpan.FromSeconds(40));string destination=ConnectionStore.Address(t);if(destination.Length==0)destination=t.Host;var clock=System.Diagnostics.Stopwatch.StartNew();string network=await ProbeNetwork49(destination,ConnectionStore.Ssl(t),timeout.Token,progress);progress?.Invoke(network+"\nPSSession/аутентификация (открытие до 12 с): "+ConnectionStore.AccountLabel(t)+"…");

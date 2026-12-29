@@ -6,7 +6,7 @@ public partial class MainWindow {
  public static bool RecommendationRelevant(RemoteState? state,string status)=>state!=null&&state.Recommendation.Length>0&&(status is "Failed" or "CompletedWithErrors" or "InterventionRequired");
  public static bool IsCurrentExecution(string status)=>status is "Sending" or "SubmissionUnknown" or "Submitted" or "Running";
  public static string BackgroundLabel(LiveUpdateActivity live){if(!FreshActivity(live))return "Фоновая очередь · текущая активность не подтверждена · подробности";int moving=live.Downloads.Count(d=>d.State=="Transferring");int waiting=live.Downloads.Count(d=>d.State is "Queued" or "Connecting");int paused=live.Downloads.Count(d=>d.State=="Suspended");int errors=live.Downloads.Count(d=>d.State is "Error" or "TransientError");return "Отдельная активность клиента · "+(live.InstallerBusy?"установщик занят; ":"")+(moving>0?"BITS сообщает передачу: "+moving:"передача BITS не подтверждена")+" · в очереди: "+waiting+"; приостановлено: "+paused+"; ошибок: "+errors;}
- public static string DownloadSource(BackgroundDownload download,LiveUpdateActivity live)=>Uri.TryCreate(download.RemoteName,UriKind.Absolute,out var source)&&Uri.TryCreate(live.PolicySource,UriKind.Absolute,out var policy)&&source.Host.Equals(policy.Host,StringComparison.OrdinalIgnoreCase)&&source.Port==policy.Port&&source.AbsolutePath.StartsWith("/Content/",StringComparison.OrdinalIgnoreCase)?"Источник совпадает с WSUS из политики клиента":"Связь источника с настроенным WSUS не установлена";
+ public static string DownloadSource(BackgroundDownload download,LiveUpdateActivity live)=>Uri.TryCreate(download.RemoteName,UriKind.Absolute,out var source)&&Uri.TryCreate(live.PolicySource,UriKind.Absolute,out var policy)&&source.Scheme==policy.Scheme&&source.Host.Equals(policy.Host,StringComparison.OrdinalIgnoreCase)&&source.Port==policy.Port&&source.AbsolutePath.StartsWith("/Content/",StringComparison.OrdinalIgnoreCase)?"Источник совпадает с WSUS из политики клиента":"Связь источника с настроенным WSUS не установлена";
  void UpdateWsusStage(){LinkCheck064.Visibility=RestoreCache064.Visibility=Visibility.Collapsed;OperationDetail38.ToolTip=null;if(ComputerGrid.SelectedItem is not ComputerRow selected){PaintScenario215(null);CurrentStage.Text="Выберите компьютер.";CurrentProgress.Visibility=Visibility.Collapsed;BackgroundGroup.Visibility=Visibility.Collapsed;RecommendationButton.Visibility=Visibility.Collapsed;return;}
   PaintScenario215(selected);
   var row=OperationRow38(selected);var state=row.Target.State;bool active=IsCurrentExecution(row.Target.Status);bool fresh=ConnectionFresh(row.Host)&&StatusReceiptFresh(row.Target);bool terminal=state!=null&&!active;
@@ -30,6 +30,7 @@ public partial class MainWindow {
   BackgroundGroup.Visibility=Visibility.Visible;BackgroundProgress.Visibility=Visibility.Collapsed;DownloadPriorityButton.Visibility=Visibility.Collapsed;
   bool bitsAvailable=!selected.Target.AdDisabled&&!bitsPending187.Contains(row.Host);
   ContinueBits187.IsEnabled=bitsAvailable;RestartBits187.IsEnabled=bitsAvailable;BitsDiagnostics187.IsEnabled=!selected.Target.AdDisabled;
+  BackgroundSummary.Text="Фоновая активность клиента";BackgroundRelation.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty,"TextPrimary");
   BackgroundRelation.Text="Состояние загрузок можно проверить в управлении BITS.";
   BackgroundSummary.ToolTip=null;
   var downloadReceipt=bitsReceipts187.GetValueOrDefault(row.Host);
@@ -41,7 +42,7 @@ public partial class MainWindow {
    live??=new();
    BackgroundGroup.Visibility=Visibility.Visible;BackgroundSummary.Text="Фоновая активность клиента";BackgroundSummary.ToolTip=BackgroundLabel(live);BackgroundRelation.Text="Это отдельный снимок клиента, не результат выбранного задания. Связь записей BITS с этим запуском не установлена.";
    if(downloadReceipt!=null)BackgroundRelation.Text=downloadReceipt.Text;
-   var details=BackgroundText(row.Host,live)+"\n\n"+string.Join("\n\n",live.Downloads.Take(8).Select(d=>"Задание: "+d.Id+"\nФайл: "+d.LocalName+"\nИсточник: "+d.RemoteName+"\n"+DownloadSource(d,live)+"\nИзменено: "+LocalDateConverter.Format(d.ModifiedUtc)))+(live.Limitation.Length>0?"\nОшибка дополнительного опроса не меняет итог основного задания.":"");
+   var details=BackgroundText(row.Host,live)+"\n\n"+string.Join("\n\n",live.Downloads.Select(d=>"Задание: "+d.Id+"\nФайл: "+d.LocalName+"\nИсточник: "+d.RemoteName+"\n"+DownloadSource(d,live)+"\nИзменено: "+LocalDateConverter.Format(d.ModifiedUtc)))+(live.Limitation.Length>0?"\nОшибка дополнительного опроса не меняет итог основного задания.":"");
    if(BackgroundDetails.Text!=details)BackgroundDetails.Text=details;
    var download=live.Downloads.FirstOrDefault(d=>d.State=="Transferring");
    if(!selected.Hold064&&FreshActivity(live)&&download!=null){BackgroundProgress.Visibility=Visibility.Visible;BackgroundProgress.IsIndeterminate=!download.Total.HasValue||download.Total<=0||download.Received>download.Total;BackgroundProgress.Value=download.Total>0?Math.Clamp((double)download.Received*100/download.Total.Value,0,100):0;}

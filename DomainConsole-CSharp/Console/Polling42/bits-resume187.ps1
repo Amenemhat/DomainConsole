@@ -61,7 +61,8 @@ function Confirm-ActiveUpdate($folder) {
           $old.Url -eq $request.RemoteName -and $old.PolicySource -eq $request.PolicySource -and $old.SystemOwned)
     }
     $proof=$state.ManagedBits187
-    if ($state.Status -ne 'Running' -or $state.ManagedSource54 -ne $true -or !$proof -or
+    if ($state.Id -ne $operation.ToString('D') -or $state.StopStatus -or $state.Ended -or
+        $state.Status -ne 'Running' -or $state.ManagedSource54 -ne $true -or !$proof -or
         [guid]$proof.Id -ne $id -or [guid]$proof.UpdateId -ne [guid]$request.Proof.UpdateId -or
         $proof.Revision -lt 1 -or $proof.Revision -ne $request.Proof.Revision -or [uri]$proof.Url -ne $url) { return $false }
     $seen=[DateTimeOffset]$proof.ObservedUtc
