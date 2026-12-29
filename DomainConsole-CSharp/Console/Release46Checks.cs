@@ -19,6 +19,7 @@ public partial class MainWindow {
   AwaitUi39(VerifyAcceptance51());AwaitUi39(VerifyRelease52());AwaitUi39(VerifyRelease53());VerifyRelease54();AwaitUi39(VerifyManual56());VerifyRelease58();AwaitUi39(VerifyOperation60());VerifyRecentFixes61();AwaitUi39(VerifyWsusReportRead201());VerifyRelease057();
   System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"snapshot060.ps1"),RemoteService.SnapshotScript42("Shared",fresh259:true),new System.Text.UTF8Encoding(true));
   const string probe064="""
+$mode='Shared'
 $path=Join-Path $env:ProgramData 'DomainConsoleCSharp\Snapshot41'
 function Reply($status,$reason,$seconds){
  $reply=@{ConnectMs255=$connectMs255;Status=$status;Reason=$reason}

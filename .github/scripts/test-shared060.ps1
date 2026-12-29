@@ -35,7 +35,10 @@ try{
    $s=New-PSSession -ComputerName localhost -ErrorAction Stop
    $dcConnectWatch=[Diagnostics.Stopwatch]::StartNew()
    $response064=& $upgrade064 | ConvertFrom-Json
-   if(!$response064.Confirmed064 -or $response064.Status -ne 'Ready'){throw "Inline upgrade failed $($response064.Reason)"}
+   if(!$response064.Confirmed064 -or $response064.Status -ne 'Ready' -or
+      $response064.Version069 -ne '1.0.0.6' -or $response064.Id069 -ne $hash){
+     throw "Inline upgrade failed $($response064.Status) $($response064.Version069) $($response064.Reason069) $($response064.Reason)"
+   }
   }finally{$cancel064.Dispose();$env:DC_CANCEL060=$oldEvent064}
  }
  $runAction='run "$(Arg0)"'
