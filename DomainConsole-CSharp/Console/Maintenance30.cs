@@ -137,7 +137,20 @@ public partial class MainWindow {
     }
     if(snapshot.Required==null){p.Phase="Ожидается проверка готовности";p.Detail="Флаги пока не уточнены; повторная проверка запланирована. Новая установка не запускается.";return;}
     if(p.RecoverySearch230){p.SearchAfterBoot49=true;p.Phase="Контрольный поиск после отмены WUA";}
-    else if(p.RecheckAfterConnection52){p.SearchAfterBoot49=true;p.Phase="После восстановления связи: контрольный поиск";}
+    else if(p.RecheckAfterConnection52){
+     p.RecheckAfterConnection52=false;
+     bool clean069=target.State is {ManagedSource54:not false,Status:"Completed"} prior069&&
+       ReadBadge065(row,DateTimeOffset.UtcNow).Kind=="WsusHealthy"&&
+       reportCache.TryGetValue(p.Host,out var last069)&&last069.LookupError53.Length==0&&
+       Criteria45.Newer(last069.Report.LastReportedUtc,prior069.Ended)&&
+       !Criteria45.Newer(snapshot.BootUtc,last069.Report.LastReportedUtc);
+     if(clean069||target.State is {Status:"Completed",UpdatesRemaining:0}||!p.Install){
+      p.Done=true;p.Phase="Обслуживание завершено";
+      p.Detail=clean069?"Связь восстановлена · по более новому отчёту WSUS обновлений нет":"Результат получен · повторный поиск не требуется";
+      Event31(p.Host,"reconnect069",p.JobId,p.Phase,"Info",p.Detail);return;
+     }
+     p.SearchAfterBoot49=true;p.Phase="После восстановления связи: проверка оставшихся назначений";
+    }
     else if(!p.Install||target.State?.UpdatesRemaining==0){p.Done=true;p.Phase="Обслуживание завершено";p.Detail="Результат сохранён; получение отчёта WSUS отслеживается отдельно.";return;}
    }
    if(History.Any(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t)))){p.Detail="Ожидается завершение другого задания WSUS";return;}

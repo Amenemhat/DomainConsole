@@ -78,6 +78,11 @@ public partial class MainWindow {
     var who=joined069.Remove(key)?"Совместная":manual?"Ручная":"Автоматическая";
     var result=ok?"WinRM подтверждён":LinkCaption064(LinkKind(row.Host));
     var cause=shortProbe?" · после тайм-аутов чтения":"";
+    if(clientConnections.TryGetValue(row.Host,out var checkedLink069)){
+     checkedLink069.ProbeAt069=DateTimeOffset.UtcNow;
+     checkedLink069.Probe069=who+" проверка · "+result+cause;
+     QueueWrite236("client-connections.json",clientConnections);
+    }
     Event31(row.Host,"probe069",who+result+cause,who+" проверка связи · "+result,ok?"Success":"Warning",cause.Trim(' ','·'));
    }
    return ok;}
@@ -95,7 +100,18 @@ public partial class MainWindow {
    ReadSucceeded34(row.Host,"проверка связи");ConnectionSucceeded(row.Host,started,true);if(LostObservation51(row.Host))return false;
    if(prior.Target!=null&&ActiveTarget(prior.Target)&&CurrentIdentity(prior.Target)&&CurrentEndpoint(prior.Target)){
     var original=new ComputerRow(prior.Target,prior.Job.Id);
-    if(!Held259(row.Host)&&!ObservationStopped51(original)&&!ObservationExpired51(original))await Poll(original,afterLink:true);
+    if(!Held259(row.Host)&&!ObservationStopped51(original)&&!ObservationExpired51(original)){
+     var saved069=ClientWire064.ShortProbe069.Value;
+     ClientWire064.ShortProbe069.Value=false;
+     try{
+      await Poll(original,afterLink:true);
+      if(Current47()&&CurrentIdentity(prior.Target)&&CurrentEndpoint(prior.Target)&&!Held259(row.Host)){
+       string decision=readFailures34.ContainsKey(ResultKey069(original))?"Чтение отложено по расписанию":
+         ActiveTarget(prior.Target)?"Продолжается наблюдение за прежним заданием":"Получен итог прежнего задания";
+       Event31(row.Host,"reconnect069",prior.Job.Id,decision,"Info","После восстановления связи · "+prior.Job.Id+" · повторный запуск не создавался",scope:prior.Job.Id);
+      }
+     }finally{ClientWire064.ShortProbe069.Value=saved069;}
+    }
    }
    return true;
   }

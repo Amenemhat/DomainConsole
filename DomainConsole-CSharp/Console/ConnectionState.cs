@@ -8,6 +8,7 @@ public sealed class ClientConnectionState {
  public DateTimeOffset LossConfirmedUtc {get;set;}
  public DateTimeOffset NextLink064 {get;set;}
  public DateTimeOffset WinRmAfter064 {get;set;}
+ public string Probe069 {get;set;}="";public DateTimeOffset ProbeAt069 {get;set;}
  public string ReportHint064 {get;set;}="";
  public static TimeSpan Interval064(int failures,TimeSpan elapsed)=>elapsed>=TimeSpan.FromHours(8)?Limits234.Minutes("linkLong"):
   elapsed>=TimeSpan.FromHours(1)?Limits234.Minutes("linkHour"):

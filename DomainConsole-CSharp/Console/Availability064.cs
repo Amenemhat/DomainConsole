@@ -85,6 +85,22 @@ public partial class MainWindow {
   if(TransportBudget41.Paused||!automaticLinks064)return text+" · автоматическая проверка выключена";
   return text+(c.NextLink064>DateTimeOffset.UtcNow?" · проверка "+ScenarioTime215(c.NextLink064):" · ожидается проверка связи");
  }
+ string ProbeDetail069(ComputerRow row){
+  string host=row.Host;
+  var link=clientConnections.GetValueOrDefault(host);
+  string reason=row.Target.AdDisabled?"Отключён в AD":
+   ConnectionStore.Disconnected54(host)?"Подключение отключено вручную":
+   Held259(host)?"Пауза после остановки":
+   !ConnectionStore.CanConnect(row.Target)?"Требуется настройка подключения":
+   connectionReads.ContainsKey(TransportBudget41.Key(ConnectionStore.Capture(row.Target)))?"Проверка уже выполняется":
+   LostObservation51(host)?LinkSummary064(row):LinkCaption064(LinkKind(host))+
+   (link?.LastSuccess>default(DateTimeOffset)?" · ответ "+ScenarioTime215(link.LastSuccess):"");
+  var op=OperationRow38(row);
+  if(!LostObservation51(host)&&readFailures34.TryGetValue(ResultKey069(op),out var f))
+   reason+="\n"+(NeedsLink069(op,f)?"Проверка связи вместо чтения":"Чтение результата")+" · "+ScenarioTime215(f.Next)+" · сбоев "+f.Count;
+  if(link?.ProbeAt069>default(DateTimeOffset))reason+="\n"+link.Probe069+" · "+ScenarioTime215(link.ProbeAt069);
+  return reason;
+ }
  bool automaticLinks064=true;
  string SavedHint064(ComputerRow row){
   string text="";

@@ -41,7 +41,12 @@ public partial class MainWindow {
   var rows=Selected().Select(row=>(row,key:InventoryKey069(ConnectionStore.Capture(row.Target)))).ToArray();
   int count=rows.Count(x=>SkipUpgrade069(x.row)=="");
   if(count==0){Notify("Среди отмеченных ПК нет доступных свободных агентов с подтверждённой прежней версией.");return;}
-  if(MessageBox.Show(this,$"Отмечено {rows.Length}. Обновить до 1.0.0.6 подходящие агенты ({count})? Перед заменой проверяется занятость.","Обновление SYSTEM",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+  var preview=new Window{Owner=this,Title=$"Отмечено {rows.Length} · к обновлению SYSTEM {count}",Width=590,Height=400,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+  var summary=new DockPanel{Margin=new(12)};preview.Content=summary;
+  var apply=new Button{Content="Обновить свободные агенты до 1.0.0.6",Padding=new(10,6)};
+  apply.Click+=(_,_)=>preview.DialogResult=true;DockPanel.SetDock(apply,Dock.Bottom);summary.Children.Add(apply);
+  summary.Children.Add(new ListBox{ItemsSource=rows.Select(x=>x.row.Host+" · "+(SkipUpgrade069(x.row) is {Length:>0} reason?reason:RegistrationFor069(x.row)?.Version+" → 1.0.0.6")).ToList()});
+  if(preview.ShowDialog()!=true)return;
   var output=new TextBox{IsReadOnly=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap};
   var stop=new Button{Content="Остановить после текущего ПК"};
   var panel=new DockPanel{Margin=new(12)};DockPanel.SetDock(stop,Dock.Bottom);panel.Children.Add(stop);panel.Children.Add(output);
@@ -49,25 +54,27 @@ public partial class MainWindow {
   bool cancel=false;
   stop.Click+=(_,_)=>{cancel=true;stop.IsEnabled=false;};dialog.Closed+=(_,_)=>cancel=true;
   dialog.Show();upgrading069=true;
+  int updated=0,skipped=0,unconfirmed=0;
   try{
    foreach(var (row,key) in rows){
     if(closing||cancel)break;
     var target=ConnectionStore.Capture(row.Target);
     var why=key==InventoryKey069(target)?SkipUpgrade069(row):"Изменено подключение";
-    if(why.Length>0){output.AppendText(row.Host+" · пропуск · "+why+"\n");continue;}
+    if(why.Length>0){skipped++;output.AppendText(row.Host+" · пропуск · "+why+"\n");continue;}
     var at=DateTimeOffset.UtcNow;
     try{
      await remote.UpgradeFree069(target,CancellationToken.None);
-     why="Регистрация обновлена";
+     updated++;why="Регистрация обновлена";
      RememberAgent069(target,at,"1.0.0.6",RemoteService.Package069,why,true);
      ConfirmAgent064(target,at);
     }catch(Exception e){
-     why="Обновление не подтверждено · "+ShortConnectionError(e.Message);
+     unconfirmed++;why="Обновление не подтверждено · "+ShortConnectionError(e.Message);
      RememberAgent069(target,at,"","",why,false);
     }
     output.AppendText(row.Host+" · "+why+"\n");
     Event31(row.Host,"agent069",at.ToString("o"),"Обновление SYSTEM",why=="Регистрация обновлена"?"Success":"Warning",why);
    }
+   output.AppendText($"\nОбновлено {updated} · пропущено {skipped} · не подтверждено {unconfirmed} · осталось {rows.Length-updated-skipped-unconfirmed}");
   }finally{upgrading069=false;stop.Content="Закрыть";stop.IsEnabled=true;stop.Click+=(_,_)=>dialog.Close();}
  }
 }

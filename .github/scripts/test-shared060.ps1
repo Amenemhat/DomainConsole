@@ -54,6 +54,10 @@ try{
  & $register
  Disable-ScheduledTask -TaskName $name|Out-Null
  try{
+  $input060='{"Id":"invalid"}'
+  $blocked069=$false
+  try{& ([ScriptBlock]::Create([IO.File]::ReadAllText((Join-Path $smoke 'bits060.ps1'))))|Out-Null}catch{$blocked069=$_.Exception.Message -like 'DC_BITS_NOT_SENT069|*'}
+  if(!$blocked069){throw 'Disabled dispatcher did not refuse BITS before dispatch'}
   $refused062=$false
   try{& $register}catch{$refused062=$_.Exception.Message -match 'SYSTEM'}
   if(!$refused062 -or (Get-ScheduledTask -TaskName $name).State -ne 'Disabled'){throw 'Disabled SYSTEM task was overwritten or accepted'}
