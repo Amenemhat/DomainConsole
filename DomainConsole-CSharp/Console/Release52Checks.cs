@@ -82,9 +82,13 @@ public partial class MainWindow {
   }finally{History.Remove(job);Computers.Remove(row);confirmedJobs.Remove(job.Id+row.Host);liveConnections.Remove(row.Host);clientConnections.Remove(row.Host);refreshJobs39=oldIndex;RefreshActivity();}
  }
  void VerifyQueueLayout52(ComputerRow row,Criterion45 report){
-  var selected=ComputerGrid.SelectedItem;var tab=MainTabs.SelectedItem;int theme=Theme.Current;
+  var expanded069=ShowMore069.IsChecked;var selected=ComputerGrid.SelectedItem;var tab=MainTabs.SelectedItem;int theme=Theme.Current;
   try{
    ComputerGrid.SelectedItem=row;MainTabs.SelectedItem=WsusTab;ShowCurrent();
+   ShowMore069.IsChecked=false;ToggleCard069(ShowMore069,new RoutedEventArgs());
+   if(CardExtra069.Visibility!=Visibility.Collapsed)throw new Exception("Compact card did not collapse");
+   ShowMore069.IsChecked=true;ToggleCard069(ShowMore069,new RoutedEventArgs());
+   if(CardExtra069.Visibility!=Visibility.Visible)throw new Exception("Details unavailable");
    foreach(int palette in new[]{0,1,2})foreach(var size in new[]{(1480d,940d),(1000d,640d)}){
     Theme.Apply(palette,false);criteria45[row.Host]=new(){new("updates","Обновления · поиск завершён","Success","Success",new()),report,new("reboot","Перезагрузка · не требуется","Success","Success",new())};
     rendered45="";RenderCriteria45(row,new("Warning","Ожидается отчёт",""),false);
@@ -93,7 +97,7 @@ public partial class MainWindow {
     var button=Visual33<Button>(ReadinessTree45).Single(b=>b.Content?.ToString()=="Очистить очередь отчётности");
     if(!button.IsEnabled||button.ToolTip?.ToString()?.Contains("5 файлов · 30 байт")!=true)throw new Exception("Queue action/hint missing in rendered criteria");
    }
-  }finally{criteria45.Remove(row.Host);Theme.Apply(theme,false);ComputerGrid.SelectedItem=selected;MainTabs.SelectedItem=tab;rendered45="";ShowCurrent();}
+  }finally{ShowMore069.IsChecked=expanded069;criteria45.Remove(row.Host);Theme.Apply(theme,false);ComputerGrid.SelectedItem=selected;MainTabs.SelectedItem=tab;rendered45="";ShowCurrent();}
  }
 
  async Task VerifyTreeKeyboard52(){

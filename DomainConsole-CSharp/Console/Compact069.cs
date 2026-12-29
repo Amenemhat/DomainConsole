@@ -45,7 +45,8 @@ public partial class MainWindow {
   var full=CurrentStage.Text;
   var detail=OperationDetail38.Text;
   CurrentStage.ToolTip=full;
-  CurrentStage.Text=Title069(full);
+  CurrentStage.Text=more?full:Title069(full);
+  CurrentStage.TextWrapping=more?TextWrapping.Wrap:TextWrapping.NoWrap;
   OperationDetail38.ToolTip=detail;
   string line=detail.Split('\n')[0];
   var state=row.Target.State;
@@ -62,7 +63,10 @@ public partial class MainWindow {
   }
   if(line==full||line.StartsWith(full+" · "))line="";
   if(string.IsNullOrWhiteSpace(line))line=selected.Hold064?LinkSummary064(selected):selected.Report065.Hint??"";
-  OperationDetail38.Text=line;OperationDetail38.Visibility=Visibility.Visible;
+  OperationDetail38.Text=more&&!string.IsNullOrWhiteSpace(detail)?detail:line;
+  OperationDetail38.Height=more?double.NaN:21;
+  OperationDetail38.TextWrapping=more?TextWrapping.Wrap:TextWrapping.NoWrap;
+  OperationDetail38.Visibility=Visibility.Visible;
   if(!more)ScenarioState215.Text=Summary069(selected);
   CompactBits069(selected.Host,live);
  }
