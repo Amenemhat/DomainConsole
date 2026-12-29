@@ -4,6 +4,20 @@ namespace DomainConsole;
 public partial class MainWindow {
  static void Verify064(){
   var now=DateTimeOffset.UtcNow;
+  if(!Enumerable.Range(1,8).Select(n=>(int)ResultPause069(n).TotalSeconds).SequenceEqual(new[]{30,60,120,240,900,1800,3600,3600}))
+   throw new Exception("Result retry budget changed");
+  var sample069=new RemoteState{Status="InterventionRequired",Ended=now.AddMinutes(-2).ToString("o"),
+   Error="Результат штатного обновления не подтверждён: выбранная ревизия больше не видна однозначно."};
+  string at069=now.AddMinutes(-1).ToString("o");
+  if(!ObservationResolved069(sample069,at069)||ObservationResolved069(sample069,sample069.Ended))throw new Exception("WSUS observation ordering");
+  sample069.RebootRequired=true;
+  if(ObservationResolved069(sample069,at069))throw new Exception("Masked reboot");
+  sample069.RebootRequired=false;sample069.Error="Ошибка установки";
+  if(ObservationResolved069(sample069,at069))throw new Exception("Masked failure");
+  if(Title069("Скачивание · Накопительное обновление для Windows 10 Version 21H2 для систем x64, 2026 12 (KB5143583) · 1 мин")!="Скачивание · Windows 10, 2026 12 · KB5143583")
+   throw new Exception("Unexpected package title");
+  if(RemoteService.Compatible069.Contains("Register-ScheduledTask")||!RemoteService.Compatible069.Contains("DC_BITS_NOT_SENT069|"))
+   throw new Exception("BITS control must not install a dispatcher");
   var link=new ClientConnectionState();
   const string wire="Этап WinRM/аутентификации: WinRM недоступен";
   link.Observe38(true,"",now.AddHours(-20),now.AddHours(-20));

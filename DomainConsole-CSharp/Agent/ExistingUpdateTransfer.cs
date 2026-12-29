@@ -173,8 +173,12 @@ $snapshot
      Thread.Sleep(250);
     }
     dynamic result = search.EndSearch(operation);
-    if ((int)result.ResultCode != 2 || (int)result.Updates.Count != 1)
-     throw new UpdateObservationTimeout("Результат штатного обновления не подтверждён: выбранная ревизия больше не видна однозначно. Повторите проверку обновлений.");
+    const string unconfirmed = "Результат штатного обновления не подтверждён: ";
+    if ((int)result.ResultCode != 2)
+     throw new UpdateObservationTimeout(unconfirmed+"локальная проверка WUA завершилась с кодом "+result.ResultCode+".");
+    int count069 = (int)result.Updates.Count;
+    if (count069 != 1)
+     throw new UpdateObservationTimeout(unconfirmed+(count069==0?"ревизия отсутствует в кэше WUA.":"найдено несколько совпадений ревизии в кэше WUA."));
     return result.Updates.Item(0);
    } finally {
     if ((bool)operation.IsCompleted) operation.CleanUp();

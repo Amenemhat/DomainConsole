@@ -115,6 +115,8 @@ public sealed partial class RemoteService {
   var trace=new Sample255(key);Sample255.Running[deadline]=trace;snapshotCancellation47[key]=deadline;
   using var timing=trace.Attach();
   try{while(true){trace.Stage="Очередь · "+mode;using var request=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);request.CancelAfter(Limits234.Seconds("probe"));var start064=DateTimeOffset.UtcNow;var raw=await PowerShellBridge.Execute(Read42(target,SnapshotScript42(mode,activity:mode==initial&&!retried?SharedActivity068(target):null,fresh259:fresh259&&mode==initial),mode=="Shared"),request.Token);trace.Stage="Разбор ответа";using var doc=JsonDocument.Parse(raw);var root=doc.RootElement;
+    if(root.TryGetProperty("Reason069",out var reason069)&&reason069.GetString() is {Length:>0} why069&&ClientWire064.Window is {} window069)
+     await window069.Dispatcher.InvokeAsync(()=>window069.RememberAgent069(target,start064,root.GetProperty("Version069").GetString()??"",root.GetProperty("Id069").GetString()??"",why069,root.GetProperty("Confirmed064").GetBoolean()));
     if(root.TryGetProperty("Confirmed064",out var confirmed064)&&confirmed064.ValueKind==JsonValueKind.True&&ClientWire064.Window is {} window064)
      await window064.Dispatcher.InvokeAsync(()=>window064.ConfirmAgent064(target,start064));
     trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";

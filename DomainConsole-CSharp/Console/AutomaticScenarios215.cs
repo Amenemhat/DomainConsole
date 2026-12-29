@@ -205,6 +205,14 @@ public partial class MainWindow {
    success?"Сценарий завершён":"Сценарий требует внимания",success?"Success":"Warning",detail);
  }
 
+ bool SettleObservation069(ComputerRow row,ClientScenario215? run){
+  if(run is not {Paused:false,JobId:"",PendingJob237:""}||run.Finished&&run.Resolved217||
+     run.Scope!=ScenarioScope215(row)||row.Working||Held259(row.Host)||Returning062(row.Host)||BlockReplay062(row.Host)||
+     AssessClientCore41(row) is not {Kind:"WsusHealthy",Title:Healthy069})return false;
+  run.Kind="WsusHealthy";
+  CompleteScenario215(row,run,Healthy069+" · повторный поиск не требуется",true);
+  return true;
+ }
  async Task AdvanceScenarios215(ComputerRow? preferred=null){
   var now=DateTimeOffset.UtcNow;
   if(preferred==null&&!AutoInstallAllowed209())return;
@@ -228,6 +236,7 @@ public partial class MainWindow {
     if(run!=null&&run.FirstDue060==default){run.FirstDue060=run.Started==default?now:run.Started;upgraded=true;}
     if(run is {Extended223:false}){UpgradeScenario223(run,now);upgraded=true;}
     if(run!=null&&run.Scope!=ScenarioScope215(candidate)){scenarios215.Remove(candidate.Host);upgraded=true;run=null;}
+    if(SettleObservation069(candidate,run))continue;
     if(run is {Finished:true,Resolved217:false}){
      if(run.RetrySeriesAt==default&&run.PendingJob237.Length==0&&
         (run.Detail.StartsWith("Истёк срок сценария",StringComparison.Ordinal)||run.Detail.StartsWith("Попытки исчерпаны",StringComparison.Ordinal))){
@@ -423,6 +432,7 @@ public partial class MainWindow {
     CompleteScenario215(row,run,"Сборщик требует восстановления · доступно ручное восстановление",false);return;
    }
    if(!Current())return;
+   if(!manual&&SettleObservation069(row,run))return;
    var result=await PerformScenarioStep215(row,run,step,Current,Progress,generation);
    if(result.Job!=null&&Current()){
     if(manual){result.Job.Immediate234=true;result.Job.Manual56=true;}

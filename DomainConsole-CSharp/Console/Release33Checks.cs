@@ -33,10 +33,13 @@ public partial class MainWindow {
    var bottom=button.TranslatePoint(new Point(button.ActualWidth/2,button.ActualHeight-4),this);
    if(InputHitTest(bottom) is not DependencyObject hit||(hit!=button&&!button.IsAncestorOf(hit)))
     throw new Exception("Background download action is clipped or covered");
+   if(BitsRows069.Children.Count!=8)throw new Exception("Missing compact BITS tasks");
+   ShowBits069.IsChecked=true;ToggleBits069(this,new RoutedEventArgs());UpdateLayout();
    if(BackgroundDetails.ViewportHeight<=0||BackgroundDetails.ExtentHeight<=BackgroundDetails.ViewportHeight)
     throw new Exception("Long background details do not scroll inside the panel");
   }finally{
    if(previous==null)backgroundUpdates.Remove(row.Host);else backgroundUpdates[row.Host]=previous;
+   ShowBits069.IsChecked=false;ToggleBits069(this,new RoutedEventArgs());
    BackgroundGroup.IsExpanded=oldExpanded;
    Width=oldWidth;
    Height=oldHeight;

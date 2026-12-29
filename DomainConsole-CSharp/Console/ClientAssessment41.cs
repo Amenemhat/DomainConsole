@@ -64,10 +64,13 @@ public partial class MainWindow {
   var wsus=jobs.FirstOrDefault(x=>IsWsusJob(x.Job));var target=operation.Target??wsus.Target;var state=target?.State;
   if(state!=null&&state.Status!=target!.Status){state=Store.Clone(state);state.Status=target.Status;}
   reportCache.TryGetValue(row.Host,out var cache);if(cache!=null&&!CacheMatches(cache))cache=null;
-  // A newer successful client operation, rather than rereading an old server
-  // row, is what can resolve a former operation failure.
+  // Only reconcile observation failures. The historical operation remains unchanged.
+  bool reconciled069=operation.Target==null&&wsus.Job!=null&&!wsus.Job.MicrosoftSource&&wsus.Job.UpdateSource54!="WindowsUpdate"&&
+   cache is {Found:true,LookupError53:""}&&ObservationResolved069(state,cache.Report.LastReportedUtc)&&
+   ReadBadge065(row,DateTimeOffset.UtcNow).Kind=="WsusHealthy"&&CurrentEndpoint(wsus.Target);
+  if(reconciled069)state=null;
   if(state?.Status is "Failed" or "CompletedWithErrors" or "InterventionRequired"&&cache?.Found==true&&DateTimeOffset.TryParse(state.Ended,out var e)&&DateTimeOffset.TryParse(cache.Report.LastReportedUtc,out var reportAt)&&reportAt>e&&cache.Report.FailedCount==0){var newer=jobs.FirstOrDefault(x=>IsWsusJob(x.Job)&&x.Target.Status is "Completed" or "VerifiedAfterReboot"&&DateTimeOffset.TryParse(x.Target.State?.Ended,out var finish)&&finish>e);if(newer.Target!=null)state=newer.Target.State;
-   else if(operation.Target==null&&OldInterruption067(state)&&ReadBadge065(row,DateTimeOffset.UtcNow).Kind=="WsusHealthy")state=null;}
+  }
   var scan=jobs.Where(x=>IsWsusJob(x.Job)&&!x.Job.MicrosoftSource&&x.Job.UpdateSource54!="WindowsUpdate"&&x.Target.Status is "Completed" or "VerifiedAfterReboot" or "AwaitingReboot"&&x.Target.State!=null&&x.Target.State.ManagedSource54!=false).Select(x=>(State:x.Target.State!,Step:x.Target.State!.Results.LastOrDefault(r=>(r.Kind=="UpdateScan"||r.Kind=="Updates")&&r.ExitCode==0))).Where(x=>x.Step!=null).OrderByDescending(x=>x.Step!.Ended).FirstOrDefault();
   var lastInstall=jobs.SelectMany(x=>x.Target.State?.Results??new List<StepResult>()).Where(x=>x.Kind=="Updates").Select(x=>x.Ended).OrderByDescending(x=>x).FirstOrDefault();
   if(scan.Step!=null&&DateTimeOffset.TryParse(lastInstall,out var installed)&&DateTimeOffset.TryParse(scan.Step.Ended,out var scanned)&&scanned<installed)scan=default;
@@ -117,7 +120,24 @@ public partial class MainWindow {
   if(cache?.Found==true&&DateTimeOffset.TryParse(cache.Report.LastReportedUtc,out var reported259)&&
      DateTimeOffset.TryParse(rebootSnapshots.GetValueOrDefault(row.Host)?.BootUtc,out var boot259)&&reported259<boot259)
    assessment=assessment with{Details="Отчёт WSUS получен до последней загрузки Windows.\n"+assessment.Details};
+  if(reconciled069&&cache!=null&&proof.Required!=true&&assessment.Activity221==null&&
+     assessment.Kind is not ("Reboot" or "Working" or "Discrepancy" or "ReportPending" or "SyncError")&&
+     !BlockReplay062(row.Host)&&CurrentReportWait61(row.Host)==null&&HeaderRebootJob(row)==null&&
+     !(scan.State?.UpdatesRemaining>0&&Criteria45.Newer(scan.Step?.Ended??"",cache.Report.LastReportedUtc)))
+   assessment=new("WsusHealthy",Healthy069,ReadBadge065(row,DateTimeOffset.UtcNow).Hint+"\nИсход прежней операции сохранён в истории.");
   return row.Target.AdDisabled?new("AdDisabled","Учётная запись компьютера отключена в AD",assessment.Title+"\n"+assessment.Details):assessment;
+ }
+ const string Healthy069="По данным WSUS необходимых обновлений нет";
+ static bool ObservationResolved069(RemoteState? state,string reported){
+  if(state==null||state.Status is not ("Failed" or "InterventionRequired" or "CompletedWithErrors")||
+    state.ManagedSource54==false||state.RebootRequired||state.ServiceRecoveryError47.Length>0||
+    state.RestoreStatus is not ("NotRequested" or "Completed" or "Succeeded" or "")||
+    state.DiagnosticStatus is "Running" or "Pending" or "Failed"||
+    state.UpdateIntents54.Any(x=>x.ResultCode is 4 or 5||x.RebootRequired)||
+    !DateTimeOffset.TryParse(state.Ended,out var end)||!DateTimeOffset.TryParse(reported,out var at)||at<=end||at>DateTimeOffset.UtcNow)return false;
+  return OldInterruption067(state)||state.Error.StartsWith("Результат штатного обновления не подтверждён",StringComparison.Ordinal)||
+    state.Error.StartsWith("Прогресс фоновой загрузки WSUS не подтверждён",StringComparison.Ordinal)||
+    state.Error.StartsWith("Истекло время ожидания Windows Update. Результат не подтверждён",StringComparison.Ordinal);
  }
  static string OfferReviewHeadline225(ClientScenario215? run,bool automatic)=>
   run?.Paused==true?"Проверка применимости приостановлена":

@@ -64,28 +64,38 @@ public partial class MainWindow {
   var first=ClientEvent31.Safe253(error).Split('\r','\n')[0];return first.Length>140?first[..140]+"…":first;
  }
  readonly Dictionary<string,Task<bool>> connectionReads=new(StringComparer.OrdinalIgnoreCase);
- async Task<bool> CheckConnectionObserved47(ComputerRow row,Func<TargetRecord,Task<string>>? check=null){
+ readonly HashSet<string> joined069=new();
+ async Task<bool> CheckConnectionObserved47(ComputerRow row,Func<TargetRecord,Task<string>>? check=null,bool shortProbe=false){
   string key=TransportBudget41.Key(ConnectionStore.Capture(row.Target));
-  if(connectionReads.TryGetValue(key,out var pending))return await pending;
+  if(connectionReads.TryGetValue(key,out var pending)){joined069.Add(key);return await pending;}
   var completion=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
   connectionReads.Add(key,completion.Task);
   var oldRecovery=ClientWire064.Recovery.Value;ClientWire064.Recovery.Value=true;
-  try{bool ok=await ReadConnectionObserved(row,check);completion.TrySetResult(ok);return ok;}
+  bool manual=PollingControl43.IsManual56;
+  var oldShort=ClientWire064.ShortProbe069.Value;ClientWire064.ShortProbe069.Value=shortProbe;
+  try{bool ok=await ReadConnectionObserved(row,check);completion.TrySetResult(ok);
+   if(!closing&&CurrentEndpoint(row.Target)&&CurrentIdentity(row.Target)){
+    var who=joined069.Remove(key)?"Совместная":manual?"Ручная":"Автоматическая";
+    var result=ok?"WinRM подтверждён":LinkCaption064(LinkKind(row.Host));
+    var cause=shortProbe?" · после тайм-аутов чтения":"";
+    Event31(row.Host,"probe069",who+result+cause,who+" проверка связи · "+result,ok?"Success":"Warning",cause.Trim(' ','·'));
+   }
+   return ok;}
   catch(Exception ex){completion.TrySetException(ex);throw;}
-  finally{ClientWire064.Recovery.Value=oldRecovery;connectionReads.Remove(key);}
+  finally{joined069.Remove(key);ClientWire064.ShortProbe069.Value=oldShort;ClientWire064.Recovery.Value=oldRecovery;connectionReads.Remove(key);}
  }
  async Task<bool> ReadConnectionObserved(ComputerRow row,Func<TargetRecord,Task<string>>? check){
   var target=ConnectionStore.Capture(row.Target);var generation=PollingControl43.Token;var started=DateTimeOffset.UtcNow;
   bool Current47()=>!closing&&!PollingControl43.BackgroundPaused56&&!generation.IsCancellationRequested&&CurrentEndpoint(target);
   if(!Current47())return false;
   var link=clientConnections.GetValueOrDefault(row.Host);
-  var prior=link?.Lost38==true?RelevantActive61(HostJobs39(row.Host)):default;
+  var prior=LostObservation51(row.Host)?RelevantActive61(HostJobs39(row.Host)):default;
   try{
    await (check??remote.CheckConnection)(target);if(!Current47())return false;
    ReadSucceeded34(row.Host,"проверка связи");ConnectionSucceeded(row.Host,started,true);if(LostObservation51(row.Host))return false;
-   if(prior.Target!=null&&ActiveTarget(prior.Target)&&TransferStage(prior.Target.State)&&CurrentIdentity(prior.Target)&&CurrentEndpoint(prior.Target)){
+   if(prior.Target!=null&&ActiveTarget(prior.Target)&&CurrentIdentity(prior.Target)&&CurrentEndpoint(prior.Target)){
     var original=new ComputerRow(prior.Target,prior.Job.Id);
-    if(!ObservationStopped51(original)&&!ObservationExpired51(original))await Poll(original,afterLink:true);
+    if(!Held259(row.Host)&&!ObservationStopped51(original)&&!ObservationExpired51(original))await Poll(original,afterLink:true);
    }
    return true;
   }
@@ -108,7 +118,7 @@ public partial class MainWindow {
   var now=DateTimeOffset.UtcNow;
   bool Eligible(ComputerRow row){
    var link=clientConnections.GetValueOrDefault(row.Host);
-   if(link?.RecoveryDue(now)!=true||link.WinRmAfter064>now)return false;
+   if(!ConnectionStore.CanConnect(row.Target)||!ReadDue34(row.Host+"|проверка связи")||link?.RecoveryDue(now)!=true||link.WinRmAfter064>now)return false;
    var active=RelevantActive61(HostJobs39(row.Host));
    if(active.Target==null||!CurrentIdentity(active.Target)||!CurrentEndpoint(active.Target))return false;
    var observed=new ComputerRow(active.Target,active.Job.Id);
@@ -131,6 +141,7 @@ public partial class MainWindow {
    var c=clientConnections.GetValueOrDefault(host);
    if(c!=null&&LostObservation51(host)){
     if(c.Kind38(now)=="Access"||c.WinRmAfter064>now||Eligible(row))return false;
+    if(c.InLinkGrace(now)&&c.RecoveryChecks>=3)return false;
     if(c.NextLink064<=now)return true;
     if(reportCache.TryGetValue(host,out var cache)&&CacheMatches(cache)&&cache.Found&&!cache.LookupMissing53&&
        !row.IdentityConflict58&&DateTimeOffset.TryParse(cache.Report.LastReportedUtc,out var at)&&at>c.LastAttempt&&at<=now&&
@@ -148,7 +159,7 @@ public partial class MainWindow {
   if(checks.Count>0){await Task.WhenAll(checks);RefreshOutcomes();}}
  void AutoService_Changed(object sender,RoutedEventArgs e){if(!IsLoaded)return;AutoServiceEnabled=AutoServiceToggle.IsChecked==true;Store.Write("auto-service31.json",AutoServiceEnabled);if(!AutoServiceEnabled){foreach(var p in maintenancePlans.Values.Where(p=>!p.Done)){p.Done=true;p.Phase="Автоматическое продолжение выключено";foreach(var id in new[]{p.JobId,p.NextJobId}){var job=History.FirstOrDefault(j=>j.Id==id&&j.AutomaticChild31);if(job==null)continue;foreach(var t in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null))t.Status="Cancelled";}}var keep=queue.Where(q=>q.Target.Status!="Cancelled").ToList();queue.Clear();foreach(var q in keep)queue.Enqueue(q);foreach(var w in rebootWatches.Values){if(w.ExplicitScan51)continue;w.Scan=false;var origin=History.FirstOrDefault(j=>j.Id==w.JobId);if(origin!=null)origin.ScanAfterReboot=false;var followup=History.FirstOrDefault(j=>j.Id==w.FollowupId);if(followup!=null)foreach(var t in followup.Targets.Where(t=>t.Status=="Queued"&&t.State==null))t.Status="Cancelled";}var watchKeep49=queue.Where(q=>q.Target.Status!="Cancelled").ToList();queue.Clear();foreach(var q in watchKeep49)queue.Enqueue(q);QueueWrite236("reboot-watches.json",rebootWatches);SaveMaintenance();Save();}RefreshAttentionButton();Notify(AutoServiceEnabled?"Автообслуживание включено для новых действий WSUS":"Будущие автоматические шаги выключены. Начатые операции продолжаются.");}
  void RestoreAutoMaintenance31(){if(!AutoServiceEnabled)return;foreach(var entry in rebootWatches.Where(x=>x.Value.Done&&x.Value.Scan&&x.Value.FollowupId.Length>0)){if(maintenancePlans.ContainsKey(entry.Key))continue;var job=History.FirstOrDefault(j=>j.Id==entry.Value.FollowupId);var target=job?.Targets.FirstOrDefault(t=>t.Host.Equals(entry.Key,StringComparison.OrdinalIgnoreCase));if(target?.State?.UpdatesRemaining>0&&target.Status=="Completed"&&DateTimeOffset.TryParse(target.State.Ended,out var ended)&&DateTimeOffset.UtcNow-ended<TimeSpan.FromDays(2)&&History.FirstOrDefault(j=>IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(entry.Key,StringComparison.OrdinalIgnoreCase)))?.Id==job!.Id)BeginMaintenance(job);}}
- void RefreshHeader31(ComputerRow row){RefreshPlan44(row.Host);RefreshIdentity58(row.Host);
+ void RefreshHeader31(ComputerRow row){PaintAgent069(row);RefreshPlan44(row.Host);RefreshIdentity58(row.Host);
   RefreshRebootHeader();RefreshAddress40(row);HeaderAddress40.Text=row.Address40;HeaderAddress40.ToolTip=row.AddressHint40;HeaderAddress40.Visibility=row.AddressVisibility40;
   CurrentDetails.Text=row.OS;CurrentDetails.ToolTip=row.OS+"\n"+row.Host+ConnectionStore.Description(row.Host);
   HeaderLinkGlyph.Visibility=LinkKind(row.Host) is "Unknown" or "SavedConnected"?Visibility.Hidden:Visibility.Visible;HeaderLinkGlyph.Kind=LinkKind(row.Host);HeaderLinkGlyph.Tint=LinkKind(row.Host)=="Connected"?Theme.Tone("Success"):LinkKind(row.Host) is "Access" or "Delayed" or "Recovering"?Theme.Tone("Warning"):Theme.Brush("TextMuted");

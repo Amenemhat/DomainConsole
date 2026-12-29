@@ -33,12 +33,57 @@ public sealed partial class RemoteService {
    download.ModifiedUtc,live.PolicySource,Automatic=automatic,Proof=proof,Operation=operation,ManualJobAgeMinutes=manualJobAgeMinutes,
    Observed219=observed219,Head067=head067
   });
-  var agent=System.IO.Path.Combine(AppContext.BaseDirectory,"Agent","DomainConsole.Agent.exe");
-  var hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.IO.File.ReadAllBytes(agent))).ToLowerInvariant();
-  var finish=SharedRegistration060(hash,Store.Read("retention.json",new RetentionSettings()))+
-    ";$input060="+PowerShellBridge.Literal(input)+";\n"+BitsDispatch060;
-  return await DeployAgent47(target,agent,hash,finish,timeout.Token,dispatcherOnly060:true);
+  var script=Readiness231.SidScript+"\n$input060="+PowerShellBridge.Literal(input)+"\n"+Compatible069;
+  return await PowerShellBridge.Execute(Invoke(target,script),timeout.Token);
  }
+ // The control verb does not require replacing a running maintenance task.
+ // Resolve its registered action under the same lease used by installation.
+ internal const string Compatible069="""
+$ErrorActionPreference='Stop'
+$sent069=$false
+$guard069=$null
+try{
+ $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
+ $lock069=Join-Path $root 'maintenance47.lock'
+ foreach($file069 in @($root,(Join-Path $root 'Agent'),$lock069)){
+  if((Test-Path -LiteralPath $file069) -and ((Get-Item -LiteralPath $file069 -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Ссылка вместо каталога агента'}
+ }
+ $guard069=[IO.File]::Open($lock069,'OpenOrCreate','ReadWrite','None')
+ if(Test-Path -LiteralPath (Join-Path $root 'agent-disabled063.flag')){throw 'Агент отключён'}
+ $task069=Get-ScheduledTask -TaskPath '\' -TaskName 'DomainConsoleCSharp-Maintenance' -ErrorAction Stop
+ $actions069=@($task069.Actions)
+ if($task069.State -notin 'Ready','Running' -or $task069.Settings.MultipleInstances -ne 'Parallel' -or
+   !(Test-DcSystem061 $task069.Principal.UserId) -or $actions069.Count -ne 1 -or $actions069[0].Arguments -ne 'run "$(Arg0)"'){throw 'Совместимый диспетчер SYSTEM не подтверждён'}
+ $exe069=[IO.Path]::GetFullPath($actions069[0].Execute)
+ $dir069=Split-Path $exe069
+ $sha069=Split-Path $dir069 -Leaf
+ if($sha069 -notmatch '^[a-f0-9]{64}$' -or (Split-Path $dir069) -ne (Join-Path $root 'Agent') -or
+   (Split-Path $exe069 -Leaf) -ne 'DomainConsole.Agent.exe'){throw 'Неизвестный путь агента'}
+ foreach($piece069 in @($dir069,$exe069)){
+  if((Get-Item -LiteralPath $piece069 -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Недопустимый путь агента'}
+ }
+ if((Get-FileHash -LiteralPath $exe069 -Algorithm SHA256).Hash -ne $sha069){throw 'Контрольная сумма агента не совпадает'}
+ $ver069=[version](Get-Item -LiteralPath $exe069).VersionInfo.FileVersion
+ $arg069=$input060|ConvertFrom-Json
+ if($ver069 -lt [version]'1.0.0.4' -or $ver069 -gt [version]'1.0.0.6'){throw 'Версия не подтверждает поддержку управления BITS. Замена отложена до освобождения агента'}
+ if($arg069.Automatic){
+  $op069=([guid]$arg069.Operation).ToString('D')
+  if(Test-Path -LiteralPath (Join-Path $root ($op069+'\stop-now.flag'))){throw 'Задание остановлено'}
+ }
+ if(($ver069 -eq [version]'1.0.0.4' -or ($arg069.Automatic -and !$arg069.ModifiedUtc)) -and !$arg069.Head067){
+  $all069=@(Get-BitsTransfer -AllUsers -ErrorAction Stop)
+  $one069=@($all069|Where-Object JobId -eq ([guid]$arg069.Id))
+  if($one069.Count -ne 1 -or $one069[0].JobState -ne $arg069.State -or
+    $one069[0].BytesTransferred -ne $arg069.Received -or $one069[0].BytesTotal -ne $arg069.Total -or
+    ($arg069.ModifiedUtc -and $one069[0].ModificationTime.ToUniversalTime() -ne ([datetime]$arg069.ModifiedUtc).ToUniversalTime())){throw 'Состав или прогресс загрузки изменился'}
+  if(!$arg069.ModifiedUtc){$arg069.ModifiedUtc=$one069[0].ModificationTime.ToUniversalTime().ToString('o');$input060=$arg069|ConvertTo-Json -Compress -Depth 10}
+ }
+"""+"\n"+BitsDispatch060+"\n"+"""
+}catch{
+ if(!$sent069){throw ('DC_BITS_NOT_SENT069|'+$_.Exception.Message)}
+ throw
+}finally{if($guard069){$guard069.Dispose()}}
+""";
  internal const string BitsDispatch060="""
 $path=Join-Path $root 'BitsControl187'
 if(!(Test-Path -LiteralPath $path)){New-Item $path -ItemType Directory -ErrorAction Stop|Out-Null}
@@ -51,7 +96,10 @@ try{
  [IO.File]::WriteAllText($request,$input060)
  $scheduler=New-Object -ComObject Schedule.Service
  $scheduler.Connect()
- $worker=$scheduler.GetFolder('\').GetTask('DomainConsoleCSharp-Maintenance').Run('bits060-'+$key)
+ $instance069=$scheduler.GetFolder('\').GetTask('DomainConsoleCSharp-Maintenance')
+ if($exe069 -and $instance069.Definition.Actions.Item(1).Path -ne $exe069){throw 'Регистрация изменилась'}
+ $sent069=$true
+ $worker=$instance069.Run('bits060-'+$key)
  $clock=[Diagnostics.Stopwatch]::StartNew()
  do{
   if([IO.File]::Exists($reply)){[IO.File]::ReadAllText($reply);return}
@@ -184,8 +232,8 @@ public partial class MainWindow {
   var old=prior.Sample;
   bool same=prior.Id==id&&old!=null&&old.Endpoint==key&&old.File==proof.LocalName&&old.Url==proof.Url;
   if(same&&at<=old!.Seen)return;
-  bool unchanged=same&&old!.Bytes==proof.Bytes;
-  var sample=new BitsSample187(key,proof.State,proof.Url,proof.LocalName,proof.Bytes,at,unchanged?old!.Changed:at,unchanged?old!.Samples+1:1,0,unchanged&&at-old!.Seen>Limits234.Seconds("gap"));
+  bool unchanged=same&&old!.Bytes==proof.Bytes&&at-old.Seen<=Limits234.Seconds("gap");
+  var sample=new BitsSample187(key,proof.State,proof.Url,proof.LocalName,proof.Bytes,at,unchanged?old!.Changed:at,unchanged?old!.Samples+1:1,0,same&&at-old!.Seen>Limits234.Seconds("gap"));
   bitsJobSamples187[row.Host]=(id,sample);
   var stopped=TimeSpan.FromMinutes(Math.Clamp(settings.NoMovementMinutes,5,180));
   if(bitsPending187.Contains(row.Host)||sample.Gap234||sample.Samples<Limits234.Get("samples")||at-sample.Changed<stopped)return;
@@ -338,8 +386,13 @@ public partial class MainWindow {
    }
    RecordBitsReceipt187(row,endpoint,download.Id,download.Received,text,"Info",payload.GetProperty("AwaitGrowth").GetBoolean(),!automatic);
   }catch(Exception error){
-   if(CurrentEndpoint(endpoint))ForgetBits(row.Host);
-   var text="Исход запроса не подтверждён. "+ShortConnectionError(error.Message);
+   var cause=error.Message.Split("DC_BITS_NOT_SENT069|",2);
+   bool refused=cause.Length==2;
+   if(refused&&automatic&&bitsAutoRequests187.TryGetValue(row.Host,out var request)&&request.Endpoint==key&&
+      Guid.TryParse(download.Id,out var id)&&request.Id==id&&request.Bytes==download.Received){
+    bitsAutoRequests187.Remove(row.Host);ResetJobBits187(row.Host);
+   }
+   var text=(refused?"Команда не передана. ":"Исход запроса не подтверждён. ")+ShortConnectionError(cause[^1]);
    RecordBitsReceipt187(row,endpoint,download.Id,download.Received,text,"Warning",notify:!automatic);
   }finally{
    if(automatic)bitsPending187.Remove(row.Host);

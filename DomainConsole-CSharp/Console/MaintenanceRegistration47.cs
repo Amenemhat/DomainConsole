@@ -30,6 +30,12 @@ try {
    foreach($part063 in @((Split-Path $oldPath47),$oldPath47)){
     if((Test-Path -LiteralPath $part063) -and ((Get-Item -LiteralPath $part063 -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Ссылка вместо прежнего агента'}
    }
+   if(!$force063 -and $differentPath47 -and (Test-Path -LiteralPath $oldPath47)){
+    if((Get-FileHash -LiteralPath $oldPath47 -Algorithm SHA256 -ErrorAction Stop).Hash -ne $parent47){throw 'Контрольная сумма прежнего агента не совпадает'}
+    $oldVer069=[version](Get-Item -LiteralPath $oldPath47).VersionInfo.FileVersion
+    $newVer069=[version](Get-Item -LiteralPath $exe).VersionInfo.FileVersion
+    if(!$oldVer069 -or !$newVer069 -or $oldVer069 -ge $newVer069){throw 'Версия не подтверждена, новее комплекта или совпадает при другом хеше. Автозамена запрещена'}
+   }
    $change47=$change47 -or $force063 -or [string]$oldMaintenance.Settings.MultipleInstances -ne 'Parallel' -or
     $oldMaintenance.Settings.DisallowStartIfOnBatteries -or $oldMaintenance.Settings.StopIfGoingOnBatteries -or
     $oldMaintenance.Settings.ExecutionTimeLimit -notin @('PT0S','P0D') -or @($oldMaintenance.Triggers).Count -ne 2

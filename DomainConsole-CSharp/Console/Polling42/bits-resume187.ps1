@@ -233,13 +233,13 @@ try {
         } | Select-Object -First 16 | Remove-Item -ErrorAction SilentlyContinue
     }
 
-    if ($request.Automatic -and ($request.Local068 -or $request.Ended068) -and
+    if ($request.Automatic -and
         ($modified -ne ([datetime]$request.ModifiedUtc).ToUniversalTime() -or
          [decimal]$job.BytesTransferred -ne [decimal]$request.Received)) {
         Reply 'Передача изменилась. Восстановление пропущено.'
         return
     }
-    if($request.Automatic -and ($request.Local068 -or $request.Ended068)){
+    if($request.Automatic){
         # Recheck the selected GUID immediately before changing its state.
         $last068=@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {Matching-Files $_})
         if($last068.Count -ne 1 -or $last068[0].JobId -ne $id -or !(Owns-BitsJob $last068[0]) -or

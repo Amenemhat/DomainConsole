@@ -10,7 +10,7 @@ public partial class MainWindow {
  bool ManualJob56(string id)=>History.Any(j=>j.Id==id&&(j.Manual56||j.OutputChannel=="Commands"&&!j.AutomaticChild31));
  Task PollRows43(){
   var generation=PollingControl43.Token;
-  foreach(var row in ActivePollRows().Where(r=>!Returning062(r.Host)).Where(r=>!Held259(r.Host)||!commandStops195.ContainsKey(StopKey195(r.JobId,r.Host))&&ManualJob56(r.JobId)).Where(r=>!TransportBudget41.Paused||ManualJob56(r.JobId)).Where(JobPollDue42).OrderByDescending(IsCurrent).ToList()){
+  foreach(var row in ActivePollRows().Where(r=>!Returning062(r.Host)).Where(r=>!Held259(r.Host)||!commandStops195.ContainsKey(StopKey195(r.JobId,r.Host))&&ManualJob56(r.JobId)).Where(r=>!TransportBudget41.Paused||ManualJob56(r.JobId)).Where(JobPollDue42).Where(r=>ReadDue34(ResultKey069(r))).OrderByDescending(IsCurrent).ToList()){
    string key=row.JobId+"|"+row.Host;if(!scheduledPoll46.Add(key))continue;
    _=PollOne46(row,key,ManualJob56(row.JobId)?CancellationToken.None:generation);
   }
@@ -18,7 +18,7 @@ public partial class MainWindow {
  }
  async Task PollOne46(ComputerRow row,string key,CancellationToken generation){
   var epoch=epoch259.GetValueOrDefault(row.Host);
-  var lane56=ManualJob56(row.JobId)?manualPollQueue56:pollQueue43;bool entered=false;try{await lane56.WaitAsync(generation);entered=true;
+  var lane56=ManualJob56(row.JobId)?manualPollQueue56:pollQueue43;bool entered=false;try{generation.ThrowIfCancellationRequested();if(await SubstituteLink069(row))return;await lane56.WaitAsync(generation);entered=true;
    if(TransportBudget41.Paused&&!ManualJob56(row.JobId))return;await Task.Yield();
    if(epoch==epoch259.GetValueOrDefault(row.Host)&&(!TransportBudget41.Paused||ManualJob56(row.JobId)))await Poll(row);
   }catch(OperationCanceledException) when(generation.IsCancellationRequested){}

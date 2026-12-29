@@ -1,0 +1,102 @@
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using DomainConsole.Shared;
+namespace DomainConsole;
+public partial class MainWindow {
+ void ToggleCard069(object sender,RoutedEventArgs e)=>UpdateWsusStage();
+ void ToggleBits069(object sender,RoutedEventArgs e){
+  bool more=ShowBits069.IsChecked==true;
+  BackgroundDetails.Visibility=BitsMore069.Visibility=more?Visibility.Visible:Visibility.Collapsed;
+  BitsScroll069.Visibility=more?Visibility.Collapsed:Visibility.Visible;
+ }
+ static string Title069(string text){
+  var kb=Regex.Match(text,@"\bKB\d{5,9}\b",RegexOptions.IgnoreCase);
+  var product=Regex.Match(text,@"(?:SQL Server \d{4}|Windows Server \d{4}|Windows (?:10|11)|(?:Microsoft )?Defender)",RegexOptions.IgnoreCase);
+  var date=Regex.Match(text,@"\b(20\d{2})[-. ](0[1-9]|1[0-2])\b");
+  if(kb.Success&&product.Success&&(text.StartsWith("Скачивание · ")||text.StartsWith("Установка · ")))
+   return text.Split('·')[0].Trim()+" · "+product.Value+
+    (date.Success?", "+date.Groups[1].Value+" "+date.Groups[2].Value:"")+" · "+kb.Value;
+  if(text.Contains("BG_E_NETWORK_DISCONNECTED"))return "Скачивание · BITS не видит подключение к сети · 0x80200010";
+  return text.Split('\n')[0];
+ }
+ string Summary069(ComputerRow row){
+  if(row.Target.AdDisabled)return "Отключён в AD";
+  var badge=row.Report065;
+  string wsus=badge.Count is int count?"К установке "+count:"К установке —";
+  var report=reportCache.GetValueOrDefault(row.Host);
+  if(report?.Found==true&&CacheMatches(report)){
+   int errors=Math.Max(report.Report.FailedCount,report.Report.ApprovedFailedCount);
+   wsus+=" · WSUS "+(badge.Kind=="Stale"?"прежний отчёт":badge.Kind=="WsusIncomplete"?"неполный отчёт":
+    errors>0?"ошибок "+errors:badge.Kind=="SyncError"?"ошибка синхронизации":badge.Kind=="WsusHealthy"?"без ошибок":badge.Stamp);
+  }else wsus+=" · WSUS нет отчёта";
+  var proof=RebootViewFor40(row);
+  return wsus+" · Перезагрузка "+(!proof.Fresh?"не подтверждена":proof.Required switch{true=>"требуется",false=>"не требуется",_=>"не подтверждена"});
+ }
+ void Compact069(ComputerRow selected,ComputerRow row,bool active,LiveUpdateActivity? live){
+  bool more=ShowMore069.IsChecked==true;
+  CardExtra069.Visibility=more?Visibility.Visible:Visibility.Collapsed;
+  var assessment=AssessClient41(selected);
+  if(!active&&assessment.Title==Healthy069&&!selected.Hold064){
+   CurrentStage.Text=Healthy069;OperationGlyph38.Kind="Success";
+   OperationGlyph38.Tint=CurrentStage.Foreground=Theme.Tone("Success");
+   OperationDetail38.Text=assessment.Details;RecommendationButton.Visibility=Visibility.Collapsed;
+  }
+  var full=CurrentStage.Text;
+  var detail=OperationDetail38.Text;
+  CurrentStage.ToolTip=full;
+  CurrentStage.Text=Title069(full);
+  OperationDetail38.ToolTip=detail;
+  string line=detail.Split('\n')[0];
+  var state=row.Target.State;
+  if(active&&readFailures34.TryGetValue(ResultKey069(row),out var retry)){
+   CurrentStage.Text="Уточняем состояние задания";
+   line=LostObservation51(row.Host)?LinkSummary064(selected):
+    "Последний ответ "+Display36.Date(state?.Updated??"")+" · следующее чтение "+Display36.Date(retry.Next.ToString("o"));
+  }else if(active&&full.StartsWith("Уточняем состояние задания")){
+   CurrentStage.Text="Уточняем состояние задания";
+   line="Последний ответ "+Display36.Date(state?.Updated??"")+" · "+Title069(state?.Stage??"");
+  }else if(active&&full.StartsWith("Скачивание")){
+   line=line.Replace("Обновление 1 из 1 · ","").Replace("Скачано ","").Replace(" МБ"," МиБ");
+   if(state?.Progress is null or 0){CurrentProgressMotion.Visibility=Visibility.Collapsed;CurrentProgress.IsIndeterminate=false;CurrentProgress.Value=0;}
+  }
+  if(line==full||line.StartsWith(full+" · "))line="";
+  if(string.IsNullOrWhiteSpace(line))line=selected.Hold064?LinkSummary064(selected):selected.Report065.Hint??"";
+  OperationDetail38.Text=line;OperationDetail38.Visibility=Visibility.Visible;
+  if(!more)ScenarioState215.Text=Summary069(selected);
+  CompactBits069(selected.Host,live);
+ }
+ string bitsView069="";
+ void CompactBits069(string host,LiveUpdateActivity? live){
+  BackgroundProgress.Visibility=Visibility.Collapsed;
+  BackgroundRelation.TextWrapping=TextWrapping.NoWrap;BackgroundRelation.TextTrimming=TextTrimming.CharacterEllipsis;
+  BackgroundRelation.ToolTip=BackgroundRelation.Text;
+  var key=host+"|"+live?.CollectedUtc+"|"+BackgroundDetails.Text+"|"+Theme.Current;
+  if(bitsView069!=key){
+   bitsView069=key;BitsRows069.Children.Clear();
+   if(live!=null){
+    foreach(var item in live.Downloads){
+     var status=item.State switch{"Queued"=>"В очереди","Connecting"=>"Подключение","Transferring"=>"Передача",
+       "Suspended"=>"Пауза","TransientError"=>"Временная ошибка","Transferred"=>"Получено",_=>item.State};
+     string bytes=$"{item.Received/1048576d:N1} МиБ";
+     if(item.Total is long total&&total>0&&item.Received>=0&&item.Received<=total)
+      bytes=$"{100d*item.Received/total:N1}%   ·   {item.Received/1048576d:N1} / {total/1048576d:N1} МиБ";
+     string label=item.Id[..Math.Min(8,item.Id.Length)]+"   ·   "+System.IO.Path.GetFileName(item.LocalName);
+     var block=new TextBlock{TextTrimming=TextTrimming.CharacterEllipsis,Margin=new(3,2,3,2),ToolTip=item.Id+"\n"+item.LocalName+"\n"+item.RemoteName+"\n"+item.Error};
+     block.Inlines.Add(new System.Windows.Documents.Run(status+"   ·   "+bytes){FontWeight=FontWeights.SemiBold,Foreground=Theme.Tone(item.Error.Length>0?"Error":item.State=="Queued"?"Warning":"Info")});
+     block.Inlines.Add("   ·   "+label);
+     BitsRows069.Children.Add(block);
+    }
+    if(live.Downloads.Count==0)BitsRows069.Children.Add(new TextBlock{Text=BackgroundDetails.Text.Trim(),TextWrapping=TextWrapping.Wrap});
+   }
+  }
+  if(live==null||live.Downloads.Count==0)return;
+  bool duplicates=live.Downloads.Where(x=>x.LocalName.Length>0&&x.RemoteName.Length>0)
+    .GroupBy(x=>x.LocalName+"|"+x.RemoteName,StringComparer.OrdinalIgnoreCase).Any(g=>g.Select(x=>x.Id).Distinct().Count()>1);
+  BackgroundSummary.Text="Фоновая активность · BITS "+live.Downloads.Count+" · снимок "+Display36.Date(live.CollectedUtc)+(FreshActivity(live)?"":" · сохранённый");
+  if(duplicates){
+   BackgroundRelation.Text="Несколько заданий одного файла · автоматическое продолжение пропущено для этого файла";
+   BackgroundRelation.Foreground=Theme.Tone("Warning");
+  }else BackgroundRelation.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
+ }
+}

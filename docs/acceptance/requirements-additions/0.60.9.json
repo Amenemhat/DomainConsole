@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "issues": [
+    {
+      "issue": 274,
+      "title": "Приёмка 0.60.9 · восстановление связи и BITS, SYSTEM, актуальность WSUS и компактные панели",
+      "state_at_audit": "open",
+      "url": "https://github.com/Amenemhat/DomainConsole/issues/274",
+      "conditions": [
+        {
+          "id": "274.1",
+          "requirement": "Общий короткий контроль связи при трёх тайм-аутах без свежего ответа, ограниченные интервалы и восстановление без клика",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/246#issuecomment-8177966496"
+        },
+        {
+          "id": "274.2",
+          "requirement": "Паузы чтения по JobId, сохранение после рестарта, ручное чтение и исключение дублей до очереди",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/255#issuecomment-8178010200"
+        },
+        {
+          "id": "274.3",
+          "requirement": "Возврат к прежнему заданию без повтора установки, независимые причины ошибок и история проверок",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/166#issuecomment-8177979318"
+        },
+        {
+          "id": "274.4",
+          "requirement": "Докачка BITS при несовпадении версии занятого агента, сохранение исходной передачи",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/219#issuecomment-8177980897"
+        },
+        {
+          "id": "274.5",
+          "requirement": "Отличать отказ до отправки и неизвестный исход запроса, защита от слепого повтора",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/239#issuecomment-8148978180"
+        },
+        {
+          "id": "274.6",
+          "requirement": "Раздельное отображение передач, в том числе два GUID одного файла, изоляция соседних загрузок",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/221#issuecomment-8177995417"
+        },
+        {
+          "id": "274.7",
+          "requirement": "Автоматическая миграция свободного SYSTEM в текущем сеансе с защитой от отката и сохранением результата",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/265#issuecomment-8149476502"
+        },
+        {
+          "id": "274.8",
+          "requirement": "Статистика, карточка и групповое обновление только отмеченных устаревших агентов",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/226#issuecomment-8149486774"
+        },
+        {
+          "id": "274.9",
+          "requirement": "Более новый полный чистый отчёт снимает устаревшую ошибку наблюдения без клиентского опроса",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8175077741"
+        },
+        {
+          "id": "274.10",
+          "requirement": "Завершение утратившей основание перепроверки, сохранение активной работы и критических ошибок",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/223#issuecomment-8175092758"
+        },
+        {
+          "id": "274.11",
+          "requirement": "Компактная трёхстрочная плашка без повторов и ложного прогресса",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/215#issuecomment-8177996979"
+        },
+        {
+          "id": "274.12",
+          "requirement": "Раздельная диагностика вызовов и подтверждений, проверка нагрузки на изолированном стенде",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/253#issuecomment-8178008074"
+        }
+      ]
+    }
+  ]
+}

@@ -29,7 +29,7 @@ Reply 'Ready' '' 0
 """;
   System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"check064.ps1"),RemoteService.UpgradeRead064(probe064,"FILE064","HASH060",new RetentionSettings()),new System.Text.UTF8Encoding(true));
   System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"shared060.ps1"),RemoteService.SharedRegistration060("HASH060",new RetentionSettings()),new System.Text.UTF8Encoding(true));
-  System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"bits060.ps1"),RemoteService.BitsDispatch060,new System.Text.UTF8Encoding(true));
+  System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"bits060.ps1"),DomainConsole.Shared.Readiness231.SidScript+RemoteService.Compatible069,new System.Text.UTF8Encoding(true));
   System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"maintenance47.ps1"),MaintenanceRegistration47.Script,new System.Text.UTF8Encoding(true));
   var stopJob47=new RemoteJob{OutputChannel="WSUS",Steps=new(){new(){Kind="CacheCleanup"},new(){Kind="PowerShell"},new(){Kind="Updates"}}};
   var stopState47=new RemoteState{Step=1,SupportsImmediateStop=true,SupportsWuaCancel=true,StopStatus="ForceRequired",Stage="Preparation KB890830"};

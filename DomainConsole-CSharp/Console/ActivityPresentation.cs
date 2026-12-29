@@ -14,7 +14,7 @@ public partial class MainWindow {
   RefreshCollector44(selected.Host);RefreshObservation51(selected);
   RefreshControl37(selected);RefreshUser37(selected);CurrentComputer.Text=row.Name;CurrentDetails.Text=row.OS;CurrentDetails.ToolTip=row.OS+"\n"+row.Host+ConnectionStore.Description(row.Host);
 
-  CurrentStage.Text=StageText34(row,state,active,fresh);if(readFailures34.TryGetValue(row.Host+"|результат задания",out var readFailure))CurrentStage.Text+="\nСтатус не обновлён · повтор после "+readFailure.Next.ToLocalTime().ToString("HH:mm:ss");
+  CurrentStage.Text=StageText34(row,state,active,fresh);if(readFailures34.TryGetValue(ResultKey069(row),out var readFailure))CurrentStage.Text+="\nСтатус не обновлён · повтор после "+readFailure.Next.ToLocalTime().ToString("HH:mm:ss");
   if(!active&&rebootSnapshots.TryGetValue(row.Host,out var observed37)&&DateTimeOffset.TryParse(observed37.CollectedUtc,out var observedAt40)&&DateTimeOffset.UtcNow-observedAt40<TimeSpan.FromMinutes(5)&&observed37.ControlRead37&&observed37.ExternalJobs37.Any(x=>x.Ended.Length==0)){var external=observed37.ExternalJobs37.LastOrDefault(x=>x.Ended.Length==0);CurrentStage.Text="Наблюдение · "+ControlText37(row.Host)+(external!=null?"\n"+external.Stage+(external.Progress.HasValue?" · "+external.Progress+"%":"")+"\nСнимок: "+Display36.Date(external.Updated,true):"\n"+observed37.Control37?.Operation);}
   bool reboot35=!active&&RebootReason(selected).Length>0;
   if(reboot35)CurrentStage.Text="Нужна перезагрузка"+(row.Target.Status is "Failed" or "CompletedWithErrors"?" · неудачная попытка сохранена в журнале":"");
@@ -60,7 +60,7 @@ public partial class MainWindow {
     CurrentStage.Text=readingResult?"Обслуживание · получаем результат задания":"Обслуживание · ожидаем следующего опроса результата";
     CurrentStage.Foreground=Theme.Tone("Info");OperationGlyph38.Kind=readingResult?"Working":"Stale";OperationGlyph38.Tint=Theme.Tone("Info");
     OperationDetail38.Text+="\nТекущее выполнение задания не подтверждено; индикатор относится к чтению результата.";
-    if(readFailures34.TryGetValue(row.Host+"|результат задания",out var retry))OperationDetail38.Text+="\nПовтор чтения: "+Display36.Date(retry.Next.ToString("o"));
+    if(readFailures34.TryGetValue(ResultKey069(row),out var retry))OperationDetail38.Text+="\nПовтор чтения: "+Display36.Date(retry.Next.ToString("o"));
     CurrentProgress.Visibility=readingResult?Visibility.Visible:Visibility.Collapsed;CurrentProgress.IsIndeterminate=readingResult;CurrentProgress.ToolTip="Получение результата задания; это не прогресс установки";
    }
    WsusStage.Text=CurrentStage.Text;WsusProgress.IsIndeterminate=CurrentProgress.IsIndeterminate;
@@ -85,6 +85,7 @@ public partial class MainWindow {
    if(offline064&&selected.LinkKind!="ManualOff")LinkCheck064.Visibility=Visibility.Visible;
   }
   PaintActions064(selected);
+  Compact069(selected,row,active,live);
   RefreshMode39();
   RefreshHeader31(selected);
  }

@@ -104,7 +104,7 @@ public partial class MainWindow {
    ScenarioBar215.Visibility=Visibility.Visible;
    string kind=ScenarioKind215(row,DateTimeOffset.UtcNow);
    var summary=ScenarioSummary215(row);
-   ScenarioState215.Text=kind is "Success" or "WsusHealthy"?"":summary;
+   ScenarioState215.Text=ShowMore069?.IsChecked==true?summary:Summary069(row);
    ScenarioState215.ToolTip=summary;
   }else if(row==null)ScenarioBar215.Visibility=Visibility.Collapsed;
   if(scenarioWindowRow215 is {} opened){RefreshScenarioWindow215(opened);RefreshScenarioQueue217();}

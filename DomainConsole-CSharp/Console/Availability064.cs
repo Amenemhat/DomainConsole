@@ -15,7 +15,7 @@ internal static class ClientWire064 {
   if(Targets.Count>2048)foreach(var entry in Targets.Where(p=>p.Value.Host==source.Host&&p.Value.ConnectionGeneration54!=target.ConnectionGeneration54).ToArray())Targets.TryRemove(entry);
  }
  internal static MainWindow? Window;
- internal static readonly AsyncLocal<bool> Recovery=new();
+ internal static readonly AsyncLocal<bool> Recovery=new(),ShortProbe069=new();
  internal static async Task<string> Send(string key,string code,bool manual,CancellationToken token,Func<CancellationToken,Task<string>> execute){
   var window=Window;
   if(window==null||!Targets.TryGetValue(key,out var target)||code.StartsWith("# DC-REPORT252",StringComparison.Ordinal))
@@ -26,7 +26,7 @@ internal static class ClientWire064 {
   var mode=await Ui(()=>window.Admit064(target,manual,recovery));
   if(mode<0)throw new PollWait42("NotSent","Клиент недоступен. Ожидается общая проверка связи.",30);
   try{
-   if(mode>0){
+   if(mode>0||ShortProbe069.Value){
     var address=ConnectionStore.Address(target);
     using var tcp=new TcpClient();
     using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -44,7 +44,7 @@ internal static class ClientWire064 {
   }catch(Exception e) when(!token.IsCancellationRequested&&IsNetwork(e.Message)){
    await Ui(()=>window.Evidence064(target,started,e.Message));
    throw;
-  }finally{if(mode>0)await Ui(()=>window.Confirming064(target,false));}
+  }finally{if(mode>0||ShortProbe069.Value)await Ui(()=>window.Confirming064(target,false));}
  }
  internal static bool IsNetwork(string message)=>message.StartsWith("TCP WinRM ·",StringComparison.Ordinal)||
   message.StartsWith("Этап WinRM/аутентификации:",StringComparison.Ordinal);
