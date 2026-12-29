@@ -20,6 +20,20 @@ public partial class MainWindow {
   if(text.Contains("BG_E_NETWORK_DISCONNECTED"))return "Скачивание · BITS не видит подключение к сети · 0x80200010";
   return text.Split('\n')[0];
  }
+ static string FitTitle069(string title,double width){
+  if(width<=0||width>=title.Length*9.3||(!title.StartsWith("Скачивание · ")&&!title.StartsWith("Установка · ")))return title;
+  var kb=Regex.Match(title,@"\bKB\d{5,9}\b",RegexOptions.IgnoreCase);
+  if(!kb.Success)return title;
+  var date=Regex.Match(title,@"\b20\d{2} (0[1-9]|1[0-2])\b");
+  var shortTitle=title.Split('·')[0].Trim()+" · "+kb.Value;
+  if(date.Success&&width>=310)shortTitle+=" · "+date.Value;
+  return width>=215?shortTitle:kb.Value;
+ }
+ string stageTitle069="";
+ void FitStage069(object sender,SizeChangedEventArgs e){
+  if(e.WidthChanged&&ShowMore069.IsChecked!=true&&stageTitle069.Length>0)
+   CurrentStage.Text=FitTitle069(stageTitle069,e.NewSize.Width);
+ }
  string Summary069(ComputerRow row){
   if(row.Target.AdDisabled)return "Отключён в AD";
   var badge=row.Report065;
@@ -61,6 +75,8 @@ public partial class MainWindow {
    line=line.Replace("Обновление 1 из 1 · ","").Replace("Скачано ","").Replace(" МБ"," МиБ");
    if(state?.Progress is null or 0){CurrentProgressMotion.Visibility=Visibility.Collapsed;CurrentProgress.IsIndeterminate=false;CurrentProgress.Value=0;}
   }
+  stageTitle069=more?"":CurrentStage.Text;
+  if(!more)CurrentStage.Text=FitTitle069(stageTitle069,CurrentStage.ActualWidth);
   if(line==full||line.StartsWith(full+" · "))line="";
   if(string.IsNullOrWhiteSpace(line))line=selected.Hold064?LinkSummary064(selected):selected.Report065.Hint??"";
   OperationDetail38.Text=more&&!string.IsNullOrWhiteSpace(detail)?detail:line;
@@ -110,10 +126,12 @@ public partial class MainWindow {
   }
   if(live==null||live.Downloads.Count==0)return;
   bool duplicates=live.Downloads.Where(x=>x.LocalName.Length>0&&x.RemoteName.Length>0)
-    .GroupBy(x=>x.LocalName+"|"+x.RemoteName,StringComparer.OrdinalIgnoreCase).Any(g=>g.Select(x=>x.Id).Distinct().Count()>1);
+    .SelectMany(x=>new[]{(Path:x.LocalName,Id:x.Id),(Path:x.RemoteName,Id:x.Id)})
+    .GroupBy(x=>x.Path,StringComparer.OrdinalIgnoreCase).Any(g=>g.Select(x=>x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count()>1);
   BackgroundSummary.Text="Фоновая активность · BITS "+live.Downloads.Count+" · снимок "+Display36.Date(live.CollectedUtc)+(FreshActivity(live)?"":" · сохранённый");
   if(duplicates){
    BackgroundRelation.Text="Несколько заданий одного файла · докачка этого файла пропущена · связь с текущим запуском не подтверждена";
+   BackgroundRelation.ToolTip=BackgroundRelation.Text+" · причина появления второго задания неизвестна";
    BackgroundRelation.Foreground=Theme.Tone("Warning");
   }else BackgroundRelation.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
  }

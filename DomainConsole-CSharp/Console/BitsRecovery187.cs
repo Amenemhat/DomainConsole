@@ -73,6 +73,14 @@ try{
  if(($ver069 -eq [version]'1.0.0.4' -or ($arg069.Automatic -and !$arg069.ModifiedUtc)) -and !$arg069.Head067){
   $all069=@(Get-BitsTransfer -AllUsers -ErrorAction Stop)
   $one069=@($all069|Where-Object JobId -eq ([guid]$arg069.Id))
+  foreach($other069 in $all069){
+   if($other069.JobId -eq ([guid]$arg069.Id)){continue}
+   foreach($part069 in $other069.FileList){
+    if($part069.LocalName -eq $arg069.LocalName -or $part069.RemoteName -eq $arg069.RemoteName){
+     throw 'Несколько передач одного файла. Состав загрузок сохранён'
+    }
+   }
+  }
   if($one069.Count -ne 1 -or $one069[0].JobState -ne $arg069.State -or
     $one069[0].BytesTransferred -ne $arg069.Received -or $one069[0].BytesTotal -ne $arg069.Total -or
     ($arg069.ModifiedUtc -and $one069[0].ModificationTime.ToUniversalTime() -ne ([datetime]$arg069.ModifiedUtc).ToUniversalTime())){throw 'Состав или прогресс загрузки изменился'}

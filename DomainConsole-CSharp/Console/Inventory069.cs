@@ -43,7 +43,7 @@ public partial class MainWindow {
   if(count==0){Notify("Среди отмеченных ПК нет доступных свободных агентов с подтверждённой прежней версией.");return;}
   var preview=new Window{Owner=this,Title=$"Отмечено {rows.Length} · к обновлению SYSTEM {count}",Width=590,Height=400,WindowStartupLocation=WindowStartupLocation.CenterOwner};
   var summary=new DockPanel{Margin=new(12)};preview.Content=summary;
-  var apply=new Button{Content="Обновить свободные агенты до 1.0.0.6",Padding=new(10,6)};
+  var apply=new Button{Content="Обновить свободные агенты до 1.0.0.6",Padding=new(10,6,10,6)};
   apply.Click+=(_,_)=>preview.DialogResult=true;DockPanel.SetDock(apply,Dock.Bottom);summary.Children.Add(apply);
   summary.Children.Add(new ListBox{ItemsSource=rows.Select(x=>x.row.Host+" · "+(SkipUpgrade069(x.row) is {Length:>0} reason?reason:RegistrationFor069(x.row)?.Version+" → 1.0.0.6")).ToList()});
   if(preview.ShowDialog()!=true)return;

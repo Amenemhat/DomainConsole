@@ -22,6 +22,8 @@ public partial class MainWindow {
   if(ObservationResolved069(sample069,at069))throw new Exception("Masked failure");
   if(Title069("Скачивание · Накопительное обновление для Windows 10 Version 21H2 для систем x64, 2026 12 (KB5143583) · 1 мин")!="Скачивание · Windows 10, 2026 12 · KB5143583")
    throw new Exception("Unexpected package title");
+  foreach(int width069 in new[]{190,290,330,640})
+   if(!FitTitle069("Скачивание · Windows 10, 2026 12 · KB5143583",width069).Contains("KB5143583"))throw new Exception("KB hidden on narrow card");
   if(RemoteService.Compatible069.Contains("Register-ScheduledTask")||!RemoteService.Compatible069.Contains("DC_BITS_NOT_SENT069|"))
    throw new Exception("BITS control must not install a dispatcher");
   var link=new ClientConnectionState();
