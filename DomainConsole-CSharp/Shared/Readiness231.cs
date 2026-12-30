@@ -75,9 +75,6 @@ if (@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {
 $ErrorActionPreference='Stop'
 if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy) { 'Занят установщик Windows Update'; return }
 if (Test-DcServicing231) { 'Выполняется обслуживание CBS'; return }
-if (@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {
-    $_.JobState -notin 'Transferred','Acknowledged','Cancelled'
-}).Count) { 'Системное обслуживание отложено · есть незавершённые передачи BITS'; return }
 'Ready'
 """;
  }

@@ -172,7 +172,7 @@ public partial class MainWindow {
     var frozen=new ComputerRow(ConnectionStore.Capture(row.Target));
     bool Available()=>!closing&&!stop.IsCancellationRequested&&!row.Target.AdDisabled&&CurrentEndpoint(frozen.Target)&&CurrentIdentity(frozen.Target);
     if(!Available()||!ConnectionStore.CanConnect(frozen.Target)){Defer("Подключение к согласованной цели недоступно");continue;}
-    if(HostJobs39(row.Host).Any(x=>ActiveTarget(x.Target))){Defer("Ожидается завершение активного задания");continue;}
+    if(HostJobs39(row.Host).Any(x=>ActiveTarget(x.Target)&&(!manual||!Independent234(x.Job)))){Defer("Ожидается завершение активного задания");continue;}
     var verifiedIdentity=identity;
     var now=DateTimeOffset.UtcNow;
     if(!manual&&(!identity.Fresh(now)||!ConnectionFresh(row.Host))){

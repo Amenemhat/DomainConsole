@@ -47,38 +47,12 @@ public partial class MainWindow {
  async void RestartBits187_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
   var row=Current();
   if(row.Target.AdDisabled){Notify(row.Name+" · перезапуск BITS недоступен: компьютер отключён в AD.");return;}
-  if(bitsPending187.Contains(row.Host)){Notify(row.Name+" · уже выполняется восстановление загрузки BITS.");return;}
+  if(MessageBox.Show(this,row.Name+" · перезапуск BITS может кратковременно прервать другие передачи. Перезапустить сейчас?","Перезапуск BITS",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
   MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;
   await Submit(new(){new(){Name="Перезапуск службы BITS",Kind="PowerShell",TouchesUpdates=true,
    Code=RestartBitsPreflight187+RestartServicesScript(new[]{"BITS"},false)}},"Commands",focusOnly:true);
  });
- const string RestartBitsPreflight187=DomainConsole.Shared.Readiness231.SidScript+Readiness231.ServicingScript+"""
-$ErrorActionPreference='Stop'
-$key='HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
-$policy=[uri](Get-ItemProperty -LiteralPath $key).WUServer
-if(!$policy.IsAbsoluteUri -or $policy.Scheme -notin 'http','https' -or
-   (Get-ItemProperty -LiteralPath (Join-Path $key 'AU')).UseWUServer -ne 1){throw 'Перезапуск отложен: источник WSUS не подтверждён.'}
-Import-Module BitsTransfer -ErrorAction Stop
-$active=@(Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object JobState -notin 'Acknowledged','Cancelled')
-if($active.Count -ne 1){throw 'Перезапуск отложен: единственная передача BITS не подтверждена.'}
-$job=$active[0]
-$files=@($job.FileList)
-if($job.DisplayName -ne 'WU Client Download' -or $files.Count -ne 1 -or $job.JobState -notin 'Queued','Connecting','Transferring','Suspended','TransientError','Error' -or
-   !(Test-DcSystem061 $job.OwnerAccount)){
- throw 'Перезапуск отложен: принадлежность передачи Windows Update не подтверждена.'
-}
-$file=[uri]$files[0].RemoteName
-if(!$file.IsAbsoluteUri -or $file.Scheme -ne $policy.Scheme -or $file.Host -ne $policy.Host -or $file.Port -ne $policy.Port -or
-   !$file.AbsolutePath.StartsWith('/Content/',[StringComparison]::OrdinalIgnoreCase)){throw 'Перезапуск отложен: файл не относится к настроенному WSUS.'}
-if ((New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired -or
-    (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')){
- throw 'Перезапуск BITS отложен до перезагрузки Windows.'
-}
-if((New-Object -ComObject Microsoft.Update.Installer).IsBusy -or (Test-DcServicing231)){
- throw 'Перезапуск отложен: обнаружена установка или обслуживание Windows.'
-}
-
-""";
+ const string RestartBitsPreflight187="$ErrorActionPreference='Stop';";
  public const string DownloadDiagnosticScript="""
 $dcReadOnly37=$true
 $ProgressPreference='SilentlyContinue'

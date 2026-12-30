@@ -86,7 +86,7 @@ public sealed partial class RemoteService {
     "try{if($stage063){Invoke-Command -Session $s -ScriptBlock {param($tmp063);Remove-Item -LiteralPath $tmp063 -ErrorAction SilentlyContinue} -ArgumentList $stage063 -ErrorAction SilentlyContinue}}finally{Remove-PSSession $s -ErrorAction SilentlyContinue}")+"}";
  }
  public async Task Deploy(TargetRecord target,RemoteJob job){
-  using var manual56=job.Manual56||target.Priority234?PollingControl43.Manual56(job.Immediate234||target.Priority234?"now-"+job.Id:job.IndependentControl?"control":"manual"):null;
+  using var manual56=job.Manual56||job.Recovery610||target.Priority234?PollingControl43.Manual56(job.Immediate234||target.Priority234?"now-"+job.Id:job.IndependentControl||job.Recovery610?"control":"manual"):null;
   ConnectionStore.EnsureCurrent54(target);
   using var deployTimeout=new CancellationTokenSource(Limits234.Seconds("send"));target=ConnectionStore.Capture(target);StampConsole37(job);job=ClientJob(target,job);
   job.SearchRetries237=Limits234.Get("wuaRetries");job.SearchWait237=new[]{Limits234.Get("wuaFirst"),Limits234.Get("wuaSecond"),Limits234.Get("wuaLater")};

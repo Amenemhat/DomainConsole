@@ -40,7 +40,7 @@ namespace DomainConsole.Agent {
   }
   static bool NoActiveJobs37(ControlRecord37 record){PruneOrphans56(record);return record.JobIds.All(JobFinished37);}
   static void ReserveControl37(){if(ReadOnly37(Job))return;ControlGate37(()=>{
-   var record=ReadControl37();if(record.Protocol!=1)throw new InvalidOperationException("Несовместимый протокол управления; обновите консоль.");if(record.JobIds.Contains(Job.Id)&&record.OwnerId==Job.ConsoleId37&&record.PlanId==Job.PlanId37)return true;
+   var record=ReadControl37();if(record.Protocol!=1)throw new InvalidOperationException("Несовместимый протокол управления; обновите консоль.");if(record.JobIds.Contains(Job.Id)&&record.OwnerId==Job.ConsoleId37&&(record.PlanId==Job.PlanId37||Job.PlanId37.Length==0&&record.Standalone610==Job.Id&&record.LastJobId==Job.Id))return true;
    bool idle=NoActiveJobs37(record);
    if(Job.AutomaticChild31&&Job.PlanId37.Length>0)foreach(var priorId in record.JobIds.Concat(new[]{Job.PlanId37}).Distinct()){var parent=Path.Combine(Path.GetDirectoryName(Folder),priorId,"status.json");if(File.Exists(parent)){var prior=Json.Deserialize<RemoteState>(File.ReadAllText(parent));if(prior!=null&&prior.Error.StartsWith("DC_INTERRUPTED46:",StringComparison.Ordinal))throw new InvalidOperationException("Прежняя операция прервана; требуется ручная проверка результата, автоматическое продолжение остановлено.");}}
    if(Job.AutomaticChild31&&Job.PlanId37.Length>0&&Job.PlanId37!=Job.Id&&record.PlanId!=Job.PlanId37)throw new InvalidOperationException("DC_CONTROL_BUSY37|Прежний план больше не владеет клиентом; продолжение не запускалось.");
@@ -51,11 +51,21 @@ namespace DomainConsole.Agent {
    if(record.PlanId.Length>0&&Job.PlanId37.Length==0&&record.OwnerId!=Job.ConsoleId37)throw new InvalidOperationException("DC_CONTROL_BUSY37|План обслуживания принадлежит другой консоли.");
    if(!idle&&Job.WaitForInstaller208&&!Job.AllowUpdateConflict&&!Job.QueueAfterWsus)
     throw new InvalidOperationException("DC_CONTROL_BUSY37|Активна операция "+record.Operation+" · "+record.OwnerLabel+". Проверьте «Задания и блокировки».");
-   if(idle)record.JobIds.Clear();record.AgentPath37=typeof(Program).Assembly.Location;record.OwnerId=Job.ConsoleId37;record.OwnerLabel=Job.ConsoleLabel37;
+   // A standalone request must not inherit ownership of a plan between steps.
+   // Keep the plan intact until its own release receipt arrives.
+   if(idle){record.JobIds.Clear();record.Standalone610="";}
+   if(Job.PlanId37.Length==0&&record.PlanId.Length>0)record.Standalone610=Job.Id;
+   record.AgentPath37=typeof(Program).Assembly.Location;record.OwnerId=Job.ConsoleId37;record.OwnerLabel=Job.ConsoleLabel37;
    if(Job.PlanId37.Length>0)record.PlanId=Job.PlanId37;record.LastJobId=Job.Id;record.Operation=Job.Name;record.UpdatedUtc=DateTime.UtcNow.ToString("o");if(record.StartedUtc.Length==0)record.StartedUtc=record.UpdatedUtc;
    if(!record.JobIds.Contains(Job.Id))record.JobIds.Add(Job.Id);WriteControl37(record);return true;
   });}
-  static bool ReleaseControl37(){return ControlGate37(()=>{var record=ReadControl37();if(record.OwnerId!=Job.ConsoleId37||record.PlanId!=Job.PlanId37)return true;if(!NoActiveJobs37(record))return false;if(InstallerBusy37())return Pending067("Установщик Windows Update занят");WriteControl37(new ControlRecord37());return true;});}
+  static bool ReleaseControl37(){return ControlGate37(()=>{var record=ReadControl37();if(record.OwnerId!=Job.ConsoleId37)return true;
+   if(record.PlanId!=Job.PlanId37){
+    if(Job.PlanId37.Length==0&&record.Standalone610==Job.Id&&record.JobIds.Contains(Job.Id)&&JobFinished37(Job.Id)){
+     record.JobIds.Remove(Job.Id);record.Standalone610="";if(record.LastJobId==Job.Id)record.LastJobId="";WriteControl37(record);
+    }
+    return true;
+   }if(!NoActiveJobs37(record))return false;if(InstallerBusy37())return Pending067("Установщик Windows Update занят");WriteControl37(new ControlRecord37());return true;});}
   static Func<bool> InstallerBusy37=()=> (bool)Com("Microsoft.Update.Installer").IsBusy;
   static void ClaimControl37(){ControlGate37(()=>{
    var record=ReadControl37();if(!NoActiveJobs37(record))throw new InvalidOperationException("Передача невозможна: есть незавершённое задание либо его завершение не подтверждено.");

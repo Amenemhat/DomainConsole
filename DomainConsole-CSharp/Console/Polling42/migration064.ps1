@@ -26,7 +26,7 @@ if($mode -eq 'Shared'){
     if($id064 -eq '@@HASH@@' -and $action064.Arguments -eq 'run "$(Arg0)"'){
      $confirmed064=$true
      $reason069='Текущая регистрация'
-    }elseif(!$version069 -or ([version]$version069 -ge [version]'1.0.0.6' -and $id064 -ne '@@HASH@@')){
+    }elseif(!$version069 -or ([version]$version069 -ge [version]'1.0.0.7' -and $id064 -ne '@@HASH@@')){
      $reason069='Автозамена запрещена по версии'
     }elseif($skip064 -or $entry064.State -ne 3 -or ($task -and $task.State -ne 'Ready')){
      $reason069='Обновление отложено'

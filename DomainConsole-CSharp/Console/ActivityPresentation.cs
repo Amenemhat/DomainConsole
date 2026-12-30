@@ -29,13 +29,15 @@ public partial class MainWindow {
   DiagnosticStage.Text=PendingExit240(state)?"Выход исполнителя не подтверждён · "+state!.Error:state==null?"":"Диагностика: "+DiagnosticLabel(state);DiagnosticStage.Visibility=PendingExit240(state)||state!=null&&(state.DiagnosticStatus is "Pending" or "Running" or "LegacyRunning")?Visibility.Visible:Visibility.Collapsed;
   BackgroundGroup.Visibility=Visibility.Visible;BackgroundProgress.Visibility=Visibility.Collapsed;DownloadPriorityButton.Visibility=Visibility.Collapsed;
   bool bitsAvailable=!selected.Target.AdDisabled&&!bitsPending187.Contains(row.Host);
-  ContinueBits187.IsEnabled=bitsAvailable;RestartBits187.IsEnabled=bitsAvailable;BitsDiagnostics187.IsEnabled=!selected.Target.AdDisabled;
+  ContinueBits187.IsEnabled=bitsAvailable;RestartBits187.IsEnabled=!selected.Target.AdDisabled;BitsDiagnostics187.IsEnabled=!selected.Target.AdDisabled;
   BackgroundSummary.Text="Фоновая активность клиента";BackgroundRelation.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty,"TextPrimary");
   BackgroundRelation.Text="Состояние загрузок можно проверить в управлении BITS.";
   BackgroundSummary.ToolTip=null;
   var downloadReceipt=bitsReceipts187.GetValueOrDefault(row.Host);
   if(downloadReceipt?.Endpoint!=Identity40.EndpointKey(ConnectionStore.Capture(selected.Target)))downloadReceipt=null;
   backgroundUpdates.TryGetValue(row.Host,out var live);
+  if(live==null||live.Downloads.Count==0)
+   BackgroundRelation.Text=backgroundReading.ContainsKey(row.Host)?"Обновляем снимок BITS…":live==null?"Снимок BITS ещё не получен":live.Limitation.Length>0?"Снимок неполный · "+live.Limitation:"Заданий Windows Update в BITS нет · "+Display36.Date(live.CollectedUtc);
   if(live==null||!FreshActivity(live)||selected.Hold064||active&&state!=null&&!state.Stage.Contains("Скачивание",StringComparison.OrdinalIgnoreCase)||
      downloadReceipt!=null&&!live.Downloads.Any(d=>d.Id==downloadReceipt.Id))downloadReceipt=null;
   if(downloadReceipt!=null||live!=null&&(live.Downloads.Count>0||live.InstallerBusy||live.InstallationEvidence.Length>0||live.Limitation.Length>0)){
@@ -46,7 +48,7 @@ public partial class MainWindow {
    if(BackgroundDetails.Text!=details)BackgroundDetails.Text=details;
    var download=live.Downloads.FirstOrDefault(d=>d.State=="Transferring");
    if(!selected.Hold064&&FreshActivity(live)&&download!=null){BackgroundProgress.Visibility=Visibility.Visible;BackgroundProgress.IsIndeterminate=!download.Total.HasValue||download.Total<=0||download.Received>download.Total;BackgroundProgress.Value=download.Total>0?Math.Clamp((double)download.Received*100/download.Total.Value,0,100):0;}
-   DownloadPriorityButton.Visibility=!selected.Hold064&&FreshActivity(live)&&live.Downloads.Any(d=>d.Accelerated||(d.State is "Queued" or "Connecting" or "Transferring"))?Visibility.Visible:Visibility.Collapsed;
+   DownloadPriorityButton.Visibility=!selected.Hold064&&FreshActivity(live)&&live.Downloads.Count>0?Visibility.Visible:Visibility.Collapsed;
   }else if(BackgroundDetails.Text.Length>0)BackgroundDetails.Text="";
   var pieces38=CurrentStage.Text.Split(new[]{'\n'},2);CurrentStage.Text=pieces38[0];OperationDetail38.Text=pieces38.Length>1?pieces38[1]:"";OperationDetail38.Visibility=OperationDetail38.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
   ApplyTerminalTone39(row,active,reboot35,failed);

@@ -58,9 +58,9 @@ public partial class MainWindow {
   Event31(target.Host,"now234",DateTimeOffset.UtcNow.ToString("o"),"Ручной запрос принят","Info",job.Name,scope:job.Id);
   if(target.Status=="Sending"){Notify("Идёт отправка · "+job.Name);return;}
   if(target.Status=="Queued"&&target.State==null){
-   if(HoldForHeaderReboot(job,target)){Notify("Нужна проверка после перезагрузки. Опросите ПК сейчас.");return;}
+   if(HoldForHeaderReboot(job,target)&&MessageBox.Show(this,target.Host+" · завершение перезагрузки не подтверждено. Запустить выбранное задание сейчас?",job.Name,MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
    if(!queue.Contains((job,target))){Notify("Задание отсутствует в очереди. Проверьте историю.");return;}
-   target.Priority234=true;
+   target.Priority234=true;target.RetryDelivery249=default;
    await SendQueue();
   }else await Poll(new ComputerRow(target,job.Id),true);
   Notify(target.Host+" · "+job.Name+" · "+ComputerRow.StatusText(target.Status));

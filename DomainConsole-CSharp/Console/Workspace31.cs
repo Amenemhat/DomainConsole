@@ -100,12 +100,12 @@ public partial class MainWindow {
    ReadSucceeded34(row.Host,"проверка связи");ConnectionSucceeded(row.Host,started,true);if(LostObservation51(row.Host))return false;
    if(prior.Target!=null&&ActiveTarget(prior.Target)&&CurrentIdentity(prior.Target)&&CurrentEndpoint(prior.Target)){
     var original=new ComputerRow(prior.Target,prior.Job.Id);
-    if(!Held259(row.Host)&&!ObservationStopped51(original)&&!ObservationExpired51(original)){
+    if(!stopping259.ContainsKey(row.Host)&&!ObservationStopped51(original)&&!ObservationExpired51(original)){
      var saved069=ClientWire064.ShortProbe069.Value;
      ClientWire064.ShortProbe069.Value=false;
      try{
       await Poll(original,afterLink:true);
-      if(Current47()&&CurrentIdentity(prior.Target)&&CurrentEndpoint(prior.Target)&&!Held259(row.Host)){
+      if(Current47()&&CurrentIdentity(prior.Target)&&CurrentEndpoint(prior.Target)&&!stopping259.ContainsKey(row.Host)){
        string decision=readFailures34.ContainsKey(ResultKey069(original))?"Чтение отложено по расписанию":
          ActiveTarget(prior.Target)?"Продолжается наблюдение за прежним заданием":"Получен итог прежнего задания";
        Event31(row.Host,"reconnect069",prior.Job.Id,decision,"Info","После восстановления связи · "+prior.Job.Id+" · повторный запуск не создавался",scope:prior.Job.Id);
@@ -142,7 +142,7 @@ public partial class MainWindow {
    var observed=new ComputerRow(active.Target,active.Job.Id);
    return TransferStage(active.Target.State)&&!ObservationStopped51(observed)&&!ObservationExpired51(observed)&&TransferObservedAtLoss(link,active.Target.State,active.Target.OutputReceivedUtc58);
   }
-  var fast=Computers.Where(r=>!Returning062(r.Host)&&!Held259(r.Host)&&!links234.Contains(r.Host)&&!r.Target.AdDisabled&&!ConnectionStore.Disconnected54(r.Host)&&Eligible(r)).OrderBy(r=>clientConnections[r.Host].LastAttempt).Take(available).ToList();
+  var fast=Computers.Where(r=>!Returning062(r.Host)&&!stopping259.ContainsKey(r.Host)&&!links234.Contains(r.Host)&&!r.Target.AdDisabled&&!ConnectionStore.Disconnected54(r.Host)&&Eligible(r)).OrderBy(r=>clientConnections[r.Host].LastAttempt).Take(available).ToList();
   var checks=new List<Task>();
   foreach(var row in fast){
    if(closing||TransportBudget41.Paused||generation.IsCancellationRequested)return;
@@ -153,7 +153,7 @@ public partial class MainWindow {
   int minutes=LinkMinutes31;
   bool Due064(ComputerRow row){
    var host=row.Host;
-   if(Returning062(host)||Held259(host)||AgentActive259(host)&&!LostObservation51(host)||links234.Contains(host)||
+   if(Returning062(host)||stopping259.ContainsKey(host)||AgentActive259(host)&&!LostObservation51(host)||links234.Contains(host)||
       connectionReads.Count>0&&connectionReads.ContainsKey(TransportBudget41.Key(row.Target))||fast.Contains(row)||row.Target.AdDisabled||
       ConnectionStore.Disconnected54(host)||!ConnectionStore.CanConnect(row.Target)||!ReadDue34(host+"|проверка связи"))return false;
    var c=clientConnections.GetValueOrDefault(host);

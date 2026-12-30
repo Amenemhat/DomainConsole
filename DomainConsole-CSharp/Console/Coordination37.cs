@@ -61,7 +61,7 @@ public partial class MainWindow {
  readonly HashSet<string> releasing237=new(StringComparer.OrdinalIgnoreCase);
  async Task ReleaseFinishedPlans37(string? only=null){
   if(TransportBudget41.Paused||closing)return;
-  var due=maintenancePlans.Values.Where(p=>p.Done&&!p.Released37&&p.PlanId37.Length>0&&p.ReleaseAttempts063<3&&p.AwaitControl067==default&&(only==null||only==p.Host)&&!plans234.Contains(p.Host)&&!LostObservation51(p.Host)&&!Held259(p.Host)&&!ForeignControl37(p.Host)&&!ManualPreparationPending(p.Host)&&!Active067(p)&&
+  var due=maintenancePlans.Values.Where(p=>p.Done&&!p.Released37&&p.PlanId37.Length>0&&p.ReleaseAttempts063<3&&p.AwaitControl067==default&&(only==null||only==p.Host)&&!plans234.Contains(p.Host)&&!LostObservation51(p.Host)&&!stopping259.ContainsKey(p.Host)&&!ForeignControl37(p.Host)&&!ManualPreparationPending(p.Host)&&!Active067(p)&&
    !releasing237.Contains(p.Host)&&p.Next<=DateTimeOffset.UtcNow)
    .Select(p=>(Plan:p,Row:Computers.FirstOrDefault(r=>r.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase))))
    .Where(x=>x.Row!=null&&!x.Row.Target.AdDisabled&&!ConnectionStore.Disconnected54(x.Plan.Host))

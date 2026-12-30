@@ -292,6 +292,11 @@ public partial class MainWindow {
       DeferScenario223(run,now,now+Limits234.Seconds("retry"),ScenarioJobError217(observed));
       SaveScenarios215();continue;
      }
+     if(job.Recovery610&&job.Steps.Any(s=>s.Kind=="ServiceRepair066")){
+      run.Restarted217=true;
+      if(observed.Status!="Completed"){CompleteScenario215(candidate,run,"Результат восстановления · "+ScenarioJobError217(observed),false);continue;}
+      run.RetrySearch=true;run.Next=now;run.Detail="Службы восстановлены · продолжение проверки";SaveScenarios215();continue;
+     }
      run.Restarted217|=observed.State?.Results.Any(step=>step.Kind==RestartStep217)==true;
      if(ScenarioDidWork223(observed))run.Operations++;
      if(observed.State is {} result&&CompletedScenarioSearch217(result))run.SearchJob217=job.Id;
@@ -429,6 +434,9 @@ public partial class MainWindow {
     return;
    }
    if(step!=ScenarioStep215.ServerReport&&!run.ReportOnly217&&!manual&&!await RepairIfNeeded234(row)){
+    if(repairingCollectors47.Contains(row.Host)||LostObservation51(row.Host)){
+     run.Next=DateTimeOffset.UtcNow+Limits234.Seconds("retry");run.Detail="Ожидается результат восстановления или возврат связи";SaveScenarios215();return;
+    }
     CompleteScenario215(row,run,"Сборщик требует восстановления · доступно ручное восстановление",false);return;
    }
    if(!Current())return;
@@ -571,6 +579,13 @@ public partial class MainWindow {
   ScenarioResult215 Wait(string reason,string lane=""){
    run.WaitingLane234=lane;
    return new(false,reason,DeferredUntil:DateTimeOffset.UtcNow+Limits234.Seconds("retry"));
+  }
+  if(ShouldRestart217(run,downloadSettings231.RepairServices610)&&!immediate234.Contains(row.Host)){
+   if(!current()||ForeignControl37(row.Host)||ManualPreparationPending(row.Host))return Wait("Проверяется управление клиентом");
+   var repair=ScheduleRepair610(row,false);
+   if(repair==null)return Wait("Восстановление служб уже запущено");
+   run.Restarted217=true;
+   return new(true,repair.Name,repair);
   }
   if(HoldsInstall209(row))return Wait("Поиск ждёт завершения обслуживания или перезагрузки");
   if(!reportOnly&&!HasScenarioSearchSlot223())return Wait("Поиск Windows Update · заняты все места","search");

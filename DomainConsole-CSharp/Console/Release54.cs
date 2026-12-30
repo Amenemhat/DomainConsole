@@ -9,7 +9,7 @@ public partial class MainWindow {
   Event31(row.Host,"manual-disconnect54",profile.Generation54.ToString(),"Подключение отключено вручную","Info","Новые обращения остановлены; переданные клиенту задания продолжают работу. Для проверки результата переподключитесь по IP.");
   RefreshOutcomes();ShowCurrent();
  }
- async void DiagnoseReport54_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{var row=Current();await ReadDelayedQueue54(row.Host);await FetchWsusReport(row);Notify("Диагностика очереди и чтение WSUS завершены; результаты доступны в критерии отчёта. Очередь не очищалась.");});
+ async void DiagnoseReport54_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{using var click610=PollingControl43.Manual56("control");var row=Current();await ReadDelayedQueue54(row.Host);await FetchWsusReport(row);Notify("Диагностика очереди и чтение WSUS завершены; результаты доступны в критерии отчёта. Очередь не очищалась.");});
  static bool MatchesInstallHistory54(ClientUpdateHistory entry,UpdateAttempt54 intent,string jobId,DateTimeOffset now)=>Guid.TryParse(jobId,out _)&&entry.Id.Equals(intent.Id,StringComparison.OrdinalIgnoreCase)&&entry.Revision==intent.Revision&&entry.Operation==1&&entry.Initiator54.Contains(jobId,StringComparison.OrdinalIgnoreCase)&&DateTimeOffset.TryParse(entry.Date,out var at)&&DateTimeOffset.TryParse(intent.Started54,out var start)&&at>=start.AddSeconds(-1)&&at<=now.AddMinutes(1);
  readonly HashSet<string> recoveredHistory54=new();
  async Task RecoverInstallHistory54(TargetRecord endpoint,RemoteJob? job,PollResult data){

@@ -10,7 +10,7 @@ namespace DomainConsole.Agent {
   // A checkpoint is local to one update revision. Neither heartbeat nor a
   // pre-existing partial download counts as progress in the current attempt.
   sealed class Checkpoint068 {
-   string key,attempt;
+   string key,attempt;int attempts610;TimeSpan retry610;
    TimeSpan first,last;
    public bool Due(ManagedBitsTransfer t,TimeSpan now,TimeSpan stall,TimeSpan gap){
     if(t==null||!t.SystemOwned||t.Bytes<0||t.Total<=t.Bytes||
@@ -21,7 +21,9 @@ namespace DomainConsole.Agent {
     bool again=key==next&&now>last&&now-last<=gap;
     last=now;
     if(!again){key=next;first=now;return false;}
-    if(now-first<stall||attempt==key)return false;
+    if(now-first<stall||attempt==key&&(attempts610>=2||now<retry610))return false;
+    if(attempt!=key)attempts610=0;
+    attempts610++;retry610=now+stall;
     attempt=key;return true;
    }
   }
@@ -55,6 +57,7 @@ namespace DomainConsole.Agent {
     var list=ReadUpdateTransfers(prefix);
     var matches=list?.Where(t=>HasObservedUrl(t,urls)).ToArray();
     var match=matches?.Length==1&&Bound066(matches[0],urls,source)?matches[0]:null;
+    State.LocalRecovery068=match!=null;
     if(match==null||attempted)misses++;
     if(matches!=null&&matches.Length>1&&misses==1){
      State.RecoveryDetail068="Несколько передач одного пакета. Восстановление отложено до однозначного совпадения.";

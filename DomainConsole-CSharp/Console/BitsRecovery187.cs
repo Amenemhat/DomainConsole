@@ -24,7 +24,7 @@ public sealed partial class RemoteService {
 
  public async Task<string> ResumeBits187(TargetRecord target,BackgroundDownload download,LiveUpdateActivity live,
   ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes,bool observed219=false,bool head067=false) {
-  using var lane=automatic?null:PollingControl43.Manual56("control");
+  using var lane=PollingControl43.Manual56("control");
   using var read=automatic?PollingControl43.Read():null;
   using var timeout=new CancellationTokenSource(Limits234.Seconds("bitsRead"));
   if(Local(target))RequireLocalAdmin();
@@ -65,7 +65,7 @@ try{
  if((Get-FileHash -LiteralPath $exe069 -Algorithm SHA256).Hash -ne $sha069){throw 'Контрольная сумма агента не совпадает'}
  $ver069=[version](Get-Item -LiteralPath $exe069).VersionInfo.FileVersion
  $arg069=$input060|ConvertFrom-Json
- if($ver069 -lt [version]'1.0.0.4' -or $ver069 -gt [version]'1.0.0.6'){throw 'Версия не подтверждает поддержку управления BITS. Замена отложена до освобождения агента'}
+ if($ver069 -lt [version]'1.0.0.4' -or $ver069 -gt [version]'1.0.0.7'){throw 'Версия не подтверждает поддержку управления BITS. Замена отложена до освобождения агента'}
  if($arg069.Automatic){
   $op069=([guid]$arg069.Operation).ToString('D')
   if(Test-Path -LiteralPath (Join-Path $root ($op069+'\stop-now.flag'))){throw 'Задание остановлено'}
@@ -174,14 +174,14 @@ public partial class MainWindow {
    bitsReceipts187[host]=receipt with {Text=receipt.Text+" Задание больше не видно в BITS. Результат обновления уточняется в Windows Update.",Accepted=false};
  }
 
- static bool WsusBits187(BackgroundDownload download,LiveUpdateActivity live)=>
+ static bool WsusBits187(BackgroundDownload download,LiveUpdateActivity live,bool explicitGuid=false)=>
   live.UseWsus&&download.SystemOwned&&download.Files==1&&download.LocalName.Length>0&&download.Received>=0
   &&(download.Total>download.Received||download.Total==null&&download.State=="TransientError")&&Uri.TryCreate(download.RemoteName,UriKind.Absolute,out var file)
   &&Uri.TryCreate(live.PolicySource,UriKind.Absolute,out var wsus)
   &&file.Scheme is "http" or "https"&&file.Scheme==wsus.Scheme&&file.Host.Equals(wsus.Host,StringComparison.OrdinalIgnoreCase)
   &&file.UserInfo.Length==0&&file.Query.Length==0&&file.Fragment.Length==0&&file.Port==wsus.Port&&file.AbsolutePath.StartsWith("/Content/",StringComparison.OrdinalIgnoreCase)
-  &&live.Downloads.Count(d=>Uri.TryCreate(d.RemoteName,UriKind.Absolute,out var u)&&u.Equals(file)
-     ||d.LocalName.Equals(download.LocalName,StringComparison.OrdinalIgnoreCase))==1;
+  &&(explicitGuid||live.Downloads.Count(d=>Uri.TryCreate(d.RemoteName,UriKind.Absolute,out var u)&&u.Equals(file)
+     &&d.LocalName.Equals(download.LocalName,StringComparison.OrdinalIgnoreCase))==1);
 
  static bool FreshBitsActivity187(LiveUpdateActivity live,DateTimeOffset now,out DateTimeOffset at)=>
   DateTimeOffset.TryParse(live.CollectedUtc,out at)&&at<=now&&now-at<TimeSpan.FromSeconds(90);
@@ -203,12 +203,12 @@ public partial class MainWindow {
  string BitsResumeBlock187(TargetRecord endpoint,BackgroundDownload download,LiveUpdateActivity live,int minutes,DateTimeOffset now,bool manual=false,bool validateOnClient=false){
   if(live.Limitation.Length>0)return "Не удалось проверить BITS и установщик Windows Update. "+live.Limitation.Trim(' ',';');
   if(!FreshBitsActivity187(live,now,out var at)){
-   if(manual&&validateOnClient&&at!=default&&at<=now&&WsusBits187(download,live)&&!BitsPolicyBlocked219(download))return "";
+   if(manual&&validateOnClient&&at!=default&&at<=now&&WsusBits187(download,live,true)&&!BitsPolicyBlocked219(download))return "";
    return "Нет достоверного времени снимка BITS. Передача сохранена.";
   }
   var admission=Admission231.Check(Action231.Resume,live,now);
   if(!admission.Allowed)return admission.Reason;
-  if(!WsusBits187(download,live)||!Guid.TryParse(download.Id,out var id)||id==Guid.Empty)
+  if(!WsusBits187(download,live,manual)||!Guid.TryParse(download.Id,out var id)||id==Guid.Empty)
    return "Принадлежность передачи Windows Update и источнику WSUS не подтверждена либо найден дубль.";
   if(BitsPolicyBlocked219(download))return "Передача отложена политикой BITS.";
   if(manual&&download.State=="Transferring")return "";
@@ -241,9 +241,9 @@ public partial class MainWindow {
   var download=new BackgroundDownload{Id=proof.Id,State=proof.State,Received=proof.Bytes,Total=proof.Total,
    RemoteName=proof.Url,LocalName=proof.LocalName,ModifiedUtc=proof.ModifiedUtc,SystemOwned=proof.SystemOwned,Files=1};
   var live=new LiveUpdateActivity{UseWsus=true,PolicySource=proof.PolicySource,CollectedUtc=proof.ObservedUtc,Downloads=new(){download}};
-  if(!WsusBits187(download,live)||ForeignControl37(row.Host)||Held259(row.Host)||row.Target.State.StopStatus.Length>0){ResetJobBits187(row.Host);return;}
+  if(!WsusBits187(download,live)||ForeignControl37(row.Host)||stopping259.ContainsKey(row.Host)||row.Target.State.StopStatus.Length>0){ResetJobBits187(row.Host);return;}
   if(backgroundUpdates.TryGetValue(row.Host,out var snapshot069)&&FreshBitsActivity187(snapshot069,now,out var captured069)&&
-     captured069>=at&&snapshot069.Downloads.Any(x=>x.Id!=proof.Id&&(x.LocalName.Equals(proof.LocalName,StringComparison.OrdinalIgnoreCase)||x.RemoteName==proof.Url))){
+     captured069>=at&&snapshot069.Downloads.Any(x=>x.Id!=proof.Id&&(x.LocalName.Equals(proof.LocalName,StringComparison.OrdinalIgnoreCase)&&x.RemoteName==proof.Url))){
    ResetJobBits187(row.Host);return;
   }
   var key=Identity40.EndpointKey(endpoint);
@@ -336,7 +336,7 @@ public partial class MainWindow {
    string blocked=!CurrentEndpoint(endpoint)?"Подключение изменилось.":
     matching==null?"Выбранный GUID больше не виден в BITS.":
     matching.RemoteName!=download.RemoteName||matching.LocalName!=download.LocalName||matching.Total!=download.Total||matching.State!=download.State||
-     (download.State=="Transferring"?matching.Received<download.Received:matching.Received!=download.Received||matching.ModifiedUtc!=download.ModifiedUtc)||
+     (download.State=="Transferring"?matching.Received<download.Received:matching.Received!=download.Received)||
      latest.PolicySource!=live.PolicySource?"Источник, состояние или байты передачи изменились. Проверьте загрузку повторно.":
     matching.Received>download.Received?"Скачивание уже продолжается. Передача сохранена.":
     // The same manual request validates this exact file, GUID and byte count

@@ -22,6 +22,16 @@ namespace DomainConsole.Agent {
    File.WriteAllText(Path.Combine(root,b.Id,"status.json"),Json.Serialize(new RemoteState{Id=b.Id,Status="Completed",Ended=DateTime.UtcNow.ToString("o")}));
    var busy=InstallerBusy37;try{InstallerBusy37=()=>true;blocked=false;try{ClaimControl37();}catch(InvalidOperationException){blocked=true;}if(!blocked)throw new Exception("Busy installer allowed ownership transfer");InstallerBusy37=()=>false;ClaimControl37();if(ReadControl37().OwnerId!="A"||ReadControl37().PlanId.Length>0)throw new Exception("Idle handoff failed");blocked=false;try{ReserveControl37();}catch(InvalidOperationException){blocked=true;}if(!blocked)throw new Exception("Old same-console plan resumed after explicit handoff");}finally{InstallerBusy37=busy;}
    var oldChild=FixtureJob37("B",b.PlanId37.Length>0?b.PlanId37:b.Id);oldChild.AutomaticChild31=true;FixtureFolder37(root,oldChild);blocked=false;try{ReserveControl37();}catch(InvalidOperationException){blocked=true;}if(!blocked)throw new Exception("Foreign old continuation reclaimed idle transferred client");
+   var parallel610=Path.Combine(root,"standalone610");Directory.CreateDirectory(parallel610);
+   var plan610=FixtureJob37("A",Guid.NewGuid().ToString());FixtureFolder37(parallel610,plan610);ReserveControl37();
+   File.WriteAllText(FilePath("status.json"),Json.Serialize(new RemoteState{Id=plan610.Id,Status="Completed",Ended=DateTime.UtcNow.ToString("o")}));
+   var scan610=FixtureJob37("A");scan610.WaitForInstaller208=true;FixtureFolder37(parallel610,scan610);ReserveControl37();
+   File.WriteAllText(FilePath("status.json"),Json.Serialize(new RemoteState{Id=scan610.Id,Status="Running"}));
+   ReserveControl37();var held610=ReadControl37();
+   if(held610.PlanId!=plan610.PlanId37||held610.JobIds.Count!=1||held610.Standalone610!=scan610.Id)throw new Exception("Standalone reentry changed an adjacent plan");
+   File.WriteAllText(FilePath("status.json"),Json.Serialize(new RemoteState{Id=scan610.Id,Status="Completed",Ended=DateTime.UtcNow.ToString("o")}));
+   ReleaseControl37();if(ReadControl37().PlanId!=plan610.PlanId37||ReadControl37().JobIds.Count!=0)throw new Exception("Standalone release crossed plan");
+   Console.WriteLine("PASS 610 reserve, executor reentry and scoped release");
    // Independent processes compete for the same root, as different console endpoints do.
    var raceRoot=Path.Combine(root,"race");Directory.CreateDirectory(raceRoot);var x=FixtureJob37("X",Guid.NewGuid().ToString());FixtureFolder37(raceRoot,x);string xp=Folder;var y=FixtureJob37("Y",Guid.NewGuid().ToString());FixtureFolder37(raceRoot,y);string yp=Folder;
    var exe=typeof(Program).Assembly.Location;using(var px=Process.Start(new ProcessStartInfo(exe,"reserve37 \""+xp+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true}))using(var py=Process.Start(new ProcessStartInfo(exe,"reserve37 \""+yp+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true})){

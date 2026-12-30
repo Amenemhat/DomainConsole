@@ -107,8 +107,9 @@ public partial class MainWindow {
   job.InstallScope209 is {RequestReport215:true}&&job.Steps.Any(s=>s.Kind=="UpdateScan"||s.Kind==ReportStep217);
  bool DeferBusy249(RemoteJob job,TargetRecord target,PollWait42 wait){
   // Only local admission can produce Busy before the payload was sent.
-  if(wait.Kind!="Busy"||!AutomaticSearch249(job)||target.Priority234||target.Status!="Sending"||
-     target.State!=null||closing||!AutoServiceEnabled||!CurrentEndpoint(target)||!CurrentIdentity(target)||
+  bool priority=job.Manual56||target.Priority234||job.Recovery610;
+  if((priority?wait.Kind is not ("ManualBusy" or "Busy"):wait.Kind!="Busy"||!AutomaticSearch249(job))||target.Status!="Sending"||
+     target.State!=null||closing||!priority&&!AutoServiceEnabled||!CurrentEndpoint(target)||!CurrentIdentity(target)||
      cancelDuring237.Contains(StopKey195(job.Id,target.Host))||stoppingJobs.Contains(StopKey195(job.Id,target.Host)))return false;
   target.RetryDelivery249=wait.Next>DateTimeOffset.UtcNow?wait.Next:DateTimeOffset.UtcNow.AddSeconds(Math.Max(1,Limits234.Get("busy")));
   target.Status="Queued";
@@ -118,12 +119,12 @@ public partial class MainWindow {
   return true;
  }
  bool CanSend249(RemoteJob job,TargetRecord target,string explicitId)=>
-   target.RetryDelivery249==default||target.Priority234||job.Id==explicitId||
+   target.RetryDelivery249==default||job.Id==explicitId||
    (DateTimeOffset.UtcNow>=target.RetryDelivery249&&CurrentEndpoint(target)&&CurrentIdentity(target)&&
-    scenarios215.GetValueOrDefault(target.Host)?.Paused!=true);
+    (job.Manual56||target.Priority234||scenarios215.GetValueOrDefault(target.Host)?.Paused!=true));
  void RestoreDeferred249(){
-  foreach(var job in History.Where(AutomaticSearch249))
-   foreach(var target in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null&&t.RetryDelivery249!=default)){
+  foreach(var job in History.Where(j=>AutomaticSearch249(j)||j.Manual56||j.Recovery610))
+   foreach(var target in job.Targets.Where(t=>t.Status=="Queued"&&t.State==null&&(t.RetryDelivery249!=default||job.Manual56)&&CurrentEndpoint(t)&&CurrentIdentity(t)&&!t.AdDisabled)){
     if(job.AutomaticChild31&&job.PlanId37.Length>0&&(!maintenancePlans.TryGetValue(target.Host,out var p)||
        p.Done||p.PlanId37!=job.PlanId37||PlanExpired44(p,DateTimeOffset.UtcNow)||(p.JobId!=job.Id&&p.NextJobId!=job.Id)))continue;
     if(!queue.Contains((job,target)))queue.Enqueue((job,target));

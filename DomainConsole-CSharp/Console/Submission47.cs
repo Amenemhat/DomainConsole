@@ -8,7 +8,7 @@ public partial class MainWindow {
   var stamps=frozen.Select(r=>Generation063(r.Host,job.OutputChannel)).ToArray();
   var targets=frozen.Select(r=>Store.Clone(r.Target)).ToList();
   var decision=job.Manual56&&job.OutputChannel=="Commands"&&job.Steps.All(s=>s.Kind is "PowerShell" or "CMD")?(Accepted:true,Force:false,Wait:false):await prepare();if(!decision.Accepted||frozen.Where((r,i)=>stamps[i]!=Generation063(r.Host,job.OutputChannel)).Any())return false;
-  job.AllowUpdateConflict=decision.Force;job.QueueAfterWsus=decision.Wait;
+  job.AllowUpdateConflict=decision.Force||job.Manual56&&job.Steps.Count==1&&job.Steps[0].Kind=="ServiceRepair066";job.QueueAfterWsus=decision.Wait;
   job.IndependentControl=IsIndependentControl(job.Steps);job.ExclusiveMaintenance=!(job.Manual56&&job.OutputChannel=="Commands"&&job.Steps.All(s=>s.Kind is "PowerShell" or "CMD"))&&Maintenance(job.Steps,job.MicrosoftSource);
   job.ContinueOnError&=!job.Steps.Any(t=>t.Kind is "ReportRecovery" or "CacheCleanup"||t.Code.Contains("function Save-Dependents("));
   foreach(var t in targets){t.Status="Queued";t.State=null;t.Output="";job.Targets.Add(t);selected.Single(r=>r.Host==t.Host).JobId=job.Id;confirmedJobs.Add(job.Id+t.Host);queue.Enqueue((job,t));}

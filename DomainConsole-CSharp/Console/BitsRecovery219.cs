@@ -89,12 +89,7 @@ public partial class MainWindow {
  }
  static IEnumerable<ComputerRow> TakeEligible241(IEnumerable<ComputerRow> candidates,Func<ComputerRow,bool> eligible,int slots)=>
   candidates.Where(eligible).Take(Math.Max(0,slots));
- async Task AdvanceObservedBits219(){
-  if(!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery)return;
-  // No dedicated WinRM sweep. Activity samples are shared with normal client
-  // polling. Verified agent-owned recovery is handled by MaybeRecoverJobDownload187.
-  await Task.CompletedTask;
- }
+ Task AdvanceObservedBits219()=>WatchTransfers610();
 
  string BitsScenarioSummary219(ComputerRow row,DateTimeOffset now){
   if(skipped241.TryGetValue(row.Host,out var waiting)&&bitsPolls219.GetValueOrDefault(row.Host)>now)

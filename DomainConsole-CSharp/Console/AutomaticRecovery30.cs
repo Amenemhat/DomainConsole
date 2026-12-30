@@ -79,7 +79,7 @@ public partial class MainWindow {
  }));}finally{SaveReportRecoveries();RefreshAttentionButton();if(ComputerGrid.SelectedItem is ComputerRow r&&reportRecoveries.ContainsKey(r.Host))ShowCurrent();if(dispatch)await SendQueue();}
  }
  void QueueReportRecovery(ReportRecovery30 p){if(p.JobId.Length==0){p.JobId=Guid.NewGuid().ToString();SaveReportRecoveries();}var job=History.FirstOrDefault(j=>j.Id==p.JobId);
-  if(job==null){var target=Store.Clone(p.Target);target.Status="Queued";target.State=null;target.Output="";job=new(){Id=p.JobId,Name="Автоматическое восстановление отчётности",OutputChannel="WSUS",ExclusiveMaintenance=true,ContinueOnError=false,Targets=new(){target},ExpectedRegistrationServer157=p.PolicySource,ExpectedRegistrationStatusServer157=p.ReportingSource,
+  if(job==null){var target=Store.Clone(p.Target);target.Status="Queued";target.State=null;target.Output="";job=new(){Id=p.JobId,Recovery610=true,Name="Автоматическое восстановление отчётности",OutputChannel="WSUS",ExclusiveMaintenance=true,ContinueOnError=false,Targets=new(){target},ExpectedRegistrationServer157=p.PolicySource,ExpectedRegistrationStatusServer157=p.ReportingSource,
     Steps=new(){new(){Name="Запрос отчёта WSUS без поиска",Kind="ReportOnly066"}}};History.Insert(0,job);Save();}
   p.Phase="Восстановление отчётности поставлено в очередь";p.Detail="Один запрос отчёта без очистки очереди, поиска и установки.";SaveReportRecoveries();foreach(var target in job.Targets.Where(t=>t.Host.Equals(p.Target.Host,StringComparison.OrdinalIgnoreCase)&&t.Status=="Queued"&&t.State==null))if(!queue.Any(q=>q.Job.Id==job.Id&&q.Target.Host==target.Host))queue.Enqueue((job,target));
  }

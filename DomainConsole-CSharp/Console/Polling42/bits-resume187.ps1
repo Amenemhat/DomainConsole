@@ -23,7 +23,7 @@ function Same-Transfer($job) {
 function Matching-Files($job) {
     foreach ($file in @($job.FileList)) {
         $other=$null
-        if (([uri]::TryCreate([string]$file.RemoteName,[UriKind]::Absolute,[ref]$other) -and $other -eq $url) -or
+        if (([uri]::TryCreate([string]$file.RemoteName,[UriKind]::Absolute,[ref]$other) -and $other -eq $url) -and
             $file.LocalName -eq [string]$request.LocalName) { return $true }
     }
     return $false
@@ -127,7 +127,7 @@ try {
     if ($jobs.Count -ne 1) { Reply 'Пропущено · выбранное задание исчезло или не определяется однозначно.'; return }
     $job=$jobs[0]
     if (!(Owns-BitsJob $job) -or !(Same-Transfer $job) -or
-        @($transfers | Where-Object { Matching-Files $_ }).Count -ne 1) {
+        ($request.Automatic -and @($transfers | Where-Object { Matching-Files $_ }).Count -ne 1)) {
         Reply 'Пропущено · изменился состав передачи или обнаружен дубль.'
         return
     }
@@ -174,9 +174,8 @@ try {
     if ($job.JobState -ne $request.State -or (!$reconnect -and !$observedRetry -and $job.JobState -notin 'Suspended','Queued','TransientError') -or
         [decimal]$job.BytesTransferred -lt [decimal]$request.Received -or (!$unknown067 -and [decimal]$job.BytesTotal -ne [decimal]$request.Total) -or
         [decimal]$job.BytesTransferred -ge [decimal]$job.BytesTotal -or
-        (!$reconnect -and ([decimal]$job.BytesTransferred -ne [decimal]$request.Received -or
-        $modified -ne ([datetime]$request.ModifiedUtc).ToUniversalTime()))) {
-        Reply 'Пропущено · состояние, байты или время изменения передачи изменились. Обновите снимок.'
+        (!$reconnect -and [decimal]$job.BytesTransferred -ne [decimal]$request.Received)) {
+        Reply 'Пропущено · состояние или байты передачи изменились. Обновите снимок.'
         return
     }
     if (!$request.Automatic -and $job.JobState -eq 'Queued' -and $request.ManualJobAgeMinutes) {
@@ -235,8 +234,7 @@ try {
     }
 
     if ($request.Automatic -and
-        ($modified -ne ([datetime]$request.ModifiedUtc).ToUniversalTime() -or
-         [decimal]$job.BytesTransferred -ne [decimal]$request.Received)) {
+        ([decimal]$job.BytesTransferred -ne [decimal]$request.Received)) {
         Reply 'Передача изменилась. Восстановление пропущено.'
         return
     }
@@ -246,7 +244,6 @@ try {
         if($last068.Count -ne 1 -or $last068[0].JobId -ne $id -or !(Owns-BitsJob $last068[0]) -or
            !(Same-Transfer $last068[0]) -or $last068[0].JobState -ne $request.State -or
            $last068[0].BytesTransferred -ne $request.Received -or $last068[0].BytesTotal -ne $request.Total -or
-           $last068[0].ModificationTime.ToUniversalTime() -ne $modified -or
            (Test-Path -LiteralPath (Join-Path $root ($request.Operation+'\stop-now.flag')))){
             Reply 'Передача изменилась перед продолжением. Изменений нет.'
             return
