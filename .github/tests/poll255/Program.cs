@@ -105,6 +105,7 @@ if(slow){
    .Replace("foreach($proc in @(Get-CimInstance Win32_Process",Prefix("M","foreach($proc in @(Get-CimInstance Win32_Process"))
    .Replace("$installerBusy=[bool](New-Object -ComObject Microsoft.Update.Installer)",Prefix("U","$installerBusy=[bool](New-Object -ComObject Microsoft.Update.Installer)"))
    .Replace("if((New-Object -ComObject Microsoft.Update.SystemInfo)",Prefix("U","if((New-Object -ComObject Microsoft.Update.SystemInfo)"))
+   .Replace("$queue611=@(Get-BitsTransfer",Prefix("B","$queue611=@(Get-BitsTransfer"))
    .Replace("foreach($b in @(Get-BitsTransfer",Prefix("B","foreach($b in @(Get-BitsTransfer"));
  }
  string script=RemoteService.SnapshotScript42("Get",Measured(RemoteService.RebootStateScript,9),Measured(RemoteService.LiveUpdateScript,7));
