@@ -28,6 +28,12 @@ public partial class MainWindow {
      !History.Any(x=>x.Id==id&&x.Targets.Any(t=>t.Host==target.Host&&ActiveTarget(t))))return null;
   return Assignments612(target,id,state.CatalogStamp612.Length>0?state.CatalogStamp612:state.SearchEnd061);
  }
+ static string StepOwner612(RemoteState s){
+  var item=s.UpdateIndex38>0?s.Plan612?.FirstOrDefault(x=>x.Order==s.UpdateIndex38):null;
+  if(item==null||item.Phase is "Ожидает" or "Отложено")return "";
+  return "Шаг "+item.Order+" · "+item.Phase+" · "+item.Owner+
+   (item.DownloadOwner!=""&&item.Phase!="Скачивание"?" · скачивание · "+item.DownloadOwner:"");
+ }
  static string PlanText612(RemoteState s){
   if(s.Plan612==null)return "";
   return "\nПлан установки · поиск "+Display36.Date(s.SearchEnd061)+" · выбрано "+s.Plan612.Count(x=>x.Order>0)+
@@ -77,7 +83,8 @@ public partial class MainWindow {
    return raw;
   }
   var completed=state.Plan612.First(x=>raw.Downloads.Any(d=>Finished612(x,d,raw.CollectedUtc)));
-  note="Скачивание завершено · подтверждено агентом · "+Display36.Date(completed.At)+" · "+completed.Owner;
+  note="Скачивание завершено · подтверждено агентом · "+Display36.Date(completed.At)+" · установка · "+completed.Owner+
+   (completed.DownloadOwner!=""?" · скачивание · "+completed.DownloadOwner:"");
   return raw.WithDownloads612(left);
  }
 }

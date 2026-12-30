@@ -97,6 +97,10 @@ public partial class MainWindow {
      string.Join("\n",original612.Downloads.Select(x=>x.Id+" · "+x.Label));
    if(live?.Downloads.Count==0){BackgroundProgress.Visibility=Visibility.Collapsed;BackgroundSummary.Text="Фоновая активность · скачивание завершено";}
   }
+  if(active&&state!=null&&state.Id==row.JobId&&StepOwner612(state) is {Length:>0} owner612){
+   BackgroundRelation.Text=owner612+" · "+BackgroundRelation.Text;
+   BackgroundRelation.ToolTip=BackgroundRelation.Text;
+  }
   RefreshMode39();
   RefreshHeader31(selected);
  }

@@ -362,7 +362,14 @@ if($lines.Count){[IO.File]::WriteAllText('";
      dynamic installed;
      Action started612=()=>{Mark612(pos612,"Установка","DomainConsole");Stage("Установка · "+title);};
      try{installed=AsyncInstall(installer,started612);}
-     catch(UpdateInstallerBusy){Mark612(pos612,"Ожидание установщика","Инициатор не установлен");installerWasBusy=true;downloadedHere=false;continue;}
+     catch(UpdateInstallerBusy){
+      Mark612(pos612,"Ожидание установщика","Инициатор не установлен");
+      Stage("Ожидание установщика Windows Update");
+      // A transient busy result can disappear before IsBusy is observed.
+      // Avoid spinning BeginInstall / local cache searches during that race.
+      for(int tick=0;tick<10&&!Cancelled();tick++)Thread.Sleep(200);
+      installerWasBusy=true;downloadedHere=false;continue;
+     }
      dynamic item=installed.GetUpdateResult(0);int code=(int)item.ResultCode;
      Mark612(pos612,code==2?"Установлено":"Ошибка установки","DomainConsole");
      if(code==2){

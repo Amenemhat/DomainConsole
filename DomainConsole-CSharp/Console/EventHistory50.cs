@@ -29,7 +29,15 @@ public partial class MainWindow {
   var state=data.State!;
   foreach(var u in data.Updates.Where(u=>u.Skipped066.Length>0))
    Event31(host,"deferred067",u.Id+"|"+u.Revision,u.Skipped066+" · "+u.Title,"Info","Ревизия "+u.Revision,scope:id);
-  foreach(var update in state.InstalledUpdates45)Event31(host,"update-installed54",update.Id+"|"+update.Revision+"|"+update.At,"Установлено · "+update.Title,"Success","Результат установки подтверждён агентом; задание: "+id,update.At,scope:id+"|"+update.Id+"|"+update.Revision);
+  if(state.Plan612!=null){
+   foreach(var item in state.Plan612.Where(x=>x.Order>0&&x.Phase=="Установлено"&&x.Owner=="Windows"&&x.Key()!="")
+      .GroupBy(x=>x.Key()).Select(g=>g.First())){
+    if(state.InstalledUpdates45.Any(x=>WsusInstallScope209.UpdateKey(x.Id,x.Revision)==item.Key()))continue;
+    Event31(host,"update-installed54",item.Id+"|"+item.Revision+"|"+item.At,"Установлено · "+item.Title,"Success",
+     "Windows · результат подтверждён WUA · без повторной установки · "+item.Key(),item.At,scope:id+"|"+item.Id+"|"+item.Revision);
+   }
+  }
+  foreach(var update in state.InstalledUpdates45)Event31(host,"update-installed54",update.Id+"|"+update.Revision+"|"+update.At,"Установлено · "+update.Title,"Success","DomainConsole · результат установки подтверждён агентом · задание "+id,update.At,scope:id+"|"+update.Id+"|"+update.Revision);
   foreach(var update in data.Updates.Where(u=>u.ResultCode.HasValue&&u.ResultCode!=2))Event31(host,"update-result54",update.Title+"|"+update.ResultCode+"|"+update.HResult,"Установка не завершена · "+update.Title,"Warning","ResultCode: "+update.ResultCode+"; HRESULT: "+update.HResult, state.Updated,scope:id+"|"+update.Title);
   bool cache=state.Results.Any(r=>r.Kind=="CacheCleanup");
   for(int i=0;i<state.Results.Count;i++){
@@ -51,7 +59,7 @@ public partial class MainWindow {
   else if(state.Status=="Cancelled")Event31(host,"job-result50","cancelled","Задание отменено","Warning","Уже полученные результаты сохранены.",state.Ended,scope:id+"|cancel");
   else if(!IsCurrentExecution(state.Status)&&!failed&&state.Results.Count==0)
    Event31(host,"job-result50",state.Status,JobEvent35(data),"Info",state.Error,state.Updated,scope:id+"|terminal");
-  if(IsCurrentExecution(state.Status))Event31(host,"job-service50",state.Stage,"Выполняется · "+state.Stage,"Info","",state.Updated,scope:id);
+  if(IsCurrentExecution(state.Status))Event31(host,"job-service50",state.Stage,"Выполняется · "+state.Stage,"Info",StepOwner612(state),state.Updated,scope:id);
  }
  void RecordConnectionTransition50(string host,bool wasLost,bool wasAccess,ClientConnectionState value){
   bool access=value.Kind38(DateTimeOffset.UtcNow)=="Access";

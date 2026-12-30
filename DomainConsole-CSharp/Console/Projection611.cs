@@ -125,6 +125,13 @@ public partial class MainWindow {
   var transfer=new BackgroundDownload{Id=Guid.NewGuid().ToString(),LocalName="a.cab",RemoteName="https://wsus.invalid/a"};
   var step=new DomainConsole.Shared.PlanItem612{Order=1,Id=Guid.NewGuid().ToString(),Revision=2,Transfer=transfer.Id,Url=transfer.RemoteName,File=transfer.LocalName,Phase="Установка",At=ledger.Ended};
   if(!Finished612(step,transfer,ledger.Ended))throw new Exception("Old transfer retained");
+  var owners=new DomainConsole.Shared.RemoteState{Plan612=new(){step},UpdateIndex38=1};
+  if(!StepOwner612(owners).Contains("Инициатор не установлен"))throw new Exception("Invented BITS owner");
+  step.DownloadOwner="Инициатор не установлен";step.Owner="DomainConsole";
+  if(!StepOwner612(owners).Contains("DomainConsole")||!StepOwner612(owners).Contains("Инициатор не установлен"))
+   throw new Exception("Installation attributed to downloader");
+  step.Owner="Windows";step.Phase="Установлено";
+  if(!StepOwner612(owners).Contains("Windows"))throw new Exception("Lost external completion");
   transfer.Id=Guid.NewGuid().ToString();
   if(Finished612(step,transfer,ledger.Ended))throw new Exception("Adjacent transfer hidden");
   var one=Guid.NewGuid().ToString();var two=Guid.NewGuid().ToString();

@@ -86,6 +86,7 @@ namespace DomainConsole.Agent {
      if(sourceSession.Search.IncludePotentiallySupersededUpdates!=managed||sourceSession.Search.Queries064!=0)
       throw new Exception("Incorrect managed supersedence selection or extra search");
     }
+    foreach(bool automatic in new[]{true,false})
     foreach(string selection in new[]{"WSUS","Policy"}){
      fixturePolicy54=()=>Tuple.Create("http://wsus.invalid:8530",1,1);
      var session=new Session54Fixture{Reboot=true};
@@ -97,12 +98,12 @@ namespace DomainConsole.Agent {
      session.Search.Result=new Result54Fixture{Updates=offers};
      fixtureTransfers54=()=>Array.Empty<ExistingUpdateTransfer>();
      fixtureCom54=name=>name=="Microsoft.Update.Session"?(object)session:name=="Microsoft.Update.UpdateColl"?new Collection54Fixture():name=="Microsoft.Update.SystemInfo"?new Info54Fixture():throw new Exception(name);
-     Job=new RemoteJob{UpdateSource54=selection,AutoInstall54=true};State=new RemoteState{Status="Running",Id=Job.Id};
-     if(Updates("plan612-"+selection,true)!=0||session.Installs!=1||session.Downloads!=1||State.UpdateTotal38!=1||
+     Job=new RemoteJob{UpdateSource54=selection,AutoInstall54=automatic};State=new RemoteState{Status="Running",Id=Job.Id};
+     if(Updates("plan612-"+selection+automatic,automatic)!=0||session.Installs!=1||session.Downloads!=1||State.UpdateTotal38!=1||
         State.InstalledUpdates45.Count!=1||State.InstalledUpdates45[0].Id!=next.Identity.UpdateID||State.Raw061!=2||
         State.Plan612.Find(x=>x.Id==old.Identity.UpdateID).Phase!="Заменено"||!State.RebootRequired)
       throw new Exception("Managed WUA selection did not match plan · "+selection);
-     Console.WriteLine("PASS 612 "+selection+" · cached predecessor excluded, one download/install, reboot preserved");
+     Console.WriteLine("PASS 612 "+selection+" auto="+automatic+" · cached predecessor excluded, one download/install, reboot preserved");
     }
     fixtureTransfers54=null;
     fixturePolicy54=()=>Tuple.Create("",0,0);
