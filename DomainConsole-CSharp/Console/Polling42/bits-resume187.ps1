@@ -52,6 +52,13 @@ $ProgressPreference='SilentlyContinue'
 Get-Service bits,wuauserv,UsoSvc|Select-Object Name,Status,StartType|Format-Table -AutoSize
 try {Import-Module BitsTransfer -ErrorAction Stop;$jobs=@(Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object {$_.DisplayName -eq 'WU Client Download' -and (!$dcSelectedBits187 -or $_.JobId -eq $dcSelectedBits187)}|Select-Object -First 8)}catch{Write-Output ('Снимок BITS недоступен: '+$_.Exception.Message);$jobs=@()}
 if($dcSelectedBits187){$jobs=@($jobs|Where-Object JobId -eq $dcSelectedBits187)}
+foreach($failed611 in $jobs){
+ if($failed611.JobState -notin 'TransientError','Error'){continue}
+ "Ошибка BITS · $($failed611.JobId) · $($failed611.ErrorContextDescription)"
+ try{
+  & "$env:windir\System32\bitsadmin.exe" /GetError ('{'+([guid]$failed611.JobId).ToString('D')+'}') 2>&1|Out-String -Width 2048
+ }catch{"Код и файл недоступны · "+$_.Exception.Message}
+}
 if(!$jobs.Count){'Заданий BITS Windows Update не найдено.'}
 $before=@{}
 foreach($j in $jobs){$before[[string]$j.JobId]=[decimal]$j.BytesTransferred;'BITS '+$j.JobId+'; состояние: '+$j.JobState+'; приоритет: '+$j.Priority+'; получено: '+$j.BytesTransferred+'; размер: '+$(if($j.BytesTotal -eq [uint64]::MaxValue){'неизвестен'}else{$j.BytesTotal});'Создано: '+$j.CreationTime+'; изменено: '+$j.ModificationTime+'; политика стоимости: '+$j.TransferPolicy;if($j.ErrorDescription){'Ошибка BITS: '+$j.ErrorDescription};$j.FileList|Select-Object -First 1|ForEach-Object {'Источник: '+$_.RemoteName;'Файл: '+$_.LocalName}}

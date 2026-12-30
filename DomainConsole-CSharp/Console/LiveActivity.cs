@@ -57,22 +57,10 @@ foreach($b in $queue611){try{$total=$null;if($null -ne $b.BytesTotal -and [decim
 $err611='';$code611=''
 if($b.JobState -in 'TransientError','Error'){
  try{
-  if($b.Error.ErrorCode){
-   $code611='0x'+([int]$b.Error.ErrorCode).ToString('X8')
-   $err611=[string]$file.RemoteName+' → '+[string]$file.LocalName
-  }else{
-   $native611=New-Object Diagnostics.ProcessStartInfo
-   $native611.FileName=Join-Path $env:windir 'System32\bitsadmin.exe'
-   $native611.Arguments='/GetError {'+([guid]$b.JobId).ToString('D')+'}'
-   $native611.UseShellExecute=$false;$native611.RedirectStandardOutput=$true;$native611.CreateNoWindow=$true
-   $proc611=[Diagnostics.Process]::Start($native611)
-   try{
-    $stream611=$proc611.StandardOutput.ReadToEndAsync()
-    if(!$proc611.WaitForExit(1500)){$proc611.Kill();throw 'Истёк срок чтения GetError'}
-    $err611=($stream611.Result -split '\r?\n'|Select-Object -Skip 3|Out-String -Width 2048).Trim()
-    if($err611 -match '(?i)0x[0-9a-f]{8}'){$code611=$Matches[0]}
-   }finally{$proc611.Dispose()}
-  }
+  if($b.Error.ErrorCode){$code611='0x'+([int]$b.Error.ErrorCode).ToString('X8')}
+  elseif([string]$b.ErrorDescription -match '(?i)\b0x[0-9a-f]{8}\b'){$code611=$Matches[0]}
+  if($files.Count -eq 1){$err611=[string]$file.RemoteName+' → '+[string]$file.LocalName}
+  if(!$code611 -or $files.Count -ne 1){$err611+=' · для уточнения откройте «Диагностика BITS»'}
  }catch{$err611=$_.Exception.Message}
 }
 $downloads+=@{Failure611=$err611;Context611=[string]$b.ErrorContextDescription;SystemOwned=$system;Files=$files.Count;Id=[string]$b.JobId;State=[string]$b.JobState;Received=[long]$b.BytesTransferred;Total=$total;Priority=[string]$b.Priority;CreatedUtc=(Dc-Time $b.CreationTime);ModifiedUtc=(Dc-Time $b.ModificationTime);RemoteName=[string]$file.RemoteName;LocalName=[string]$file.LocalName;Accelerated=(Test-Path (Join-Path (Join-Path $root 'Controls') ('priority-'+$b.JobId+'.json')));Error=[string]$b.ErrorDescription;Code=$code611}}catch{$limitation+='BITS '+$b.JobId+': '+$_.Exception.Message+'; '}}}catch{$limitation+='; BITS: '+$_.Exception.Message}
