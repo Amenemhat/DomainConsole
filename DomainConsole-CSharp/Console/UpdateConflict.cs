@@ -25,7 +25,23 @@ public partial class MainWindow {
  if(w.ShowDialog()!=true)return "Остановка отменена";
  ids=new(){(string)pick.SelectedItem};
  }else if(MessageBox.Show(this,string.Join("\n",ids),"Остановить на "+row.Name+"?",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return "Остановка отменена";
- foreach(var id in ids.ToList()){var reply=await remote.Cancel(row.Target,id,"now");if(reply.Status=="Cancelled"){CompleteLocalCancellation(row.Host,id,reply.Message);ids.Remove(id);}}var until=DateTime.UtcNow.AddSeconds(30);while(DateTime.UtcNow<until){bool running=false;foreach(var id in ids){var data=await remote.Poll(row.Target,id);running|=data.State==null||string.IsNullOrEmpty(data.State.Ended)||data.AgentAlive;}if(!running)return "";await Task.Delay(3000);}return "Запрос остановки отправлен, но завершение за 30 секунд не подтверждено.";}
+ foreach(var id in ids.ToList()){var reply=await remote.Cancel(row.Target,id,"now");if(reply.Status=="Cancelled"){CompleteLocalCancellation(row.Host,id,reply.Message);ids.Remove(id);}}
+ var until=DateTime.UtcNow.AddSeconds(30);
+ while(ids.Count>0&&DateTime.UtcNow<until){
+  foreach(var id in ids.ToArray()){
+   var local=HostJobs39(row.Host).FirstOrDefault(x=>x.Job.Id==id).Target;
+   if(local?.State is { } known&&known.Id==id&&!string.IsNullOrEmpty(known.Ended)&&!ActiveTarget(local)){
+    ids.Remove(id);continue;
+   }
+   // The ordinary observer already reads active jobs. Only read an untracked or paused one here.
+   if(local!=null&&ActiveTarget(local)&&!TransportBudget41.Paused)continue;
+   var data=await remote.Poll(row.Target,id);
+   if(!string.IsNullOrEmpty(data.State?.Ended)&&!data.AgentAlive)ids.Remove(id);
+  }
+  if(ids.Count>0)await Task.Delay(3000);
+ }
+ if(ids.Count==0)return "";
+ return "Запрос остановки отправлен, но завершение за 30 секунд не подтверждено.";}
  async Task<(bool Accepted,bool Force,bool Wait)> PrepareUpdateAction(List<ComputerRow> rows,List<CommandStep> steps,bool microsoft,Capacity234? slots60=null){if(!NeedsUpdateCheck(steps,microsoft))return (true,false,false);if(slots60!=null)await slots60.WaitAsync();try{foreach(var row52 in rows){if(!await EnsureIpConnection52(row52)){Notify(row52.Name+": связь по IP не подтверждена; задание не отправлено. Повторная проверка доступна после короткой паузы; причина — в состоянии связи.");return (false,false,false);}}Notify("Проверка активности Windows Update…");await HasLiveWsus(rows);}finally{slots60?.Release();}var problems=rows.Where(r=>preflightErrors.ContainsKey(r.Host)||backgroundUpdates.TryGetValue(r.Host,out var live)&&!Admission231.Check(Action231.Maintenance,live,DateTimeOffset.UtcNow).Allowed).ToList();if(problems.Count==0)return (true,false,false);
   bool usesNativeUpdateFlow=!microsoft&&steps.All(s=>s.Kind is "Updates" or "UpdateScan");
   if(usesNativeUpdateFlow&&problems.All(row=>!preflightErrors.ContainsKey(row.Host)&&backgroundUpdates.TryGetValue(row.Host,out var activity)

@@ -5,10 +5,10 @@ namespace DomainConsole;
 public sealed class DownloadSettings {public bool RepairServices610 {get;set;}public bool AutomaticRecovery {get;set;}=true;public int NoMovementMinutes {get;set;}=5;}
 public partial class MainWindow {
  DownloadSettings downloadSettings231=Store.Read("download-settings.json",new DownloadSettings());
- public static string PriorityScript(string id,bool restore,string source,string remoteName,string localName,string priority="Foreground"){if(priority is not ("Foreground" or "Normal" or "Low" or "High"))throw new ArgumentException("Неверный приоритет");if(!Guid.TryParse(id,out _))throw new ArgumentException("Неверный ID BITS");var verify=restore?"":"""
+ public static string PriorityScript(string id,bool restore,string source,string remoteName,string localName,string priority="Foreground",string selectedState="Queued"){if(priority is not ("Foreground" or "Normal" or "Low" or "High"))throw new ArgumentException("Неверный приоритет");if(!Guid.TryParse(id,out _))throw new ArgumentException("Неверный ID BITS");var verify=restore?"":"""
 $policyKey='HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 $files=@($j.FileList)
-if ($j.JobState -notin 'Queued','Connecting','Transferring','TransientError','Suspended','Error' -or
+if (($j.JobState -eq 'Suspended' -and !$selectedPaused) -or $j.JobState -notin 'Queued','Connecting','Transferring','TransientError','Suspended','Error' -or
     $j.BytesTransferred -ge $j.BytesTotal -or $files.Count -ne 1 -or
     $files[0].RemoteName -cne $expectedUrl -or $files[0].LocalName -ne $expectedFile -or
     (Get-ItemProperty -LiteralPath (Join-Path $policyKey 'AU')).UseWUServer -ne 1 -or
@@ -17,7 +17,7 @@ if ($j.JobState -notin 'Queued','Connecting','Transferring','TransientError','Su
 }
 
 """;
- return DomainConsole.Shared.Readiness231.SidScript+"$ErrorActionPreference='Stop';$expectedSource="+PowerShellBridge.Literal(source)+";$expectedUrl="+PowerShellBridge.Literal(remoteName)+";$expectedFile="+PowerShellBridge.Literal(localName)+";$id=[guid]"+PowerShellBridge.Literal(id)+";$j=Get-BitsTransfer -AllUsers|Where-Object {$_.JobId -eq $id -and $_.DisplayName -eq 'WU Client Download' -and (Test-DcSystem061 $_.OwnerAccount)};if(!$j){throw 'Задание Windows Update уже отсутствует; обновите снимок'};"+verify+"$root=Join-Path $env:ProgramData 'DomainConsoleCSharp\\Controls';New-Item $root -ItemType Directory -Force|Out-Null;$path=Join-Path $root ('priority-'+$id+'.json');"+(restore?"if(!(Test-Path $path)){throw 'Исходный приоритет не сохранён'};$saved=Get-Content $path -Raw|ConvertFrom-Json;$j|Set-BitsTransfer -Priority $saved.Priority|Out-Null;Remove-Item $path -Force;'Исходный приоритет восстановлен: '+$saved.Priority":"if(!(Test-Path $path)){@{Id=[string]$id;Priority=[string]$j.Priority;ChangedUtc=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json|Set-Content $path -Encoding UTF8};$j|Set-BitsTransfer -Priority "+priority+"|Out-Null;'Приоритет "+priority+" установлен для выбранного задания. Ограничения сервера и сети сохраняются.'");}
+ return DomainConsole.Shared.Readiness231.SidScript+"$ErrorActionPreference='Stop';$selectedPaused="+(selectedState=="Suspended"?"$true":"$false")+";$expectedSource="+PowerShellBridge.Literal(source)+";$expectedUrl="+PowerShellBridge.Literal(remoteName)+";$expectedFile="+PowerShellBridge.Literal(localName)+";$id=[guid]"+PowerShellBridge.Literal(id)+";$j=Get-BitsTransfer -AllUsers|Where-Object {$_.JobId -eq $id -and $_.DisplayName -eq 'WU Client Download' -and (Test-DcSystem061 $_.OwnerAccount)};if(!$j){throw 'Задание Windows Update уже отсутствует; обновите снимок'};"+verify+"$root=Join-Path $env:ProgramData 'DomainConsoleCSharp\\Controls';New-Item $root -ItemType Directory -Force|Out-Null;$path=Join-Path $root ('priority-'+$id+'.json');"+(restore?"if(!(Test-Path $path)){throw 'Исходный приоритет не сохранён'};$saved=Get-Content $path -Raw|ConvertFrom-Json;$j|Set-BitsTransfer -Priority $saved.Priority|Out-Null;Remove-Item $path -Force;'Исходный приоритет восстановлен: '+$saved.Priority":"if(!(Test-Path $path)){@{Id=[string]$id;Priority=[string]$j.Priority;ChangedUtc=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json|Set-Content $path -Encoding UTF8};$j|Set-BitsTransfer -Priority "+priority+"|Out-Null;'Приоритет "+priority+" установлен для выбранного задания. Ограничения сервера и сети сохраняются.'");}
  async void DownloadPriority_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
   await ManageDownload610(Current(),"");
  });
@@ -80,7 +80,7 @@ if($j.DisplayName -ne 'WU Client Download' -or !(Test-DcSystem061 $j.OwnerAccoun
 Remove-BitsTransfer -BitsJob $j -Confirm:$false -ErrorAction Stop
 'Удалено задание BITS '+$r.Id
 """;
-  }else script=PriorityScript(download.Id,restore,live.PolicySource,download.RemoteName,download.LocalName,(string)priority.SelectedItem);
+  }else script=PriorityScript(download.Id,restore,live.PolicySource,download.RemoteName,download.LocalName,(string)priority.SelectedItem,download.State);
   if(!CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint))return;
   var result=await remote.CommandBits610(endpoint,script);
   Event31(row.Host,"bits610",DateTimeOffset.UtcNow.ToString("o"),"Управление BITS","Info",result,scope:download.Id);
