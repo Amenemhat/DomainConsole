@@ -42,9 +42,12 @@ public sealed partial class WsusReport {
   Raw611=source;
   SignatureNote611="";
   Version? signature=null;
-  if(live!=null&&source.Any(x=>x.Definition611()!=null)&&DateTimeOffset.TryParse(live.CollectedUtc,out var at)&&
+  if(source.Any(x=>x.Definition611()!=null))SignatureNote611="Defender · нет свежего подтверждения версии баз";
+  if(live!=null&&live.Signature611.Length>0&&SignatureNote611.Length>0&&DateTimeOffset.TryParse(live.CollectedUtc,out var at)&&
      at<=DateTimeOffset.UtcNow.AddMinutes(1)&&at>=DateTimeOffset.UtcNow.AddHours(-4)){
-   SignatureNote611="Defender · "+live.Signature611+" · "+live.Mode611+" · "+live.SignatureDate611;
+   SignatureNote611="Defender · "+live.Signature611+" · "+live.Mode611+" · "+Display36.Date(live.SignatureDate611)+
+    " · возраст в днях "+(live.Age611.Length>0?live.Age611:"нет данных")+" · устарели "+
+    (live.Outdated611=="True"?"да":live.Outdated611=="False"?"нет":"нет данных")+" · замер "+Display36.Date(live.CollectedUtc);
    if(live.Mode611=="Normal"&&live.Healthy611)Version.TryParse(live.Signature611,out signature);
   }
   // Follow only links whose exact destination is assigned to this target.
@@ -79,6 +82,8 @@ public sealed partial class WsusReport {
      item.Reason611="готова одобренная замена · "+candidate.Title;
    }
   }
+  if(signature!=null&&source.Any(x=>x.Reason611.Length==0&&x.Ready611&&x.Definition611() is Version requested&&requested>signature))
+   SignatureNote611+=" · версия баз ниже готового назначения";
   RequiredUpdates=source.Where(x=>x.Reason611.Length==0).ToList();
   NeededCount=RequiredUpdates.Count;
   ApprovedDownloadedCount=RequiredUpdates.Count(x=>x.State=="Downloaded");
@@ -88,6 +93,14 @@ public sealed partial class WsusReport {
 
 public partial class MainWindow {
  internal static void VerifyProjection611(){
+  var one=Guid.NewGuid().ToString();var two=Guid.NewGuid().ToString();
+  var bad=new LiveUpdateActivity{CollectedUtc=DateTime.UtcNow.AddMinutes(-1).ToString("o"),
+   Downloads=new(){new(){Id=one,State="TransientError",Code="0x80070003",Context611="local",LocalName="a.cab"},new(){Id=two,State="Queued",LocalName="a.cab"}}};
+  var resumed=new LiveUpdateActivity{CollectedUtc=DateTime.UtcNow.ToString("o"),
+   Downloads=new(){new(){Id=two,State="Queued",LocalName="a.cab"},new(){Id=one,State="Transferring",Received=50,LocalName="a.cab"}}};
+  ErrorHistory611(null,bad);ErrorHistory611(bad,resumed);
+  if(resumed.Downloads[0].PriorError611.Length>0||!resumed.Downloads[1].PriorError611.Contains("0x80070003")||
+     resumed.Downloads[1].Code.Length>0)throw new Exception("Error history crossed GUIDs");
   WsusRequiredUpdate37 Make(string version,string readiness)=>new(){
    AssignedRevision210=true,Publication54="Published",State="NotInstalled",Revision=200,Id=Guid.NewGuid().ToString(),
    KB="2267602",Title="Defender ("+version+") - Current Channel (Broad)",Content062=readiness,Superseded54=false};
