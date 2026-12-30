@@ -63,6 +63,9 @@ namespace DomainConsole.Shared {
   public List<PlanItem612> Items {get;set;}=new List<PlanItem612>();
  }
  public sealed class PlanItem612 : InstalledUpdate45 {
+  public bool Outside {get;set;}
+  public bool StartedInstall {get;set;}
+  public string DownloadOwner {get;set;}="";
   public int Position {get;set;}
   public int Order {get;set;}
   public string Phase {get;set;}="Ожидает";
@@ -76,6 +79,7 @@ namespace DomainConsole.Shared {
   public string Key()=>WsusInstallScope209.UpdateKey(Id,Revision);
  }
  public class RemoteState {
+  public string Target612 {get;set;}="";
   public string CatalogStamp612 {get;set;}="";
   public List<PlanItem612> Plan612 {get;set;}
 

@@ -128,6 +128,10 @@ public partial class MainWindow {
      !BlockReplay062(row.Host)&&CurrentReportWait61(row.Host)==null&&HeaderRebootJob(row)==null&&
      !(scan.State?.UpdatesRemaining>0&&Criteria45.Newer(scan.Step?.Ended??"",cache.Report.LastReportedUtc)))
    assessment=new("WsusHealthy",Healthy069,ReadBadge065(row,DateTimeOffset.UtcNow).Hint+"\nИсход прежней операции сохранён в истории.");
+  if(!active&&assessment.Activity221==null&&cache?.Found==true&&proof.Required!=true&&
+     assessment.Kind is ("Success" or "WsusHealthy" or "Needed")&&PlanView612(row,cache) is {} planned612)
+   assessment=planned612.Offers.Count==0?new("WsusHealthy","План установки выполнен",planned612.Caption):
+    new("Needed","К установке "+planned612.Offers.Count,planned612.Caption);
   return row.Target.AdDisabled?new("AdDisabled","Учётная запись компьютера отключена в AD",assessment.Title+"\n"+assessment.Details):assessment;
  }
  const string Healthy069="По данным WSUS необходимых обновлений нет";

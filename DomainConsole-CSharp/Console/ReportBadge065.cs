@@ -47,6 +47,8 @@ public partial class MainWindow {
    var plan=PlanView612(row,cache);
    if(plan!=null)badge=new(plan.Offers.Count>0?"Needed":"WsusHealthy",plan.Caption,plan.Offers.Count);
    else if(WaitingForContent210(cache,now))badge=new("WsusHealthy",ContentWait210,0);
+   else if(EffectiveUpdateViewFor210(row,cache,now) is {} view&&view.Offers.Count>0)
+    badge=new("Needed",view.Caption,view.Offers.Count);
   }
   if(badge.Kind is "WsusHealthy" or "Error" or "SyncError" or "Needed" or "Reboot")
    badge=badge with{Stamp=Display36.Date(report.LastReportedUtc)};

@@ -481,6 +481,9 @@ async Task SendOne(RemoteJob job,TargetRecord target,RebootAdmission? admission=
    }
    if(reportWaiting.TryGetValue(host,out var deferredWait)&&deferredWait.Id==id&&RemoveDeferredReportWait203(host,deferredWait))
     QueueWrite236("report-waits.json",reportWaiting);
+   if(remote.resume068.TryGetValue(host,out var queued612)&&queued612.Endpoint==Identity40.EndpointKey(pollTarget)&&
+      data.State.Plan612?.Any(x=>x.StartedInstall&&Same612(x.Transfer,queued612.Guid612)&&x.Key()==queued612.Update612)==true)
+    remote.resume068.TryRemove(new KeyValuePair<string,Resume068>(host,queued612));
    if(row.JobId==id){row.Target.State=data.State;row.Target.Status=data.State.Status;row.Target.Output=output;row.Target.OutputReceivedUtc58=DateTimeOffset.UtcNow.ToString("o");row.Refresh();if(IsCurrent(row)){ShowCurrent();}RefreshOutcomes();}Save();
    if(pollOverride47==null&&sourceJob!=null&&IsWsusJob(sourceJob)){await MaybeRecoverJobDownload187(row,pollTarget);if(!CurrentPoll47())return;}
    if((data.State.Status is "Completed" or "AwaitingReboot" or "RebootScheduled" or "Failed" or "CompletedWithErrors") && ShouldWaitReport(data.State,sourceJob) && (!reportWaiting.TryGetValue(host,out var stoppedWait)||!stoppedWait.Stopped||stoppedWait.Id!=id) && wsusChecked.Add(key) && !string.IsNullOrWhiteSpace(activeWsus.Host)){

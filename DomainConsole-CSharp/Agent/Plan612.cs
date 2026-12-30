@@ -15,18 +15,21 @@ namespace DomainConsole.Agent {
      return Guid.TryParse(Convert.ToString(key?.GetValue("SusClientId")),out var local)&&local==remote;
    }catch{return false;}
   }
+  static DateTime catalogWrite612;
   static Catalog612 ReadCatalog612(){
    var catalog=Job.Catalog612;
    var name=FilePath("catalog612.json");
-   if(File.Exists(name)){
+   if(File.Exists(name)&&File.GetLastWriteTimeUtc(name)!=catalogWrite612){
     try{
+     var stamp=File.GetLastWriteTimeUtc(name);
      var next=Json.Deserialize<Catalog612>(File.ReadAllText(name));
      if(Bound612(next)&&(catalog==null||DateTimeOffset.Parse(next.Received)>DateTimeOffset.Parse(catalog.Received)))
       Job.Catalog612=catalog=next;
+     catalogWrite612=stamp;
     }catch(Exception e){Log("Не удалось уточнить назначения WSUS · "+e.Message);}
    }
-   if(!Bound612(catalog))return null;
-   State.CatalogStamp612=catalog.Received;
+   if(catalog==null||catalog.Received!=State.CatalogStamp612&&!Bound612(catalog))return null;
+   State.Target612=catalog.Target;State.CatalogStamp612=catalog.Received;
    return catalog;
   }
   // An edge is older -> newer. Only exact, applicable destinations can win.
@@ -87,7 +90,7 @@ namespace DomainConsole.Agent {
     var x=new PlanItem612{Position=pos,Id=(string)u.Identity.UpdateID,Revision=(int)u.Identity.RevisionNumber,Title=(string)u.Title};
     plan.Add(x);
     if(Job.InstallScope209!=null&&!Job.InstallScope209.CanInstall(x.Id,x.Revision)){
-     x.Phase="Пропущено";x.Reason="Вне разрешённого списка задания";continue;
+     x.Outside=true;x.Phase="Пропущено";x.Reason="Вне разрешённого списка задания";continue;
     }
     try{DateTime end=(DateTime)u.Deadline;if(end.Year>=2000)x.Deadline=end.ToUniversalTime().ToString("o");}catch{}
     try{
@@ -99,6 +102,7 @@ namespace DomainConsole.Agent {
      }
     }catch{} // Metadata is optional. No title/month fallback.
    }
+   catalogWrite612=default;
    var catalog=ReadCatalog612();
    foreach(var x in plan)
     if(Guid.TryParse(x.Id,out var id)&&newer.TryGetValue(id,out var successors))
@@ -111,6 +115,8 @@ namespace DomainConsole.Agent {
   static void Mark612(int pos,string phase,string owner="",string reason=""){
    var item=State.Plan612?.FirstOrDefault(x=>x.Position==pos);
    if(item==null)return;
+   if(phase=="Установка")item.StartedInstall=true;
+   if(phase=="Скачивание")item.DownloadOwner=owner;
    item.Phase=phase;item.At=DateTime.UtcNow.ToString("o");
    if(owner!="")item.Owner=owner;
    if(reason!="")item.Reason=reason;
@@ -120,22 +126,38 @@ namespace DomainConsole.Agent {
    }
    Log("План · "+item.Title+" · "+phase+" · "+item.Owner+(reason==""?"":" · "+reason));
   }
-  static bool StillAllowed612(int pos){
-   if(State.Plan612==null)return true;
-   if(State.Plan612.Any(x=>x.Position==pos&&x.Phase=="Пропущено"))return false;
+
+  // Only rebuild the tail from the original WUA result. Never append a
+  // revision that has not passed the current search and the explicit scope.
+  static bool Replan612(List<PlanItem612> plan,Catalog612 catalog,List<int> queue,int offset){
+   var fixedPositions=new HashSet<int>(queue.Take(offset));
+   var pending=plan.Where(x=>!fixedPositions.Contains(x.Position)&&!x.Outside).ToList();
+   foreach(var x in pending){x.Phase="Ожидает";x.Reason="";x.Order=0;}
+   var order=Choose612(pending,catalog);
+   foreach(var item in pending.Where(x=>x.Order>0))item.Order+=offset;
+   bool same=queue.Skip(offset).SequenceEqual(order);
+   queue.RemoveRange(offset,queue.Count-offset);queue.AddRange(order);
+   return !same;
+  }
+  static bool ChangedPlan612(List<int> queue,int offset,ref int total){
+   if(State.Plan612==null)return false;
    var prior=State.CatalogStamp612;
    var catalog=ReadCatalog612();
-   if(catalog==null||catalog.Received==prior)return true;
-   // A late server response may narrow the active job, never add a new
-   // unsearched ID or replace a packet already inside BeginInstall.
-   foreach(var item in State.Plan612.Where(x=>x.Order>0&&(x.Phase=="Ожидает"||x.Position==pos))){
-    var fact=catalog.Items.FirstOrDefault(x=>x.Key()==item.Key());
-    if(fact?.Phase=="Ready"&&fact.Reason=="")continue;
-    Mark612(item.Position,"Пропущено","",fact?.Reason??"Назначение ревизии больше не подтверждено");
-    State.OfferedUpdates210?.RemoveAll(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision)==item.Key());
+   if(catalog==null||catalog.Received==prior)return false;
+   lock(Gate){
+    var current=State.Plan612.First(x=>x.Position==queue[offset]);
+    var phase=current.Phase;
+    bool changed=Replan612(State.Plan612,catalog,queue,offset);
+    if(current.Order==offset+1)current.Phase=phase;
+    total=queue.Count;
+    State.UpdateTotal38=total;State.Allowed061=total;
+    State.OfferedUpdates210=State.Plan612.Where(x=>x.Order>0&&x.Phase!="Установлено").OrderBy(x=>x.Order)
+     .Select(x=>new InstalledUpdate45{Title=x.Title,Id=x.Id,Revision=x.Revision}).ToList();
+    State.UpdatesRemaining=State.OfferedUpdates210.Count;
+    if(changed)Log("Назначения WSUS изменились · остаток пересчитан · "+string.Join(" / ",State.OfferedUpdates210.Select(x=>x.Title)));
+    Save();
+    return changed&&current.Order!=offset+1;
    }
-   Save();
-   return State.Plan612.First(x=>x.Position==pos).Phase!="Пропущено";
   }
  }
 }

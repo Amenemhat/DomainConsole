@@ -56,6 +56,7 @@ public sealed partial class RemoteService {
   catch(OperationCanceledException) when(!token.IsCancellationRequested){throw new TimeoutException("Истёк срок чтения пакета WSUS");}
   var replies=JsonSerializer.Deserialize<List<OverviewReply>>(json,Store.Options)??throw new Exception("Пустой ответ одобрений WSUS");
   foreach(var reply in replies.Where(r=>r.Error.Length==0&&r.Report!=null)){
+   try{
    var items=reply.Report!.RequiredUpdates;
    for(int i=0;i<items.Count;i++){
     var item=items[i];
@@ -74,6 +75,7 @@ public sealed partial class RemoteService {
    var summary=record.Summary;var report=reply.Report!;
    report.FullDomainName=summary.FullDomainName;report.LastReportedUtc=summary.LastReportedUtc;report.LastSyncUtc=summary.LastSyncUtc;report.LastSyncResult=summary.LastSyncResult;
    report.UnknownCount=summary.UnknownCount;report.NotApplicableCount=summary.NotApplicableCount;report.NotInstalledCount=summary.NotInstalledCount;report.DownloadedCount=summary.DownloadedCount;report.InstalledCount=summary.InstalledCount;report.InstalledPendingRebootCount=summary.InstalledPendingRebootCount;report.FailedCount=report.ApprovedFailedCount;
+   }catch(Exception e){reply.Error="Не удалось обработать строку WSUS · "+e.Message;}
   }
   return replies;
  }

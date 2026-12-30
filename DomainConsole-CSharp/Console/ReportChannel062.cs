@@ -93,7 +93,7 @@ public partial class MainWindow {
  }
  void Archive062(){
   runs062.RemoveAll(x=>x.Started==overviewRun61.Started||!DateTimeOffset.TryParse(x.Started,out var at)||at<DateTimeOffset.UtcNow.AddDays(-30));
-  var copy=Store.Clone(overviewRun61);copy.Lines612.Clear();
+  var copy=Store.Clone(overviewRun61);copy.Lines612.Clear();copy.Unmapped612.Clear();
   if(copy.Error.Length>400)copy.Error=copy.Error[..400];
   runs062.Insert(0,copy);
   if(runs062.Count>24)runs062.RemoveRange(24,runs062.Count-24);

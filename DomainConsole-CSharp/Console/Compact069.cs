@@ -36,7 +36,7 @@ public partial class MainWindow {
  }
  string Summary069(ComputerRow row){
   if(row.Target.AdDisabled)return "Отключён в AD";
-  var badge=row.Report065;
+  var badge=ReadBadge065(row,DateTimeOffset.UtcNow);
   string wsus=badge.Count is int count?"К установке "+count:"К установке —";
   var report=reportCache.GetValueOrDefault(row.Host);
   if(report?.Found==true&&CacheMatches(report)){

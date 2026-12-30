@@ -201,10 +201,11 @@ if($lines.Count){[IO.File]::WriteAllText('";
    if(Cancelled())return 0;
    Log("Источник поиска: "+selected+"; политика WSUS: "+managed+"; "+source);
    dynamic result;
+   assignedSearch612=useWsus&&(!scanOnly||Job.AutoInstall54)&&Job.ExpectedRegistrationId157==Guid.Empty;
    ArmSearch060();
    try{result=Job.ExpectedRegistrationId157==Guid.Empty?SearchWithRetry(search):
     SearchForRegistration157((object)search,CheckRegistrationReady157,WaitForRegistrationSearch157);}
-   finally{DisarmSearch060();}
+   finally{assignedSearch612=false;DisarmSearch060();}
    if(Cancelled())throw new OperationCanceledException();
    if((int)result.ResultCode!=2)throw new Exception("Search ResultCode: "+result.ResultCode);
    var details=new List<object>();int failures=0;
@@ -227,6 +228,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
     }
    }
    State.Plan612=null;
+   State.CatalogStamp612="";
    if(State.SearchMode062=="Install"&&useWsus)
     searchMatches=Build612((object)result,searchMatches);
    if(installScope!=null&&!reportOnly||State.SearchMode062=="Install"){
@@ -269,8 +271,9 @@ if($lines.Count){[IO.File]::WriteAllText('";
      for(int j=i;j<total;j++)Deferred067(searchMatches[j],"Отменено до начала обработки");
      break;
     }
+    if(ChangedPlan612(searchMatches,i,ref total)){i--;continue;}
     int pos612=searchMatches[i];
-    if(State.Plan612?.Any(x=>x.Position==pos612&&x.Phase=="Пропущено")==true||!StillAllowed612(pos612))continue;
+    bool revised612=false;
     dynamic update=result.Updates.Item(pos612);
     State.Observation066=""; State.LastTransfer068=null;State.RecoveryDetail068="";State.LocalRecovery068=false;
     if(downloadOnly){
@@ -317,7 +320,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
       Log("Штатная установка подтверждена Windows Update: "+title);
       break;
      }
-     if(!StillAllowed612(pos612))break;
+     if(revised612=ChangedPlan612(searchMatches,i,ref total))break;
      if((bool)update.InstallationBehavior.CanRequestUserInput){Deferred067(searchMatches[i],"Пропущено · требуется участие пользователя");Log("Skipped interactive update: "+title);break;}
      VerifyAutomaticInstall209(source,downloadOnly);
      if(!(bool)update.EulaAccepted)update.AcceptEula();
@@ -350,12 +353,15 @@ if($lines.Count){[IO.File]::WriteAllText('";
       break;
      }
      if(downloadedHere)VerifyAutomaticInstall209(source);
-     if(Cancelled()||!StillAllowed612(pos612))break;
-     Mark612(pos612,"Установка","DomainConsole");Stage("Установка · "+title);
+     if(Cancelled()||(revised612=ChangedPlan612(searchMatches,i,ref total)))break;
+     // AsyncInstall performs the final IsBusy check and handles the race
+     // at BeginInstall. Never create a second search for an ordinary step.
+     Mark612(pos612,"Подготовка установки");
      dynamic installer=session.CreateUpdateInstaller();installer.Updates=one;installer.AllowSourcePrompts=false;
      intent54.Phase54="Install";Save();
      dynamic installed;
-     try{installed=AsyncInstall(installer);}
+     Action started612=()=>{Mark612(pos612,"Установка","DomainConsole");Stage("Установка · "+title);};
+     try{installed=AsyncInstall(installer,started612);}
      catch(UpdateInstallerBusy){Mark612(pos612,"Ожидание установщика","Инициатор не установлен");installerWasBusy=true;downloadedHere=false;continue;}
      dynamic item=installed.GetUpdateResult(0);int code=(int)item.ResultCode;
      Mark612(pos612,code==2?"Установлено":"Ошибка установки","DomainConsole");
@@ -372,6 +378,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
      State.RebootRequired=State.RebootRequired||(bool)installed.RebootRequired;
      break;
     }
+    if(revised612){i--;continue;}
     if(State.RebootRequired&&!downloadOnly){
      for(int j=i+1;j<total;j++){
       dynamic next=result.Updates.Item(searchMatches[j]);

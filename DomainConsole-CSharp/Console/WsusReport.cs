@@ -57,11 +57,17 @@ public sealed partial class WsusReport {
     packageDetails.Add("Пакет "+number+" · UpdateID: "+update.Id+" · ревизия: "+update.Revision);
    }
   }
-  if(NeededCount>0){
-   var updates=RequiredUpdates.GroupBy(u=>u.Id,StringComparer.OrdinalIgnoreCase).Select(g=>g.OrderByDescending(u=>u.Revision).First()).OrderBy(u=>u.Superseded54==false?0:u.Superseded54==true?1:2).ToList();
-   lines.Add(offers==null&&!reviewing?"## Необходимые обновления · "+NeededCount:"## Исходный отчёт WSUS · "+NeededCount);
+  var raw612=Raw611!=null&&Raw611.Count!=NeededCount;
+  var count612=raw612?Raw611!.Count:NeededCount;
+  if(count612>0){
+   var updates=(raw612?Raw611!:RequiredUpdates).GroupBy(u=>(u.Id.ToUpperInvariant(),u.Revision)).Select(g=>g.First()).OrderBy(u=>u.Superseded54==false?0:u.Superseded54==true?1:2).ToList();
+   if(raw612&&offers==null&&!reviewing&&NeededCount>0){
+    lines.Add("## Необходимые обновления · "+NeededCount);
+    lines.AddRange(RequiredUpdates.Select((x,i)=>(i+1)+". "+x.Title));
+   }
+   lines.Add(offers==null&&!reviewing&&!raw612?"## Необходимые обновления · "+NeededCount:"## Исходный отчёт WSUS · "+count612);
    lines.Add("Без отметки о замене "+updates.Count(u=>u.Superseded54==false)+" · есть замена "+updates.Count(u=>u.Superseded54==true)+
-    " · нет данных "+(updates.Count(u=>u.Superseded54==null)+Math.Max(0,NeededCount.Value-updates.Count)));
+    " · нет данных "+(updates.Count(u=>u.Superseded54==null)+Math.Max(0,count612.Value-updates.Count)));
    lines.Add("К установке учитываются только назначения этого ПК. Наличие замены не отменяет одобрение.");
    int number=0;
    foreach(var update in updates){
@@ -81,7 +87,7 @@ public sealed partial class WsusReport {
      (update.Publication54.Length>0?" · "+update.Publication54:""));
    }
    if(updates.Count==0)lines.Add("Список обновлений не получен");
-   else if(!RequiredListComplete||updates.Count!=NeededCount)lines.Add("Получено названий: "+updates.Count+" из "+NeededCount+" · список неполный");
+   else if(!RequiredListComplete||updates.Count!=count612)lines.Add("Получено названий: "+updates.Count+" из "+count612+" · список неполный");
    if(!RequiredComplete)lines.Add("Применимость части одобренных обновлений пока не определена");
    if(RequiredListError.Length>0)lines.Add("Ограничение списка: "+MainWindow.ConnectionBrief31(RequiredListError));
   }

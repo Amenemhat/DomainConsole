@@ -28,12 +28,15 @@ public sealed class ReportLine612 {
 }
 public sealed partial class OverviewRun61 {
  public List<ReportLine612> Lines612 {get;set;}=new();
+ public List<string> Unmapped612 {get;set;}=new();
  public int Registered612 {get;set;}
  public int Matched612 {get;set;}
  public int Newer612 {get;set;}
  public string Snapshot612 {get;set;}="";
  public bool Manual612 {get;set;}
  public bool Stopped612 {get;set;}
+ public List<ReportLine612> Due612(bool manual,DateTimeOffset now)=>Lines612.Where(x=>
+  (x.State is "Unsent" or "Error")&&(manual||x.Pending&&x.Due<=now)).OrderByDescending(x=>x.State=="Unsent").ToList();
  public void Count612(){
   if(Lines612.Count==0)return;
   Total=Lines612.Count;
@@ -60,6 +63,7 @@ public sealed partial class OverviewRun61 {
   return $"\nСписок консоли {Total} · на WSUS {Registered612} · сопоставлено {Matched612} · только на сервере или без соответствия {Math.Max(0,Registered612-Matched612)}"+
     $"\nПрочитано {ReportsRead-Newer612} · учтено более свежих {Newer612}"+
     (due==default||Stopped612?"":"\nБлижайшее дочитывание · "+Display36.Date(due.ToString("o")))+
+    (Unmapped612.Count>0?"\nЗаписи WSUS без однозначной пары\n"+string.Join("\n",Unmapped612):"")+
     string.Concat(Lines612.Where(x=>x.State!="Read").OrderBy(x=>x.State).ThenBy(x=>x.Host).Select(x=>
      "\n"+x.Host+" · "+x.Directory+" · "+(x.Reason.Length>0?x.Reason:"не отправлено")+
      (x.Last==default?"":" · попыток "+x.Attempts+" · "+Display36.Date(x.Last.ToString("o")))+
@@ -163,7 +167,9 @@ public partial class MainWindow {
    }
    ApplyOverviewReply53(row,new(){Found=false,Error=x.State=="Missing"?"":x.Reason},run.Server,false);
   }
-  run.Matched612=run.Lines612.Count(x=>x.State=="Unsent");
+  var matched=run.Lines612.Where(x=>x.State=="Unsent").Select(x=>x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+  run.Matched612=matched.Count;
+  run.Unmapped612=snapshot.Records.Where(x=>!matched.Contains(x.Id)).Select(x=>x.Name+" · "+x.Id).Order().ToList();
   run.Count612();
  }
 }
@@ -174,7 +180,7 @@ public partial class MainWindow {
   if(retryingReports234||overviewRunning||run.Server!=OverviewServer||run.Ssl062!=activeWsus.Ssl||
      run.Lines612.Count==0||closing||(!manual&&run.Pending062==0))return;
   var now=DateTimeOffset.UtcNow;
-  var due=run.Lines612.Where(x=>x.State is "Unsent" or "Error"&&(manual||x.Pending&&x.Due<=now)).OrderByDescending(x=>x.State=="Unsent").ToList();
+  var due=run.Due612(manual,now);
   if(due.Count==0){if(manual)Notify("Нет непрочитанных отчётов для повтора.");return;}
   using var priority=manual?PollingControl43.Manual56("wsus-overview"):null;
   if(PollingControl43.BackgroundPaused56)return;
