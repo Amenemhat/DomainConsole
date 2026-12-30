@@ -1804,7 +1804,7 @@
         "279.89",
         "279.90"
       ],
-      "acceptance": null
+      "acceptance": "0.60.11.json"
     }
   ],
   "mandatory_scenarios_each_release": [
