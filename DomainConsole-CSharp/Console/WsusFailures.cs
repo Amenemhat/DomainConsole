@@ -35,7 +35,7 @@ public sealed partial class RemoteService {
    if(json.Length<=262144)history061[key]=(DateTimeOffset.UtcNow.AddSeconds(30),json,"");
    return json;
   }catch(Exception ex) when(ex.Message.Contains("80070005",StringComparison.OrdinalIgnoreCase)||ex.GetBaseException().HResult==unchecked((int)0x80070005)){
-   var error="История Windows Update недоступна · QueryHistory · 0x80070005 · отказано в доступе.";
+   var error="История Windows Update недоступна · QueryHistory · 0x80070005 · "+ex.Message;
 
    throw new RemoteDataException(error,ex);
   }

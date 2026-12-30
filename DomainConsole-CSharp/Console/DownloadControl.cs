@@ -18,6 +18,24 @@ if (($j.JobState -eq 'Suspended' -and !$selectedPaused) -or $j.JobState -notin '
 
 """;
  return DomainConsole.Shared.Readiness231.SidScript+"$ErrorActionPreference='Stop';$selectedPaused="+(selectedState=="Suspended"?"$true":"$false")+";$expectedSource="+PowerShellBridge.Literal(source)+";$expectedUrl="+PowerShellBridge.Literal(remoteName)+";$expectedFile="+PowerShellBridge.Literal(localName)+";$id=[guid]"+PowerShellBridge.Literal(id)+";$j=Get-BitsTransfer -AllUsers|Where-Object {$_.JobId -eq $id -and $_.DisplayName -eq 'WU Client Download' -and (Test-DcSystem061 $_.OwnerAccount)};if(!$j){throw 'Задание Windows Update уже отсутствует; обновите снимок'};"+verify+"$root=Join-Path $env:ProgramData 'DomainConsoleCSharp\\Controls';New-Item $root -ItemType Directory -Force|Out-Null;$path=Join-Path $root ('priority-'+$id+'.json');"+(restore?"if(!(Test-Path $path)){throw 'Исходный приоритет не сохранён'};$saved=Get-Content $path -Raw|ConvertFrom-Json;$j|Set-BitsTransfer -Priority $saved.Priority|Out-Null;Remove-Item $path -Force;'Исходный приоритет восстановлен: '+$saved.Priority":"if(!(Test-Path $path)){@{Id=[string]$id;Priority=[string]$j.Priority;ChangedUtc=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json|Set-Content $path -Encoding UTF8};$j|Set-BitsTransfer -Priority "+priority+"|Out-Null;'Приоритет "+priority+" установлен для выбранного задания. Ограничения сервера и сети сохраняются.'");}
+ async Task<string> ManualBits611(TargetRecord endpoint,string id,string action,object request){
+  var command=Guid.NewGuid().ToString("D");
+  var header="Ручная команда · "+action+" · "+endpoint.Host+" · "+id+" · запрос "+command;
+  try{
+   var result=await remote.CommandBits610(endpoint,request);
+   Event31(endpoint.Host,"bits610",command,"Управление BITS · "+action,"Info",
+    header+"\n"+(action=="Диагностика"?"SYSTEM · диагностика выполнена":result),scope:id);
+   return result;
+  }catch(Exception ex){
+   var info=ex.Message;
+   var stage=info.Contains("DC_BITS_NOT_SENT069")?"Подготовка SYSTEM · запрос не отправлен":
+    info.Contains("SYSTEM ·")?"Ответ SYSTEM":
+    info.Contains("WinRM",StringComparison.OrdinalIgnoreCase)?"Транспорт WinRM":"Исход команды не подтверждён";
+   var detail=header+"\n"+stage+" · "+info;
+   Event31(endpoint.Host,"bits611-error",command,"BITS · "+action+" · "+stage,"Warning",detail,scope:id);
+   throw new RemoteDataException(detail);
+  }
+ }
  async void DownloadPriority_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
   await ManageDownload610(Current(),"");
  });
@@ -69,10 +87,9 @@ if (($j.JobState -eq 'Suspended' -and !$selectedPaused) -or $j.JobState -notin '
      "Удаление задания BITS",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
   }
   if(!CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint))return;
-  var result=await remote.CommandBits610(endpoint,new {Verb611=remove?"Delete":restore?"Restore":"Priority",
+  var result=await ManualBits611(endpoint,download.Id,remove?"Удаление":restore?"Возврат приоритета":"Смена приоритета",new {Verb611=remove?"Delete":restore?"Restore":"Priority",
    download.Id,download.State,download.Priority,download.Total,download.Received,download.RemoteName,download.LocalName,
    live.PolicySource,Desired=(string)priority.SelectedItem,Confirmed=remove});
-  Event31(row.Host,"bits610",DateTimeOffset.UtcNow.ToString("o"),"Управление BITS","Info",result,scope:download.Id);
   if(CurrentEndpoint(endpoint)&&CurrentIdentity(endpoint)){
    if(backgroundUpdates.GetValueOrDefault(row.Host)==live){
     if(remove)live.Downloads.Remove(download);

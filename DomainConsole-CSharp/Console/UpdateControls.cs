@@ -40,7 +40,7 @@ public partial class MainWindow {
      DateTimeOffset.UtcNow-point066.Seen<TimeSpan.FromSeconds(30)&&DateTimeOffset.UtcNow>=point066.Seen){
    saved066=new {At=point066.Seen.ToString("o"),Received=point066.Bytes,Delta=point066.Bytes-point066.PreviousBytes066};
   }
-  var result=await remote.CommandBits610(endpoint,new {Verb611="Diagnostics",Id=id,Recent=saved066});
+  var result=await ManualBits611(endpoint,id,"Диагностика",new {Verb611="Diagnostics",Id=id,Recent=saved066});
   if(closing)return;
   var text=new TextBox{Text=result,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
   new Window{Owner=this,Title=row.Name+" · Диагностика BITS",Width=760,Height=510,Content=text,WindowStartupLocation=WindowStartupLocation.CenterOwner}.Show();

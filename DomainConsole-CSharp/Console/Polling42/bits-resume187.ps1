@@ -79,9 +79,12 @@ if($dcBitsDiagnostics187){
    $jid=([string]$data.Id).Trim('{}')
    if($jid -and $jid -in @($jobs.JobId|ForEach-Object {[string]$_})){
     $key=$jid+'/'+$data.transferId
+    $status611=$data.status
+    if(!$status611){$status611=$data.errorCode}
+    if(!$status611){$status611=$data.hresult}
     $delta='';if($_.Id -eq 59){$transfers[$key]=$data.bytesTransferred}
     if($_.Id -eq 60 -and $transfers.ContainsKey($key)){$delta=' прирост '+([long]$data.bytesTransferred-[long]$transfers[$key])}
-    "$($_.TimeCreated) $key событие $($_.Id) байт $($data.bytesTransferred) статус $($data.status) $delta"
+    "$($_.TimeCreated) $key событие $($_.Id) байт $($data.bytesTransferred) статус $status611 $delta"
    }
   }
  }catch{$_.Exception.Message}
