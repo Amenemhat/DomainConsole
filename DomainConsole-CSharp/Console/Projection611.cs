@@ -32,6 +32,7 @@ public sealed partial class WsusRequiredUpdate37 {
 }
 public sealed partial class WsusReport {
  public List<WsusRequiredUpdate37>? Raw611 {get;set;}
+ public List<string> Removed611 {get;set;}=new();
  public string SignatureNote611 {get;set;}="";
  internal void Project611(LiveUpdateActivity? live){
   var source=Raw611??RequiredUpdates;
@@ -68,5 +69,32 @@ public sealed partial class WsusReport {
   NeededCount=RequiredUpdates.Count;
   ApprovedDownloadedCount=RequiredUpdates.Count(x=>x.State=="Downloaded");
   ApprovedFailedCount=RequiredUpdates.Count(x=>x.State=="Failed");
+ }
+}
+
+public partial class MainWindow {
+ internal static void VerifyProjection611(){
+  WsusRequiredUpdate37 Make(string version,string readiness)=>new(){
+   AssignedRevision210=true,Publication54="Published",State="NotInstalled",Revision=200,Id=Guid.NewGuid().ToString(),
+   KB="2267602",Title="Defender ("+version+") - Current Channel (Broad)",Content062=readiness,Superseded54=false};
+  var a=Make("1.469.10.0","Ready");var b=Make("1.469.17.0","NotReady");
+  var r=new WsusReport{RequiredComplete=true,RequiredListComplete=true,NeededCount=2,RequiredUpdates=new(){a,b}};
+  a.Superseded54=true;a.Links611.Add(new(){Id=b.Id,Revision=200,Publication="Published"});
+  r.Project611(null);
+  if(r.RequiredUpdates.Single()!=a||r.Raw611?.Count!=2)throw new Exception("Premature replacement");
+  a.Content062="NotReady";r.Project611(null);
+  if(r.NeededCount!=0)throw new Exception("Unavailable content counted");
+  a.Content062=b.Content062="Ready";r.Project611(null);
+  if(r.RequiredUpdates.Single()!=b)throw new Exception("Ready successor not selected");
+  b.State="Failed";r.Project611(null);
+  if(r.ApprovedFailedCount!=1)throw new Exception("Hidden deployment error");
+  b.State="NotInstalled";a.Links611.Clear();r.Project611(null);
+  if(r.NeededCount!=2)throw new Exception("Grouped only by KB");
+  r.Project611(new(){Mode611="Normal",Healthy611=true,Signature611="1.469.9.0",CollectedUtc=DateTime.UtcNow.ToString("o")});
+  if(r.NeededCount!=2)throw new Exception("Textual definition comparison");
+  r.Project611(new(){Mode611="Normal",Healthy611=true,Signature611="1.469.17.0",CollectedUtc=DateTime.UtcNow.ToString("o")});
+  if(r.NeededCount!=0)throw new Exception("New definition missing");
+  b.State="Downloaded";b.Content062="NotReady";r.Project611(null);
+  if(r.ApprovedDownloadedCount!=1)throw new Exception("Downloaded file omitted");
  }
 }

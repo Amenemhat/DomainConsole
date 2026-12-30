@@ -23,7 +23,7 @@ public sealed partial class RemoteService {
  }
 
  public async Task<string> ResumeBits187(TargetRecord target,BackgroundDownload download,LiveUpdateActivity live,
-  ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes,bool observed219=false,bool head067=false) {
+  ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes,bool observed219=false,bool head067=false,bool foreground611=false,bool lower611=false) {
   using var lane=PollingControl43.Manual56("control");
   using var read=automatic?PollingControl43.Read():null;
   using var timeout=new CancellationTokenSource(Limits234.Seconds("bitsRead"));
@@ -31,7 +31,7 @@ public sealed partial class RemoteService {
   var input=JsonSerializer.Serialize(new {
    download.Id,download.State,download.Received,download.Total,download.RemoteName,download.LocalName,
    download.ModifiedUtc,live.PolicySource,Automatic=automatic,Proof=proof,Operation=operation,ManualJobAgeMinutes=manualJobAgeMinutes,
-   Observed219=observed219,Head067=head067
+   Foreground611=foreground611,LowerDuplicate611=lower611,Observed219=observed219,Head067=head067
   });
   var script=Readiness231.SidScript+"\n$input060="+PowerShellBridge.Literal(input)+"\n"+Compatible069;
   return await PowerShellBridge.Execute(Invoke(target,script),timeout.Token);
@@ -130,6 +130,7 @@ public partial class MainWindow {
  sealed record BitsReceipt187(string Id,string Endpoint,long Bytes,string Text,bool Accepted);
  sealed record BitsAutoRequest187(Guid Id,string Endpoint,long Bytes,int Count,DateTimeOffset Sent,bool Final=false);
  readonly Dictionary<(string Host,Guid Id),BitsSample187> bits187=new();
+ readonly Dictionary<(string Host,Guid Id),string> events611=new();
  readonly Dictionary<string,BitsReceipt187> bitsReceipts187=new(StringComparer.OrdinalIgnoreCase);
  const string Requests069="bits-checkpoint069.json";
  readonly Dictionary<string,BitsAutoRequest187> bitsAutoRequests187=new(Store.Read(Requests069,new Dictionary<string,BitsAutoRequest187>())
@@ -161,8 +162,23 @@ public partial class MainWindow {
    var speed=follows?(download.Received-old!.Bytes)/Math.Max(1,(at-old.Seen).TotalSeconds):0;
    bool gap=follows&&at-old!.Seen>Limits234.Seconds("gap");
    if(gap){changed=at;follows=false;speed=0;}
+   bool stall611=follows&&old!.Samples+1>=Limits234.Get("samples")&&at-changed>=TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180));
+   string stage611=download.State switch{
+    "Error" or "TransientError"=>"Ошибка BITS · "+download.Code,
+    "Transferred"=>"Передача BITS завершена",
+    "Suspended"=>"Передача приостановлена",
+    _ when stall611=>"BITS · подтверждён простой",
+    _ when !follows||gap=>"Начато наблюдение BITS",
+    _ when download.Received>old!.Bytes=>"Рост",
+    _=>events611.GetValueOrDefault(key,"Ожидание")
+   };
+   var previous611=events611.GetValueOrDefault(key);
+   if(stage611!=previous611&&stage611!="Рост")
+    Event31(host,"change611",download.Id+"|"+live.CollectedUtc,stage611,download.State is "Error" or "TransientError"?"Warning":"Info",
+     download.Id+" · "+Display36.Date(live.CollectedUtc)+" · "+download.Received+" байт · "+download.Error+" "+download.Context611,scope:download.Id);
+   events611[key]=stage611;
    if(old!=null&&old.Endpoint==identity&&old.File==download.LocalName&&old.Url==download.RemoteName&&download.Received>old.Bytes&&
-      (gap||old.State!="Transferring"||old.Samples>=Limits234.Get("samples")||bitsReceipts187.GetValueOrDefault(host)?.Accepted==true)){
+      (previous611!="Рост"||bitsReceipts187.GetValueOrDefault(host) is {Accepted:true} requested611&&requested611.Id==download.Id)){
     bool requested=bitsReceipts187.TryGetValue(host,out var receipt610)&&receipt610.Id==download.Id&&receipt610.Accepted;
     Event31(host,"growth610",download.Id+"|"+download.Received,"Подтверждён рост байтов BITS","Info",
       download.Id+" · +"+(download.Received-old.Bytes).ToString("N0")+" байт · замеры "+old.Seen.ToLocalTime().ToString("HH:mm:ss")+"–"+at.ToLocalTime().ToString("HH:mm:ss")+" · "+(requested?"после запроса продолжения":"инициатор не установлен"),scope:download.Id);
@@ -170,7 +186,7 @@ public partial class MainWindow {
    if(gap)bitsPolls219[host]=now+TimeSpan.FromSeconds(Math.Min(Limits234.Get("sample"),Limits234.Get("gap")));
    bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows&&download.Received==old!.Bytes?old.Samples+1:1,speed,gap,follows&&!gap?old!.Bytes:-1,follows&&!gap?old!.Seen:default);
   }
-  foreach(var key in bits187.Keys.Where(k=>k.Host==host.ToUpperInvariant()&&!present.Contains(k.Id)).ToArray())bits187.Remove(key);
+  foreach(var key in bits187.Keys.Where(k=>k.Host==host.ToUpperInvariant()&&!present.Contains(k.Id)).ToArray()){bits187.Remove(key);events611.Remove(key);}
   if(!bitsReceipts187.TryGetValue(host,out var receipt)||receipt.Endpoint!=identity)return;
   if(!receipt.Accepted){
    if(!bitsPending187.Contains(host)&&!live.Downloads.Any(d=>d.Id==receipt.Id&&d.Received<=receipt.Bytes))bitsReceipts187.Remove(host);
@@ -401,7 +417,7 @@ public partial class MainWindow {
   try{
    bitsReceipts187[row.Host]=new(download.Id,key,download.Received,"Передаём запрос на продолжение скачивания…",false);
    if(IsCurrent(row))UpdateWsusStage();
-   var json=await remote.ResumeBits187(endpoint,download,live,proof,operation,automatic,manualJobAgeMinutes);
+   var json=await remote.ResumeBits187(endpoint,download,live,proof,operation,automatic,manualJobAgeMinutes,foreground611:downloadSettings231.Foreground611,lower611:downloadSettings231.LowerDuplicate611);
    if(!CurrentEndpoint(endpoint)){
     RecordBitsReceipt187(row,endpoint,download.Id,download.Received,
      "Подключение изменилось после отправки запроса. Исход продолжения скачивания не подтверждён.","Warning",notify:!automatic);

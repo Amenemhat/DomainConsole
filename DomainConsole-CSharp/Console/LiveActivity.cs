@@ -32,7 +32,7 @@ try{$servicingActive231=Test-DcServicing231}catch{$servicingError231=$_.Exceptio
 $installerAt=if($installerRead){[DateTime]::UtcNow.ToString('o')}else{''}
 $evidence=if($install.Count){'Работают процессы обслуживания: '+(($install|Select-Object -ExpandProperty Name) -join ', ')+'. Установка обновления не подтверждена; процент недоступен.'}else{$processNote}
 """;
- public const string LiveUpdateScript=InstallerProbe221+"\n"+"""
+ public const string LiveUpdateScript=InstallerProbe221+"\n"+Readiness231.RestorePriority611+"\n"+"""
 $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
 $jobs=@();$scanWarnings=@()
 foreach($proc in @(Get-CimInstance Win32_Process -Filter "Name='DomainConsole.Agent.exe'")){
@@ -51,7 +51,9 @@ function Dc-Time($v){if($v -is [DateTime]){$v.ToUniversalTime().ToString('o')}el
 if($bitsState -in @('StopPending','StartPending','PausePending','ContinuePending')){
  $limitation+='; Очередь BITS недоступна: переходное состояние службы '+$bitsState
 }else{
-try {Import-Module BitsTransfer -ErrorAction Stop;foreach($b in @(Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object {$_.DisplayName -eq 'WU Client Download'})){try{$total=$null;if($null -ne $b.BytesTotal -and [decimal]$b.BytesTotal -lt [decimal][long]::MaxValue){$total=[long]$b.BytesTotal};$files=@($b.FileList);$file=$files|Select-Object -First 1;$owner=[string]$b.OwnerAccount;try{$system=(Test-DcSystem061 $owner)}catch{$system=$false;$limitation+='; BITS · '+$_.Exception.Message};
+try {Import-Module BitsTransfer -ErrorAction Stop;$queue611=@(Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object {$_.DisplayName -eq 'WU Client Download'})
+try{Restore-DcPriority611 $queue611}catch{Write-Verbose $_.Exception.Message}
+foreach($b in $queue611){try{$total=$null;if($null -ne $b.BytesTotal -and [decimal]$b.BytesTotal -lt [decimal][long]::MaxValue){$total=[long]$b.BytesTotal};$files=@($b.FileList);$file=$files|Select-Object -First 1;$owner=[string]$b.OwnerAccount;try{$system=(Test-DcSystem061 $owner)}catch{$system=$false;$limitation+='; BITS · '+$_.Exception.Message};
 $err611='';$code611=''
 if($b.JobState -in 'TransientError','Error'){
  try{
@@ -168,6 +170,13 @@ public partial class MainWindow {
     text+=" · "+d.Id+" · "+(d.Code.Length>0?d.Code:"код недоступен")+" · "+d.Error+" · "+d.Context611+"\n"+d.Failure611;
    else if(d.Error.Length>0)text+=" · "+d.Error;
    if(d.Priority=="Foreground")text+=" · лимит фоновых передач не применяется";
+   if(d.State is "Queued" or "Connecting"){
+    text+=" · причина ожидания BITS не сообщена";
+    if(!downloadSettings231.AutomaticRecovery)text+=" · автоматическая докачка отключена";
+    else if(live.InstallerBusy||live.ServicingActive231)text+=" · идёт установка";
+    else if(!Leader611(d,live))text+=" · нет однозначного выбора этой передачи";
+    else text+=" · проверка права на докачку после "+Math.Clamp(downloadSettings231.NoMovementMinutes,5,180)+" мин без роста";
+   }
    lines.Add(text);
   }
   if(live.Downloads.Count>0&&live.BitsPolicy219.Length>0)lines.Add("Политика BITS · кбит/с · часы клиента · "+live.BitsPolicy219);

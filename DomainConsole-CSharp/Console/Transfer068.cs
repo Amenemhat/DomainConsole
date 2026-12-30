@@ -9,6 +9,7 @@ public sealed partial class RemoteService {
  internal readonly ConcurrentDictionary<string,DateTimeOffset> defender611=new(StringComparer.OrdinalIgnoreCase);
  internal string SharedActivity068(TargetRecord target){
   var probe=defender611.TryRemove(Identity40.EndpointKey(target),out var due)&&due>DateTimeOffset.UtcNow?"$dcDefender611=$true\n":"";
+  if(Sample255.Request.Value=="BITS · наблюдение")probe="# BITS-FIRST611\n"+probe;
   if(!resume068.TryRemove(target.Host,out var request)||DateTimeOffset.UtcNow>=request.Until||
      request.Endpoint!=Identity40.EndpointKey(target)||TransportBudget41.Paused)return probe+LiveUpdateScript;
   // Only piggyback on an already scheduled observation. The client revalidates
@@ -60,7 +61,7 @@ public partial class MainWindow {
   string endpoint=Identity40.EndpointKey(target);
   if(RecoveryWaiting610(row,endpoint,id,item.Received,at))return false;
   string body=JsonSerializer.Serialize(new{item.Id,item.State,item.Received,item.Total,item.RemoteName,item.LocalName,item.ModifiedUtc,
-   live.PolicySource,Proof=proof,Operation=state.Id,Automatic=true,Ended068=true,Owner068=RemoteService.ConsoleId37,At068=at});
+   downloadSettings231.Foreground611,downloadSettings231.LowerDuplicate611,live.PolicySource,Proof=proof,Operation=state.Id,Automatic=true,Ended068=true,Owner068=RemoteService.ConsoleId37,At068=at});
   remote.resume068[row.Host]=new(endpoint,body,at.AddSeconds(90));
   return true;
 

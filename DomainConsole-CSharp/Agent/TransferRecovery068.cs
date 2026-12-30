@@ -88,7 +88,7 @@ namespace DomainConsole.Agent {
     Save();
     try{
      var input=Json.Serialize(new {proof.Id,proof.State,Received=proof.Bytes,proof.Total,RemoteName=proof.Url,
-      proof.LocalName,proof.ModifiedUtc,proof.PolicySource,Automatic=true,Local068=true,Proof=proof,Operation=Job.Id});
+      proof.LocalName,proof.ModifiedUtc,proof.PolicySource,Job.Foreground611,Job.LowerDuplicate611,Automatic=true,Local068=true,Proof=proof,Operation=Job.Id});
      string script;
      using(var reader=new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Bits060.ps1")))script=reader.ReadToEnd();
      var json=Probe066(Readiness231.SidScript+Readiness231.ServicingScript+"\n"+script.Replace("@@REQUEST@@","'"+input.Replace("'","''")+"'"),12);

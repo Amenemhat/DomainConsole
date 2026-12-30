@@ -4,6 +4,7 @@ namespace DomainConsole;
 
 public partial class MainWindow {
  void VerifyWsusInstallWait209(){
+  VerifyProjection611();
   var now=new DateTimeOffset(2026,1,7,12,0,0,TimeSpan.Zero);
   var policy=new WsusInstallPolicy209{AUOptions=4,Day=0,Hour=3,TimeZoneId=TimeZoneInfo.Utc.Id};
   if(!policy.Windows(now,out var prior,out var next)||prior!=new DateTimeOffset(2026,1,7,3,0,0,TimeSpan.Zero)||next!=prior.AddDays(1)||

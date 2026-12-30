@@ -33,6 +33,10 @@ function Reply($status,$reason,$seconds,$snapshot=$null){
   $partial=Read-Json 'Reboot.json'
   if($partial -and $partial.CollectedUtc){$reply.PartialReboot255=$partial}
  }
+ if($status -eq 'Busy' -and $mode -eq 'Read' -and $run.Id -and $currentState.Id -eq $run.Id -and $currentState.Phase -eq 'Reboot'){
+  $early611=Read-Json 'Activity.json'
+  if($early611 -and $early611.CollectedUtc -and ([datetime]$early611.CollectedUtc).ToUniversalTime() -ge ([datetime]$run.StartedUtc).ToUniversalTime()){$reply.PartialBits611=$early611}
+ }
  $reply|ConvertTo-Json -Depth 28 -Compress
 }
 function Is-LockContention($exception){($exception.GetBaseException().HResult -band 0xffff) -in @(32,33)}

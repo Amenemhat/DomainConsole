@@ -22,7 +22,7 @@ function Read-RequiredUpdates31($target){
   $assignedIds210=@{}
   foreach($item210 in $infos){$assignedIds210[[string]$item210.UpdateId]=$true}
   $names=@();$nameErrors=@()
-  foreach($info in @($needed|Select-Object -First 200)){
+  foreach($info in $needed){
    try{
     $key061=[string]$info.UpdateId
     if($known611.ContainsKey($key061)){
@@ -54,7 +54,7 @@ function Read-RequiredUpdates31($target){
   }
   $result.RequiredUpdates=@($names);$result.RequiredListComplete=($names.Count -eq $needed.Count)
   if($nameErrors.Count){$result.RequiredListError='Часть названий недоступна: '+$nameErrors[0]}
-  if($needed.Count -gt 200){$result.RequiredListError='Показаны первые 200 обновлений'}
+
  }catch{$result.RequiredError=$_.Exception.Message}
  return $result
 }

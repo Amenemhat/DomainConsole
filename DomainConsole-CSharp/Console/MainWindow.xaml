@@ -592,6 +592,8 @@
                   <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
                       <TextBlock Text="Восстановление" Style="{StaticResource SettingsHeading}"/>
+                      <CheckBox x:Name="Foreground611" Style="{StaticResource SettingsCheck}" ToolTip="Только при восстановлении выбранного GUID. Может занять всю полосу сети. Возврат при росте байтов или через пять минут при следующем наблюдении."><TextBlock Text="Временно повышать приоритет до Foreground при докачке" TextWrapping="Wrap"/></CheckBox>
+                      <CheckBox x:Name="LowerDuplicate611" Style="{StaticResource SettingsCheck}" ToolTip="Только для двух подтверждённых передач одного файла с равным приоритетом. Не применяется вместе с Foreground."><TextBlock Text="Временно понижать приоритет менее загруженного дубля" TextWrapping="Wrap"/></CheckBox>
                       <CheckBox x:Name="RepairServices610" Style="{StaticResource SettingsCheck}" ToolTip="При повторном сбое сценария. Возможна краткая пауза других передач."><TextBlock Text="Автовосстановление служб BITS и Windows Update" TextWrapping="Wrap"/></CheckBox>
                       <CheckBox x:Name="AutomaticDownloadRecovery" Style="{StaticResource SettingsCheck}" ToolTip="Требуется включённое «Авто». При подтверждённом простое проверяется результат докачки. После роста байтов контроль продолжается."><TextBlock Text="Продолжать скачивание при простое BITS" TextWrapping="Wrap"/></CheckBox>
                       <DockPanel Style="{StaticResource SettingsRow}">

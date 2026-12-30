@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using DomainConsole.Shared;
 namespace DomainConsole;
-public sealed class DownloadSettings {public bool RepairServices610 {get;set;}public bool AutomaticRecovery {get;set;}=true;public int NoMovementMinutes {get;set;}=5;}
+public sealed class DownloadSettings {public bool Foreground611 {get;set;}public bool LowerDuplicate611 {get;set;}public bool RepairServices610 {get;set;}public bool AutomaticRecovery {get;set;}=true;public int NoMovementMinutes {get;set;}=5;}
 public partial class MainWindow {
  DownloadSettings downloadSettings231=Store.Read("download-settings.json",new DownloadSettings());
  public static string PriorityScript(string id,bool restore,string source,string remoteName,string localName,string priority="Foreground",string selectedState="Queued"){if(priority is not ("Foreground" or "Normal" or "Low" or "High"))throw new ArgumentException("Неверный приоритет");if(!Guid.TryParse(id,out _))throw new ArgumentException("Неверный ID BITS");var verify=restore?"":"""

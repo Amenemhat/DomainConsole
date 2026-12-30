@@ -2,6 +2,42 @@ namespace DomainConsole.Shared {
  // Shared by the agent, console snapshots and the final SYSTEM-side checks.
  // Only recent execution records count. Merely loading TiWorker is routine.
  public static class Readiness231 {
+  public const string RestorePriority611="""
+function Restore-DcPriority611($queue){
+ if(![Security.Principal.WindowsIdentity]::GetCurrent().IsSystem){return}
+ $folder611=Join-Path $env:ProgramData 'DomainConsoleCSharp\Controls'
+ if(![IO.Directory]::Exists($folder611)){return}
+ if([IO.File]::GetAttributes($folder611) -band [IO.FileAttributes]::ReparsePoint){return}
+ foreach($record in [IO.Directory]::EnumerateFiles($folder611,'priority-*.json')){
+  $held=$false;$gate611=$null
+  try{
+   if([IO.File]::GetAttributes($record) -band [IO.FileAttributes]::ReparsePoint){continue}
+   $saved=Get-Content -LiteralPath $record -Raw -Encoding UTF8|ConvertFrom-Json
+   if($saved.Initiator -ne 'Auto611'){continue}
+   $rid=[guid]$saved.Id
+   if([IO.Path]::GetFileName($record) -ne ('priority-'+$rid+'.json')){continue}
+   $gate611=[Threading.Mutex]::new($false,('Global\DomainConsole-BitsResume-'+$rid.ToString('N')))
+   try{$held=$gate611.WaitOne(0)}catch [Threading.AbandonedMutexException]{$held=$true}
+   if(!$held){continue}
+   $current=Get-Content -LiteralPath $record -Raw -Encoding UTF8|ConvertFrom-Json
+   if($current.Initiator -ne 'Auto611' -or $current.ChangedUtc -ne $saved.ChangedUtc){continue}
+   $entry=$queue|Where-Object JobId -eq $rid
+   $main=$queue|Where-Object JobId -eq ([guid]$saved.Leader)
+   if($entry -and $entry.Priority -eq $saved.Applied){
+    if($main -and $main.BytesTransferred -eq $saved.Bytes -and $main.JobState -in 'Queued','Connecting','Transferring','TransientError' -and
+      [datetime]::UtcNow -lt ([datetime]$saved.ChangedUtc).ToUniversalTime().AddMinutes(5)){continue}
+    if(!(Test-DcSystem061 $entry.OwnerAccount) -or $entry.DisplayName -ne 'WU Client Download' -or
+       $saved.Priority -notin 'Foreground','High','Normal','Low' -or $entry.JobState -eq 'Transferred'){continue}
+    Set-BitsTransfer -BitsJob $entry -Priority $saved.Priority -ErrorAction Stop|Out-Null
+   }
+   [IO.File]::Delete($record)
+  }catch{Write-Verbose $_.Exception.Message}
+  finally{if($held){$gate611.ReleaseMutex()};if($gate611){$gate611.Dispose()}}
+ }
+}
+
+""";
+
   public static bool IsSystem061(string account) {
    if(string.IsNullOrWhiteSpace(account))throw new System.Security.Principal.IdentityNotMappedException("Пустое имя владельца задачи");
    var sid=account.StartsWith("S-",System.StringComparison.OrdinalIgnoreCase)

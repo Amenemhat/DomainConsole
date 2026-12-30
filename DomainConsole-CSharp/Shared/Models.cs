@@ -13,6 +13,8 @@ namespace DomainConsole.Shared {
   public int TransferHours234 {get;set;}=12;
   public int PackageMinutes234 {get;set;}=25;
   public int EffectMinutes234 {get;set;}=3;
+  public bool Foreground611 {get;set;}
+  public bool LowerDuplicate611 {get;set;}
   public int RecoverMinutes068 {get;set;}
   public int SampleSeconds234 {get;set;}=60;
   public bool Recovery610 {get;set;}

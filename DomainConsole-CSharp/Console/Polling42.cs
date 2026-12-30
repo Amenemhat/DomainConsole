@@ -119,6 +119,11 @@ public sealed partial class RemoteService {
      await window069.Dispatcher.InvokeAsync(()=>window069.RememberAgent069(target,start064,root.GetProperty("Version069").GetString()??"",root.GetProperty("Id069").GetString()??"",why069,root.GetProperty("Confirmed064").GetBoolean()));
     if(root.TryGetProperty("Confirmed064",out var confirmed064)&&confirmed064.ValueKind==JsonValueKind.True&&ClientWire064.Window is {} window064)
      await window064.Dispatcher.InvokeAsync(()=>window064.ConfirmAgent064(target,start064));
+    if(root.TryGetProperty("PartialBits611",out var early611)&&early611.ValueKind==JsonValueKind.Object&&
+       !deadline.IsCancellationRequested&&ClientWire064.Window is {} window611){
+     var json611=early611.GetRawText();
+     await window611.Dispatcher.InvokeAsync(()=>window611.EarlyActivity611(target,json611));
+    }
     trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";
     if(status=="Ready") {deadline.Token.ThrowIfCancellationRequested();string bundle=root.GetProperty("Snapshot").GetRawText();using var parsed=JsonDocument.Parse(bundle);var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();snapshotCache42[key]=(bundle,CacheUntil255(stamp,DateTimeOffset.UtcNow));trace.Stage="Ответ обработан";trace.Finish("Получен снимок");snapshotWait42.TryRemove(key,out _);networkFailures42.TryRemove(key,out _);return bundle;}
     if(status is "Busy" or "Stopping"){ObserveCollector53(key,root,status,reason);mode="Read";

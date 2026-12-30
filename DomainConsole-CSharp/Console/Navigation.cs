@@ -116,7 +116,18 @@ public partial class MainWindow {
  }
   RefreshRecent();if(ComputerGrid.SelectedItem is ComputerRow selected){WsusStopButton.IsEnabled=CanStop060(selected);StopButton.IsEnabled=WsusStopButton.IsEnabled&&ActiveWork60(selected.Host,false).Target!=null;}else WsusStopButton.IsEnabled=StopButton.IsEnabled=false;
  }
- void SaveReportCache(string host,WsusReport report,string server,string started,bool remember=true,bool persist58=true){report.Project611(backgroundUpdates.GetValueOrDefault(host));report.ReceivedUtc41=DateTimeOffset.UtcNow.ToString("o");if(reportCache.TryGetValue(host,out var previous41)&&CacheMatches(previous41)&&previous41.Found&&DateTimeOffset.TryParse(previous41.Report.LastReportedUtc,out var prior41)&&prior41<=DateTimeOffset.UtcNow.AddMinutes(1)&&DateTimeOffset.TryParse(report.LastReportedUtc,out var incoming41)&&incoming41<prior41)throw new RemoteDataException("Запоздалый снимок WSUS пропущен; более новый отчёт сохранён");if(!reportCache.TryGetValue(host,out var before234)||before234.Report.LastReportedUtc!=report.LastReportedUtc){
+ void SaveReportCache(string host,WsusReport report,string server,string started,bool remember=true,bool persist58=true){report.Project611(backgroundUpdates.GetValueOrDefault(host));report.ReceivedUtc41=DateTimeOffset.UtcNow.ToString("o");if(reportCache.TryGetValue(host,out var previous41)&&CacheMatches(previous41)&&previous41.Found&&DateTimeOffset.TryParse(previous41.Report.LastReportedUtc,out var prior41)&&prior41<=DateTimeOffset.UtcNow.AddMinutes(1)&&DateTimeOffset.TryParse(report.LastReportedUtc,out var incoming41)&&incoming41<prior41)throw new RemoteDataException("Запоздалый снимок WSUS пропущен; более новый отчёт сохранён");if(!reportCache.TryGetValue(host,out var before234)||before234.Report.LastReportedUtc!=report.LastReportedUtc||
+     ApprovalReportKey210(before234)!=ApprovalReportKey210(new(){Report=report,Server=server})){
+   if(before234?.Report is {} previous611&&report.RequiredComplete&&report.RequiredListComplete&&report.RequiredError.Length==0&&
+      before234.Server==server&&previous611.ComputerTargetId209==report.ComputerTargetId209){
+    var current611=report.Raw611??report.RequiredUpdates;
+    report.Removed611=(previous611.Raw611??previous611.RequiredUpdates)
+     .Where(u=>u.AssignedRevision210&&!current611.Any(x=>x.Id==u.Id&&x.Revision==u.Revision))
+     .Select(u=>u.Id+" · рев. "+u.Revision+" · "+u.Title+" · больше нет в перечне необходимых назначений WSUS").ToList();
+    noApprovals210.Remove(host);
+    installReadLimits209.Remove(host);
+    if(report.NeededCount==0&&installWatches209.Remove(host))QueueWrite236(InstallWatchFile209,installWatches209);
+   }
    nextInstallRead209.Remove(host);
    if(scenarios215.TryGetValue(host,out var pending234)&&!pending234.Paused&&!pending234.Finished)pending234.Next=DateTimeOffset.UtcNow;
    Wake234();

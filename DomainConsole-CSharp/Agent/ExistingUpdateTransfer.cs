@@ -24,10 +24,12 @@ namespace DomainConsole.Agent {
 
  internal static partial class Program {
   const int OperationInProgress = unchecked((int)0x80240009);
-  const string InspectUpdateTransfers = DomainConsole.Shared.Readiness231.SidScript+@"
+  const string InspectUpdateTransfers = DomainConsole.Shared.Readiness231.SidScript+"\n"+Readiness231.RestorePriority611+@"
 $ErrorActionPreference='Stop'
 Import-Module BitsTransfer -ErrorAction Stop
-$jobs = @(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {
+$queue611 = @(Get-BitsTransfer -AllUsers -ErrorAction Stop)
+try{Restore-DcPriority611 $queue611}catch{Write-Verbose $_.Exception.Message}
+$jobs = @($queue611 | Where-Object {
     $_.DisplayName -eq 'WU Client Download' -and
     $_.JobState -in @('Queued','Connecting','Transferring','TransientError','Transferred','Suspended','Error')
 } | ForEach-Object {

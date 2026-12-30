@@ -86,6 +86,15 @@ public partial class MainWindow {
   }
   await Task.WhenAll(jobs);
  }
+ internal void EarlyActivity611(TargetRecord target,string json){
+  if(closing||PollingControl43.Cancelled||!CurrentIdentity(target)||!CurrentEndpoint(target)||
+     Computers.FirstOrDefault(x=>x.Host==target.Host) is not {} row)return;
+  LiveUpdateActivity? early;
+  try{early=System.Text.Json.JsonSerializer.Deserialize<LiveUpdateActivity>(json,Store.Options);}
+  catch(System.Text.Json.JsonException){return;}
+  if(early==null||!FreshActivity(early)||backgroundUpdates.GetValueOrDefault(target.Host)?.CollectedUtc==early.CollectedUtc)return;
+  if(AcceptActivity221(row,target,early)&&IsCurrent(row))UpdateWsusStage();
+ }
  async Task ReadTransfer610(ComputerRow row,TargetRecord target,CancellationToken cancel){
   var host=row.Host;
   backgroundReading[host]=target;backgroundReads[host]=DateTimeOffset.UtcNow;

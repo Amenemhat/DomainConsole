@@ -7,7 +7,21 @@ if($request.Verb611){
  $lock611=$null;$held611=$false
  try{
   if(![Security.Principal.WindowsIdentity]::GetCurrent().IsSystem){throw 'Не подтверждён контекст SYSTEM'}
-  if($r.Verb611 -eq 'History'){
+  if($r.Verb611 -in 'ServerJobs','ServerErrors'){
+   $entries=@(foreach($j in Get-BitsTransfer -AllUsers -ErrorAction Stop){
+    if($j.DisplayName -notmatch 'WSUS|Update Services'){continue}
+    $files=@($j.FileList)
+    $info=''
+    if($r.Verb611 -eq 'ServerErrors' -and $j.JobState -in 'TransientError','Error'){
+     $info=(& "$env:windir\System32\bitsadmin.exe" /GetError ('{'+$j.JobId+'}') 2>&1|Out-String -Width 2048).Trim()
+    }
+    @{Id=[string]$j.JobId;State=[string]$j.JobState;Priority=[string]$j.Priority;Files=$files.Count;
+      Received=[long]$j.BytesTransferred;Total=$(if($j.BytesTotal -lt [long]::MaxValue){[long]$j.BytesTotal});
+      RemoteName=[string]$files[0].RemoteName;LocalName=[string]$files[0].LocalName;
+      Error=([string]$j.ErrorDescription+' '+$j.ErrorContextDescription+' '+$info).Trim()}
+   })
+   $msg=ConvertTo-Json -InputObject $entries -Depth 4 -Compress
+  }elseif($r.Verb611 -eq 'History'){
    $ids=@($r.Ids|ForEach-Object {([guid]$_).ToString('D')})
    $msg=& {
     $search=New-Object  -ComObject Microsoft.Update.Searcher;$total=$search.GetTotalHistoryCount();$count=[Math]::Min(500,$total);$items=@();if($count -gt 0){$items=@($search.QueryHistory(0,$count)|Where-Object {$ids -contains [string]$_.UpdateIdentity.UpdateID}|ForEach-Object {@{Id=[string]$_.UpdateIdentity.UpdateID;Revision=[int]$_.UpdateIdentity.RevisionNumber;Date=[DateTime]::SpecifyKind($_.Date,[DateTimeKind]::Utc).ToString('o');HResult=[int]$_.HResult;UnmappedResult=[int]$_.UnmappedResultCode;ResultCode=[int]$_.ResultCode;Operation=[int]$_.Operation;Initiator54=[string]$_.ClientApplicationID;Title54=[string]$_.Title}})};@{History=@($items);Limit=$count;Total=$total}|ConvertTo-Json -Depth 5 -Compress
@@ -121,6 +135,13 @@ $p=Join-Path $env:windir 'debug\mrt.log';if(Test-Path $p){Get-Content $p -Tail 3
       New-Item $path611 -ItemType Directory -Force|Out-Null
       @{Id=[string]$id;Priority=[string]$j.Priority;ChangedUtc=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json|Set-Content -LiteralPath $save611 -Encoding UTF8
      }
+     if($r.Verb611 -eq 'Priority'){
+      $prior611=Get-Content -LiteralPath $save611 -Raw|ConvertFrom-Json
+      if($prior611.Initiator -eq 'Auto611'){
+       $prior611.Initiator='Manual'
+       $prior611|ConvertTo-Json|Set-Content -LiteralPath $save611 -Encoding UTF8
+      }
+     }
      if($j.Priority -ne $priority){Set-BitsTransfer -BitsJob $j -Priority $priority -ErrorAction Stop|Out-Null}
      $check=Read-One611
      if(!$check -or $check.Priority -ne $priority){throw 'Приоритет не подтверждён'}
@@ -135,10 +156,11 @@ $p=Join-Path $env:windir 'debug\mrt.log';if(Test-Path $p){Get-Content $p -Tail 3
  }finally{if($held611){$lock611.ReleaseMutex()};if($lock611){$lock611.Dispose()}}
  return
 }
+$priorityNote611=''
 $attemptNumber=0
 
 function Reply([string]$message,[bool]$awaitGrowth=$false) {
-    @{Message=$message;Id=$request.Id;Received=$request.Received;AwaitGrowth=$awaitGrowth;Attempt=$attemptNumber;CollectedUtc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
+    @{Message=($message+$priorityNote611);Id=$request.Id;Received=$request.Received;AwaitGrowth=$awaitGrowth;Attempt=$attemptNumber;CollectedUtc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
 }
 
 function Owns-BitsJob($job) {
@@ -402,7 +424,8 @@ try {
     if($request.Automatic){
         # Recheck the selected GUID immediately before changing its state.
         $last068=@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {Matching-Files $_})
-        if(!(Confirm-Leader611 $last068)){Reply 'Состав дублей изменился или выбор не подтверждён.';return}
+        $group611=$last068
+        if(!(Confirm-Leader611 $last068)){Reply 'Состав дублей изменился или выбор не подтверждён. Изменений нет.';return}
         if($last068.Count -gt 1){
             $tmp611=(& "$env:windir\System32\bitsadmin.exe" /gettemporaryname ('{'+$id+'}') 0|Out-String)
             $pattern611=[regex]::Escape([IO.Path]::GetDirectoryName($request.LocalName))+'\\BIT[\da-f]+\.tmp'
@@ -419,6 +442,40 @@ try {
             return
         }
         $job=$last068[0]
+    }
+    $priorityNote611=''
+    if($request.Automatic -and ($request.Foreground611 -or $request.LowerDuplicate611) -and
+       [Security.Principal.WindowsIdentity]::GetCurrent().IsSystem){
+        $extra611=$null;$held611=$false
+        try{
+            $pick611=$null
+            if($request.Foreground611 -and $job.Priority -ne 'Foreground'){
+                $pick611=$job;$desired611='Foreground'
+            }elseif(!$request.Foreground611 -and $request.LowerDuplicate611 -and $group611.Count -eq 2 -and $job.Priority -in 'High','Normal'){
+                $smaller611=$group611|Where-Object JobId -ne $id
+                if($smaller611.Priority -eq $job.Priority){
+                    $extra611=[Threading.Mutex]::new($false,('Global\DomainConsole-BitsResume-'+([guid]$smaller611.JobId).ToString('N')))
+                    $held611=$extra611.WaitOne(0)
+                    if($held611){
+                     $pick611=$smaller611
+                     $desired611=if($job.Priority -eq 'High'){'Normal'}else{'Low'}
+                    }
+                }
+            }
+            if($pick611){
+                $dir611=Join-Path $root 'Controls'
+                [void][IO.Directory]::CreateDirectory($dir611)
+                $save611=Join-Path $dir611 ('priority-'+$pick611.JobId+'.json')
+                if(!([IO.File]::GetAttributes($dir611) -band [IO.FileAttributes]::ReparsePoint) -and !(Test-Path -LiteralPath $save611)){
+                    $data611=@{Initiator='Auto611';Reason='Stall';Leader=[string]$id;Id=[string]$pick611.JobId;Bytes=$job.BytesTransferred;
+                      ChangedUtc=[DateTime]::UtcNow.ToString('o');Priority=[string]$pick611.Priority;Applied=$desired611}
+                    $data611|ConvertTo-Json|Out-File -LiteralPath $save611 -Encoding UTF8 -NoClobber
+                    Set-BitsTransfer -BitsJob $pick611 -Priority $desired611 -ErrorAction Stop|Out-Null
+                    $priorityNote611=" · временный приоритет $($pick611.JobId) → $desired611"
+                }
+            }
+        }catch{$priorityNote611=' · приоритет не подтверждён · '+$_.Exception.Message}
+        finally{if($held611){$extra611.ReleaseMutex()};if($extra611){$extra611.Dispose()}}
     }
     $compensated234=$false
     $paused234=$false

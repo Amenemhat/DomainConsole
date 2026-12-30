@@ -141,6 +141,8 @@ public partial class MainWindow
         var download = new DownloadSettings
         {
             AutomaticRecovery = AutomaticDownloadRecovery.IsChecked == true,
+            Foreground611 = Foreground611.IsChecked == true,
+            LowerDuplicate611 = LowerDuplicate611.IsChecked == true,
             RepairServices610 = RepairServices610.IsChecked == true,
             NoMovementMinutes = ReadSetting(DownloadWaitBox, "Время без движения BITS", 5, 180)
         };

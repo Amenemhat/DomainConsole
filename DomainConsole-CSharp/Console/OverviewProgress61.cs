@@ -38,6 +38,8 @@ public partial class MainWindow {
  void OverviewDetails61_Click(object sender,RoutedEventArgs e){
   if(overviewWindow61!=null){RenderOverview61();overviewWindow61.Activate();return;}
   var window=new Window{Owner=this,Title="Обзор WSUS",Width=580,Height=380,WindowStartupLocation=WindowStartupLocation.CenterOwner};
-  overviewWindow61=window;overviewText61=new TextBox{Text=OverviewDetailsText61(),IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new(12)};window.Content=overviewText61;window.Closed+=(s,a)=>{overviewWindow61=null;overviewText61=null;};window.Show();
+  overviewWindow61=window;overviewText61=new TextBox{Text=OverviewDetailsText61(),IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new(12)};var dock=new DockPanel();var actions=new Button{Content="Команды сервера WSUS…",Margin=new(12,0,12,8)};
+  actions.Click+=(_,_)=>ServerActions611(window);
+  DockPanel.SetDock(actions,Dock.Bottom);dock.Children.Add(actions);dock.Children.Add(overviewText61);window.Content=dock;window.Closed+=(s,a)=>{overviewWindow61=null;overviewText61=null;};window.Show();
  }
 }

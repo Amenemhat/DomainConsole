@@ -36,7 +36,7 @@ public partial class MainWindow {
      report.RequiredUpdates.Count!=report.NeededCount||report.RequiredError.Length>0||report.ApprovedUnknownCount>0)
    return new();
   return report.RequiredUpdates
-   .Where(u=>u.Publication54=="Published"&&(!u.PriorRevision210||u.AssignedRevision210)&&!ServerWait210(u)&&u.State is ("NotInstalled" or "Downloaded"))
+   .Where(u=>u.Publication54=="Published"&&(!u.PriorRevision210||u.AssignedRevision210)&&(report.Raw611==null||u.Ready611)&&!ServerWait210(u)&&u.State is ("NotInstalled" or "Downloaded"))
    .Select(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision)).Where(key=>key.Length>0)
    .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(key=>key,StringComparer.OrdinalIgnoreCase).ToList();
  }

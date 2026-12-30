@@ -45,6 +45,7 @@ public sealed partial class WsusReport {
   var packageDetails=new List<string>();
   if(Raw611!=null)foreach(var excluded in Raw611.Where(x=>x.Reason611.Length>0))
    packageDetails.Add(excluded.Title+" · "+excluded.Id+" · рев. "+excluded.Revision+" · "+excluded.Content062+" · "+excluded.Reason611);
+  packageDetails.AddRange(Removed611);
   if(SignatureNote611.Length>0)packageDetails.Add(SignatureNote611);
   foreach(var item in RequiredUpdates.Where(x=>x.LinkError611.Length>0))packageDetails.Add("Связи замен не прочитаны · "+item.LinkError611);
 
