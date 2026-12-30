@@ -42,7 +42,10 @@ public partial class MainWindow {
     ";$dcReceived066="+point066.Bytes+";$dcDelta066="+(point066.Bytes-point066.PreviousBytes066)+";\n";
   }
   var code=saved066+"$dcBitsDiagnostics187=$true;$dcSelectedBits187="+PowerShellBridge.Literal(id)+";\n"+DownloadDiagnosticScript;
-  await Submit(new(){new(){Name="Диагностика BITS · замеры, события и источник",Kind="PowerShell",Code=code}},"Commands",true);
+  var result=await remote.CommandBits610(endpoint,code);
+  if(closing)return;
+  var text=new TextBox{Text=result,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+  new Window{Owner=this,Title=row.Name+" · Диагностика BITS",Width=760,Height=510,Content=text,WindowStartupLocation=WindowStartupLocation.CenterOwner}.Show();
  });
  async void RestartBits187_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
   var row=Current();
@@ -72,7 +75,7 @@ if($dcBitsDiagnostics187){
  Get-CimInstance Win32_LogicalDisk -Filter ('DeviceID="'+$env:SystemDrive+'"')|Select-Object DeviceID,FreeSpace,Size|Format-List|Out-String
  '## События BITS и Windows Update'
  foreach($log in 'Microsoft-Windows-Bits-Client/Operational','Microsoft-Windows-WindowsUpdateClient/Operational'){
-  try{Get-WinEvent -FilterHashtable @{LogName=$log;StartTime=(Get-Date).AddHours(-2)} -MaxEvents 40 -ErrorAction Stop|Where-Object {!$dcSelectedBits187 -or $log -like '*WindowsUpdateClient*' -or ($_.ToXml()).Contains([string]$dcSelectedBits187)}|Select-Object -First 10 TimeCreated,Id,Message|Format-List|Out-String}catch{'События не получены · '+$log+' · '+$_.Exception.Message}
+  try{Get-WinEvent -FilterHashtable @{LogName=$log;StartTime=(Get-Date).AddHours(-2)} -MaxEvents 40 -ErrorAction Stop|Where-Object {!$dcSelectedBits187 -or $log -like '*WindowsUpdateClient*' -or @(([xml]$_.ToXml()).Event.EventData.Data|Where-Object {$_.Name -eq "Id" -and $_."#text".Trim("{}") -eq $dcSelectedBits187}).Count -gt 0}|Select-Object -First 10 TimeCreated,Id,Message|Format-List|Out-String}catch{'События не получены · '+$log+' · '+$_.Exception.Message}
  }
  if($jobs.Count -eq 1){
   '## Источник WSUS · проба диапазона'

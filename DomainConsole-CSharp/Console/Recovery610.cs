@@ -3,6 +3,15 @@ using System.Windows;
 
 namespace DomainConsole;
 public partial class MainWindow {
+ bool RecoveryWaiting610(ComputerRow row,string endpoint,Guid id,long bytes,DateTimeOffset at){
+  if(!bitsAutoRequests187.TryGetValue(row.Host,out var prior)||prior.Id!=id||prior.Bytes!=bytes||prior.Endpoint!=endpoint)return false;
+  if(at-prior.Sent<TimeSpan.FromMinutes(prior.Count==0?2:15))return true;
+  if(prior.Count<2)return false;
+  if(!prior.Final&&ScheduleRepair610(row,true)!=null){
+   bitsAutoRequests187[row.Host]=prior with {Final=true,Sent=at};SaveBits069();
+  }
+  return true;
+ }
  RemoteJob? ScheduleRepair610(ComputerRow row,bool bitsOnly){
   var host=row.Host;
   if(!downloadSettings231.RepairServices610||!AutoInstallAllowed209()||stopping259.ContainsKey(host)||
@@ -67,5 +76,14 @@ public partial class MainWindow {
  }
  void BackgroundOpened610(object sender,RoutedEventArgs e){
   if(IsLoaded&&ReferenceEquals(sender,e.OriginalSource))_=Guard(WatchTransfers610);
+ }
+}
+
+public sealed partial class RemoteService {
+ internal async Task<string> CommandBits610(TargetRecord target,string script){
+  using var manual=PollingControl43.Manual56("control");
+  if(Local(target))RequireLocalAdmin();
+  using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(60));
+  return await PowerShellBridge.Execute(Invoke(target,"& {\n"+script+"\n}|Out-String -Width 280"),timeout.Token);
  }
 }

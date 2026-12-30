@@ -12,7 +12,12 @@ public sealed partial class RemoteService {
  internal async Task<LiveUpdateActivity> ObserveActivity255(TargetRecord target,CancellationToken token,string owner){
   var previous=Sample255.Request.Value;
   Sample255.Request.Value=owner;
-  try{return await LiveUpdates(target,token);}
+  try{
+   var refresh=owner=="BITS · наблюдение"&&SnapshotDue42(target)&&
+    (!snapshotCache42.TryGetValue(TransportBudget41.Key(target),out var previous)||
+      previous.Until-Limits234.Seconds("cache")<=DateTimeOffset.UtcNow.AddSeconds(-30));
+   return await LiveUpdates(target,token,refresh);
+  }
   finally{Sample255.Request.Value=previous;}
  }
  internal static bool HasCache255(TargetRecord t)=>snapshotCache42.TryGetValue(TransportBudget41.Key(t),out var cached)&&DateTimeOffset.UtcNow<cached.Until;

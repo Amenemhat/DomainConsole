@@ -4,7 +4,7 @@ $request=@@REQUEST@@ | ConvertFrom-Json -ErrorAction Stop
 $attemptNumber=0
 
 function Reply([string]$message,[bool]$awaitGrowth=$false) {
-    @{Message=$message;AwaitGrowth=$awaitGrowth;Attempt=$attemptNumber;CollectedUtc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
+    @{Message=$message;Id=$request.Id;Received=$request.Received;AwaitGrowth=$awaitGrowth;Attempt=$attemptNumber;CollectedUtc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
 }
 
 function Owns-BitsJob($job) {
@@ -153,6 +153,11 @@ try {
         }finally{if($response067){$response067.Close()}}
         return
     }
+    if($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '80070003' -and
+       !(Test-Path -LiteralPath (Split-Path -Parent $request.LocalName) -PathType Container)){
+        Reply 'Нет каталога назначения. Проверьте временный файл и удалите повреждённое задание по GUID для новой загрузки Windows Update.'
+        return
+    }
     $modified=$job.ModificationTime.ToUniversalTime()
     $unknown067=($null -eq $request.Total -and $job.JobState -eq 'TransientError' -and [decimal]$job.BytesTotal -eq [decimal][uint64]::MaxValue)
     if($job.JobState -eq 'TransientError' -and ($unknown067 -or ($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '80200010'))){
@@ -208,23 +213,27 @@ try {
         $marker=Join-Path $controls ($id.ToString('N')+'.attempt')
         # The GUID mutex also covers legacy marker migration and the byte checkpoint.
         $previousBytes=-1L
+        $recent610=$false
         $nextNumber=1
         foreach ($checkpoint in @($marker,(Join-Path $controls ($id.ToString('N')+'.retry')))) {
             if (!(Test-Path -LiteralPath $checkpoint)) { continue }
             if ((Get-Item -LiteralPath $checkpoint -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
                 throw 'Отметка предыдущей попытки BITS является ссылкой.'
             }
+            if ([IO.File]::GetLastWriteTimeUtc($checkpoint) -gt [DateTime]::UtcNow.AddMinutes(-15)) { $recent610=$true }
             $saved=[IO.File]::ReadAllText($checkpoint).Trim()
             if ($saved -notmatch '^([0-9]+)(?:,([0-9]+))?$') { throw 'Повреждена отметка BITS.' }
             $previousBytes=[Math]::Max($previousBytes,[long]$Matches[1])
             $number=if ($Matches[2]) { [int]$Matches[2] } elseif ($checkpoint -eq $marker) { 1 } else { 2 }
             $nextNumber=[Math]::Max($nextNumber,($number+1))
         }
-        if ([decimal]$job.BytesTransferred -le $previousBytes) {
+        if ([decimal]$job.BytesTransferred -lt $previousBytes -or
+            ([decimal]$job.BytesTransferred -eq $previousBytes -and ($recent610 -or $nextNumber -gt 2))) {
             $attemptNumber=$nextNumber-1
             Reply 'Автоматическая попытка уже была. Рост после неё не подтверждён.'
             return
         }
+        if ([decimal]$job.BytesTransferred -gt $previousBytes) { $nextNumber=1 }
         $active=@($transfers | ForEach-Object { $_.JobId.ToString('N') })
         Get-ChildItem -LiteralPath $controls -File | Where-Object {
             $_.Extension -in '.attempt','.retry' -and

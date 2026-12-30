@@ -75,11 +75,11 @@ foreach($name in 'own-pause','now-transient','paused','queued','moving','active-
         'paused' {'Resume'}
         'now-transient' {'Resume'}
         'own-pause' {'Suspend,Resume,Resume'}
-        {$_ -in 'queued','active-reconnect','denied','growth','disappear','read-fails','manual-old'} {'Suspend,Resume'}
+        {$_ -in 'queued','duplicate','active-reconnect','denied','growth','disappear','read-fails','manual-old'} {'Suspend,Resume'}
         default {''}
     }
     if(($script:calls -join ',') -ne $expected){throw "Wrong BITS actions for ${name}: $($script:calls -join ',') · $($result.Message)"}
-    if(($name -in 'own-pause','now-transient','queued','active-reconnect','paused','read-fails','manual-old') -ne [bool]$result.AwaitGrowth){throw "Wrong continuation state for ${name}"}
+    if(($name -in 'own-pause','now-transient','queued','duplicate','active-reconnect','paused','read-fails','manual-old') -ne [bool]$result.AwaitGrowth){throw "Wrong continuation state for ${name}"}
     if($name -eq 'disappear' -and $result.Message -notmatch 'больше не видно.+Windows Update'){throw 'Missing job was not diagnosed separately'}
     if($name -eq 'growth' -and $result.Message -notmatch '5 новых байт'){throw 'Byte growth was not confirmed'}
     if($name -eq 'denied' -and $result.Message -notmatch 'access denied'){throw 'Resume failure was hidden'}
@@ -126,19 +126,26 @@ try {
        $again.Message -notmatch 'уже была'){
         throw "Single automatic attempt was not persisted. $($accepted.Message) / $($again.Message)"
     }
+    $checkpoint610=Join-Path $env:ProgramData ('DomainConsoleCSharp\BitsResume\'+$id.ToString('N')+'.attempt')
+    [IO.File]::SetLastWriteTimeUtc($checkpoint610,[datetime]::UtcNow.AddMinutes(-16))
+    $retry610=& $autoScript | ConvertFrom-Json
+    [IO.File]::SetLastWriteTimeUtc($checkpoint610,[datetime]::UtcNow.AddMinutes(-16))
+    $held610=& $autoScript | ConvertFrom-Json
+    if($retry610.Attempt -ne 2 -or !$retry610.AwaitGrowth -or $held610.AwaitGrowth -or $script:calls.Count -ne 4){throw 'Second stalled retry was lost or exceeded'}
+    $script:calls=@()
     $script:job.BytesTransferred+=17
     $request.Received=$script:job.BytesTransferred
     $request.Proof.Revision=5
     $literal="'"+($request | ConvertTo-Json -Depth 6 -Compress).Replace("'","''")+"'"
     $mismatch=& ([ScriptBlock]::Create($raw.Replace("'{}'",$literal))) | ConvertFrom-Json
-    if($mismatch.Message -notmatch 'пакета не подтверждено' -or $script:calls.Count -ne 2){throw 'Changed update revision was accepted'}
+    if($mismatch.Message -notmatch 'пакета не подтверждено' -or $script:calls.Count -ne 0){throw 'Changed update revision was accepted'}
     $request.Proof.Revision=4
     $literal="'"+($request | ConvertTo-Json -Depth 6 -Compress).Replace("'","''")+"'"
     $autoScript=[ScriptBlock]::Create($raw.Replace("'{}'",$literal))
     $retry=& $autoScript | ConvertFrom-Json
     $last=& $autoScript | ConvertFrom-Json
-    if(!$retry.AwaitGrowth -or $retry.Attempt -ne 2 -or $last.AwaitGrowth -or
-       $last.Message -notmatch 'уже была' -or ($script:calls -join ',') -ne 'Suspend,Resume,Suspend,Resume'){
+    if(!$retry.AwaitGrowth -or $retry.Attempt -ne 1 -or $last.AwaitGrowth -or
+       $last.Message -notmatch 'уже была' -or ($script:calls -join ',') -ne 'Suspend,Resume'){
         throw "The second attempt or the persisted limit was incorrect. $($retry.Message) / $($last.Message)"
     }
     $script:job.BytesTransferred+=3
@@ -147,7 +154,7 @@ try {
     $autoScript=[ScriptBlock]::Create($raw.Replace("'{}'",$literal))
     $third=& $autoScript | ConvertFrom-Json
     $same=& $autoScript | ConvertFrom-Json
-    if (!$third.AwaitGrowth -or $third.Attempt -ne 3 -or $same.AwaitGrowth -or $script:calls.Count -ne 6) {
+    if (!$third.AwaitGrowth -or $third.Attempt -ne 1 -or $same.AwaitGrowth -or $script:calls.Count -ne 4) {
         throw "Failed to distinguish a new stall from a duplicate: $($third.Message)"
     }
     $script:job.BytesTransferred++
@@ -157,7 +164,7 @@ try {
     $autoScript=[ScriptBlock]::Create($raw.Replace("'{}'",$literal))
     $done=& $autoScript | ConvertFrom-Json
     $late=& $autoScript | ConvertFrom-Json
-    if ($done.Attempt -ne 4 -or $script:calls.Count -ne 8 -or $script:job.BytesTransferred -ne $script:job.BytesTotal -or $late.Attempt -ne 0) {
+    if ($done.Attempt -ne 1 -or $script:calls.Count -ne 6 -or $script:job.BytesTransferred -ne $script:job.BytesTotal -or $late.Attempt -ne 0) {
         throw "Did not finish multi-day transfer or retried after completion: $($done.Message)"
     }
     $script:case='local068'

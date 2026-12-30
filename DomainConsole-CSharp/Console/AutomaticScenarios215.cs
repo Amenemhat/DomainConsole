@@ -417,7 +417,7 @@ public partial class MainWindow {
   }
   run.WaitingSince234=default;run.WaitingLane234="";
   var generation=PollingControl43.Token;
-  bool Current()=>(manual?!closing:AutoInstallAllowed209())&&!run.Paused&&!generation.IsCancellationRequested&&Computers.Contains(row)&&
+  bool Current()=>(manual?!closing:AutoInstallAllowed209())&&(manual||!run.Paused)&&!generation.IsCancellationRequested&&Computers.Contains(row)&&
    !row.Target.AdDisabled&&!ConnectionStore.Disconnected54(row.Host)&&
    ScenarioScope215(row)==run.Scope&&ReferenceEquals(run,scenarios215.GetValueOrDefault(row.Host));
   void Progress(string message){if(Current()){run.Detail=message;PaintScenario215(row);}}

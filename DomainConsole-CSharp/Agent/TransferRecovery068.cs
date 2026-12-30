@@ -12,6 +12,10 @@ namespace DomainConsole.Agent {
   sealed class Checkpoint068 {
    string key,attempt;int attempts610;TimeSpan retry610;
    TimeSpan first,last;
+   public void Receipt(int count){
+    if(count==0)attempts610=Math.Max(0,attempts610-1);
+    else attempts610=Math.Max(count,attempts610);
+   }
    public bool Due(ManagedBitsTransfer t,TimeSpan now,TimeSpan stall,TimeSpan gap){
     if(t==null||!t.SystemOwned||t.Bytes<0||t.Total<=t.Bytes||
        (t.State!="Queued"&&t.State!="Transferring"&&t.State!="TransientError")){
@@ -85,9 +89,11 @@ namespace DomainConsole.Agent {
      string script;
      using(var reader=new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Bits060.ps1")))script=reader.ReadToEnd();
      var json=Probe066(Readiness231.SidScript+Readiness231.ServicingScript+"\n"+script.Replace("@@REQUEST@@","'"+input.Replace("'","''")+"'"),12);
-     State.RecoveryDetail068=Convert.ToString(Json.Deserialize<Dictionary<string,object>>(json)["Message"]);
+     var result=Json.Deserialize<Dictionary<string,object>>(json);
+     checkpoint.Receipt(Convert.ToInt32(result["Attempt"]));
+     State.RecoveryDetail068=Convert.ToString(result["Message"]);
     }catch(OperationCanceledException){throw;}
-    catch(Exception e){State.RecoveryDetail068="Исход возобновления не подтверждён · "+e.GetBaseException().Message;}
+    catch(Exception e){checkpoint.Receipt(0);State.RecoveryDetail068="Исход возобновления не подтверждён · "+e.GetBaseException().Message;}
     Log("BITS · "+proof.Id+" · "+proof.Bytes+" · "+State.RecoveryDetail068);
     State.ActivityMessage=State.RecoveryDetail068;Save();
    }
@@ -112,6 +118,8 @@ namespace DomainConsole.Agent {
    if(Due(8)||Due(12)||Due(14))throw new Exception("Recovery gap or movement");
    sample.Id="b";
    if(Due(17)||Due(19)||!Due(22))throw new Exception("Changed transfer");
+   c.Receipt(0);
+   if(Due(24)||!Due(27)||Due(29)||!Due(32)||Due(34)||Due(37))throw new Exception("Skipped recovery consumed budget or retry overflow");
    sample.State="Suspended";
    if(Due(23))throw new Exception("Operator pause");
    Console.WriteLine("PASS 068 queued, stalled, moving, gaps, changed GUID and manual pause");
