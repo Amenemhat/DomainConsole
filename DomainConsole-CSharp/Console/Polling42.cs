@@ -51,6 +51,13 @@ public sealed partial class RemoteService {
    last=admission.IndexOf("  if(($mode -eq 'Read' -or !$upgrade)",first,StringComparison.Ordinal);
    admission=admission.Remove(first,last-first).Replace("$package=@@PACKAGE@@","")
     .Replace("  if($upgrade -and $mode -eq 'Get' -and $run){$run.Failures=0;$run.NextUtc='';$run.Error='';Save-Run}","");
+   // Do not ship the Stop/Reset command branches to result-only readers.
+   // Preserve the collector's own 45/65 second limits.
+   admission=admission.Replace("$mode -in @('Stop','Reset') -or $age -ge 45","$age -ge 45")
+    .Replace("$(if($mode -in @('Stop','Reset')){'Stopping'}else{'Busy'})","'Busy'")
+    .Replace("if($mode -in @('Stop','Reset')){'Запрошено штатное завершение сборщика'}elseif","if")
+    .Replace("if($mode -in @('Stop','Reset')){[IO.File]::WriteAllText((Join-Path $path 'cancel.flag'),'cancel')}","")
+    .Replace("($mode -eq 'Read' -or !$upgrade) -and ","");
    collect=r=a="";
   }
   if(mode is "Shared" or "Direct" or "Read"){
@@ -59,7 +66,7 @@ public sealed partial class RemoteService {
    int to=admission.IndexOf("  if($run -and !$run.Accounted -and",from,StringComparison.Ordinal);
    admission=admission.Remove(from,to-from);
    admission=string.Join("\n",admission.Split('\n').Where(line=>!line.TrimStart().StartsWith("#")&&
-    !line.TrimStart().StartsWith("if($mode -eq 'Inspect'){@{Status=")).Select(line=>line.TrimEnd()));
+    !line.TrimStart().StartsWith("if($mode -eq 'Inspect'){@{Status=")).Select(line=>mode=="Read"?line.Trim():line.TrimEnd()));
   }
   return admission.Replace("@@FAILURES@@",Limits234.Get("failures").ToString())
    .Replace("@@BACK1@@",Limits234.Get("back1").ToString()).Replace("@@BACK2@@",Limits234.Get("back2").ToString())

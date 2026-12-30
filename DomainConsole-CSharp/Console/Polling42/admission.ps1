@@ -29,13 +29,14 @@ function Read-Json($name){
 function Reply($status,$reason,$seconds,$snapshot=$null){
  $currentState=Read-Json 'state.json'
  $reply=@{ConnectMs255=$connectMs255;Status=$status;Reason=$reason;RetrySeconds=$seconds;Snapshot=$snapshot;Run=$run;State=$currentState}
- if($status -eq 'Busy' -and $mode -eq 'Read' -and $run.Id -and $currentState.Id -eq $run.Id -and $currentState.Phase -eq 'Activity'){
-  $partial=Read-Json 'Reboot.json'
-  if($partial -and $partial.CollectedUtc){$reply.PartialReboot255=$partial}
- }
- if($status -eq 'Busy' -and $mode -eq 'Read' -and $run.Id -and $currentState.Id -eq $run.Id -and $currentState.Phase -eq 'Reboot'){
-  $early611=Read-Json 'Activity.json'
-  if($early611 -and $early611.CollectedUtc -and ([datetime]$early611.CollectedUtc).ToUniversalTime() -ge ([datetime]$run.StartedUtc).ToUniversalTime()){$reply.PartialBits611=$early611}
+ if($status -eq 'Busy' -and $mode -eq 'Read' -and $run.Id -and $currentState.Id -eq $run.Id){
+  if($currentState.Phase -eq 'Activity'){
+   $partial=Read-Json 'Reboot.json'
+   if($partial -and $partial.CollectedUtc){$reply.PartialReboot255=$partial}
+  }elseif($currentState.Phase -eq 'Reboot'){
+   $a611=Read-Json 'Activity.json'
+   if($a611.CollectedUtc -and ([datetime]$a611.CollectedUtc).ToUniversalTime() -ge ([datetime]$run.StartedUtc).ToUniversalTime()){$reply.PartialBits611=$a611}
+  }
  }
  $reply|ConvertTo-Json -Depth 28 -Compress
 }
