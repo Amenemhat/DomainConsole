@@ -120,9 +120,9 @@ public partial class MainWindow {
   var recovery=new ClientScenario215{LocalFailures217=1};
   if(ShouldRestart217(recovery))throw new Exception("The first local failure forced a service restart");
   recovery.LocalFailures217=2;
-  if(ShouldRestart217(recovery))throw new Exception("Repeated failure must not restart shared services");
+  if(ShouldRestart217(recovery)||!ShouldRestart217(recovery,true))throw new Exception("Service recovery setting ignored");
   recovery.Restarted217=true;
-  if(ShouldRestart217(recovery))throw new Exception("A scenario can restart the service group twice");
+  if(ShouldRestart217(recovery,true))throw new Exception("A scenario can restart the service group twice");
   if(!ScenarioRuleFor215("Unknown").Steps.Contains(ScenarioStep215.SearchAndReport)||
      !ScenarioRuleFor215("Error").Steps.Contains(ScenarioStep215.SearchAndReport))
    throw new Exception("An unclassified failure has no control search");

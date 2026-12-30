@@ -157,7 +157,13 @@ public partial class MainWindow {
    var changed=follows&&download.Received==old!.Bytes?old.Changed:at;
    var speed=follows?(download.Received-old!.Bytes)/Math.Max(1,(at-old.Seen).TotalSeconds):0;
    bool gap=follows&&at-old!.Seen>Limits234.Seconds("gap");
-   if(gap){changed=at;follows=false;}
+   if(gap){changed=at;follows=false;speed=0;}
+   if(old!=null&&old.Endpoint==identity&&old.File==download.LocalName&&old.Url==download.RemoteName&&download.Received>old.Bytes&&
+      (gap||old.State!="Transferring"||old.Samples>=Limits234.Get("samples"))){
+    bool requested=bitsReceipts187.TryGetValue(host,out var receipt610)&&receipt610.Id==download.Id&&receipt610.Accepted;
+    Event31(host,"growth610",download.Id+"|"+download.Received,"Подтверждён рост байтов BITS","Info",
+      download.Id+" · +"+(download.Received-old.Bytes).ToString("N0")+" байт · "+(requested?"после запроса продолжения":"инициатор не установлен"),scope:download.Id);
+   }
    if(gap)bitsPolls219[host]=now+TimeSpan.FromSeconds(Math.Min(Limits234.Get("sample"),Limits234.Get("gap")));
    bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows&&download.Received==old!.Bytes?old.Samples+1:1,speed,gap,follows&&!gap?old!.Bytes:-1,follows&&!gap?old!.Seen:default);
   }
@@ -233,7 +239,7 @@ public partial class MainWindow {
   if(!settings.AutomaticRecovery||scenarios215.GetValueOrDefault(row.Host)?.Paused==true){ResetJobBits187(row.Host);return;}
   var proof=row.Target.State?.ManagedBits187;
   var now=DateTimeOffset.UtcNow;
-  if(row.Target.State?.LocalRecovery068==true||row.Target.Status!="Running"||row.Target.State?.ManagedSource54!=true||proof==null||proof.State!="Queued"||
+  if(row.Target.State?.LocalRecovery068==true||row.Target.Status!="Running"||row.Target.State?.ManagedSource54!=true||proof==null||proof.State is not ("Queued" or "Transferring" or "TransientError")||
      !Guid.TryParse(proof.Id,out var id)||!Guid.TryParse(proof.UpdateId,out _)||proof.Revision<1
      ||!DateTimeOffset.TryParse(proof.ObservedUtc,out var at)||at>now||now-at>=TimeSpan.FromSeconds(90)){
    return;
@@ -241,7 +247,7 @@ public partial class MainWindow {
   var download=new BackgroundDownload{Id=proof.Id,State=proof.State,Received=proof.Bytes,Total=proof.Total,
    RemoteName=proof.Url,LocalName=proof.LocalName,ModifiedUtc=proof.ModifiedUtc,SystemOwned=proof.SystemOwned,Files=1};
   var live=new LiveUpdateActivity{UseWsus=true,PolicySource=proof.PolicySource,CollectedUtc=proof.ObservedUtc,Downloads=new(){download}};
-  if(!WsusBits187(download,live)||ForeignControl37(row.Host)||stopping259.ContainsKey(row.Host)||row.Target.State.StopStatus.Length>0){ResetJobBits187(row.Host);return;}
+  if(!WsusBits187(download,live)||ManualPreparationPending(row.Host)||ForeignControl37(row.Host)||stopping259.ContainsKey(row.Host)||row.Target.State.StopStatus.Length>0){ResetJobBits187(row.Host);return;}
   if(backgroundUpdates.TryGetValue(row.Host,out var snapshot069)&&FreshBitsActivity187(snapshot069,now,out var captured069)&&
      captured069>=at&&snapshot069.Downloads.Any(x=>x.Id!=proof.Id&&(x.LocalName.Equals(proof.LocalName,StringComparison.OrdinalIgnoreCase)&&x.RemoteName==proof.Url))){
    ResetJobBits187(row.Host);return;
@@ -407,6 +413,7 @@ public partial class MainWindow {
      Store.Write(BitsRecoveryFile219,observedBits219);
     }
    }
+   text=(automatic?"Автоматика консоли · ":"Ручная команда · ")+text;
    RecordBitsReceipt187(row,endpoint,download.Id,download.Received,text,"Info",payload.GetProperty("AwaitGrowth").GetBoolean(),!automatic);
   }catch(Exception error){
    var cause=error.Message.Split("DC_BITS_NOT_SENT069|",2);

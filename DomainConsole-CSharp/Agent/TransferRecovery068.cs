@@ -12,6 +12,7 @@ namespace DomainConsole.Agent {
   sealed class Checkpoint068 {
    string key,attempt;int attempts610;TimeSpan retry610;
    TimeSpan first,last;
+   public bool Exhausted=>attempts610>=2&&attempt==key;
    public void Receipt(int count){
     if(count==0)attempts610=Math.Max(0,attempts610-1);
     else attempts610=Math.Max(count,attempts610);
@@ -78,7 +79,7 @@ namespace DomainConsole.Agent {
     Sample(Proof068(match,id,rev,source),stall+TimeSpan.FromSeconds(30));
    }
    public void Sample(ManagedBitsTransfer proof,TimeSpan gap){
-    State.LocalRecovery068=proof!=null;
+    State.LocalRecovery068=proof!=null&&!checkpoint.Exhausted;
     if(proof!=null)State.LastTransfer068=proof;
     if(!checkpoint.Due(proof,clock.Elapsed,stall,gap)||Cancelled())return;
     attempted=true;
@@ -92,6 +93,7 @@ namespace DomainConsole.Agent {
      var json=Probe066(Readiness231.SidScript+Readiness231.ServicingScript+"\n"+script.Replace("@@REQUEST@@","'"+input.Replace("'","''")+"'"),12);
      var result=Json.Deserialize<Dictionary<string,object>>(json);
      checkpoint.Receipt(Convert.ToInt32(result["Attempt"]));
+     if(checkpoint.Exhausted)State.LocalRecovery068=false;
      State.RecoveryDetail068=Convert.ToString(result["Message"]);
     }catch(OperationCanceledException){throw;}
     catch(Exception e){checkpoint.Receipt(0);State.RecoveryDetail068="Исход возобновления не подтверждён · "+e.GetBaseException().Message;}

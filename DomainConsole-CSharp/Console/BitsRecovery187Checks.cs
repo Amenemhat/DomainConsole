@@ -54,7 +54,16 @@ public partial class MainWindow {
    duplicate.Id=Guid.NewGuid().ToString();
    live.Downloads.Add(duplicate);
    if(Eligible())throw new Exception("BITS recovery was allowed for an ambiguous file.");
+   if(!ManualEligible())throw new Exception("Explicit GUID unavailable for a duplicate");
+   duplicate.LocalName+=".other";
+   if(!Eligible())throw new Exception("A common URL blocked an independent target");
+   duplicate.LocalName=download.LocalName;duplicate.RemoteName+=".other";
+   if(!Eligible())throw new Exception("A common path was treated as a confirmed duplicate");
    live.Downloads.Remove(duplicate);
+   foreach(var prio in new[]{"High","Normal","Low","Foreground"}){
+    var cmd=PriorityScript(download.Id,false,live.PolicySource,download.RemoteName,download.LocalName,prio);
+    if(!cmd.Contains(download.Id)||!cmd.Contains("Set-BitsTransfer -Priority "+prio))throw new Exception("Priority target lost");
+   }
    download.State="Suspended";
    if(!Eligible())throw new Exception("Manual resume was refused for an identified paused job.");
    download.State="Transferring";

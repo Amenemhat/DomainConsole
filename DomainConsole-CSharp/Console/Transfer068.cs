@@ -35,25 +35,32 @@ public partial class MainWindow {
      !live.InstallerRead221||live.InstallerBusy||live.ServicingActive231||live.Jobs.Count>0||live.Limitation.Length>0||
      scenarios215.GetValueOrDefault(row.Host)?.Paused==true||ForeignControl37(row.Host)||ManualPreparationPending(row.Host)||
      !FreshBitsActivity187(live,DateTimeOffset.UtcNow,out var at))return;
-  var pair=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&x.Target.State?.LastTransfer068 is {} t&&live.Downloads.Any(d=>d.Id==t.Id));
+  var seen610=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  foreach(var pair in HostJobs39(row.Host).Where(x=>IsWsusJob(x.Job)&&x.Target.State?.LastTransfer068 is {} t&&live.Downloads.Any(d=>d.Id==t.Id))){
+   if(!seen610.Add(pair.Target.State!.LastTransfer068!.Id))continue;
+   if(StageTransfer610(row,target,live,at,pair))break;
+  }
+ }
+ bool StageTransfer610(ComputerRow row,TargetRecord target,LiveUpdateActivity live,DateTimeOffset at,(RemoteJob Job,TargetRecord Target) pair){
   var state=pair.Target?.State;
   if(state?.LastTransfer068 is not {} proof||state.Status is not ("Failed" or "CompletedWithErrors" or "InterventionRequired")||
      state.Ended.Length==0||state.StopStatus.Length>0||state.RebootRequired||state.ManagedSource54!=true||
      state.Id!=pair.Job.Id||!CurrentEndpoint(pair.Target!)||!CurrentIdentity(pair.Target!)||
      !Guid.TryParse(proof.Id,out var id)||!Guid.TryParse(proof.UpdateId,out _)||proof.Revision<1||
-     !DateTimeOffset.TryParse(proof.ObservedUtc,out var seen)||seen>at||at-seen>TimeSpan.FromHours(72))return;
+     !DateTimeOffset.TryParse(proof.ObservedUtc,out var seen)||seen>at||at-seen>TimeSpan.FromHours(72))return false;
   var item=live.Downloads.FirstOrDefault(x=>x.Id==proof.Id);
   if(item==null||item.State is not ("Queued" or "Transferring" or "TransientError")||
      item.Code.Equals("0x80200010",StringComparison.OrdinalIgnoreCase)||BitsPolicyBlocked219(item)||
      !WsusBits187(item,live)||item.RemoteName!=proof.Url||item.LocalName!=proof.LocalName||item.Total!=proof.Total||
      item.Received<proof.Bytes||live.PolicySource!=proof.PolicySource||
      !bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||sample.Seen!=at||sample.Gap234||
-     sample.Samples<Limits234.Get("samples")||at-sample.Changed<TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180)))return;
+     sample.Samples<Limits234.Get("samples")||at-sample.Changed<TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180)))return false;
   string endpoint=Identity40.EndpointKey(target);
-  if(RecoveryWaiting610(row,endpoint,id,item.Received,at))return;
+  if(RecoveryWaiting610(row,endpoint,id,item.Received,at))return false;
   string body=JsonSerializer.Serialize(new{item.Id,item.State,item.Received,item.Total,item.RemoteName,item.LocalName,item.ModifiedUtc,
    live.PolicySource,Proof=proof,Operation=state.Id,Automatic=true,Ended068=true,Owner068=RemoteService.ConsoleId37,At068=at});
   remote.resume068[row.Host]=new(endpoint,body,at.AddSeconds(90));
+  return true;
 
  }
 }

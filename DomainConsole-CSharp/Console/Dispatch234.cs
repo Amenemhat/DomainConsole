@@ -103,14 +103,17 @@ public partial class MainWindow {
   var wait=RemoteService.SnapshotWait42(target);
   if(LostObservation51(row.Host))return false;
   if(wait==null){repairs234.Remove(row.Host);return true;}
-  if(!RecoverableCollector53(wait))return true;
+  if(wait.Kind is "RepairPending610" or "RepairFailed"){
+   if(wait.Next>DateTimeOffset.UtcNow)return false;
+  }else if(!RecoverableCollector53(wait))return true;
   if(repairs234.GetValueOrDefault(row.Host)>=Limits234.Get("repairs")||!repairingCollectors47.Add(row.Host))return false;
   try{
    using var priority=PollingControl43.Manual56("control");
    try{await remote.RepairCollector47(target);}
+   catch(PollWait42){return false;}
    catch(Exception ex) when(ex is not OperationCanceledException){
     if(ex.InnerException is not PollWait42&&ex is not PollWait42)repairs234[row.Host]=repairs234.GetValueOrDefault(row.Host)+1;
-    throw;
+    return false;
    }
    if(!CurrentEndpoint(target)||!CurrentIdentity(target))return false;
    AllowStatusRetry53(row.Host);repairs234.Remove(row.Host);return true;

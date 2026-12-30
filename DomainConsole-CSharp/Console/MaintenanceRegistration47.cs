@@ -42,6 +42,14 @@ try {
   }
   if($shared060 -and !$force063 -and $oldMaintenance.State -eq 'Disabled'){throw 'Общая задача SYSTEM отключена. Проверьте разрешение на включение.'}
   $replace47=$change47 -and ($oldMaintenance.State -eq 'Ready' -or ($force063 -and $oldMaintenance.State -eq 'Disabled'))
+  # A verified running dispatcher can execute ordinary commands without switching binaries.
+  if($plain610 -and $shared060 -and !$force063 -and $differentPath47 -and $change47 -and
+     $oldMaintenance.State -eq 'Running' -and [string]$oldMaintenance.Settings.MultipleInstances -eq 'Parallel' -and
+     $actions47[0].Arguments -eq 'run "$(Arg0)"' -and $oldVer069 -ge [version]'1.0.0.4' -and
+     $oldVer069 -lt $newVer069 -and (Test-Path -LiteralPath $oldPath47 -PathType Leaf)){
+   $exe=$oldPath47
+   $change47=$false
+  }
   if($shared060 -and $change47 -and !$replace47){
    $reason062=if($oldMaintenance.State -in @('Running','Queued')){'Исполнитель занят. Задача сохранена до освобождения'}
      else{'Проверьте состояние и действие задачи Maintenance'}

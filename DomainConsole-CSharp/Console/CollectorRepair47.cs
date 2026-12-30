@@ -23,7 +23,7 @@ public sealed partial class RemoteService {
   using var deadline=CancellationTokenSource.CreateLinkedTokenSource(PollingControl43.Token);deadline.CancelAfter(Limits234.Seconds("repairTime"));
   try{
   if(snapshotCancellation47.TryGetValue(key,out var oldCancel)){Sample255.Cancel(oldCancel,"Запрошено восстановление сборщика");}
-  if(snapshotFlights42.TryGetValue(key,out var old)&&old.IsValueCreated){try{await old.Value.WaitAsync(TimeSpan.FromSeconds(15),deadline.Token);}catch(TimeoutException){throw new IOException("Прежнее подключение ещё не завершено. Второй сборщик не запущен; повторите после освобождения подключения.");}catch(OperationCanceledException) when(!deadline.IsCancellationRequested){}catch(PollWait42){}catch(Exception) when(old.Value.IsCompleted&&!deadline.IsCancellationRequested){} }
+  if(snapshotFlights42.TryGetValue(key,out var old)&&old.IsValueCreated){try{await old.Value.WaitAsync(TimeSpan.FromSeconds(15),deadline.Token);}catch(TimeoutException){throw new PollWait42("RepairPending610","Предыдущее подключение завершается",30);}catch(OperationCanceledException) when(!deadline.IsCancellationRequested){}catch(PollWait42){}catch(Exception) when(old.Value.IsCompleted&&!deadline.IsCancellationRequested){} }
   string bundle;
   {
    deadline.Token.ThrowIfCancellationRequested();
@@ -37,7 +37,7 @@ public sealed partial class RemoteService {
      raw=await DeployAgent47(target,agent,hash,repair,deadline.Token,dispatcherOnly060:true,repair060:true);
     }
     using var reply=JsonDocument.Parse(raw);var status=reply.RootElement.GetProperty("Status").GetString();
-    if(status=="Busy")throw new IOException("Восстановление уже выполняется. Дождитесь результата. Повторный запуск пропущен.");
+    if(status=="Busy")throw new PollWait42("RepairPending610","Восстановление уже выполняется. Ожидается результат.",45);
     if(status!="Recovered")throw new IOException("Восстановление сборщика не подтверждено");
     bundle=reply.RootElement.GetProperty("Snapshot").GetRawText();
    }catch(PollWait42 busy) when(busy.Kind=="Busy"){throw new IOException("Канал клиента занят. Повторите вручную после освобождения.",busy);}
@@ -47,6 +47,9 @@ public sealed partial class RemoteService {
   var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();
   snapshotWait42.TryRemove(key,out _);snapshotCache42[key]=(bundle,CacheUntil255(stamp,DateTimeOffset.UtcNow));networkFailures42.TryRemove(key,out _);
   return "Сборщик восстановлен · свежий снимок получен: "+Display36.Date(parsed.RootElement.GetProperty("CollectedUtc").GetString()??"");
+  }catch(Exception ex) when(ex is PollWait42||ex.InnerException is PollWait42||ex.Message.Contains("DC_PREPARE062|")){
+   snapshotWait42[key]=new PollWait42("RepairPending610",MainWindow.ShortConnectionError(ex.Message),45);
+   throw snapshotWait42[key];
   }catch(Exception ex){snapshotCache42.TryRemove(key,out _);snapshotWait42[key]=new PollWait42("RepairFailed","Восстановление не подтверждено: "+MainWindow.ShortConnectionError(ex.Message),Math.Max(1,Limits234.Get("back1")));throw;}
  }
 }

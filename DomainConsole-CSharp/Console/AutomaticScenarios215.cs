@@ -434,10 +434,14 @@ public partial class MainWindow {
     return;
    }
    if(step!=ScenarioStep215.ServerReport&&!run.ReportOnly217&&!manual&&!await RepairIfNeeded234(row)){
+    var repairWait=RemoteService.SnapshotWait42(ConnectionStore.Capture(row.Target));
+    if(repairWait?.Kind=="RepairPending610"||repairWait?.Kind=="RepairFailed"&&repairs234.GetValueOrDefault(row.Host)<Limits234.Get("repairs")){
+     run.Next=repairWait.Next;run.Detail=repairWait.Message;SaveScenarios215();return;
+    }
     if(repairingCollectors47.Contains(row.Host)||LostObservation51(row.Host)){
      run.Next=DateTimeOffset.UtcNow+Limits234.Seconds("retry");run.Detail="Ожидается результат восстановления или возврат связи";SaveScenarios215();return;
     }
-    CompleteScenario215(row,run,"Сборщик требует восстановления · доступно ручное восстановление",false);return;
+    CompleteScenario215(row,run,"Попытки автоматического восстановления сборщика исчерпаны · доступно ручное восстановление",false);return;
    }
    if(!Current())return;
    if(!manual&&SettleObservation069(row,run))return;
@@ -557,7 +561,7 @@ public partial class MainWindow {
      return new(false,run.Detail,DeferredUntil:run.Next);
     }
    }
-   if(run.ReportOnly217||run.RetriedTimeout225&&run.RetrySearch||ShouldRestart217(run))
+   if(run.ReportOnly217||run.RetriedTimeout225&&run.RetrySearch||ShouldRestart217(run,downloadSettings231.RepairServices610))
     return await SearchAndReport215(row,run,current,progress,token);
   }
   if(step==ScenarioStep215.EffectiveOffers&&reportCache.TryGetValue(row.Host,out var cache)&&
