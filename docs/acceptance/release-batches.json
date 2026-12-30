@@ -1671,7 +1671,6 @@
       "version": "0.60.10",
       "priority": "P0",
       "title": "Ручные команды, восстановление и BITS",
-      "status": "candidate",
       "issues": [
         275
       ],
@@ -1703,7 +1702,8 @@
         "275.25",
         "275.26",
         "275.27"
-      ]
+      ],
+      "acceptance": "0.60.10.json"
     }
   ],
   "mandatory_scenarios_each_release": [
