@@ -320,10 +320,11 @@ public partial class MainWindow {
    list.SelectionChanged+=(_,_)=>Select610();Select610();panel.Children.Add(info610);
    bool manage610=false;
    var manage=new Button{Content="Приоритет или удаление…"};
-   manage.Click+=(_,_)=>{manage610=true;dialog.DialogResult=true;};actions.Children.Add(manage);
+    actions.Children.Add(manage);
    actions.Children.Add(cancel);actions.Children.Add(ok);panel.Children.Add(actions);
    var dialog=new Window{Owner=this,Title="Управление BITS · "+row.Name,Width=560,
     SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=panel};
+   manage.Click+=(_,_)=>{manage610=true;dialog.DialogResult=true;};
    head.Click+=(s,args)=>{headOnly=true;dialog.DialogResult=true;};
    ok.Click+=(s,args)=>dialog.DialogResult=true;
    BackgroundDownload download=candidates[0];
@@ -391,9 +392,9 @@ public partial class MainWindow {
    using var result=JsonDocument.Parse(json);
    var payload=result.RootElement;
    if(automatic&&Guid.TryParse(download.Id,out var confirmed)){
-    var previous=bitsAutoRequests187.GetValueOrDefault(row.Host);
+    var previous=bitsAutoRequests187.GetValueOrDefault(row.Host+"|"+confirmed);
     int prior=previous?.Id==confirmed&&previous.Endpoint==key&&previous.Bytes==download.Received?previous.Count:0;
-    bitsAutoRequests187[row.Host]=new(confirmed,key,download.Received,Math.Max(prior,payload.GetProperty("Attempt").GetInt32()),DateTimeOffset.UtcNow);
+    bitsAutoRequests187[row.Host+"|"+confirmed]=new(confirmed,key,download.Received,Math.Max(prior,payload.GetProperty("Attempt").GetInt32()),DateTimeOffset.UtcNow);
    }
    var text=payload.GetProperty("Message").GetString()??"Результат не получен.";
    if(automatic&&payload.TryGetProperty("Attempt",out var attempt)&&attempt.TryGetInt32(out int number)&&number>0)

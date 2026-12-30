@@ -320,7 +320,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
       Stage("Скачивание · "+title);
       intent54.Phase54="Download";Save();
       dynamic downloader=session.CreateUpdateDownloader();downloader.Updates=one;dynamic downloaded;
-      download068=WatchTransfer068((object)update,id,revision,source,prefix);State.LocalRecovery068=download068!=null;
+      download068=WatchTransfer068((object)update,id,revision,source,prefix);State.LocalRecovery068=false;
       try{downloaded=AsyncDownload(downloader);}
       finally{download068=null;State.ManagedBits187=null;}
       dynamic downloadItem=downloaded.GetUpdateResult(0);

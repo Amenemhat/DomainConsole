@@ -160,6 +160,15 @@ namespace DomainConsole.Agent {
    long bytes=-1,lastBytes=0;DateTime sample=DateTime.UtcNow;int percent=-1;DateTime movement=DateTime.UtcNow;DateTime? abort=null;bool diagnosed=false,timedOut37=false;Task<Action> diagnostic=null;var timer=Stopwatch.StartNew();
    while(!(bool)operation.IsCompleted){
     if(phase=="Поиск"&&searchDeadline37!=default(DateTime)&&DateTime.UtcNow>=searchDeadline37&&!abort.HasValue){timedOut37=true;try{operation.RequestAbort();State.StopStatus="AbortRequested";State.StopMessage="Превышен срок поиска; отмена WUA запрошена, ожидается подтверждение";}catch(Exception ex){State.StopStatus="AwaitingSafePoint";State.StopMessage="Превышен срок поиска; WUA не принял отмену: "+ex.Message+". Клиент остаётся занят";}abort=DateTime.UtcNow;Save();}
+    if(phase=="Скачивание"&&!abort.HasValue&&File.Exists(FilePath("release-wua610.txt"))){
+     try{
+      var request610=File.ReadAllText(FilePath("release-wua610.txt"));
+      if(request610==State.Id+"|"+State.StageStarted&&State.Stage.StartsWith("Скачивание ·",StringComparison.Ordinal)){
+       File.WriteAllText(FilePath("stop-now.flag"),request610);
+       Log("Отмена текущего скачивания WUA по запросу оператора. Команды BITS не отправлялись.");
+      }
+     }catch(IOException e){Log("Ожидание WUA · "+e.Message);}
+    }
     if(File.Exists(FilePath("stop-now.flag"))&&!abort.HasValue){try{operation.RequestAbort();State.StopStatus="AbortRequested";State.StopMessage="WUA принял запрос отмены; ожидается завершение текущей операции";}catch(Exception ex){State.StopStatus="AwaitingSafePoint";State.StopMessage="Запрос отмены WUA не принят: "+ex.Message;}abort=DateTime.UtcNow;Save();}
     if((phase=="Поиск"||phase=="Скачивание")&&abort.HasValue){
      State.AbortRequested230=abort.Value.ToString("o");

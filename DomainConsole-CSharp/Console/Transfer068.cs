@@ -21,10 +21,10 @@ public partial class MainWindow {
   if(!string.IsNullOrEmpty(live.Receipt068)){
    if(Guid.TryParse(live.ReceiptId610,out var receipt)&&DateTimeOffset.TryParse(live.CollectedUtc,out var when)){
     var key=Identity40.EndpointKey(target);
-    var old=bitsAutoRequests187.GetValueOrDefault(row.Host);
+    var old=bitsAutoRequests187.GetValueOrDefault(row.Host+"|"+receipt);
     if(old==null||old.Sent<when){
      int count=old?.Id==receipt&&old.Bytes==live.ReceiptBytes610&&old.Endpoint==key?old.Count:0;
-     bitsAutoRequests187[row.Host]=new(receipt,key,live.ReceiptBytes610,Math.Max(count,live.ReceiptAttempt610),when);
+     bitsAutoRequests187[row.Host+"|"+receipt]=new(receipt,key,live.ReceiptBytes610,Math.Max(count,live.ReceiptAttempt610),when);
      SaveBits069();
     }
    }

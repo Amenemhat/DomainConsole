@@ -14,8 +14,8 @@ public sealed partial class RemoteService {
   Sample255.Request.Value=owner;
   try{
    var refresh=owner=="BITS · наблюдение"&&SnapshotDue42(target)&&
-    (!snapshotCache42.TryGetValue(TransportBudget41.Key(target),out var previous)||
-      previous.Until-Limits234.Seconds("cache")<=DateTimeOffset.UtcNow.AddSeconds(-30));
+    (!snapshotCache42.TryGetValue(TransportBudget41.Key(target),out var cache610)||
+      cache610.Until-Limits234.Seconds("cache")<=DateTimeOffset.UtcNow.AddSeconds(-30));
    return await LiveUpdates(target,token,refresh);
   }
   finally{Sample255.Request.Value=previous;}

@@ -78,6 +78,7 @@ namespace DomainConsole.Agent {
     Sample(Proof068(match,id,rev,source),stall+TimeSpan.FromSeconds(30));
    }
    public void Sample(ManagedBitsTransfer proof,TimeSpan gap){
+    State.LocalRecovery068=proof!=null;
     if(proof!=null)State.LastTransfer068=proof;
     if(!checkpoint.Due(proof,clock.Elapsed,stall,gap)||Cancelled())return;
     attempted=true;

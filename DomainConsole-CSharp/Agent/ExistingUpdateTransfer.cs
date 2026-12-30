@@ -297,6 +297,7 @@ $snapshot
      State.ActivityMessage = busy ? "Windows не предоставила сведения о пакете и проценте текущей установки."
       : "Прогресс этого пакета не подтверждён. Проверяется готовность обновления в Windows Update.";
     }
+    State.LocalRecovery068=watch068!=null&&!staleTransfer&&State.ManagedBits187!=null;
     if(watch068!=null)watch068.Sample(staleTransfer?null:State.ManagedBits187,TimeSpan.FromSeconds(Math.Max(90,Job.SampleSeconds234*2)));
     if (match!=null) { previous = match; sample = now; }
     refresh = true;

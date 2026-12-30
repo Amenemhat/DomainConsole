@@ -41,11 +41,8 @@ public partial class MainWindow {
      !downloadSettings231.AutomaticRecovery)return;
   // RememberBits already tracks every GUID in this sample. The host summary
   // is for presentation only and never authorizes intervention.
-  var transfers=live.Downloads.Where(d=>ObservedTransfer219(d)&&WsusBits187(d,live)).ToArray();
-  if(transfers.Length!=1){
-   if(transfers.Length>1)observedBits219.Remove(row.Host);
-   return;
-  }
+  var transfers=live.Downloads.Where(d=>ObservedTransfer219(d)&&WsusBits187(d,live,true)).ToArray();
+  if(transfers.Length==0)return;
   var d=transfers[0];var scope=ScenarioScope215(row);
   var saved=observedBits219.GetValueOrDefault(row.Host);
   if(saved!=null&&saved.Id==d.Id&&saved.Scope==scope&&
