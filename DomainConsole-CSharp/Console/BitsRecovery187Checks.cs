@@ -62,9 +62,11 @@ public partial class MainWindow {
    live.Downloads.Remove(duplicate);
    foreach(var prio in new[]{"High","Normal","Low","Foreground"}){
     var cmd=PriorityScript(download.Id,false,live.PolicySource,download.RemoteName,download.LocalName,prio);
-    if(!cmd.Contains(download.Id)||!cmd.Contains("Set-BitsTransfer -Priority "+prio))throw new Exception("Priority target lost");
+    if(!cmd.Contains("$selectedPaused=$false")||!cmd.Contains(download.Id)||!cmd.Contains("Set-BitsTransfer -Priority "+prio))throw new Exception("Priority target lost");
    }
    download.State="Suspended";
+   if(!PriorityScript(download.Id,false,live.PolicySource,download.RemoteName,download.LocalName,"Low",download.State)
+     .Contains("$selectedPaused=$true"))throw new Exception("Explicitly selected paused job lost its priority control");
    if(!Eligible())throw new Exception("Manual resume was refused for an identified paused job.");
    download.State="Transferring";
    if(Eligible())throw new Exception("Moving BITS transfer was presented as recoverable.");

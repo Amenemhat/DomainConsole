@@ -37,12 +37,15 @@ public partial class MainWindow {
 
  // Save just the identity for rediscovery, never carry a stale no-growth timer across a gap.
  void TrackTransfer231(ComputerRow row,LiveUpdateActivity live){
-  if(!AutoInstallAllowed209()||live.Limitation.Length!=0||!live.UseWsus||live.Downloads.Count==0||
+  if(!AutoInstallAllowed209()||live.Limitation.Length!=0||
      !downloadSettings231.AutomaticRecovery)return;
   // RememberBits already tracks every GUID in this sample. The host summary
   // is for presentation only and never authorizes intervention.
   var transfers=live.Downloads.Where(d=>ObservedTransfer219(d)&&WsusBits187(d,live,true)).ToArray();
-  if(transfers.Length==0)return;
+  if(!live.UseWsus||transfers.Length==0){
+   StopWatching610(row.Host);
+   return;
+  }
   var d=transfers[0];var scope=ScenarioScope215(row);
   var saved=observedBits219.GetValueOrDefault(row.Host);
   if(saved!=null&&saved.Id==d.Id&&saved.Scope==scope&&
@@ -50,9 +53,14 @@ public partial class MainWindow {
       HostJobs39(row.Host).Any(e=>e.Job.Id==saved.RestartJob&&ActiveTarget(e.Target))))return;
   observedBits219[row.Host]=new(){Id=d.Id,Scope=scope,TrackingOnly231=true,Bytes=d.Received,
    Detail="Проверяем движение байтов BITS"};
-  Store.Write(BitsRecoveryFile219,observedBits219);
+  QueueWrite236(BitsRecoveryFile219,observedBits219);
  }
 
+ void StopWatching610(string host){
+  if(!observedBits219.Remove(host))return;
+  bitsPolls219.Remove(host);
+  QueueWrite236(BitsRecoveryFile219,observedBits219);
+ }
  void ObserveBitsHandoff219(ComputerRow row,LiveUpdateActivity? previous,LiveUpdateActivity live){
   if(!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery||
      previous==null||live.Limitation.Length!=0||
@@ -64,9 +72,7 @@ public partial class MainWindow {
   // A GUID disappearing isn't a Windows Update failure. Let the active plan or
   // next server report supply evidence; never schedule another client search.
   string ids=string.Join(", ",ended.Select(d=>d.Id).Distinct().Order());
-  observedBits219.Remove(row.Host);
-  bitsPolls219.Remove(row.Host);
-  QueueWrite236(BitsRecoveryFile219,observedBits219);
+  if(!live.Downloads.Any(ObservedTransfer219))StopWatching610(row.Host);
   Event31(row.Host,"bits-handoff066",ids,"Изменение очереди BITS","Info",
    "Передачи больше не активны · "+ids+" · результат уточнит текущее задание или отчёт WSUS");
   ResourceReleased234();
