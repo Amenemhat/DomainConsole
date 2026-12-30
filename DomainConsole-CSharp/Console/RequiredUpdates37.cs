@@ -4,6 +4,7 @@ public partial class MainWindow {
 
  void RefreshNeeded37(ComputerRow row){
   if(!reportCache.TryGetValue(row.Host,out var cached)||!cached.Found||!CacheMatches(cached)){row.SetNeeded37(null,false,"");return;}
+  if(WaitingForContent210(cached,DateTimeOffset.UtcNow)){row.SetNeeded37(null,false,ContentWait210);return;}
   if(ReuseEmpty062(row,cached,DateTimeOffset.UtcNow)){row.SetNeeded37(null,false,ComparedText061(cached.Report));return;}
   if(EffectiveUpdateViewFor210(row,cached,DateTimeOffset.UtcNow) is { } effective){
    if(effective.Offers.Count==0&&cached.Report.NeededCount>0)row.SetNeeded37(null,false,effective.Caption);

@@ -148,10 +148,13 @@ if($lines.Count){[IO.File]::WriteAllText('";
    return Tuple.Create(source,managed,blocked);
   }
   // Only COM object creation runs on the pool. It never submits a search or mutates job state.
-  static Tuple<object,object> OpenSearch060(string selected){
+  static Tuple<object,object> OpenSearch060(string selected,bool managed){
    var task=Task.Run(()=>{
     dynamic session=Com("Microsoft.Update.Session");session.ClientApplicationID="DomainConsole CSharp / "+Job.Id;
     dynamic search=session.CreateUpdateSearcher();search.ServerSelection=selected=="WSUS"?1:selected=="WindowsUpdate"?2:0;search.Online=true;
+    // Supersedence alone does not revoke a managed deployment. Keep the
+    // Installation / visible / not-installed criteria and the exact job scope.
+    if(managed&&Job.ExpectedRegistrationId157==Guid.Empty)search.IncludePotentiallySupersededUpdates=true;
     return Tuple.Create((object)session,(object)search);
    });
    var clock=Stopwatch.StartNew();
@@ -193,7 +196,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
    }
    if(Cancelled())return 0;Stage("Создание сеанса Windows Update Agent");
    MarkAction060("Создание сеанса и поисковика WUA");
-   var opened060=OpenSearch060(selected);
+   var opened060=OpenSearch060(selected,useWsus);
    dynamic session=opened060.Item1,search=opened060.Item2;
    if(Cancelled())return 0;
    Log("Источник поиска: "+selected+"; политика WSUS: "+managed+"; "+source);
@@ -388,7 +391,10 @@ if($lines.Count){[IO.File]::WriteAllText('";
   static void CollectDiagnostics(string prefix,string command,int timeout){State.DiagnosticStatus="Running";State.DiagnosticStarted=DateTime.UtcNow.ToString("o");State.DiagnosticEnded="";State.DiagnosticError="";Save();try{int code=PowerShell(command,prefix+"-diagnostics",timeout);State.DiagnosticStatus=code==124?"TimedOut":code==0?"Completed":"Failed";if(code!=0)State.DiagnosticError=code==124?"Сбор диагностики остановлен по лимиту 5 минут либо запросу администратора. Основное задание уже завершено; доступны частичные журналы.":"Диагностическая команда завершилась с кодом "+ExecutionDiagnosis.Code(code);}catch(Exception ex){State.DiagnosticStatus="Failed";State.DiagnosticError=ex.Message;Log(ex.ToString());}finally{State.DiagnosticProcessId=0;State.DiagnosticEnded=DateTime.UtcNow.ToString("o");Save();}}
   static void Verify(){
    if(File.Exists(FilePath("original.json"))&&!File.Exists(FilePath("restored.json")))Restore();
-   dynamic session=Com("Microsoft.Update.Session");session.ClientApplicationID="DomainConsole CSharp / "+Job.Id;dynamic search=session.CreateUpdateSearcher();search.ServerSelection=Job.UpdateSource54=="WSUS"?1:Job.UpdateSource54=="WindowsUpdate"?2:0;search.Online=true;dynamic result=SearchWithRetry(search);if((int)result.ResultCode!=2)throw new Exception("Post-reboot Search ResultCode: "+result.ResultCode);
+   dynamic session=Com("Microsoft.Update.Session");session.ClientApplicationID="DomainConsole CSharp / "+Job.Id;dynamic search=session.CreateUpdateSearcher();search.ServerSelection=Job.UpdateSource54=="WSUS"?1:Job.UpdateSource54=="WindowsUpdate"?2:0;search.Online=true;
+   if(Job.UpdateSource54=="WSUS"||Job.UpdateSource54!="WindowsUpdate"&&ReadUpdatePolicy54().Item2==1)
+    search.IncludePotentiallySupersededUpdates=true;
+   dynamic result=SearchWithRetry(search);if((int)result.ResultCode!=2)throw new Exception("Post-reboot Search ResultCode: "+result.ResultCode);
    State.UpdatesRemaining=(int)result.Updates.Count;State.RebootRequired=(bool)Com("Microsoft.Update.SystemInfo").RebootRequired;
    WriteJson("post-reboot.json",new{Checked=DateTime.UtcNow.ToString("o"),SearchResult=(int)result.ResultCode,RemainingUpdates=State.UpdatesRemaining,RebootRequired=State.RebootRequired});State.Status="VerifiedAfterReboot";State.Stage="Проверка после перезагрузки завершена";Save();DeleteTask("Verify");
   }

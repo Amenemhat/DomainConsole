@@ -63,30 +63,21 @@ if (($j.JobState -eq 'Suspended' -and !$selectedPaused) -or $j.JobState -notin '
   if(dialog.ShowDialog()!=true||list.SelectedItem is not BackgroundDownload download)return;
   if(!CurrentHost(row.Host)||!CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint))return;
   if(!restore&&!WsusBits187(download,live,true))throw new InvalidOperationException("Источник выбранного задания WSUS не подтверждён.");
-  string script;
   if(remove){
    if(!Guid.TryParse(download.Id,out _)||MessageBox.Show(this,row.Name+" · "+download.Id+"\n"+download.LocalName+
      "\nУдалить только эту передачу и её временные данные ("+download.Received+" байт)? Windows Update может начать загрузку заново.",
      "Удаление задания BITS",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-   script=Readiness231.SidScript+"\n$r="+PowerShellBridge.Literal(System.Text.Json.JsonSerializer.Serialize(download))+"|ConvertFrom-Json\n"+"""
-$ErrorActionPreference='Stop'
-$j=@(Get-BitsTransfer -AllUsers|Where-Object JobId -eq ([guid]$r.Id))
-if($j.Count -ne 1){throw 'Задание уже отсутствует'}
-$j=$j[0]
-$f=@($j.FileList)
-if($j.DisplayName -ne 'WU Client Download' -or !(Test-DcSystem061 $j.OwnerAccount) -or $f.Count -ne 1 -or
-   $f[0].RemoteName -cne $r.RemoteName -or $f[0].LocalName -ne $r.LocalName -or
-   $j.JobState -ne $r.State -or $j.BytesTransferred -ne $r.Received){throw 'Передача изменилась. Удаление отменено.'}
-Remove-BitsTransfer -BitsJob $j -Confirm:$false -ErrorAction Stop
-'Удалено задание BITS '+$r.Id
-""";
-  }else script=PriorityScript(download.Id,restore,live.PolicySource,download.RemoteName,download.LocalName,(string)priority.SelectedItem,download.State);
+  }
   if(!CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint))return;
-  var result=await remote.CommandBits610(endpoint,script);
+  var result=await remote.CommandBits610(endpoint,new {Verb611=remove?"Delete":restore?"Restore":"Priority",
+   download.Id,download.State,download.Priority,download.Total,download.Received,download.RemoteName,download.LocalName,
+   live.PolicySource,Desired=(string)priority.SelectedItem,Confirmed=remove});
   Event31(row.Host,"bits610",DateTimeOffset.UtcNow.ToString("o"),"Управление BITS","Info",result,scope:download.Id);
   if(CurrentEndpoint(endpoint)&&CurrentIdentity(endpoint)){
-   backgroundUpdates.Remove(row.Host);backgroundReads.Remove(row.Host);
-   await WatchTransfers610();
+   if(backgroundUpdates.GetValueOrDefault(row.Host)==live){
+    if(remove)live.Downloads.Remove(download);
+    else {download.Priority=result.Split('·').Last().Trim();download.Accelerated=!restore;}
+   }
   }
   Notify(result);
  }

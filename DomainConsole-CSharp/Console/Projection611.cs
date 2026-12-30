@@ -1,0 +1,72 @@
+using System.Text.RegularExpressions;
+namespace DomainConsole;
+
+public sealed class Link611 {
+ public string Id {get;set;}="";
+ public int Revision {get;set;}
+ public string Title {get;set;}="";
+ public string Content {get;set;}="";
+ public string Publication {get;set;}="";
+ public bool Declined {get;set;}
+}
+public sealed partial class WsusRequiredUpdate37 {
+ public bool Reference611 {get;set;}
+ public bool Shared611 {get;set;}
+ public bool Withdrawn611 {get;set;}
+ public string LinkError611 {get;set;}="";
+ public string Reason611 {get;set;}="";
+ public List<Link611> Links611 {get;set;}=new();
+ internal WsusRequiredUpdate37 ForTarget611(string state){
+  var clone=(WsusRequiredUpdate37)MemberwiseClone();
+  clone.State=state;clone.Replacements061=new();clone.Reason611="";
+  return clone;
+ }
+ internal bool Ready611=>!Withdrawn611&&Publication54=="Published"&&(Content062=="Ready"||State=="Downloaded");
+ internal bool Matches611(Link611 link)=>link.Id.Equals(Id,StringComparison.OrdinalIgnoreCase)&&link.Revision==Revision;
+ internal Version? Definition611(){
+  if(!Regex.IsMatch(KB,@"^(KB)?2267602$",RegexOptions.IgnoreCase)||
+     !Regex.IsMatch(Title,@"Defender.*(Current Channel \(Broad\)|Актуальный канал \(широк)",RegexOptions.IgnoreCase))return null;
+  var match=Regex.Match(Title,@"\b\d+\.\d+\.\d+\.\d+\b");
+  return Version.TryParse(match.Value,out var version)?version:null;
+ }
+}
+public sealed partial class WsusReport {
+ public List<WsusRequiredUpdate37>? Raw611 {get;set;}
+ public string SignatureNote611 {get;set;}="";
+ internal void Project611(LiveUpdateActivity? live){
+  var source=Raw611??RequiredUpdates;
+  if(!RequiredComplete||!RequiredListComplete||RequiredError.Length!=0||RequiredListError.Length!=0||
+     ApprovedUnknownCount!=0||source.Count==0||(Raw611==null&&source.Count!=NeededCount)||
+     source.Any(x=>!x.AssignedRevision210||x.Revision<=0||!Guid.TryParse(x.Id,out _)))return;
+  Raw611=source;
+  SignatureNote611="";
+  Version? signature=null;
+  if(live!=null&&source.Any(x=>x.Definition611()!=null)&&DateTimeOffset.TryParse(live.CollectedUtc,out var at)&&
+     at<=DateTimeOffset.UtcNow.AddMinutes(1)&&at>=DateTimeOffset.UtcNow.AddHours(-4)){
+   SignatureNote611="Defender · "+live.Signature611+" · "+live.Mode611+" · "+live.SignatureDate611;
+   if(live.Mode611=="Normal"&&live.Healthy611)Version.TryParse(live.Signature611,out signature);
+  }
+  foreach(var item in source){
+   item.Reason611="";item.Replacements061=new();
+   if(item.State=="Failed")continue;
+   if(item.Withdrawn611)item.Reason611="отозвано";
+   else if(item.State=="NotInstalled"&&item.Content062=="NotReady"&&item.Publication54=="Published")
+    item.Reason611="файлы ещё не готовы на WSUS";
+   else if(signature!=null&&item.Definition611() is Version required&&signature>=required)
+    item.Reason611="подтверждены базы "+signature;
+   if(item.LinkError611.Length>0)continue;
+   foreach(var link in item.Links611){
+    var candidate=source.FirstOrDefault(x=>x.Matches611(link));
+    if(candidate==null||candidate==item||!candidate.Ready611||candidate.State=="Failed"||link.Declined||
+       link.Publication!="Published"||candidate.LinkError611.Length!=0||candidate.Links611.Any(item.Matches611))continue;
+    item.Replacements061.Add(candidate.Title);
+    if(item.Ready611&&candidate.Links611.Count==0&&candidate.Superseded54==false)
+     item.Reason611="готова одобренная замена · "+candidate.Title;
+   }
+  }
+  RequiredUpdates=source.Where(x=>x.Reason611.Length==0).ToList();
+  NeededCount=RequiredUpdates.Count;
+  ApprovedDownloadedCount=RequiredUpdates.Count(x=>x.State=="Downloaded");
+  ApprovedFailedCount=RequiredUpdates.Count(x=>x.State=="Failed");
+ }
+}

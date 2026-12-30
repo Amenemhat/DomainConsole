@@ -135,7 +135,9 @@ public partial class MainWindow {
     Uri.TryCreate(y.RemoteName,UriKind.Absolute,out var other)&&uri.Equals(other)));
   BackgroundSummary.Text="Фоновая активность · BITS "+live.Downloads.Count+" · снимок "+Display36.Date(live.CollectedUtc)+(FreshActivity(live)?"":" · сохранённый");
   if(duplicates&&FreshActivity(live)){
-   BackgroundRelation.Text="Совпадают источник и путь · автоматическая докачка этих дублей отложена · выберите GUID вручную";
+   BackgroundRelation.Text=files610.FirstOrDefault(x=>Leader611(x,live)&&files610.Any(y=>x.Id!=y.Id&&y.LocalName==x.LocalName&&y.RemoteName==x.RemoteName)) is {} leader611?
+    "Один файл · при подтверждённом простое проверим "+leader611.Id+" · остальные передачи сохранены":
+    "Один файл · ведущая передача не определена · доступен ручной выбор GUID";
    BackgroundRelation.ToolTip=BackgroundRelation.Text+" · причина появления второго задания неизвестна";
    BackgroundRelation.Foreground=Theme.Tone("Warning");
   }else BackgroundRelation.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");

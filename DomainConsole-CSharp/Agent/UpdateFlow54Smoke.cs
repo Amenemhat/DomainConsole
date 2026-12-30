@@ -51,6 +51,15 @@ namespace DomainConsole.Agent {
     bool denied=false;fixtureCom54=name=>throw new Exception("Blocked source activated COM");
     try{Updates("flow54-blocked",true);}catch(InvalidOperationException){denied=true;}
     if(!denied)throw new Exception("Internet policy restriction bypassed");
+    foreach(string selection in new[]{"WSUS","Policy","WindowsUpdate"}){
+     var managed=selection!="WindowsUpdate";
+     var sourceSession=new Session54Fixture();
+     fixtureCom54=name=>sourceSession;
+     Job=new RemoteJob{UpdateSource54=selection};
+     OpenSearch060(selection,managed);
+     if(sourceSession.Search.IncludePotentiallySupersededUpdates!=managed||sourceSession.Search.Queries064!=0)
+      throw new Exception("Incorrect managed supersedence selection or extra search");
+    }
     fixturePolicy54=()=>Tuple.Create("",0,0);
     foreach(string scenario in new[]{"install","registry","no reboot","Internet"}){
      State=new RemoteState{RebootRequired=scenario=="install"};

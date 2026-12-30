@@ -6,12 +6,14 @@ namespace DomainConsole;
 internal sealed record Resume068(string Endpoint,string Body,DateTimeOffset Until);
 public sealed partial class RemoteService {
  internal readonly ConcurrentDictionary<string,Resume068> resume068=new(StringComparer.OrdinalIgnoreCase);
+ internal readonly ConcurrentDictionary<string,DateTimeOffset> defender611=new(StringComparer.OrdinalIgnoreCase);
  internal string SharedActivity068(TargetRecord target){
+  var probe=defender611.TryRemove(Identity40.EndpointKey(target),out var due)&&due>DateTimeOffset.UtcNow?"$dcDefender611=$true\n":"";
   if(!resume068.TryRemove(target.Host,out var request)||DateTimeOffset.UtcNow>=request.Until||
-     request.Endpoint!=Identity40.EndpointKey(target)||TransportBudget41.Paused)return LiveUpdateScript;
+     request.Endpoint!=Identity40.EndpointKey(target)||TransportBudget41.Paused)return probe+LiveUpdateScript;
   // Only piggyback on an already scheduled observation. The client revalidates
   // both the saved job and the transfer before touching this one GUID.
-  return "$result610=$null;$receipt068='';try{$result610=(& {\n"+BitsResumeScript187(request.Body)+
+  return probe+"$result610=$null;$receipt068='';try{$result610=(& {\n"+BitsResumeScript187(request.Body)+
    "\n}|ConvertFrom-Json);$receipt068=$result610.Message}catch{$receipt068=$_.Exception.Message}\n"+
    LiveUpdateScript.Replace("BitsPolicy219=($policyNotes","Receipt068=$receipt068;ReceiptId610=[string]$result610.Id;ReceiptAttempt610=[int]$result610.Attempt;ReceiptBytes610=[long]$result610.Received;BitsPolicy219=($policyNotes");
  }
@@ -51,7 +53,7 @@ public partial class MainWindow {
   var item=live.Downloads.FirstOrDefault(x=>x.Id==proof.Id);
   if(item==null||item.State is not ("Queued" or "Transferring" or "TransientError")||
      item.Code.Equals("0x80200010",StringComparison.OrdinalIgnoreCase)||BitsPolicyBlocked219(item)||
-     !WsusBits187(item,live)||item.RemoteName!=proof.Url||item.LocalName!=proof.LocalName||item.Total!=proof.Total||
+     !Leader611(item,live)||item.RemoteName!=proof.Url||item.LocalName!=proof.LocalName||item.Total!=proof.Total||
      item.Received<proof.Bytes||live.PolicySource!=proof.PolicySource||
      !bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||sample.Seen!=at||sample.Gap234||
      sample.Samples<Limits234.Get("samples")||at-sample.Changed<TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180)))return false;

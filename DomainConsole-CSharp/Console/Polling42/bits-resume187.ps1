@@ -1,6 +1,140 @@
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $request=@@REQUEST@@ | ConvertFrom-Json -ErrorAction Stop
+
+if($request.Verb611){
+ $r=$request
+ $lock611=$null;$held611=$false
+ try{
+  if(![Security.Principal.WindowsIdentity]::GetCurrent().IsSystem){throw 'Не подтверждён контекст SYSTEM'}
+  if($r.Verb611 -eq 'History'){
+   $ids=@($r.Ids|ForEach-Object {([guid]$_).ToString('D')})
+   $msg=& {
+    $search=New-Object  -ComObject Microsoft.Update.Searcher;$total=$search.GetTotalHistoryCount();$count=[Math]::Min(500,$total);$items=@();if($count -gt 0){$items=@($search.QueryHistory(0,$count)|Where-Object {$ids -contains [string]$_.UpdateIdentity.UpdateID}|ForEach-Object {@{Id=[string]$_.UpdateIdentity.UpdateID;Revision=[int]$_.UpdateIdentity.RevisionNumber;Date=[DateTime]::SpecifyKind($_.Date,[DateTimeKind]::Utc).ToString('o');HResult=[int]$_.HResult;UnmappedResult=[int]$_.UnmappedResultCode;ResultCode=[int]$_.ResultCode;Operation=[int]$_.Operation;Initiator54=[string]$_.ClientApplicationID;Title54=[string]$_.Title}})};@{History=@($items);Limit=$count;Total=$total}|ConvertTo-Json -Depth 5 -Compress
+   }
+  }elseif($r.Verb611 -eq 'Diagnostics'){
+   $dcSelectedBits187='';if($r.Id){$dcSelectedBits187=([guid]$r.Id).ToString('D')}
+   $dcBitsDiagnostics187=$true
+   if($r.Recent){$dcRecent066=$dcSelectedBits187;$dcAt066=$r.Recent.At;$dcReceived066=$r.Recent.Received;$dcDelta066=$r.Recent.Delta}
+   $msg=& {
+
+$dcReadOnly37=$true
+$ProgressPreference='SilentlyContinue'
+Get-Service bits,wuauserv,UsoSvc|Select-Object Name,Status,StartType|Format-Table -AutoSize
+try {Import-Module BitsTransfer -ErrorAction Stop;$jobs=@(Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object {$_.DisplayName -eq 'WU Client Download' -and (!$dcSelectedBits187 -or $_.JobId -eq $dcSelectedBits187)}|Select-Object -First 8)}catch{Write-Output ('Снимок BITS недоступен: '+$_.Exception.Message);$jobs=@()}
+if($dcSelectedBits187){$jobs=@($jobs|Where-Object JobId -eq $dcSelectedBits187)}
+if(!$jobs.Count){'Заданий BITS Windows Update не найдено.'}
+$before=@{}
+foreach($j in $jobs){$before[[string]$j.JobId]=[decimal]$j.BytesTransferred;'BITS '+$j.JobId+'; состояние: '+$j.JobState+'; приоритет: '+$j.Priority+'; получено: '+$j.BytesTransferred+'; размер: '+$(if($j.BytesTotal -eq [uint64]::MaxValue){'неизвестен'}else{$j.BytesTotal});'Создано: '+$j.CreationTime+'; изменено: '+$j.ModificationTime+'; политика стоимости: '+$j.TransferPolicy;if($j.ErrorDescription){'Ошибка BITS: '+$j.ErrorDescription};$j.FileList|Select-Object -First 1|ForEach-Object {'Источник: '+$_.RemoteName;'Файл: '+$_.LocalName}}
+if($dcRecent066 -and $jobs.Count -eq 1 -and $jobs[0].JobId -eq $dcRecent066 -and
+   $jobs[0].BytesTransferred -eq $dcReceived066 -and [DateTimeOffset]::Parse($dcAt066) -ge [DateTimeOffset]::UtcNow.AddSeconds(-30)){
+ 'По двум последним снимкам BITS · прирост '+$dcDelta066+' байт · '+$dcAt066
+}elseif($jobs.Count){Start-Sleep -Seconds 10;try{$after=@(Get-BitsTransfer -AllUsers -ErrorAction Stop)}catch{'Второй снимок BITS не получен: '+$_.Exception.Message;$after=$null};if($null -ne $after){foreach($j in $jobs){$fresh=$after|Where-Object JobId -eq $j.JobId;if($fresh){$change=[decimal]$fresh.BytesTransferred-$before[[string]$j.JobId];'Повторный снимок '+$j.JobId+' · '+$fresh.JobState+' · прирост '+$change+' байт';if($fresh.ErrorDescription){'Ошибка BITS: '+$fresh.ErrorDescription};if($fresh.Error){'Код ошибки BITS: 0x'+([int]$fresh.Error.ErrorCode).ToString('X8')}}else{'Задание '+$j.JobId+' больше не найдено; результат проверяется в Windows Update.'}}}}
+if($dcBitsDiagnostics187){
+ '## Политика BITS и диск'
+ Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\BITS' -ErrorAction SilentlyContinue|Select-Object EnableBITSMaxBandwidth,MaxTransferRateOnSchedule,MaxTransferRateOffSchedule,MaxBandwidthValidFrom,MaxBandwidthValidTo,UseSystemMaximum,MaxDownloadTime|Format-List|Out-String
+ Get-CimInstance Win32_LogicalDisk -Filter ('DeviceID="'+$env:SystemDrive+'"')|Select-Object DeviceID,FreeSpace,Size|Format-List|Out-String
+ '## Сеансы BITS'
+ $transfers=@{}
+ try{
+  Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Bits-Client/Operational';Id=59,60,61;StartTime=(Get-Date).AddHours(-4)} -MaxEvents 512 -ErrorAction Stop|Sort-Object TimeCreated|ForEach-Object {
+   $data=@{}
+   foreach($v in ([xml]$_.ToXml()).Event.EventData.Data){$data[$v.Name]=$v.'#text'}
+   $jid=([string]$data.Id).Trim('{}')
+   if($jid -and $jid -in @($jobs.JobId|ForEach-Object {[string]$_})){
+    $key=$jid+'/'+$data.transferId
+    $delta='';if($_.Id -eq 59){$transfers[$key]=$data.bytesTransferred}
+    if($_.Id -eq 60 -and $transfers.ContainsKey($key)){$delta=' прирост '+([long]$data.bytesTransferred-[long]$transfers[$key])}
+    "$($_.TimeCreated) $key событие $($_.Id) байт $($data.bytesTransferred) статус $($data.status) $delta"
+   }
+  }
+ }catch{$_.Exception.Message}
+ '## События BITS и Windows Update'
+ foreach($log in 'Microsoft-Windows-Bits-Client/Operational','Microsoft-Windows-WindowsUpdateClient/Operational'){
+  try{Get-WinEvent -FilterHashtable @{LogName=$log;StartTime=(Get-Date).AddHours(-2)} -MaxEvents 40 -ErrorAction Stop|Where-Object {!$dcSelectedBits187 -or $log -like '*WindowsUpdateClient*' -or @(([xml]$_.ToXml()).Event.EventData.Data|Where-Object {$_.Name -eq "Id" -and $_."#text".Trim("{}") -eq $dcSelectedBits187}).Count -gt 0}|Select-Object -First 10 TimeCreated,Id,Message|Format-List|Out-String}catch{'События не получены · '+$log+' · '+$_.Exception.Message}
+ }
+ if($jobs.Count -eq 1 -and (Test-DcSystem061 $jobs[0].OwnerAccount)){
+  '## Источник WSUS · проба диапазона'
+  try{
+   $uri=[uri]($jobs[0].FileList|Select-Object -First 1).RemoteName
+   $key='HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+   $policy=[uri](Get-ItemProperty -LiteralPath $key -ErrorAction Stop).WUServer
+   if((Get-ItemProperty -LiteralPath (Join-Path $key 'AU') -ErrorAction Stop).UseWUServer -ne 1 -or !$uri.IsAbsoluteUri -or !$policy.IsAbsoluteUri -or $uri.Scheme -notin 'http','https' -or $uri.UserInfo -or $uri.Scheme -ne $policy.Scheme -or $uri.Host -ne $policy.Host -or $uri.Port -ne $policy.Port -or !$uri.AbsolutePath.StartsWith('/Content/',[StringComparison]::OrdinalIgnoreCase)){throw 'URL выбранного файла не принадлежит действующему WSUS'}
+   $request=[Net.HttpWebRequest]::Create($uri);$request.AllowAutoRedirect=$false;$request.Timeout=5000;$request.ReadWriteTimeout=5000;$request.AddRange(0,65535)
+   $watch=[Diagnostics.Stopwatch]::StartNew();$response=$request.GetResponse()
+   try{'HTTP '+[int]$response.StatusCode+' · Content-Range '+$response.Headers['Content-Range']+' · ответ за '+$watch.ElapsedMilliseconds+' мс'}finally{$response.Close();$request.Abort()}
+  }catch{'Проба HTTP: '+$_.Exception.Message}
+  'Проба читает заголовки в контексте диагностической команды; прокси и скорость BITS проверяются отдельно.'
+ }
+}
+'Сравните этот замер с последней точкой штатного наблюдения перед выбором восстановления.'
+try{'Установщик WUA занят: '+(New-Object -ComObject Microsoft.Update.Installer).IsBusy}catch{'Состояние установщика неизвестно: '+$_.Exception.Message}
+Get-CimInstance Win32_Process -Filter "Name='MRT.exe' OR Name='MsMpEng.exe' OR Name='TiWorker.exe'"|Select-Object Name,ProcessId,ParentProcessId,CreationDate|Format-Table -AutoSize
+Get-WinEvent -FilterHashtable @{LogName='System';Id=7031,7034;StartTime=(Get-Date).AddHours(-2)} -MaxEvents 10 -ErrorAction SilentlyContinue|Format-List TimeCreated,Message
+$p=Join-Path $env:windir 'debug\mrt.log';if(Test-Path $p){Get-Content $p -Tail 30}
+
+   }|Out-String -Width 280
+  }else{
+   if($r.Verb611 -notin 'Priority','Restore','Delete','ServerResume'){throw 'Неизвестная команда SYSTEM'}
+   $id=[guid]$r.Id
+   $lock611=[Threading.Mutex]::new($false,('Global\DomainConsole-BitsResume-'+$id.ToString('N')))
+   try{$held611=$lock611.WaitOne(0)}catch [Threading.AbandonedMutexException]{$held611=$true}
+   if(!$held611){throw 'Эта передача уже обрабатывается'}
+   function Read-One611 {Get-BitsTransfer -AllUsers -ErrorAction Stop|Where-Object JobId -eq $id}
+   $j=Read-One611
+   $f=@($j.FileList)
+   if(!$j -or $f.Count -ne 1 -or $f[0].RemoteName -cne $r.RemoteName -or $f[0].LocalName -ne $r.LocalName -or
+      $j.BytesTotal -ne $r.Total -or $j.Priority -ne $r.Priority){throw 'Изменились параметры выбранного файла'}
+   if($r.Verb611 -eq 'ServerResume'){
+    if(!$r.Confirmed -or $j.JobState -ne $r.State -or $j.JobState -notin 'Suspended','TransientError','Error' -or
+       $j.DisplayName -notmatch 'WSUS|Update Services' -or $j.BytesTransferred -ne $r.Received){throw 'Передача сервера изменилась'}
+    Resume-BitsTransfer -BitsJob $j -Asynchronous -ErrorAction Stop|Out-Null
+    $msg="SYSTEM · $id · запрос принят · "+(Read-One611).JobState
+   }else{
+    $key='HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+    $source=[uri](Get-ItemProperty $key).WUServer
+    if($j.DisplayName -ne 'WU Client Download' -or !(Test-DcSystem061 $j.OwnerAccount) -or
+       $j.JobState -notin 'Queued','Connecting','Transferring','TransientError','Suspended','Error' -or
+       ($j.JobState -eq 'Suspended' -and $r.State -ne 'Suspended') -or
+       $source -ne [uri]$r.PolicySource -or $source.Authority -ne ([uri]$r.RemoteName).Authority -or
+       (Get-ItemProperty "$key\AU").UseWUServer -ne 1){throw 'Владелец, состояние или источник WSUS изменились'}
+    $path611=Join-Path $env:ProgramData 'DomainConsoleCSharp\Controls'
+    $save611=Join-Path $path611 ('priority-'+$id+'.json')
+    foreach($part in @($path611,$save611)){
+     if((Test-Path -LiteralPath $part) -and ((Get-Item -LiteralPath $part -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Ссылка вместо записи приоритета'}
+    }
+    if($r.Verb611 -eq 'Delete'){
+     if(!$r.Confirmed -or $j.JobState -ne $r.State -or $j.BytesTransferred -ne $r.Received){throw 'Удаление отменено, снимок изменился'}
+     Remove-BitsTransfer -BitsJob $j -Confirm:$false -ErrorAction Stop
+     if(Read-One611){throw 'Удаление не подтверждено'}
+     Remove-Item -LiteralPath $save611 -Force -ErrorAction SilentlyContinue
+     $msg="SYSTEM · $id · удаление подтверждено"
+    }else{
+     $priority=[string]$r.Desired
+     if($r.Verb611 -eq 'Restore'){
+      $old=Get-Content -LiteralPath $save611 -Raw|ConvertFrom-Json
+      if([guid]$old.Id -ne $id){throw 'Не найден исходный приоритет'}
+      $priority=[string]$old.Priority
+     }
+     if($priority -notin 'Foreground','High','Normal','Low'){throw 'Недопустимый приоритет'}
+     if(!(Test-Path -LiteralPath $save611)){
+      New-Item $path611 -ItemType Directory -Force|Out-Null
+      @{Id=[string]$id;Priority=[string]$j.Priority;ChangedUtc=[DateTime]::UtcNow.ToString('o')}|ConvertTo-Json|Set-Content -LiteralPath $save611 -Encoding UTF8
+     }
+     if($j.Priority -ne $priority){Set-BitsTransfer -BitsJob $j -Priority $priority -ErrorAction Stop|Out-Null}
+     $check=Read-One611
+     if(!$check -or $check.Priority -ne $priority){throw 'Приоритет не подтверждён'}
+     if($r.Verb611 -eq 'Restore'){Remove-Item -LiteralPath $save611 -Force}
+     $msg="SYSTEM · $id · $($r.Priority) → $priority · $($check.JobState) · $($check.BytesTransferred) байт · $($check.Priority)"
+    }
+   }
+  }
+  @{Ok=$true;Message=[string]$msg}|ConvertTo-Json -Compress
+ }catch{
+  @{Ok=$false;Message="SYSTEM · $($r.Verb611) · $($r.Id) · 0x$($_.Exception.GetBaseException().HResult.ToString('X8')) · $($_.Exception.Message)"}|ConvertTo-Json -Compress
+ }finally{if($held611){$lock611.ReleaseMutex()};if($lock611){$lock611.Dispose()}}
+ return
+}
 $attemptNumber=0
 
 function Reply([string]$message,[bool]$awaitGrowth=$false) {
@@ -29,6 +163,23 @@ function Matching-Files($job) {
     return $false
 }
 
+function Confirm-Leader611($all){
+    $group=@($all|Where-Object {Matching-Files $_})
+    if($group.Count -eq 1){return $group[0].JobId -eq $id}
+    if(!$request.Proof -or $request.Proof.Id -ne $request.Id -or $group.Count -lt 2){return $false}
+    $levels=@('Low','Normal','High','Foreground')
+    $leader=@($group|Where-Object JobId -eq $id)
+    if($leader.Count -ne 1 -or $leader[0].BytesTransferred -le 0){return $false}
+    $rank=[array]::IndexOf($levels,[string]$leader[0].Priority)
+    foreach($part in $group){
+        if(!(Owns-BitsJob $part) -or !(Same-Transfer $part) -or $part.BytesTotal -ne $request.Total){return $false}
+        if($part.JobId -eq $id){continue}
+        $other=[array]::IndexOf($levels,[string]$part.Priority)
+        if($other -lt 0 -or $other -gt $rank -or $part.JobState -ne 'Queued' -or
+           $part.BytesTransferred -ge $leader[0].BytesTransferred){return $false}
+    }
+    return $true
+}
 function Confirm-ActiveUpdate($folder) {
     $operation=[guid]::Empty
     if (![guid]::TryParse([string]$request.Operation,[ref]$operation) -or $operation -eq [guid]::Empty) { return $false }
@@ -128,7 +279,7 @@ try {
     if ($jobs.Count -ne 1) { Reply 'Пропущено · выбранное задание исчезло или не определяется однозначно.'; return }
     $job=$jobs[0]
     if (!(Owns-BitsJob $job) -or !(Same-Transfer $job) -or
-        ($request.Automatic -and @($transfers | Where-Object { Matching-Files $_ }).Count -ne 1)) {
+        ($request.Automatic -and !(Confirm-Leader611 $transfers))) {
         Reply 'Пропущено · изменился состав передачи или обнаружен дубль.'
         return
     }
@@ -251,6 +402,15 @@ try {
     if($request.Automatic){
         # Recheck the selected GUID immediately before changing its state.
         $last068=@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {Matching-Files $_})
+        if(!(Confirm-Leader611 $last068)){Reply 'Состав дублей изменился или выбор не подтверждён.';return}
+        if($last068.Count -gt 1){
+            $tmp611=(& "$env:windir\System32\bitsadmin.exe" /gettemporaryname ('{'+$id+'}') 0|Out-String)
+            $pattern611=[regex]::Escape([IO.Path]::GetDirectoryName($request.LocalName))+'\\BIT[\da-f]+\.tmp'
+            if($tmp611 -notmatch $pattern611 -or !(Test-Path -LiteralPath $Matches[0] -PathType Leaf)){
+                Reply 'Не подтверждён временный файл выбранной передачи.';return
+            }
+            $last068=@($last068|Where-Object JobId -eq $id)
+        }
         if($last068.Count -ne 1 -or $last068[0].JobId -ne $id -or !(Owns-BitsJob $last068[0]) -or
            !(Same-Transfer $last068[0]) -or $last068[0].JobState -ne $request.State -or
            $last068[0].BytesTransferred -ne $request.Received -or $last068[0].BytesTotal -ne $request.Total -or

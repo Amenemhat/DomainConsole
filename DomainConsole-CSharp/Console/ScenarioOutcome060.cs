@@ -6,16 +6,25 @@ public partial class MainWindow {
   if(report.ApprovedUnknownCount>0)return "Применимость неизвестна для "+report.ApprovedUnknownCount;
   foreach(var u in report.RequiredUpdates){
    string name=(string.IsNullOrEmpty(u.KB)?u.Id:u.KB)+" · рев. "+u.Revision;
-   if(u.PriorRevision210)return "Предыдущая ревизия · "+name;
-   if(u.Superseded54==true)return "Проверяется замена · "+name;
+   if(u.PriorRevision210&&!u.AssignedRevision210)return "Предыдущая ревизия · "+name;
    if(!string.IsNullOrEmpty(u.Publication54)&&u.Publication54!="Published")return "Публикация "+u.Publication54+" · "+name;
   }
   return "";
  }
- bool ChangedEvidence060(ComputerRow row,ClientScenario215 run)=>
-  run.CompletedReport225.Length>0&&reportCache.TryGetValue(row.Host,out var cache)&&cache.Found&&CacheMatches(cache)&&
-  DateTimeOffset.TryParse(cache.Report.LastReportedUtc,out var at)&&at>run.Completed217&&
-  ScenarioReportKey225(row)!=run.CompletedReport225;
+ // The server can finish downloading approved content without a new client report.
+ static bool PublishedContent210(CachedWsusReport cache,DateTimeOffset completed,string previous,string current){
+  if(previous.Length==0||current.Length==0||previous==current||cache.LookupMissing53||cache.LookupError53.Length>0||
+     !DateTimeOffset.TryParse(cache.ReceivedUtc,out var received)||received<=completed)return false;
+  return cache.Report.RequiredComplete&&cache.Report.RequiredListComplete&&cache.Report.RequiredUpdates.Any(u=>
+   u.State=="NotInstalled"&&u.Content062=="Ready"&&u.Publication54=="Published"&&u.AssignedRevision210&&
+   previous.Contains(ApprovalItemKey210(u,"NotReady"),StringComparison.OrdinalIgnoreCase));
+ }
+ bool ChangedEvidence060(ComputerRow row,ClientScenario215 run){
+  if(run.CompletedReport225.Length==0||!reportCache.TryGetValue(row.Host,out var cache)||!cache.Found||!CacheMatches(cache))return false;
+  var key=ScenarioReportKey225(row);
+  return key!=run.CompletedReport225&&(DateTimeOffset.TryParse(cache.Report.LastReportedUtc,out var at)&&at>run.Completed217||
+   PublishedContent210(cache,run.Completed217,run.CompletedReport225,key));
+ }
  static bool CountPass060(ClientScenario215 run,string key,int limit){
   if(run.Evidence060!=key){run.Stagnant060=0;run.Evidence060=key;}
   return ++run.Stagnant060>=limit;

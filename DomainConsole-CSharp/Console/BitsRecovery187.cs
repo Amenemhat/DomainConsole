@@ -65,7 +65,8 @@ try{
  if((Get-FileHash -LiteralPath $exe069 -Algorithm SHA256).Hash -ne $sha069){throw 'Контрольная сумма агента не совпадает'}
  $ver069=[version](Get-Item -LiteralPath $exe069).VersionInfo.FileVersion
  $arg069=$input060|ConvertFrom-Json
- if($ver069 -lt [version]'1.0.0.4' -or $ver069 -gt [version]'1.0.0.7'){throw 'Версия не подтверждает поддержку управления BITS. Замена отложена до освобождения агента'}
+ if($ver069 -lt [version]'1.0.0.4' -or $ver069 -gt [version]'1.0.0.8'){throw 'Версия не подтверждает поддержку управления BITS. Замена отложена до освобождения агента'}
+ if($arg069.Verb611 -and $ver069 -lt [version]'1.0.0.8'){throw 'Требуется агент SYSTEM 1.0.0.8 для этой команды. Действующее задание сохранено.'}
  if($arg069.Automatic){
   $op069=([guid]$arg069.Operation).ToString('D')
   if(Test-Path -LiteralPath (Join-Path $root ($op069+'\stop-now.flag'))){throw 'Задание остановлено'}
@@ -108,6 +109,8 @@ try{
  if($exe069 -and $instance069.Definition.Actions.Item(1).Path -ne $exe069){throw 'Регистрация изменилась'}
  $sent069=$true
  $worker=$instance069.Run('bits060-'+$key)
+ $gate.Dispose()
+ if($guard069){$guard069.Dispose();$guard069=$null}
  $clock=[Diagnostics.Stopwatch]::StartNew()
  do{
   if([IO.File]::Exists($reply)){[IO.File]::ReadAllText($reply);return}
@@ -159,10 +162,10 @@ public partial class MainWindow {
    bool gap=follows&&at-old!.Seen>Limits234.Seconds("gap");
    if(gap){changed=at;follows=false;speed=0;}
    if(old!=null&&old.Endpoint==identity&&old.File==download.LocalName&&old.Url==download.RemoteName&&download.Received>old.Bytes&&
-      (gap||old.State!="Transferring"||old.Samples>=Limits234.Get("samples"))){
+      (gap||old.State!="Transferring"||old.Samples>=Limits234.Get("samples")||bitsReceipts187.GetValueOrDefault(host)?.Accepted==true)){
     bool requested=bitsReceipts187.TryGetValue(host,out var receipt610)&&receipt610.Id==download.Id&&receipt610.Accepted;
     Event31(host,"growth610",download.Id+"|"+download.Received,"Подтверждён рост байтов BITS","Info",
-      download.Id+" · +"+(download.Received-old.Bytes).ToString("N0")+" байт · "+(requested?"после запроса продолжения":"инициатор не установлен"),scope:download.Id);
+      download.Id+" · +"+(download.Received-old.Bytes).ToString("N0")+" байт · замеры "+old.Seen.ToLocalTime().ToString("HH:mm:ss")+"–"+at.ToLocalTime().ToString("HH:mm:ss")+" · "+(requested?"после запроса продолжения":"инициатор не установлен"),scope:download.Id);
    }
    if(gap)bitsPolls219[host]=now+TimeSpan.FromSeconds(Math.Min(Limits234.Get("sample"),Limits234.Get("gap")));
    bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows&&download.Received==old!.Bytes?old.Samples+1:1,speed,gap,follows&&!gap?old!.Bytes:-1,follows&&!gap?old!.Seen:default);
@@ -180,6 +183,15 @@ public partial class MainWindow {
    bitsReceipts187[host]=receipt with {Text=receipt.Text+" Задание больше не видно в BITS. Результат обновления уточняется в Windows Update.",Accepted=false};
  }
 
+ internal static bool Leader611(BackgroundDownload d,LiveUpdateActivity live){
+  if(!WsusBits187(d,live,true))return false;
+  string[] levels={"Low","Normal","High","Foreground"};
+  var matches=live.Downloads.Where(x=>x.LocalName.Equals(d.LocalName,StringComparison.OrdinalIgnoreCase)&&
+    Uri.TryCreate(x.RemoteName,UriKind.Absolute,out var uri)&&uri.Equals(new Uri(d.RemoteName))).ToArray();
+  return matches.Count(x=>x.Id==d.Id)==1&&matches.Where(x=>x.Id!=d.Id).All(x=>
+    WsusBits187(x,live,true)&&x.Total==d.Total&&d.Total>0&&x.State=="Queued"&&x.Received<d.Received&&
+    levels.Contains(x.Priority)&&Array.IndexOf(levels,x.Priority)<=Array.IndexOf(levels,d.Priority));
+ }
  static bool WsusBits187(BackgroundDownload download,LiveUpdateActivity live,bool explicitGuid=false)=>
   live.UseWsus&&download.SystemOwned&&download.Files==1&&download.LocalName.Length>0&&download.Received>=0
   &&(download.Total>download.Received||download.Total==null&&download.State=="TransientError")&&Uri.TryCreate(download.RemoteName,UriKind.Absolute,out var file)
@@ -214,7 +226,7 @@ public partial class MainWindow {
   }
   var admission=Admission231.Check(Action231.Resume,live,now);
   if(!admission.Allowed)return admission.Reason;
-  if(!WsusBits187(download,live,manual)||!Guid.TryParse(download.Id,out var id)||id==Guid.Empty)
+  if(!(manual?WsusBits187(download,live,true):Leader611(download,live))||!Guid.TryParse(download.Id,out var id)||id==Guid.Empty)
    return "Принадлежность передачи Windows Update и источнику WSUS не подтверждена либо найден дубль.";
   if(BitsPolicyBlocked219(download))return "Передача отложена политикой BITS.";
   if(manual&&download.State=="Transferring")return "";
@@ -249,7 +261,7 @@ public partial class MainWindow {
   var live=new LiveUpdateActivity{UseWsus=true,PolicySource=proof.PolicySource,CollectedUtc=proof.ObservedUtc,Downloads=new(){download}};
   if(!WsusBits187(download,live)||ManualPreparationPending(row.Host)||ForeignControl37(row.Host)||stopping259.ContainsKey(row.Host)||row.Target.State.StopStatus.Length>0){ResetJobBits187(row.Host);return;}
   if(backgroundUpdates.TryGetValue(row.Host,out var snapshot069)&&FreshBitsActivity187(snapshot069,now,out var captured069)&&
-     captured069>=at&&snapshot069.Downloads.Any(x=>x.Id!=proof.Id&&(x.LocalName.Equals(proof.LocalName,StringComparison.OrdinalIgnoreCase)&&x.RemoteName==proof.Url))){
+     captured069>=at&&!snapshot069.Downloads.Any(x=>x.Id==proof.Id&&Leader611(x,snapshot069))){
    ResetJobBits187(row.Host);return;
   }
   var key=Identity40.EndpointKey(endpoint);

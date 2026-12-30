@@ -109,7 +109,8 @@ if($restartErrors.Count){throw ($restartErrors -join ' | ')}
   if(clientConnections.TryGetValue(row.Host,out var connection)&&connection.LastRestoredUtc>run.Completed217)return true;
   var reportKey=ScenarioReportKey225(row);
   if(reportKey.Length>0&&reportKey!=run.CompletedReport225&&
-     DateTimeOffset.TryParse(reportCache[row.Host].Report.LastReportedUtc,out var reportAt)&&reportAt>run.Completed217)
+     (DateTimeOffset.TryParse(reportCache[row.Host].Report.LastReportedUtc,out var reportAt)&&reportAt>run.Completed217||
+      PublishedContent210(reportCache[row.Host],run.Completed217,run.CompletedReport225,reportKey)))
    return true;
   return DateTimeOffset.TryParse(rebootSnapshots.GetValueOrDefault(row.Host)?.BootUtc,out var boot)&&boot>run.Completed217;
  }

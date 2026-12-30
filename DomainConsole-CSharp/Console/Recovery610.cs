@@ -75,7 +75,7 @@ public partial class MainWindow {
    if(!visible&&(!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery))continue;
    bool known=active.Contains(host)||observedBits219.ContainsKey(host)||
     backgroundUpdates.GetValueOrDefault(host)?.Downloads.Any(ObservedTransfer219)==true;
-   if(!visible&&!known)continue;
+   if(!known&&(!visible||backgroundUpdates.GetValueOrDefault(host) is {Downloads.Count:0,Limitation.Length:0} empty611&&FreshActivity(empty611)))continue;
    var last=LastActivityRead221(host);
    if(backgroundReads.GetValueOrDefault(host)>last)last=backgroundReads[host];
    if(!Due610(now,last,visible,known))continue;
@@ -120,7 +120,7 @@ $s=Get-Content (Join-Path $p 'status.json') -Raw -Encoding UTF8|ConvertFrom-Json
 if($c.OwnerId -ne $owner -or $j.ConsoleId37 -ne $owner -or $id -notin $c.JobIds -or
    $j.Id -ne $id -or $s.Id -ne $id -or [string]$j.PlanId37 -ne $plan -or ($plan -and $c.PlanId -ne $plan) -or
    $s.StageStarted -ne $stage -or $s.Status -ne 'Running' -or $s.Ended -or $s.Stage -notlike 'Скачивание ·*' -or
-   $s.AgentVersion060 -ne '1.0.0.7' -or !$s.SupportsWuaCancel){
+   $s.AgentVersion060 -notin '1.0.0.7','1.0.0.8' -or !$s.SupportsWuaCancel){
  throw 'Текущий вызов скачивания не подтверждён для агента 1.0.0.7. Выберите задание в истории.'
 }
 $flag=Join-Path $p 'release-wua610.txt'
@@ -133,10 +133,20 @@ if(!(Test-Path -LiteralPath $flag)){
 """;
   return await PowerShellBridge.Execute(Invoke(target,GuardControlScript37(script)),deadline.Token);
  }
- internal async Task<string> CommandBits610(TargetRecord target,string script){
+ internal async Task<string> CommandBits610(TargetRecord target,object request){
   using var manual=PollingControl43.Manual56("control");
   if(Local(target))RequireLocalAdmin();
   using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(60));
-  return await PowerShellBridge.Execute(Invoke(target,"& {\n"+script+"\n}|Out-String -Width 280"),timeout.Token);
+  return await Dispatch611(target,request,timeout.Token);
+ }
+ internal async Task<string> Dispatch611(TargetRecord target,object request,CancellationToken token){
+  if(Local(target))RequireLocalAdmin();
+  var payload=System.Text.Json.JsonSerializer.Serialize(request);
+  var script=DomainConsole.Shared.Readiness231.SidScript+"\n$input060="+PowerShellBridge.Literal(payload)+"\n"+Compatible069;
+  var raw=await PowerShellBridge.Execute(Invoke(target,script),token);
+  using var reply=System.Text.Json.JsonDocument.Parse(raw);
+  var data=reply.RootElement;
+  if(!data.GetProperty("Ok").GetBoolean())throw new RemoteDataException(data.GetProperty("Message").GetString()??"Ошибка SYSTEM");
+  return data.GetProperty("Message").GetString()??"";
  }
 }

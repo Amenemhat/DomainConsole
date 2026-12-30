@@ -22,7 +22,7 @@ public partial class MainWindow {
  static string ReviewKey066(WsusReport report)=>report.RequiredComplete&&report.RequiredListComplete&&
   report.RequiredError.Length==0&&report.ApprovedUnknownCount==0&&report.NeededCount==report.RequiredUpdates.Count&&
   report.RequiredUpdates.All(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision).Length>0)?
-  string.Join(",",report.RequiredUpdates.Select(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision)+":"+u.Superseded54+":"+u.PriorRevision210+":"+u.Publication54)
+  string.Join(",",report.RequiredUpdates.Select(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision)+":"+u.Superseded54+":"+u.PriorRevision210+":"+u.Publication54+":"+u.Content062+":"+u.AssignedRevision210)
    .OrderBy(k=>k,StringComparer.OrdinalIgnoreCase)):"";
  static bool SameReview066(WsusInstallScope209 scope,CachedWsusReport cache){
   if(scope.ReportKey210==ApprovalReportKey210(cache))return true;

@@ -61,10 +61,11 @@ namespace DomainConsole.Agent {
     lastRead=now;
     var list=ReadUpdateTransfers(prefix);
     var matches=list?.Where(t=>HasObservedUrl(t,urls)).ToArray();
-    var match=matches?.Length==1&&Bound066(matches[0],urls,source)?matches[0]:null;
+    var match=Leader611(matches,urls,source);
+    if(lastId!=null&&matches!=null&&!matches.Any(x=>x.Id==lastId)&&match!=null&&match.Bytes<lastBits)match=null;
     State.LocalRecovery068=match!=null;
     if(match==null||attempted)misses++;
-    if(matches!=null&&matches.Length>1&&misses==1){
+    if(match==null&&matches!=null&&matches.Length>1&&misses==1){
      State.RecoveryDetail068="Несколько передач одного пакета. Восстановление отложено до однозначного совпадения.";
      Log(State.RecoveryDetail068);State.ActivityMessage=State.RecoveryDetail068;
     }
