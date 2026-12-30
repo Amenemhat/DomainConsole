@@ -7,7 +7,22 @@ if($request.Verb611){
  $lock611=$null;$held611=$false
  try{
   if(![Security.Principal.WindowsIdentity]::GetCurrent().IsSystem){throw 'Не подтверждён контекст SYSTEM'}
-  if($r.Verb611 -in 'ServerJobs','ServerErrors'){
+  if($r.Verb611 -eq 'Observe'){
+   $key='HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+   $list=@(foreach($j in Get-BitsTransfer -AllUsers -ErrorAction Stop){
+    if($j.DisplayName -ne 'WU Client Download'){continue}
+    $f=@($j.FileList)
+    @{Id=[string]$j.JobId;State=[string]$j.JobState;Files=$f.Count;SystemOwned=(Test-DcSystem061 $j.OwnerAccount);
+      Total=$(if($j.BytesTotal -lt [long]::MaxValue){[long]$j.BytesTotal});Received=[long]$j.BytesTransferred;
+      CreatedUtc=$j.CreationTime.ToUniversalTime().ToString('o');ModifiedUtc=$j.ModificationTime.ToUniversalTime().ToString('o');
+      LocalName=[string]$f[0].LocalName;RemoteName=[string]$f[0].RemoteName;Priority=[string]$j.Priority;
+      Error=[string]$j.ErrorDescription;Context611=[string]$j.ErrorContextDescription;
+      Code=$(if($j.Error.ErrorCode){'0x'+([int]$j.Error.ErrorCode).ToString('X8')}else{''})}
+   })
+   $msg=@{Downloads=$list;CollectedUtc=[datetime]::UtcNow.ToString('o');InstallerRead221=$false;
+      PolicySource=[string](Get-ItemProperty $key -ErrorAction SilentlyContinue).WUServer;
+      UseWsus=((Get-ItemProperty "$key\AU" -ErrorAction SilentlyContinue).UseWUServer -eq 1)}|ConvertTo-Json -Compress -Depth 6
+  }elseif($r.Verb611 -in 'ServerJobs','ServerErrors'){
    $entries=@(foreach($j in Get-BitsTransfer -AllUsers -ErrorAction Stop){
     if($j.DisplayName -notmatch 'WSUS|Update Services'){continue}
     $files=@($j.FileList)
@@ -327,7 +342,8 @@ try {
         }finally{if($response067){$response067.Close()}}
         return
     }
-    if($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '80070003' -and
+    if(($request.Automatic -and $job.JobState -eq 'TransientError' -or
+       $job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '80070003') -and
        !(Test-Path -LiteralPath (Split-Path -Parent $request.LocalName) -PathType Container)){
         Reply 'Нет каталога назначения. Проверьте временный файл и удалите повреждённое задание по GUID для новой загрузки Windows Update.'
         return
@@ -335,7 +351,7 @@ try {
     $modified=$job.ModificationTime.ToUniversalTime()
     $unknown067=($null -eq $request.Total -and $job.JobState -eq 'TransientError' -and [decimal]$job.BytesTotal -eq [decimal][uint64]::MaxValue)
     if($job.JobState -eq 'TransientError' -and ($unknown067 -or ($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '80200010'))){
-        if($request.Automatic){Reply 'Ожидается восстановление сети BITS. Повтор не создан.';return}
+        if($request.Automatic -and $unknown067){Reply 'Ожидается восстановление сети BITS. Повтор не создан.';return}
         if(!@(Get-NetConnectionProfile -ErrorAction Stop | Where-Object { $_.IPv4Connectivity -in 'Subnet','LocalNetwork','Internet' -or $_.IPv6Connectivity -in 'Subnet','LocalNetwork','Internet' }).Count){
             Reply 'Сетевой профиль пока не подтверждает связь BITS. Задание сохранено.';return
         }

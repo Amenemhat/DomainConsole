@@ -53,7 +53,7 @@ public partial class MainWindow {
      !DateTimeOffset.TryParse(proof.ObservedUtc,out var seen)||seen>at||at-seen>TimeSpan.FromHours(72))return false;
   var item=live.Downloads.FirstOrDefault(x=>x.Id==proof.Id);
   if(item==null||item.State is not ("Queued" or "Transferring" or "TransientError")||
-     item.Code.Equals("0x80200010",StringComparison.OrdinalIgnoreCase)||BitsPolicyBlocked219(item)||
+     BitsPolicyBlocked219(item)||
      !Leader611(item,live)||item.RemoteName!=proof.Url||item.LocalName!=proof.LocalName||item.Total!=proof.Total||
      item.Received<proof.Bytes||live.PolicySource!=proof.PolicySource||
      !bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||sample.Seen!=at||sample.Gap234||

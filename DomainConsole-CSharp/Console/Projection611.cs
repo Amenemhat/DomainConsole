@@ -47,6 +47,19 @@ public sealed partial class WsusReport {
    SignatureNote611="Defender · "+live.Signature611+" · "+live.Mode611+" · "+live.SignatureDate611;
    if(live.Mode611=="Normal"&&live.Healthy611)Version.TryParse(live.Signature611,out signature);
   }
+  // Follow only links whose exact destination is assigned to this target.
+  bool Reaches611(WsusRequiredUpdate37 from,WsusRequiredUpdate37 end){
+   var pending=new Stack<WsusRequiredUpdate37>();pending.Push(from);
+   var seen=new HashSet<WsusRequiredUpdate37>();
+   while(pending.TryPop(out var current)){
+    if(!seen.Add(current))continue;
+    foreach(var link in current.Links611){
+     if(end.Matches611(link))return true;
+     if(source.FirstOrDefault(x=>x.Matches611(link)) is {} next)pending.Push(next);
+    }
+   }
+   return false;
+  }
   foreach(var item in source){
    item.Reason611="";item.Replacements061=new();
    if(item.State=="Failed")continue;
@@ -58,10 +71,11 @@ public sealed partial class WsusReport {
    if(item.LinkError611.Length>0)continue;
    foreach(var link in item.Links611){
     var candidate=source.FirstOrDefault(x=>x.Matches611(link));
-    if(candidate==null||candidate==item||!candidate.Ready611||candidate.State=="Failed"||link.Declined||
-       link.Publication!="Published"||candidate.LinkError611.Length!=0||candidate.Links611.Any(item.Matches611))continue;
+    if(candidate==null){item.Replacements061.Add(link.Title+" · "+link.Id+" · рев. "+link.Revision+" · нет в необходимых назначениях ПК");continue;}
+    if(candidate==item||!candidate.Ready611||candidate.State=="Failed"||link.Declined||
+       link.Publication!="Published"||candidate.LinkError611.Length!=0||Reaches611(candidate,item))continue;
     item.Replacements061.Add(candidate.Title);
-    if(item.Ready611&&candidate.Links611.Count==0&&candidate.Superseded54==false)
+    if(item.Ready611)
      item.Reason611="готова одобренная замена · "+candidate.Title;
    }
   }
@@ -86,7 +100,13 @@ public partial class MainWindow {
   if(r.NeededCount!=0)throw new Exception("Unavailable content counted");
   a.Content062=b.Content062="Ready";r.Project611(null);
   if(r.RequiredUpdates.Single()!=b)throw new Exception("Ready successor not selected");
-  b.State="Failed";r.Project611(null);
+  var ninth=a.Links611[0];
+  a.Links611.InsertRange(0,Enumerable.Range(0,8).Select(i=>new Link611{Id=Guid.NewGuid().ToString(),Revision=200}));
+  b.Superseded54=true;r.Project611(null);
+  if(r.RequiredUpdates.Single()!=b||a.Links611[8]!=ninth)throw new Exception("Ninth ready successor hidden");
+  b.Links611.Add(new(){Id=a.Id,Revision=200,Publication="Published"});r.Project611(null);
+  if(r.NeededCount!=2)throw new Exception("Cyclic replacements cleared assignments");
+  b.Links611.Clear();b.State="Failed";r.Project611(null);
   if(r.ApprovedFailedCount!=1)throw new Exception("Hidden deployment error");
   b.State="NotInstalled";a.Links611.Clear();r.Project611(null);
   if(r.NeededCount!=2)throw new Exception("Grouped only by KB");

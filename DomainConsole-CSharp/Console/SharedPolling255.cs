@@ -7,6 +7,7 @@ namespace DomainConsole;
 // The lifetime of the collection belongs to Collect42, never to the first reader.
 public sealed partial class RemoteService {
  internal event Action<TargetRecord,string>? Partial255;
+ readonly System.Collections.Concurrent.ConcurrentDictionary<string,byte> lightweight611=new();
  internal static DateTimeOffset CacheUntil255(DateTimeOffset stamp,DateTimeOffset now)=>
   stamp>now.AddMinutes(1)?now:(stamp>now?now:stamp)+Limits234.Seconds("cache");
  internal async Task<LiveUpdateActivity> ObserveActivity255(TargetRecord target,CancellationToken token,string owner){
@@ -16,7 +17,25 @@ public sealed partial class RemoteService {
    var refresh=owner=="BITS · наблюдение"&&SnapshotDue42(target)&&
     (!snapshotCache42.TryGetValue(TransportBudget41.Key(target),out var cache610)||
       cache610.Until-Limits234.Seconds("cache")<=DateTimeOffset.UtcNow.AddSeconds(-30));
-   return await LiveUpdates(target,token,refresh);
+   if(owner!="BITS · наблюдение")return await LiveUpdates(target,token,refresh);
+   var key=TransportBudget41.Key(target);
+   if(lightweight611.TryRemove(key,out _)&&!Collecting255(target)&&!HasCache255(target)&&
+      !networkFailures42.ContainsKey(key)&&!TransportBudget41.Paused&&
+      (!snapshotWait42.TryGetValue(key,out var wait)||DateTimeOffset.UtcNow>=wait.Next)){
+    using var read=PollingControl43.Read();
+    using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
+    timeout.CancelAfter(Limits234.Seconds("bitsRead"));
+    var json=await Dispatch611(target,new{Verb611="Observe"},timeout.Token);
+    return ParseData34<LiveUpdateActivity>(json,"очередь BITS");
+   }
+   try{
+    var data=await LiveUpdates(target,token,refresh);
+    if(data.Downloads.Count==0&&data.Limitation.Length>0)lightweight611[key]=1;
+    return data;
+   }catch(Exception ex) when(!token.IsCancellationRequested&&
+      (ex.Message.Contains("Reboot")||ex.Message.Contains("Сборщик завершился"))){
+    lightweight611[key]=1;throw;
+   }
   }
   finally{Sample255.Request.Value=previous;}
  }
