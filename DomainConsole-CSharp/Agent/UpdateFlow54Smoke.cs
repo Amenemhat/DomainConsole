@@ -7,7 +7,15 @@ namespace DomainConsole.Agent {
  public sealed class Behavior54Fixture {public bool CanRequestUserInput=>false;}
  public sealed class DownloadContent54Fixture {public string DownloadUrl=>"http://wsus.invalid/Content/fixture.cab";}
  public sealed class DownloadContents54Fixture {public int Count=>1;public object Item(int i)=>new DownloadContent54Fixture();}
- public sealed class Update54Fixture {public int DeploymentAction{get;set;}public bool IsHidden{get;set;}public DownloadContents54Fixture DownloadContents=>new DownloadContents54Fixture();public Collection54Fixture BundledUpdates=>new Collection54Fixture();public Identity54Fixture Identity{get;set;} public string Title{get;set;} public bool IsDownloaded{get;set;} public bool IsInstalled{get;set;}public bool EulaAccepted=>true;public Behavior54Fixture InstallationBehavior=>new Behavior54Fixture();}
+ public sealed class Superseded612Fixture {
+  public List<string> Values=new List<string>();
+  public int Count=>Values.Count;
+  public string Item(int i)=>Values[i];
+ }
+ public sealed class Update54Fixture {
+  public Superseded612Fixture SupersededUpdateIDs {get;}=new Superseded612Fixture();
+  public DateTime? Deadline {get;set;}
+ public int DeploymentAction{get;set;}public bool IsHidden{get;set;}public DownloadContents54Fixture DownloadContents=>new DownloadContents54Fixture();public Collection54Fixture BundledUpdates=>new Collection54Fixture();public Identity54Fixture Identity{get;set;} public string Title{get;set;} public bool IsDownloaded{get;set;} public bool IsInstalled{get;set;}public bool EulaAccepted=>true;public Behavior54Fixture InstallationBehavior=>new Behavior54Fixture();}
  public sealed class Collection54Fixture {public List<Update54Fixture> Items=new List<Update54Fixture>();public int Count=>Items.Count;public object Item(int i)=>Items[i];public int Add(Update54Fixture u){Items.Add(u);return Items.Count;}}
  public sealed class Result54Fixture {public List<string> Warnings{get;}=new List<string>();public int ResultCode{get;set;}=2;public int HResult=>ResultCode==2?0:unchecked((int)0x80240034);public bool RebootRequired{get;set;} public Collection54Fixture Updates{get;set;} public object GetUpdateResult(int i)=>this;}
  public sealed class Search54Fixture {public int Queries064;public string Criteria064;public bool IncludePotentiallySupersededUpdates{get;set;}public int ServerSelection{get;set;} public bool Online{get;set;} public Result54Fixture Result;public object BeginSearch(string criteria,object callback,object state){Queries064++;Criteria064=criteria;return new FakeSearchJob();}public object EndSearch(object job)=>Result;}
@@ -25,6 +33,24 @@ namespace DomainConsole.Agent {
   static Func<ExistingUpdateTransfer[]> fixtureTransfers54;
   static bool fixtureTimeout066;
   static void UpdateFlow54Smoke(){
+   foreach(bool ready in new[]{true,false}){
+    var a=new PlanItem612{Id=Guid.NewGuid().ToString(),Revision=2,Position=1};
+    var b=new PlanItem612{Id=Guid.NewGuid().ToString(),Revision=2,Position=2};
+    var c=new PlanItem612{Id=Guid.NewGuid().ToString(),Revision=2,Position=3};
+    var independent=new PlanItem612{Id=Guid.NewGuid().ToString(),Revision=2,Position=4,Deadline="2026-12-30T00:00:00Z"};
+    a.Successors.Add(b.Key());b.Successors.Add(c.Key());
+    var items=new List<PlanItem612>{c,independent,a,b};
+    var catalog=new Catalog612();
+    foreach(var item in items)catalog.Items.Add(new PlanItem612{Id=item.Id,Revision=2,Phase=item==c&&!ready?"NotReady":"Ready"});
+    var queue=Choose612(items,catalog);
+    if(string.Join(",",queue)!=(ready?"4,3":"4,2"))throw new Exception("Plan612 chain/deadline");
+    independent.Phase="Установлено";
+    catalog.Items[0].Phase=ready?"NotReady":"Ready";
+    if(!Replan612(items,catalog,queue,1)||string.Join(",",queue)!=(ready?"4,2":"4,3")||independent.Phase!="Установлено")
+     throw new Exception("Plan612 replan failed");
+    catalog.Items.Clear();
+    if(!Replan612(items,catalog,queue,1)||queue.Count!=1)throw new Exception("Revoked approvals retained");
+   }
    var originalJob=Job;var originalState=State;
    try{
     var catalog064=new Session54Fixture();
@@ -60,6 +86,26 @@ namespace DomainConsole.Agent {
      if(sourceSession.Search.IncludePotentiallySupersededUpdates!=managed||sourceSession.Search.Queries064!=0)
       throw new Exception("Incorrect managed supersedence selection or extra search");
     }
+    foreach(bool automatic in new[]{true,false})
+    foreach(string selection in new[]{"WSUS","Policy"}){
+     fixturePolicy54=()=>Tuple.Create("http://wsus.invalid:8530",1,1);
+     var session=new Session54Fixture{Reboot=true};
+     var old=new Update54Fixture{Title="KB former",Identity=new Identity54Fixture{UpdateID=Guid.NewGuid().ToString()},IsDownloaded=true};
+     var next=new Update54Fixture{Title="KB replacement",Identity=new Identity54Fixture{UpdateID=Guid.NewGuid().ToString()}};
+     next.SupersededUpdateIDs.Values.Add(old.Identity.UpdateID);
+     var offers=new Collection54Fixture();
+     if(selection=="WSUS"){offers.Add(old);offers.Add(next);}else{offers.Add(next);offers.Add(old);}
+     session.Search.Result=new Result54Fixture{Updates=offers};
+     fixtureTransfers54=()=>Array.Empty<ExistingUpdateTransfer>();
+     fixtureCom54=name=>name=="Microsoft.Update.Session"?(object)session:name=="Microsoft.Update.UpdateColl"?new Collection54Fixture():name=="Microsoft.Update.SystemInfo"?new Info54Fixture():throw new Exception(name);
+     Job=new RemoteJob{UpdateSource54=selection,AutoInstall54=automatic};State=new RemoteState{Status="Running",Id=Job.Id};
+     if(Updates("plan612-"+selection+automatic,automatic)!=0||session.Installs!=1||session.Downloads!=1||State.UpdateTotal38!=1||
+        State.InstalledUpdates45.Count!=1||State.InstalledUpdates45[0].Id!=next.Identity.UpdateID||State.Raw061!=2||
+        State.Plan612.Find(x=>x.Id==old.Identity.UpdateID).Phase!="Заменено"||!State.RebootRequired)
+      throw new Exception("Managed WUA selection did not match plan · "+selection);
+     Console.WriteLine("PASS 612 "+selection+" auto="+automatic+" · cached predecessor excluded, one download/install, reboot preserved");
+    }
+    fixtureTransfers54=null;
     fixturePolicy54=()=>Tuple.Create("",0,0);
     foreach(string scenario in new[]{"install","registry","no reboot","Internet"}){
      State=new RemoteState{RebootRequired=scenario=="install"};

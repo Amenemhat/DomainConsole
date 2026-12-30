@@ -35,7 +35,8 @@ public partial class MainWindow {
   BackgroundSummary.ToolTip=null;
   var downloadReceipt=bitsReceipts187.GetValueOrDefault(row.Host);
   if(downloadReceipt?.Endpoint!=Identity40.EndpointKey(ConnectionStore.Capture(selected.Target)))downloadReceipt=null;
-  backgroundUpdates.TryGetValue(row.Host,out var live);
+  var original612=backgroundUpdates.GetValueOrDefault(row.Host);
+  var live=DisplayBits612(row.Host,original612,out var note612);
   if(live==null||live.Downloads.Count==0)
    BackgroundRelation.Text=backgroundReading.ContainsKey(row.Host)?"Обновляем снимок BITS…":live==null?"Снимок BITS ещё не получен":live.Limitation.Length>0?"Снимок неполный · "+live.Limitation:"Заданий Windows Update в BITS нет · "+Display36.Date(live.CollectedUtc);
   if(live==null||!FreshActivity(live)||selected.Hold064||active&&state!=null&&!state.Stage.Contains("Скачивание",StringComparison.OrdinalIgnoreCase)||
@@ -89,6 +90,17 @@ public partial class MainWindow {
   }
   PaintActions064(selected);
   Compact069(selected,row,active,live);
+  if(note612!=""){
+   BackgroundRelation.Text=note612;BackgroundRelation.ToolTip=note612;
+   if(original612!=null&&live!=original612)
+    BackgroundDetails.Text=note612+"\nИсходный снимок BITS · "+Display36.Date(original612.CollectedUtc)+"\n"+
+     string.Join("\n",original612.Downloads.Select(x=>x.Id+" · "+x.Label));
+   if(live?.Downloads.Count==0){BackgroundProgress.Visibility=Visibility.Collapsed;BackgroundSummary.Text="Фоновая активность · скачивание завершено";}
+  }
+  if(active&&state!=null&&state.Id==row.JobId&&StepOwner612(state) is {Length:>0} owner612){
+   BackgroundRelation.Text=owner612+" · "+BackgroundRelation.Text;
+   BackgroundRelation.ToolTip=BackgroundRelation.Text;
+  }
   RefreshMode39();
   RefreshHeader31(selected);
  }

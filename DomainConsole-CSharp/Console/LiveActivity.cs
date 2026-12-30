@@ -2,6 +2,9 @@ using System.Text.Json;
 using DomainConsole.Shared;
 namespace DomainConsole;
 public sealed class LiveUpdateActivity {
+ internal LiveUpdateActivity WithDownloads612(List<BackgroundDownload> list){
+  var copy=(LiveUpdateActivity)MemberwiseClone();copy.Downloads=list;return copy;
+ }
  public string Age611 {get;set;}="";
  public string Outdated611 {get;set;}="";
  public string Bandwidth611 {get;set;}="";

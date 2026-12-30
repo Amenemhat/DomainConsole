@@ -36,6 +36,17 @@ public sealed partial class WsusReport {
  public string SignatureNote611 {get;set;}="";
  internal void Project611(LiveUpdateActivity? live){
   var source=Raw611??RequiredUpdates;
+  // Older caches predate exact revision evidence. Exclude only the
+  // positively unavailable content. Do not infer a new approval or edge.
+  if(RequiredComplete&&RequiredListComplete&&RequiredError.Length==0&&RequiredListError.Length==0&&
+     ApprovedUnknownCount==0&&(Raw611!=null||source.Count==NeededCount)&&
+     source.Any(x=>!x.AssignedRevision210)&&source.All(x=>!x.PriorRevision210)){
+   Raw611=source;
+   foreach(var item in source)item.Reason611=item.State=="NotInstalled"&&item.Publication54=="Published"&&item.Content062=="NotReady"?
+     "файлы ещё не готовы на WSUS":"";
+   RequiredUpdates=source.Where(x=>x.Reason611=="").ToList();NeededCount=RequiredUpdates.Count;
+   return;
+  }
   if(!RequiredComplete||!RequiredListComplete||RequiredError.Length!=0||RequiredListError.Length!=0||
      ApprovedUnknownCount!=0||source.Count==0||(Raw611==null&&source.Count!=NeededCount)||
      source.Any(x=>!x.AssignedRevision210||x.Revision<=0||!Guid.TryParse(x.Id,out _)))return;
@@ -93,6 +104,36 @@ public sealed partial class WsusReport {
 
 public partial class MainWindow {
  internal static void VerifyProjection611(){
+  long before612=PowerShellBridge.Requests064;
+  var ledger=new OverviewRun61{Ended=DateTimeOffset.UtcNow.ToString("o"),Registered612=314,Matched612=314};
+  for(int n=0;n<402;n++)ledger.Lines612.Add(new(){State=n<313?"Read":n==313?"Error":"Missing"});
+  ledger.Count612();
+  if(ledger.Processed!=402||ledger.Missing!=88||ledger.Errors!=1||ledger.ReportsRead!=313)throw new Exception("Overview accounting");
+  var retry612=Store.Clone(ledger);
+  retry612.Lines612[313].Due=DateTimeOffset.UtcNow.AddMinutes(10);
+  retry612.Lines612[42].State="Unsent";
+  retry612.Lines612[42].Due=DateTimeOffset.UtcNow.AddMinutes(-1);
+  retry612=Store.Clone(retry612);retry612.Count612();
+  if(retry612.Pending062!=2||retry612.Processed!=401||retry612.Due612(false,DateTimeOffset.UtcNow).Count!=1||
+     retry612.Due612(true,DateTimeOffset.UtcNow).Count!=2||retry612.Lines612.Count!=402)
+   throw new Exception("Saved retry schedule lost or manual retry excluded");
+  var row612=ledger.Lines612[313];
+  row612.Failure("busy",false,DateTimeOffset.UtcNow);
+  if(row612.Attempts!=0)throw new Exception("Unsent request counted");
+  Accept612(ledger,row612,true,true,false);Accept612(ledger,row612,true,true,false);ledger.Count612();
+  if(ledger.Errors!=0||ledger.ReportsRead!=314||ledger.Newer612!=1||ledger.Recovered062!=1||ledger.LastFull=="")throw new Exception("Newer report counted twice");
+  var transfer=new BackgroundDownload{Id=Guid.NewGuid().ToString(),LocalName="a.cab",RemoteName="https://wsus.invalid/a"};
+  var step=new DomainConsole.Shared.PlanItem612{Order=1,Id=Guid.NewGuid().ToString(),Revision=2,Transfer=transfer.Id,Url=transfer.RemoteName,File=transfer.LocalName,Phase="Установка",At=ledger.Ended};
+  if(!Finished612(step,transfer,ledger.Ended))throw new Exception("Old transfer retained");
+  var owners=new DomainConsole.Shared.RemoteState{Plan612=new(){step},UpdateIndex38=1};
+  if(!StepOwner612(owners).Contains("Инициатор не установлен"))throw new Exception("Invented BITS owner");
+  step.DownloadOwner="Инициатор не установлен";step.Owner="DomainConsole";
+  if(!StepOwner612(owners).Contains("DomainConsole")||!StepOwner612(owners).Contains("Инициатор не установлен"))
+   throw new Exception("Installation attributed to downloader");
+  step.Owner="Windows";step.Phase="Установлено";
+  if(!StepOwner612(owners).Contains("Windows"))throw new Exception("Lost external completion");
+  transfer.Id=Guid.NewGuid().ToString();
+  if(Finished612(step,transfer,ledger.Ended))throw new Exception("Adjacent transfer hidden");
   var one=Guid.NewGuid().ToString();var two=Guid.NewGuid().ToString();
   var bad=new LiveUpdateActivity{CollectedUtc=DateTime.UtcNow.AddMinutes(-1).ToString("o"),
    Downloads=new(){new(){Id=one,State="TransientError",Code="0x80070003",Context611="local",LocalName="a.cab"},new(){Id=two,State="Queued",LocalName="a.cab"}}};
@@ -104,6 +145,19 @@ public partial class MainWindow {
   WsusRequiredUpdate37 Make(string version,string readiness)=>new(){
    AssignedRevision210=true,Publication54="Published",State="NotInstalled",Revision=200,Id=Guid.NewGuid().ToString(),
    KB="2267602",Title="Defender ("+version+") - Current Channel (Broad)",Content062=readiness,Superseded54=false};
+  var legacy=new WsusReport{RequiredComplete=true,RequiredListComplete=true,NeededCount=2,LastReportedUtc=ledger.Ended,LastSyncResult="Succeeded",
+   RequiredUpdates=new(){Make("1.0.0.0","NotReady"),Make("2.0.0.0","NotReady")}};
+  foreach(var old612 in legacy.RequiredUpdates)old612.AssignedRevision210=false;
+  foreach(int expected in new[]{0,1,0}){
+   (legacy.Raw611??legacy.RequiredUpdates)[0].Content062=expected==1?"Ready":"NotReady";
+   legacy.Project611(null);
+   var badge=ReportBadge065.Read(new(){Report=legacy},DateTimeOffset.UtcNow,24,false);
+   if(badge.Count!=expected||legacy.Raw611?.Count!=2||legacy.RequiredUpdates.Count!=expected||
+     badge.Kind!=(expected==0?"WsusHealthy":"Needed")||!legacy.Format("wsus.invalid","").Contains("Исходный отчёт WSUS · 2"))
+    throw new Exception("Legacy cache projection regressed");
+   legacy=Store.Clone(legacy);
+  }
+  if(before612!=PowerShellBridge.Requests064)throw new Exception("Local projection contacted a client");
   var a=Make("1.469.10.0","Ready");var b=Make("1.469.17.0","NotReady");
   var r=new WsusReport{RequiredComplete=true,RequiredListComplete=true,NeededCount=2,RequiredUpdates=new(){a,b}};
   a.Superseded54=true;a.Links611.Add(new(){Id=b.Id,Revision=200,Publication="Published"});

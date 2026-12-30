@@ -293,7 +293,11 @@ $snapshot
     }
     if (busy && wait.Elapsed >= limit)
      throw new UpdateObservationTimeout("Истекло время ожидания занятого установщика Windows Update. Результат установки не подтверждён.");
-    if (State.Stage != stage || State.WaitPhase207 != waitPhase) Stage(stage, waitPhase);
+    if (State.Stage != stage || State.WaitPhase207 != waitPhase){
+     var selected=State.Plan612?.FirstOrDefault(x=>x.Order>0&&x.Id.Equals(id.ToString("D"),StringComparison.OrdinalIgnoreCase)&&x.Revision==revision);
+     if(selected!=null)Mark612(selected.Position,busy?"Ожидание установщика":"Скачивание","Инициатор не установлен");
+     Stage(stage,waitPhase);
+    }
     var now = DateTime.UtcNow;
     if (!staleTransfer) State.ManagedBits187 = State.ManagedSource54 == true && match != null && match.Files==1 && match.Urls?.Length == 1
      ? new ManagedBitsTransfer { Id = match.Id, Error611=match.Error611, UpdateId = id.ToString("D"), Revision = revision,

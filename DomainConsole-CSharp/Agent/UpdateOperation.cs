@@ -89,11 +89,12 @@ namespace DomainConsole.Agent {
   static void MarkAction060(string action){
    State.LastAction060=action;State.ActionUtc060=DateTime.UtcNow.ToString("o");
   }
+  static bool assignedSearch612;
   static dynamic AsyncSearch(dynamic search){
    if(Cancelled())throw new OperationCanceledException();
    var callback=new UpdateCallback();
    MarkAction060("Вызов BeginSearch · попытка "+State.SearchAttempt259);
-   dynamic operation=search.BeginSearch("IsInstalled=0 and IsHidden=0 and DeploymentAction='Installation'",callback,null);
+   dynamic operation=search.BeginSearch("IsInstalled=0 and IsHidden=0 and DeploymentAction='Installation'"+(assignedSearch612?" and IsAssigned=1":""),callback,null);
    MarkAction060("Начало поиска подтверждено WUA · попытка "+State.SearchAttempt259);
    try{
     try{WaitUpdate(operation,"Поиск");}
@@ -128,13 +129,13 @@ namespace DomainConsole.Agent {
    }
   }
   sealed class UpdateInstallerBusy : Exception {}
-  static dynamic AsyncInstall(dynamic installer){
+  static dynamic AsyncInstall(dynamic installer,Action started612=null){
    if((bool)installer.IsBusy)throw new UpdateInstallerBusy();
    var callback=new UpdateCallback();
    dynamic operation;
    try{operation=installer.BeginInstall(callback,callback,null);}
    catch(Exception ex) when(ex.HResult==OperationInProgress){throw new UpdateInstallerBusy();}
-   try{WaitUpdate(operation,"Установка");return installer.EndInstall(operation);}
+   try{started612?.Invoke();WaitUpdate(operation,"Установка");return installer.EndInstall(operation);}
    finally{operation.CleanUp();GC.KeepAlive(callback);}
   }
   // Keep the COM job and the WSUS execution lane until WUA actually completes.

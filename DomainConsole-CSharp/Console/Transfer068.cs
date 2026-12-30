@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace DomainConsole;
-internal sealed record Resume068(string Endpoint,string Body,DateTimeOffset Until);
+internal sealed record Resume068(string Endpoint,string Body,DateTimeOffset Until,string Guid612="",string Update612="");
 public sealed partial class RemoteService {
  internal readonly ConcurrentDictionary<string,Resume068> resume068=new(StringComparer.OrdinalIgnoreCase);
  internal readonly ConcurrentDictionary<string,DateTimeOffset> defender611=new(StringComparer.OrdinalIgnoreCase);
@@ -52,7 +52,10 @@ public partial class MainWindow {
      !Guid.TryParse(proof.Id,out var id)||!Guid.TryParse(proof.UpdateId,out _)||proof.Revision<1||
      !DateTimeOffset.TryParse(proof.ObservedUtc,out var seen)||seen>at||at-seen>TimeSpan.FromHours(72))return false;
   var item=live.Downloads.FirstOrDefault(x=>x.Id==proof.Id);
-  if(item==null||item.State is not ("Queued" or "Transferring" or "TransientError")||
+  if(item==null||state.Plan612?.Any(x=>x.StartedInstall&&Same612(x.Transfer,item.Id))==true||
+     HostJobs39(row.Host).Any(x=>CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target)&&x.Target.State?.Plan612?.Any(p=>
+      p.StartedInstall&&Same612(p.Transfer,item.Id)&&p.Key()==WsusInstallScope209.UpdateKey(proof.UpdateId,proof.Revision))==true)||
+     item.State is not ("Queued" or "Transferring" or "TransientError")||
      BitsPolicyBlocked219(item)||
      !Leader611(item,live)||item.RemoteName!=proof.Url||item.LocalName!=proof.LocalName||item.Total!=proof.Total||
      item.Received<proof.Bytes||live.PolicySource!=proof.PolicySource||
@@ -64,7 +67,7 @@ public partial class MainWindow {
   if(RecoveryWaiting610(row,endpoint,id,item.Received,at))return false;
   string body=JsonSerializer.Serialize(new{item.Id,item.State,item.Received,item.Total,item.RemoteName,item.LocalName,item.ModifiedUtc,
    downloadSettings231.Foreground611,downloadSettings231.LowerDuplicate611,live.PolicySource,Proof=proof,Operation=state.Id,Automatic=true,Network611=retry611,Ended068=true,Owner068=RemoteService.ConsoleId37,At068=at});
-  remote.resume068[row.Host]=new(endpoint,body,at.AddSeconds(90));
+  remote.resume068[row.Host]=new(endpoint,body,at.AddSeconds(90),proof.Id,WsusInstallScope209.UpdateKey(proof.UpdateId,proof.Revision));
   return true;
 
  }

@@ -73,6 +73,7 @@ public partial class MainWindow {
   job.RecoverMinutes068=AutoInstallAllowed209()&&downloadSettings231.AutomaticRecovery&&scenarios215.GetValueOrDefault(target.Host)?.Paused!=true?Math.Clamp(downloadSettings231.NoMovementMinutes,5,180):0;
   if(job.Steps.Any(s=>s.Kind is "UpdateScan" or "Updates")&&job.UpdateSource54!="WindowsUpdate"){
    job=RemoteService.ClientJob(target,job);
+   job.Catalog612=Assignments612(target,job.Id);
    job.Review064=ActionScope064(target,job.InstallScope209);
   }
   try{await remote.Deploy(target,job);}

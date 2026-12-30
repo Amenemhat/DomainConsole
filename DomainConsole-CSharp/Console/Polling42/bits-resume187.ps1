@@ -253,6 +253,10 @@ function Confirm-ActiveUpdate($folder) {
             if($ctrl.Protocol -ne 1 -or ($ctrl.OwnerId -and $ctrl.OwnerId -ne $request.Owner068) -or
                ($ctrl.PlanId -and $ctrl.PlanId -ne $spec.PlanId37) -or @($ctrl.JobIds|Where-Object{$_ -ne $state.Id}).Count){return $false}
         }
+        foreach($step612 in @($state.Plan612)){
+            if($step612.StartedInstall -and $step612.Transfer -eq $request.Id -and
+               $step612.Id -eq $request.Proof.UpdateId -and $step612.Revision -eq $request.Proof.Revision){return $false}
+        }
         $old=$state.LastTransfer068
         return ($old -and $old.Id -eq $request.Id -and $old.UpdateId -eq $request.Proof.UpdateId -and
           $old.Revision -gt 0 -and $old.Revision -eq $request.Proof.Revision -and $old.LocalName -eq $request.LocalName -and
