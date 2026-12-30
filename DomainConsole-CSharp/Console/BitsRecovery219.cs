@@ -41,11 +41,8 @@ public partial class MainWindow {
      !downloadSettings231.AutomaticRecovery)return;
   // RememberBits already tracks every GUID in this sample. The host summary
   // is for presentation only and never authorizes intervention.
-  var transfers=live.Downloads.Where(d=>ObservedTransfer219(d)&&WsusBits187(d,live)).ToArray();
-  if(transfers.Length!=1){
-   if(transfers.Length>1)observedBits219.Remove(row.Host);
-   return;
-  }
+  var transfers=live.Downloads.Where(d=>ObservedTransfer219(d)&&WsusBits187(d,live,true)).ToArray();
+  if(transfers.Length==0)return;
   var d=transfers[0];var scope=ScenarioScope215(row);
   var saved=observedBits219.GetValueOrDefault(row.Host);
   if(saved!=null&&saved.Id==d.Id&&saved.Scope==scope&&
@@ -89,12 +86,7 @@ public partial class MainWindow {
  }
  static IEnumerable<ComputerRow> TakeEligible241(IEnumerable<ComputerRow> candidates,Func<ComputerRow,bool> eligible,int slots)=>
   candidates.Where(eligible).Take(Math.Max(0,slots));
- async Task AdvanceObservedBits219(){
-  if(!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery)return;
-  // No dedicated WinRM sweep. Activity samples are shared with normal client
-  // polling. Verified agent-owned recovery is handled by MaybeRecoverJobDownload187.
-  await Task.CompletedTask;
- }
+ Task AdvanceObservedBits219()=>WatchTransfers610();
 
  string BitsScenarioSummary219(ComputerRow row,DateTimeOffset now){
   if(skipped241.TryGetValue(row.Host,out var waiting)&&bitsPolls219.GetValueOrDefault(row.Host)>now)

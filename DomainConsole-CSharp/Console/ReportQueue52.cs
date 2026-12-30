@@ -44,8 +44,8 @@ public partial class MainWindow {
    if(focused!=null&&!possible.Contains(focused))possible.Add(focused);
   }
   if(possible.Count==0)throw new InvalidOperationException("Выберите компьютер или отметьте цели.");
-  if(possible.Any(ReportRepairBusy52)){Notify("Восстановление отчётности уже подготавливается или выполняется. Повтор не создан.");return;}
-  var keys=possible.Select(r=>Identity40.EndpointKey(ConnectionStore.Capture(r.Target))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();foreach(var key in keys)pendingReportRepairs52.Add(key);
+  if(possible.All(ReportRepairBusy52)){Notify("Восстановление отчётности уже подготавливается или выполняется. Повтор не создан.");return;}
+  var keys=possible.Select(r=>Identity40.EndpointKey(ConnectionStore.Capture(r.Target))).Distinct(StringComparer.OrdinalIgnoreCase).Where(k=>!pendingReportRepairs52.Contains(k)).ToList();foreach(var key in keys)pendingReportRepairs52.Add(key);
   try{ReadWsus();MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;await Submit(new(){new(){Name="Восстановление очереди отчётности",Kind="ReportRecovery",Code=DeliveryScripts.Recovery},QueueVerifyStep52(),new(){Name="WSUS · проверка и запрос свежего отчёта",Kind="UpdateScan"}},"WSUS",focusOnly:focusOnly);}finally{foreach(var key in keys)pendingReportRepairs52.Remove(key);}
  }
 }

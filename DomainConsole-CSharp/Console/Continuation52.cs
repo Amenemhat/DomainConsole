@@ -13,6 +13,7 @@ public partial class MainWindow {
   return true;
  }
  void ResumeConnection52(string host,DateTimeOffset previous,DateTimeOffset now){
+  if(previous==default||now-previous>=TimeSpan.FromMinutes(10))repairs234.Remove(host);
   if(TransportBudget41.Paused||!maintenancePlans.TryGetValue(host,out var plan)||plan.Done)return;
   if(previous==default||now-previous>=TimeSpan.FromMinutes(10))plan.RecheckAfterConnection52=true;
   plan.Next=now;plan.Detail=plan.RecheckAfterConnection52?"Связь восстановлена; проверяем прежнее задание и свежие данные клиента перед продолжением.":"Связь восстановлена; проверяем результат прежнего задания.";

@@ -13,12 +13,10 @@ public partial class MainWindow {
  internal const string RestartGroup217=Readiness231.ServicingScript+"""
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.ServiceProcess
-if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy) { throw 'Windows сейчас устанавливает обновления.' }
-$rebootKeys=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired','HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')
-if (@($rebootKeys|Where-Object {Test-Path -LiteralPath $_}).Count) { throw 'Требуется перезагрузка Windows.' }
-if (Test-DcServicing231) { throw 'Обслуживание Windows ещё не завершено.' }
-Import-Module BitsTransfer -ErrorAction Stop
-if (@(Get-BitsTransfer -AllUsers|Where-Object {$_.JobState -in 'Connecting','Transferring'}).Count) { throw 'BITS сейчас передаёт данные.' }
+if(!$dcAllowUpdateConflict){
+ if ((New-Object -ComObject Microsoft.Update.Installer).IsBusy) { throw 'Windows сейчас устанавливает обновления.' }
+ if (Test-DcServicing231) { throw 'Обслуживание Windows ещё не завершено.' }
+}
 $controllers=@{}
 foreach($name in $names){
  $svc=Get-Service -Name $name -ErrorAction SilentlyContinue
@@ -87,7 +85,7 @@ if($restartErrors.Count){throw ($restartErrors -join ' | ')}
    new[]{"0x8024001E","0x80070426","0x8007041D"}.Any(code=>step.Error.Contains(code,StringComparison.OrdinalIgnoreCase));
  }
 
- static bool ShouldRestart217(ClientScenario215 run)=>false; // Common services require explicit operator action.
+ static bool ShouldRestart217(ClientScenario215 run,bool enabled=false)=>enabled&&!run.Restarted217&&run.LocalFailures217>=2&&!run.ReportOnly217;
 
  static bool FreshScenarioReport217(WsusReport report,RemoteState? state,Guid expected,DateTimeOffset now){
   if(expected==Guid.Empty||!Guid.TryParse(report.ComputerTargetId209,out var id)||id!=expected||

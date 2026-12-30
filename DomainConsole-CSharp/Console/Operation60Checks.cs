@@ -53,6 +53,10 @@ public partial class MainWindow {
    throw new Exception("A manual preflight stalled work on an unrelated peer or admitted automatic work on the same client.");
   if(SelectReadySubmission(candidates.Take(1),"",_=>false).Target!=a)
    throw new Exception("Automatic dispatch did not resume after manual preparation.");
+  var repair610=new RemoteJob{Recovery610=true,IndependentControl=true};
+  if(SelectReadySubmission(candidates.Take(2).Append((repair610,a)),"",_=>false).Job!=repair610||
+     SelectReadySubmission(candidates.Append((repair610,b)),"",_=>false).Job!=manual)
+   throw new Exception("Manual / recovery / background priority inverted");
   var nextIdentity=new RemoteJob{Manual56=true};
   var urgent=new RemoteJob{Manual56=true,IndependentControl=true};
   var pendingIdentity=new (RemoteJob Job,TargetRecord Target)[]{(nextIdentity,a),(urgent,b)};

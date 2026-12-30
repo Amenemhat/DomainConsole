@@ -30,7 +30,7 @@ public partial class MainWindow {
   foreach(var job in History){
    if(job.InstallScope209==null||job.Manual56||ObservationExpired51(job.Created,now))continue;
    foreach(var target in job.Targets){
-    if(!ActiveTarget(target)||target.Status=="SubmissionUnknown"||
+    if(!ActiveTarget(target)||target.Status=="SubmissionUnknown"||target.Status=="Queued"&&(target.RetryDelivery249!=default||HoldForHeaderReboot(job,target)||ManualPreparationPending(target.Host))||
      LostObservation51(target.Host)||ObservationStopped51(new(target,job.Id))||
      target.State?.StopStatus=="Unconfirmed230")continue;
     if(target.Status is "Submitted" or "Sending"&&DateTimeOffset.TryParse(job.Created,out var at)&&now-at>Limits234.Seconds("send")+Limits234.Seconds("admission"))continue;
@@ -80,10 +80,9 @@ public partial class MainWindow {
    if(now-lastDispatch234>=TimeSpan.FromSeconds(1)){
     lastDispatch234=now;ReturnDue259(now);
     _=Guard(()=>MonitorReboots());_=Guard(()=>AdvanceReportRecovery());_=Guard(()=>AdvanceMaintenance());
-    _=Guard(PollBackgroundLinks31);_=Guard(PollUnplannedReboots203);
+    _=Guard(AdvanceObservedBits219);_=Guard(PollBackgroundLinks31);_=Guard(PollUnplannedReboots203);
    }
    if(!AutoInstallAllowed209())return;
-   _=Guard(AdvanceObservedBits219);
    _=Guard(()=>AdvanceScenarios215());
    _=Guard(AdvanceInstallWaiting209);
   }finally{refreshJobs39=previousIndex;ReportPresentation35.RefreshHours40=previousHours;dispatching234=false;}
@@ -103,11 +102,19 @@ public partial class MainWindow {
   var target=ConnectionStore.Capture(row.Target);
   var wait=RemoteService.SnapshotWait42(target);
   if(LostObservation51(row.Host))return false;
-  if(!RecoverableCollector53(wait))return true;
+  if(wait==null){repairs234.Remove(row.Host);return true;}
+  if(wait.Kind is "RepairPending610" or "RepairFailed"){
+   if(wait.Next>DateTimeOffset.UtcNow)return false;
+  }else if(!RecoverableCollector53(wait))return true;
   if(repairs234.GetValueOrDefault(row.Host)>=Limits234.Get("repairs")||!repairingCollectors47.Add(row.Host))return false;
   try{
-   repairs234[row.Host]=repairs234.GetValueOrDefault(row.Host)+1;
-   await remote.RepairCollector47(target);
+   using var priority=PollingControl43.Manual56("control");
+   try{await remote.RepairCollector47(target);}
+   catch(PollWait42){return false;}
+   catch(Exception ex) when(ex is not OperationCanceledException){
+    if(ex.InnerException is not PollWait42&&ex is not PollWait42)repairs234[row.Host]=repairs234.GetValueOrDefault(row.Host)+1;
+    return false;
+   }
    if(!CurrentEndpoint(target)||!CurrentIdentity(target))return false;
    AllowStatusRetry53(row.Host);repairs234.Remove(row.Host);return true;
   }finally{repairingCollectors47.Remove(row.Host);}

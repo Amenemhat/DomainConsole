@@ -83,6 +83,11 @@ public partial class MainWindow {
    }
    if(queue.Count!=before.Length+1||Store.Clone(target).RetryDelivery249!=wait.Next)throw new Exception("Duplicate queue or lost retry");
    queue.Clear();foreach(var prior in before)queue.Enqueue(prior);
+   job.Manual56=true;target.Status="Sending";
+   var manual610=new PollWait42("ManualBusy","SYSTEM занят",60);
+   if(!DeferBusy249(job,target,manual610)||queue.Count!=before.Length+1||queue.Last().Job.Id!=job.Id||
+      target.Status!="Queued"||target.RetryDelivery249!=manual610.Next)throw new Exception("Manual deferral lost command identity");
+   queue.Clear();foreach(var prior in before)queue.Enqueue(prior);
    readFailures34[target.Host+"|фоновая активность"]=new(){Next=now.AddSeconds(120)};
    if(ActivityDue255(target.Host,target))throw new Exception("BITS ignored shared backoff");
    await remote.VerifyShared255();

@@ -5,7 +5,7 @@ using DomainConsole.Shared;
 namespace DomainConsole;
 
 public partial class MainWindow {
- const string NowHint234="Только выбранный ПК. Проверить начатое задание или отчёт, иначе выполнить текущий шаг сценария. Возможна установка по политике.";
+ const string NowHint234="Выбрать чтение результата, отчёт или разовый запуск шага. Возможна установка по политике.";
  void AddNow234(ContextMenu menu,ComputerRow row){
   var item=new MenuItem{Header="Выполнить сейчас",ToolTip=NowHint234};
   item.Click+=async(_,_)=>await Guard(()=>Now234(row));
@@ -58,9 +58,9 @@ public partial class MainWindow {
   Event31(target.Host,"now234",DateTimeOffset.UtcNow.ToString("o"),"Ручной запрос принят","Info",job.Name,scope:job.Id);
   if(target.Status=="Sending"){Notify("Идёт отправка · "+job.Name);return;}
   if(target.Status=="Queued"&&target.State==null){
-   if(HoldForHeaderReboot(job,target)){Notify("Нужна проверка после перезагрузки. Опросите ПК сейчас.");return;}
+   if(HoldForHeaderReboot(job,target)&&MessageBox.Show(this,target.Host+" · завершение перезагрузки не подтверждено. Запустить выбранное задание сейчас?",job.Name,MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
    if(!queue.Contains((job,target))){Notify("Задание отсутствует в очереди. Проверьте историю.");return;}
-   target.Priority234=true;
+   target.Priority234=true;target.RetryDelivery249=default;
    await SendQueue();
   }else await Poll(new ComputerRow(target,job.Id),true);
   Notify(target.Host+" · "+job.Name+" · "+ComputerRow.StatusText(target.Status));
@@ -68,7 +68,29 @@ public partial class MainWindow {
  async Task Now234(ComputerRow row){
   CheckTarget234(row);
   var active=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&(ActiveTarget(x.Target)||x.Target.Status=="SubmissionUnknown"));
-  if(active.Target!=null){await ResultNow234(active.Job,active.Target);return;}
+  var run610=scenarios215.GetValueOrDefault(row.Host);
+  bool once610=false;
+  if(active.Target!=null||CurrentReportWait61(row.Host)!=null||run610?.Paused==true){
+   var menu=new StackPanel{Margin=new(12)};
+   var dialog=new Window{Owner=this,Title=row.Name+" · выполнить сейчас",Width=390,SizeToContent=SizeToContent.Height,Content=menu,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+   string choice="";
+   void Offer(string label,string code){
+    var button=new Button{Content=label,Margin=new(2)};
+    button.Click+=(_,_)=>{choice=code;dialog.DialogResult=true;};menu.Children.Add(button);
+   }
+   if(active.Target!=null)Offer(active.Target.Status=="Queued"?"Передать команду сейчас":"Прочитать результат","read");
+   Offer("Обновить отчёт WSUS","report");
+   Offer("Запустить шаг сейчас · один раз","step");
+   if(dialog.ShowDialog()!=true)return;
+   CheckTarget234(row);
+   if(choice=="read"){await ResultNow234(active.Job,active.Target!);return;}
+   if(choice=="report"){await ReadWsusReports201(new[]{row});return;}
+   if(active.Target!=null){
+    if(active.Target.Status=="SubmissionUnknown"||active.Target.Status=="Queued"||active.Target.Status=="Sending"){await ResultNow234(active.Job,active.Target);return;}
+    await WsusJob("UpdateScan",row);return;
+   }
+   once610=true;
+  }
   var pending=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&PendingExit240(x.Target.State)&&CurrentEndpoint(x.Target)&&CurrentIdentity(x.Target));
   if(pending.Target!=null){
    await ResultNow234(pending.Job,pending.Target);
@@ -81,10 +103,10 @@ public partial class MainWindow {
   try{
    var now=DateTimeOffset.UtcNow;
    var run=scenarios215.GetValueOrDefault(row.Host);
-   if(run?.Paused==true){Notify("Сценарий приостановлен вручную. Нажмите «Продолжить» в сценариях.");return;}
+
    using var lane=PollingControl43.Manual56("now-scenario");
    Event31(row.Host,"override234",now.ToString("o"),"Выполнить сейчас · принята одна операция","Info",ScenarioSummary215(row));
-   if(CurrentReportWait61(row.Host) is {} report&&(!ReportWaitExpired61(report)||run?.ReportOnly217==true)){
+   if(!once610&&CurrentReportWait61(row.Host) is {} report&&(!ReportWaitExpired61(report)||run?.ReportOnly217==true)){
     await ReadWsusReports201(new[]{row});return;
    }
    if(maintenancePlans.TryGetValue(row.Host,out var plan)&&!plan.Done){
@@ -107,7 +129,7 @@ public partial class MainWindow {
    if(rule.Steps.Length==0){await ProbeNow234(row);return;}
    if(run!=null){
     if(run.Finished||ScenarioExpired215(run,now)){
-     scenarios215[row.Host]=run=NextSeries(run,now);SaveScenarios215();
+     var paused610=run.Paused;scenarios215[row.Host]=run=NextSeries(run,now);run.Paused=paused610;SaveScenarios215();
     }
     if(run.Step>=rule.Steps.Length)run.Step=0;
     run.Next=now;run.JobId="";

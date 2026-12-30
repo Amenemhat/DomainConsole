@@ -96,6 +96,7 @@ try {
   $age=[datetimeoffset]::UtcNow-[datetimeoffset]::Parse($c.UpdatedUtc)
   $linked=(Test-Path $p) -and ((Get-Item -LiteralPath $p).Attributes -band [IO.FileAttributes]::ReparsePoint)
   $eligible=$missing -and !$linked -and !$related.Count -and !$agents.Count -and $age.TotalMinutes -ge 5
+  $standalone610=$false
   $selected068=$repair -and $pick068 -eq $id -and @($c.JobIds|Where-Object{$_ -eq $id}).Count -eq 1
   $oldBoot=$false
   $safe068=$state -and $state.Id -eq $id -and !$state.ServiceRecoveryError47 -and
@@ -104,7 +105,9 @@ try {
    !(Test-Path -LiteralPath (Join-Path $p 'restore060.flag'))
   if($safe068 -and $owner068){
    $job068=Read-JobStatus (Join-Path $p 'job.json')
-   $safe068=$job068 -and $job068.Id -eq $id -and $job068.ConsoleId37 -eq $initialOwner068 -and [string]$job068.PlanId37 -eq $initialPlan068
+   $standalone610=$selected068 -and $initialPlan068 -and !$job068.PlanId37 -and $c.LastJobId -eq $id -and $c.JobIds.Count -eq 1 -and
+    ($c.Standalone610 -eq $id -or ($state.Status -eq 'Failed' -and $state.Error -like 'DC_CONTROL_BUSY37|*' -and $state.Stage -eq 'Ожидание других заданий'))
+   $safe068=$job068 -and $job068.Id -eq $id -and $job068.ConsoleId37 -eq $initialOwner068 -and ($standalone610 -or [string]$job068.PlanId37 -eq $initialPlan068)
   }
   $diag068=$state.DiagnosticStatus -in 'Pending','Running','LegacyRunning'
   $fixDiag068=$false
@@ -122,7 +125,7 @@ try {
   }
   $safe068=$safe068 -and (!$diag068 -or $fixDiag068)
   $terminal068=$safe068 -and $state.Ended -and $state.Status -in 'Completed','CompletedWithErrors','Failed','Cancelled','InterventionRequired','VerifiedAfterReboot' -and
-   $quiet068 -and ($done068 -or !$c.PlanId -or $state.Error -like 'DC_INTERRUPTED46:*')
+   $quiet068 -and ($standalone610 -or $done068 -or !$c.PlanId -or $state.Error -like 'DC_INTERRUPTED46:*')
   if($safe068 -and !(Test-Path -LiteralPath (Join-Path $p 'service-original.json')) -and !$linked -and $quiet068 -and $state.Status -in @('Running','Queued','Submitted') -and !$state.Ended -and $state.RestoreStatus -notin @('Pending','InterventionRequired') -and $state.DiagnosticStatus -notin @('Pending','Running')){
    if(!$boot){$boot=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime.ToUniversalTime()}
    $started=[datetimeoffset]::MinValue;$updated=[datetimeoffset]::MinValue
@@ -165,6 +168,7 @@ try {
  $backup=''
  if($removed.Count){
   $c.JobIds=@($c.JobIds|Where-Object{$_ -notin $removed})
+  if($c.Standalone610 -in $removed){$c.Standalone610=''}
   if($c.LastJobId -in $removed){$c.LastJobId=''}
   if(!$c.JobIds.Count -and (!$c.PlanId -or $done068 -or ($oldBoot -and !$keep068))){Clear-Owner068}
   $backup=Save-Control068

@@ -79,7 +79,7 @@ public partial class MainWindow {
   RebootCard40.Visibility=Visibility.Collapsed;
 
  }
- async Task CheckRebootNow40(ComputerRow row){if(TransportBudget41.Paused){Notify("Опрос выключен. Включите его рядом с настройками.");return;}
+ async Task CheckRebootNow40(ComputerRow row){using var manual610=PollingControl43.Manual56("control");
   if(!rebootChecks40.Add(row.Host))return;
   try{RefreshRebootCard40(row);var result=await ReadClientStatus(row,force:true);if(result==null)rebootProbeFailures40.Add(row.Host);RefreshOutcomes();if(IsCurrent(row))ShowCurrent();}
   finally{rebootChecks40.Remove(row.Host);if(IsCurrent(row)){rendered45="";RefreshRebootCard40(row);ShowCurrent();}}

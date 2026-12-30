@@ -54,9 +54,12 @@ public partial class MainWindow {
     using var timeout063=new CancellationTokenSource(3000);
     using var now063=PollingControl43.Manual56("now-selected");
     var second063=TransportBudget41.Run(actual063,timeout063.Token,_=>Task.FromResult("second"));
-    if(second063.IsCompleted)throw new Exception("Concurrent ordinary WinRM sessions");
+    if(await second063!="second"||running063.IsCompleted)throw new Exception("Priority command blocked by ordinary WinRM");
+    if(!Due610(now610(),now610().AddSeconds(-31),true,true)||Due610(now610(),now610().AddSeconds(-31),false,true)||
+       !Due610(now610(),now610().AddSeconds(-61),false,true)||Due610(now610(),default,false,false))throw new Exception("Wrong BITS cadence");
+    static DateTimeOffset now610()=>DateTimeOffset.UtcNow;
     using(var stop063=PollingControl43.Manual56("stop195-test"))
-     if(await TransportBudget41.Run(actual063,timeout063.Token,_=>Task.FromResult("stop"))!="stop"||second063.IsCompleted)throw new Exception("Stop reserve unavailable");
+     if(await TransportBudget41.Run(actual063,timeout063.Token,_=>Task.FromResult("stop"))!="stop"||running063.IsCompleted)throw new Exception("Stop reserve unavailable");
     hold063.TrySetResult("first");await running063;
     if(await second063!="second")throw new Exception("Endpoint did not reopen");
    }finally{hold063.TrySetResult("first");}

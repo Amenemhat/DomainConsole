@@ -375,7 +375,7 @@
                     <ListBox.ItemTemplate><DataTemplate><Grid Margin="2,1,4,1"><Grid.ColumnDefinitions><ColumnDefinition Width="76"/><ColumnDefinition Width="23"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Time38}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Top"/><Border Grid.Column="1" VerticalAlignment="Top" Height="20" Margin="0,0,5,0"><local:StatusGlyph Kind="{Binding Glyph38}" Tint="{Binding GlyphBrush39}"/></Border><TextBlock Grid.Column="2" Text="{Binding Body38}" Foreground="{Binding Brush}" TextWrapping="Wrap"/></Grid></DataTemplate></ListBox.ItemTemplate></ListBox>
                 </DockPanel>
               </Expander>
-            <Thumb x:Name="EventsSplitter38" Grid.Row="2" Height="5" HorizontalAlignment="Stretch" Cursor="SizeNS" DragDelta="EventsResize38" Background="Transparent" ToolTip="Изменить высоту истории событий"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="{TemplateBinding Background}"><Border Width="36" Height="2" Background="{DynamicResource Outline}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border></ControlTemplate></Thumb.Template></Thumb><Expander x:Name="BackgroundGroup" Margin="0,3,0,5" IsExpanded="False" Visibility="Collapsed" Grid.Column="0" Grid.Row="3">
+            <Thumb x:Name="EventsSplitter38" Grid.Row="2" Height="5" HorizontalAlignment="Stretch" Cursor="SizeNS" DragDelta="EventsResize38" Background="Transparent" ToolTip="Изменить высоту истории событий"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="{TemplateBinding Background}"><Border Width="36" Height="2" Background="{DynamicResource Outline}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border></ControlTemplate></Thumb.Template></Thumb><Expander x:Name="BackgroundGroup" Expanded="BackgroundOpened610" Margin="0,3,0,5" IsExpanded="False" Visibility="Collapsed" Grid.Column="0" Grid.Row="3">
               <Expander.Header>
                 <TextBlock x:Name="BackgroundSummary" TextWrapping="NoWrap" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" Text="Фоновая активность клиента" FontWeight="SemiBold"/>
               </Expander.Header>
@@ -385,6 +385,7 @@
                   <Button x:Name="DownloadPriorityButton" Content="Скорость выбранной загрузки…" Click="DownloadPriority_Click" HorizontalAlignment="Left" Margin="0,0,5,4" Visibility="Collapsed" ToolTip="Выбрать конкретное задание BITS: повысить приоритет или вернуть исходный"/>
                   <Button x:Name="ContinueBits187" Content="Возобновить загрузку…" Click="ContinueBits187_Click" Margin="0,0,5,4"/>
                   <Button x:Name="BitsDiagnostics187" Content="Диагностика BITS…" Click="BitsDiagnostics187_Click" Margin="0,0,5,4"/>
+                  <Button Content="Остановить ожидание WUA…" Click="ReleaseWua610_Click" Margin="0,0,5,4" ToolTip="Запросить отмену выбранного вызова WUA без команд BITS"/>
                   <ToggleButton x:Name="ShowBits069" Style="{StaticResource StatusToggle207}" Content="Подробности" Click="ToggleBits069" Padding="7,2" Margin="0,0,6,3"/><StackPanel x:Name="BitsMore069" Visibility="Collapsed"><Button x:Name="RestartBits187" Content="Перезапустить службу BITS…" Click="RestartBits187_Click" Margin="0,0,0,4"/>
                 </StackPanel></WrapPanel>
                 <ProgressBar x:Name="BackgroundProgress" DockPanel.Dock="Top" Height="4" Maximum="100" Visibility="Collapsed"/>
@@ -591,7 +592,8 @@
                   <Border Style="{StaticResource SettingsCard}">
                     <StackPanel>
                       <TextBlock Text="Восстановление" Style="{StaticResource SettingsHeading}"/>
-                      <CheckBox x:Name="AutomaticDownloadRecovery" Style="{StaticResource SettingsCheck}" ToolTip="Требуется включённое «Авто». При каждой подтверждённой остановке — одно возобновление. После роста байтов контроль продолжается."><TextBlock Text="Продолжать скачивание при простое BITS" TextWrapping="Wrap"/></CheckBox>
+                      <CheckBox x:Name="RepairServices610" Style="{StaticResource SettingsCheck}" ToolTip="При повторном сбое сценария. Возможна краткая пауза других передач."><TextBlock Text="Автовосстановление служб BITS и Windows Update" TextWrapping="Wrap"/></CheckBox>
+                      <CheckBox x:Name="AutomaticDownloadRecovery" Style="{StaticResource SettingsCheck}" ToolTip="Требуется включённое «Авто». При подтверждённом простое проверяется результат докачки. После роста байтов контроль продолжается."><TextBlock Text="Продолжать скачивание при простое BITS" TextWrapping="Wrap"/></CheckBox>
                       <DockPanel Style="{StaticResource SettingsRow}">
                         <TextBox x:Name="DownloadWaitBox" DockPanel.Dock="Right" Style="{StaticResource SettingsNumber}" Text="5"/>
                         <Label Target="{Binding ElementName=DownloadWaitBox}" Style="{StaticResource SettingsLabel}"><TextBlock Text="Время без движения, мин (5–180)" TextWrapping="Wrap"/></Label>

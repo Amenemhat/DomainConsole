@@ -226,7 +226,7 @@ public partial class MainWindow {
  readonly Dictionary<string,RebootAdmission> rebootAdmissions=new(StringComparer.OrdinalIgnoreCase);
  static bool Independent234(RemoteJob job)=>job.IndependentControl||
   job.Manual56&&job.OutputChannel=="Commands"&&job.Steps.All(s=>!s.TouchesUpdates&&s.Kind is "PowerShell" or "CMD" or "Diagnostics" or "ClientDiagnostics");
- bool HoldForHeaderReboot(RemoteJob job,TargetRecord target)=>!Independent234(job)&&rebootWatches.TryGetValue(target.Host,out var watch)&&!watch.Done&&watch.JobId!=job.Id&&watch.FollowupId!=job.Id&&History.Any(j=>j.Id==watch.JobId&&j.Name=="Перезагрузка текущего компьютера");
+ bool HoldForHeaderReboot(RemoteJob job,TargetRecord target)=>!target.Priority234&&!job.Recovery610&&!Independent234(job)&&rebootWatches.TryGetValue(target.Host,out var watch)&&!watch.Done&&watch.JobId!=job.Id&&watch.FollowupId!=job.Id&&History.Any(j=>j.Id==watch.JobId&&j.Name=="Перезагрузка текущего компьютера");
  void RetireQueuedAfterBoot(string host,RebootWatch watch){
   bool Retire(RemoteJob job,TargetRecord t)=>!Independent234(job)&&
    !(DateTimeOffset.TryParse(watch.LastBootUtc,out var boot)&&DateTimeOffset.TryParse(job.Created,out var created)&&created>=boot)&&job.Id!=watch.JobId&&job.Id!=watch.FollowupId&&t.Host.Equals(host,StringComparison.OrdinalIgnoreCase)&&t.Status=="Queued";

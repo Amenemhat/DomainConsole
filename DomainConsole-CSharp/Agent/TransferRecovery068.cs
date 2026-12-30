@@ -10,8 +10,13 @@ namespace DomainConsole.Agent {
   // A checkpoint is local to one update revision. Neither heartbeat nor a
   // pre-existing partial download counts as progress in the current attempt.
   sealed class Checkpoint068 {
-   string key,attempt;
+   string key,attempt;int attempts610;TimeSpan retry610;
    TimeSpan first,last;
+   public bool Exhausted=>attempts610>=2&&attempt==key;
+   public void Receipt(int count){
+    if(count==0)attempts610=Math.Max(0,attempts610-1);
+    else attempts610=Math.Max(count,attempts610);
+   }
    public bool Due(ManagedBitsTransfer t,TimeSpan now,TimeSpan stall,TimeSpan gap){
     if(t==null||!t.SystemOwned||t.Bytes<0||t.Total<=t.Bytes||
        (t.State!="Queued"&&t.State!="Transferring"&&t.State!="TransientError")){
@@ -21,7 +26,9 @@ namespace DomainConsole.Agent {
     bool again=key==next&&now>last&&now-last<=gap;
     last=now;
     if(!again){key=next;first=now;return false;}
-    if(now-first<stall||attempt==key)return false;
+    if(now-first<stall||attempt==key&&(attempts610>=2||now<retry610))return false;
+    if(attempt!=key)attempts610=0;
+    attempts610++;retry610=now+stall;
     attempt=key;return true;
    }
   }
@@ -55,6 +62,7 @@ namespace DomainConsole.Agent {
     var list=ReadUpdateTransfers(prefix);
     var matches=list?.Where(t=>HasObservedUrl(t,urls)).ToArray();
     var match=matches?.Length==1&&Bound066(matches[0],urls,source)?matches[0]:null;
+    State.LocalRecovery068=match!=null;
     if(match==null||attempted)misses++;
     if(matches!=null&&matches.Length>1&&misses==1){
      State.RecoveryDetail068="Несколько передач одного пакета. Восстановление отложено до однозначного совпадения.";
@@ -71,6 +79,7 @@ namespace DomainConsole.Agent {
     Sample(Proof068(match,id,rev,source),stall+TimeSpan.FromSeconds(30));
    }
    public void Sample(ManagedBitsTransfer proof,TimeSpan gap){
+    State.LocalRecovery068=proof!=null&&!checkpoint.Exhausted;
     if(proof!=null)State.LastTransfer068=proof;
     if(!checkpoint.Due(proof,clock.Elapsed,stall,gap)||Cancelled())return;
     attempted=true;
@@ -82,9 +91,12 @@ namespace DomainConsole.Agent {
      string script;
      using(var reader=new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Bits060.ps1")))script=reader.ReadToEnd();
      var json=Probe066(Readiness231.SidScript+Readiness231.ServicingScript+"\n"+script.Replace("@@REQUEST@@","'"+input.Replace("'","''")+"'"),12);
-     State.RecoveryDetail068=Convert.ToString(Json.Deserialize<Dictionary<string,object>>(json)["Message"]);
+     var result=Json.Deserialize<Dictionary<string,object>>(json);
+     checkpoint.Receipt(Convert.ToInt32(result["Attempt"]));
+     if(checkpoint.Exhausted)State.LocalRecovery068=false;
+     State.RecoveryDetail068=Convert.ToString(result["Message"]);
     }catch(OperationCanceledException){throw;}
-    catch(Exception e){State.RecoveryDetail068="Исход возобновления не подтверждён · "+e.GetBaseException().Message;}
+    catch(Exception e){checkpoint.Receipt(0);State.RecoveryDetail068="Исход возобновления не подтверждён · "+e.GetBaseException().Message;}
     Log("BITS · "+proof.Id+" · "+proof.Bytes+" · "+State.RecoveryDetail068);
     State.ActivityMessage=State.RecoveryDetail068;Save();
    }
@@ -109,6 +121,8 @@ namespace DomainConsole.Agent {
    if(Due(8)||Due(12)||Due(14))throw new Exception("Recovery gap or movement");
    sample.Id="b";
    if(Due(17)||Due(19)||!Due(22))throw new Exception("Changed transfer");
+   c.Receipt(0);
+   if(Due(24)||!Due(27)||Due(29)||!Due(32)||Due(34)||Due(37))throw new Exception("Skipped recovery consumed budget or retry overflow");
    sample.State="Suspended";
    if(Due(23))throw new Exception("Operator pause");
    Console.WriteLine("PASS 068 queued, stalled, moving, gaps, changed GUID and manual pause");

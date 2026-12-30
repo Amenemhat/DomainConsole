@@ -65,7 +65,7 @@ public partial class MainWindow {
   string id=Guid.NewGuid().ToString();
   try{
    var result=await remote.AgentTools063(target,action);
-   RememberAgent069(target,DateTimeOffset.UtcNow,action=="Install"?"1.0.0.6":"",action=="Install"?RemoteService.Package069:"",action=="Install"?"Переустановлен":"Удалён вручную",action=="Install");
+   RememberAgent069(target,DateTimeOffset.UtcNow,action=="Install"?"1.0.0.7":"",action=="Install"?RemoteService.Package069:"",action=="Install"?"Переустановлен":"Удалён вручную",action=="Install");
    if(action=="Install")ReleasePreparation062(row.Host);
    Event31(row.Host,"agent063",id,"Агент SYSTEM","Success",result);
    ShowCurrent();MessageBox.Show(this,result,"Агент SYSTEM · "+row.Host);

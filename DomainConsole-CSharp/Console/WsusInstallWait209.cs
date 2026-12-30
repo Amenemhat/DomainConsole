@@ -132,12 +132,12 @@ public partial class MainWindow {
    w.At<=now||w.Evidence!=ScenarioReportKey225(row);
  async Task AdvanceInstallWaiting209(){
   var now=DateTimeOffset.UtcNow;
-  if(!AutoInstallAllowed209()||!Free234("search"))return;
+  if(!AutoInstallAllowed209())return;
   List<ComputerRow> rows;
   var previousIndex=refreshJobs39;
   refreshJobs39??=IndexJobs39(History);
   try{
-   rows=Computers.Where(r=>!LostObservation51(r.Host)&&!BlockReplay062(r.Host)&&!Returning062(r.Host)&&!Held259(r.Host)&&!immediate234.Contains(r.Host)&&!reviews234.Contains(r.Host)&&!steps234.Contains(r.Host)&&!bits234.Contains(r.Host)&&nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
+   rows=Computers.Where(r=>!LostObservation51(r.Host)&&!BlockReplay062(r.Host)&&!Returning062(r.Host)&&!stopping259.ContainsKey(r.Host)&&!immediate234.Contains(r.Host)&&!reviews234.Contains(r.Host)&&!steps234.Contains(r.Host)&&!bits234.Contains(r.Host)&&nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
      reportCache.TryGetValue(r.Host,out var cached)&&CanReviewInstall209(r,cached,now)&&!HoldsInstall209(r)&&
      !ScenarioGovernsInstall215(r,cached,now)&&PolicyDue060(r,now))
     .OrderBy(r=>nextInstallRead209.GetValueOrDefault(r.Host))
@@ -162,7 +162,7 @@ public partial class MainWindow {
   var generation=PollingControl43.Token;
   var server=OverviewServer;
   var ssl=activeWsus.Ssl;
-  bool Current()=>!closing&&(manual||!Held259(row.Host)&&!TransportBudget41.Paused)&&!generation.IsCancellationRequested&&server==OverviewServer&&ssl==activeWsus.Ssl&&
+  bool Current()=>!closing&&(manual||!stopping259.ContainsKey(row.Host)&&!TransportBudget41.Paused)&&!generation.IsCancellationRequested&&server==OverviewServer&&ssl==activeWsus.Ssl&&
    CurrentEndpoint(target)&&CurrentIdentity(target)&&Computers.Contains(row)&&reportCache.TryGetValue(row.Host,out var current)&&
    Enabled()&&(scenarioCurrent?.Invoke()??true)&&ReferenceEquals(current,cache)&&CanReviewInstall209(row,current,DateTimeOffset.UtcNow)&&!HoldsInstall209(row);
   try{

@@ -29,7 +29,7 @@ foreach($item in $ids){$id=$item.Id
 }
 public partial class MainWindow {
  readonly HashSet<string> applicabilityReading54=new();
- async void Applicability54_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{
+ async void Applicability54_Click(object sender,RoutedEventArgs e)=>await Guard(async()=>{using var click610=PollingControl43.Manual56("control");
   var row=Current();if(!applicabilityReading54.Add(row.Host))return;
   try{
    if(!reportCache.TryGetValue(row.Host,out var cache)||!cache.Found)throw new InvalidOperationException("Сначала прочитайте отчёт WSUS.");

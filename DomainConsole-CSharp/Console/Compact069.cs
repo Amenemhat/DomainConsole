@@ -88,12 +88,16 @@ public partial class MainWindow {
  }
  string bitsView069="";
  void CompactBits069(string host,LiveUpdateActivity? live){
+  if(live!=null&&!FreshActivity(live)&&live.Downloads.Count>0){
+   BackgroundRelation.Text="Сохранённый снимок · обновление ожидается. Текущий прогресс задания показан отдельно.";
+   BackgroundRelation.Foreground=Theme.Tone("Warning");
+  }
   bool single=live?.Downloads.Count==1&&BackgroundProgress.Visibility==Visibility.Visible;
   if(!single)BackgroundProgress.Visibility=Visibility.Collapsed;
   if(BackgroundProgress.IsIndeterminate)BackgroundProgress.Visibility=Visibility.Collapsed;
   BackgroundRelation.TextWrapping=TextWrapping.NoWrap;BackgroundRelation.TextTrimming=TextTrimming.CharacterEllipsis;
   BackgroundRelation.ToolTip=BackgroundRelation.Text;
-  var key=host+"|"+single+"|"+live?.CollectedUtc+"|"+BackgroundDetails.Text+"|"+Theme.Current;
+  var key=host+"|"+(live!=null&&FreshActivity(live))+"|"+single+"|"+live?.CollectedUtc+"|"+BackgroundDetails.Text+"|"+Theme.Current;
   if(bitsView069!=key){
    bitsView069=key;BitsRows069.Children.Clear();
    if(live!=null){
@@ -125,12 +129,13 @@ public partial class MainWindow {
    }
   }
   if(live==null||live.Downloads.Count==0)return;
-  bool duplicates=live.Downloads.Where(x=>x.LocalName.Length>0&&x.RemoteName.Length>0)
-    .SelectMany(x=>new[]{(Path:x.LocalName,Id:x.Id),(Path:x.RemoteName,Id:x.Id)})
-    .GroupBy(x=>x.Path,StringComparer.OrdinalIgnoreCase).Any(g=>g.Select(x=>x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count()>1);
+  var files610=live.Downloads.Where(x=>x.LocalName.Length>0&&x.RemoteName.Length>0).ToArray();
+  bool duplicates=files610.Any(x=>files610.Any(y=>x.Id!=y.Id&&x.SystemOwned&&y.SystemOwned&&
+    x.LocalName.Equals(y.LocalName,StringComparison.OrdinalIgnoreCase)&&Uri.TryCreate(x.RemoteName,UriKind.Absolute,out var uri)&&
+    Uri.TryCreate(y.RemoteName,UriKind.Absolute,out var other)&&uri.Equals(other)));
   BackgroundSummary.Text="Фоновая активность · BITS "+live.Downloads.Count+" · снимок "+Display36.Date(live.CollectedUtc)+(FreshActivity(live)?"":" · сохранённый");
-  if(duplicates){
-   BackgroundRelation.Text="Несколько заданий одного файла · докачка этого файла пропущена · связь с текущим запуском не подтверждена";
+  if(duplicates&&FreshActivity(live)){
+   BackgroundRelation.Text="Совпадают источник и путь · автоматическая докачка этих дублей отложена · выберите GUID вручную";
    BackgroundRelation.ToolTip=BackgroundRelation.Text+" · причина появления второго задания неизвестна";
    BackgroundRelation.Foreground=Theme.Tone("Warning");
   }else BackgroundRelation.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");

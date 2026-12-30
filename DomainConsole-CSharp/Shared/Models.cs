@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 namespace DomainConsole.Shared {
- public class ControlRecord37 {public int Protocol {get;set;}=1;public string AgentPath37 {get;set;}="";public string OwnerId {get;set;}="";public string OwnerLabel {get;set;}="";public string PlanId {get;set;}="";public string LastJobId {get;set;}="";public string Operation {get;set;}="";public string StartedUtc {get;set;}="";public string UpdatedUtc {get;set;}="";public List<string> JobIds {get;set;}=new List<string>();}
+ public class ControlRecord37 {public string Standalone610 {get;set;}="";public int Protocol {get;set;}=1;public string AgentPath37 {get;set;}="";public string OwnerId {get;set;}="";public string OwnerLabel {get;set;}="";public string PlanId {get;set;}="";public string LastJobId {get;set;}="";public string Operation {get;set;}="";public string StartedUtc {get;set;}="";public string UpdatedUtc {get;set;}="";public List<string> JobIds {get;set;}=new List<string>();}
  public class CommandStep { public bool TouchesUpdates {get;set;} public string Name {get;set;}="Новая команда"; public string Kind {get;set;}="CMD"; public string Code {get;set;}=""; }
  public class RemoteJob : System.ComponentModel.INotifyPropertyChanged {
   public WsusInstallScope209 Review064 {get;set;}=null!;
@@ -15,6 +15,7 @@ namespace DomainConsole.Shared {
   public int EffectMinutes234 {get;set;}=3;
   public int RecoverMinutes068 {get;set;}
   public int SampleSeconds234 {get;set;}=60;
+  public bool Recovery610 {get;set;}
   public bool Immediate234 {get;set;}
   public WsusInstallScope209 InstallScope209 {get;set;}public bool Manual56 {get;set;}public string UpdateSource54 {get;set;}="Policy";public bool AutoInstall54 {get;set;}public bool BeginPlan38 {get;set;}public int InstallerSeconds234 {get;set;}public int WaitBudgetSeconds52 {get;set;}=300;public bool WaitForInstaller208 {get;set;}
   public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;public void RefreshSummary(){if(PropertyChanged!=null)PropertyChanged(this,new System.ComponentModel.PropertyChangedEventArgs("Summary"));}

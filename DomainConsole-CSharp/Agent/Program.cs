@@ -263,7 +263,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
      break;
     }
     dynamic update=result.Updates.Item(searchMatches[i]);
-    State.Observation066=""; State.LastTransfer068=null;State.RecoveryDetail068="";State.LocalRecovery068=Job.RecoverMinutes068>0;
+    State.Observation066=""; State.LastTransfer068=null;State.RecoveryDetail068="";State.LocalRecovery068=false;
     if(downloadOnly){
      string key=WsusInstallScope209.UpdateKey((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber);
      if(!installScope.DownloadKeys223.Contains(key,StringComparer.OrdinalIgnoreCase)||(bool)update.IsDownloaded)continue;
@@ -320,7 +320,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
       Stage("Скачивание · "+title);
       intent54.Phase54="Download";Save();
       dynamic downloader=session.CreateUpdateDownloader();downloader.Updates=one;dynamic downloaded;
-      download068=WatchTransfer068((object)update,id,revision,source,prefix);
+      download068=WatchTransfer068((object)update,id,revision,source,prefix);State.LocalRecovery068=false;
       try{downloaded=AsyncDownload(downloader);}
       finally{download068=null;State.ManagedBits187=null;}
       dynamic downloadItem=downloaded.GetUpdateResult(0);
@@ -496,13 +496,13 @@ if($lines.Count){[IO.File]::WriteAllText('";
           else if(step.Kind=="CacheResidueCleanup")stepResult.ExitCode=Run(typeof(Program).Assembly.Location,"cache-cleanup \""+Path.GetDirectoryName(Folder)+"\"",prefix,300000);
           else if(step.Kind=="CacheCleanup"){
            var cacheFile50=FilePath(prefix+".cache-result50.json");if(File.Exists(cacheFile50))File.Delete(cacheFile50);
-           stepResult.ExitCode=PowerShell(Readiness231.ServiceChange066+"$dcCacheResult50='"+cacheFile50.Replace("'","''")+"';"+step.Code,prefix,300000);
+           stepResult.ExitCode=PowerShell((Job.Manual56&&Job.AllowUpdateConflict?"":Readiness231.MaintenanceScript)+"$dcCacheResult50='"+cacheFile50.Replace("'","''")+"';"+step.Code,prefix,300000);
            if(stepResult.ExitCode==0&&File.Exists(cacheFile50)){try{stepResult.Cache50=Json.Deserialize<CacheResult50>(File.ReadAllText(cacheFile50));}catch(Exception ex){Log("Не удалось прочитать сводку очистки: "+ex.Message);}}
           }
           else if(step.Kind=="ServiceRepair066"){
-           if(!Job.Manual56||Job.Steps.Count!=1||Job.AutoInstall54||Job.AutoReboot)
+           if(!(Job.Manual56||Job.Recovery610)||Job.Steps.Count!=1||Job.AutoInstall54||Job.AutoReboot)
             throw new InvalidOperationException("Для перезапуска служб требуется отдельная ручная команда.");
-           stepResult.ExitCode=PowerShell(Readiness231.ServiceChange066+step.Code,prefix,240000);
+           stepResult.ExitCode=PowerShell((Job.Manual56&&Job.AllowUpdateConflict?"":Readiness231.MaintenanceScript)+step.Code,prefix,240000);
           }
           else if(step.Kind=="ReportOnly066"){
            var policy066=ReadUpdatePolicy54();
@@ -525,7 +525,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
            Save();
            stepResult.ExitCode=ReportUpdateResult(true);
           }
-          else if(step.Kind=="ReportRecovery")stepResult.ExitCode=PowerShell(Readiness231.ServiceChange066+step.Code,prefix,120000);
+          else if(step.Kind=="ReportRecovery")stepResult.ExitCode=PowerShell((Job.Manual56&&Job.AllowUpdateConflict?"":Readiness231.MaintenanceScript)+step.Code,prefix,120000);
           else if(step.Kind=="ReportQueueVerify")stepResult.ExitCode=PowerShell(step.Code,prefix,45000);
           else if(step.Kind=="ClientDiagnostics")stepResult.ExitCode=PowerShell("$dcFolder='"+Folder.Replace("'","''")+"';"+step.Code,prefix,120000);
           else if(step.Kind=="DeliveryDiagnostics"){stepResult.ExitCode=PowerShell("$dcFolder='"+Folder.Replace("'","''")+"';"+step.Code,prefix,300000);if(stepResult.ExitCode==0){Report();PowerShell("Get-Service wuauserv,bits,cryptsvc,UsoSvc | Select-Object Name,Status,StartType | Format-Table | Out-String",prefix+"-after-report");}}

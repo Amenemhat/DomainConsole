@@ -118,6 +118,7 @@ public static class TransportBudget41 {
   else if(client063){
    // Share the physical shell budget even across job IDs and UI lanes.
    if(manual&&PollingControl43.Lane56.StartsWith("stop195-",StringComparison.Ordinal))path+=".stop";
+   else if(manual)path+=".command";
   }
   else if(manual)path+="."+(PollingControl43.IsManual56?PollingControl43.Lane56:"control");
   using var waiting=CancellationTokenSource.CreateLinkedTokenSource(token,admission?.Token??CancellationToken.None);
@@ -130,7 +131,7 @@ public static class TransportBudget41 {
   // Control and stop use independent reserves. An explicit one-off only bypasses
   // capacity, never the endpoint lock or the owner's Windows admission checks.
   bool immediate=manual&&PollingControl43.Lane56.StartsWith("now-",StringComparison.Ordinal);
-  bool shared=!immediate&&budget56!=controlSlots56&&budget56!=stopSlots195;
+  bool shared=!manual;
   async Task Enter(){
    if(immediate)return;
    if(manual&&maxWait==TimeSpan.Zero){

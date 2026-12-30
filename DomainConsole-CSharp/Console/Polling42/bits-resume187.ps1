@@ -4,7 +4,7 @@ $request=@@REQUEST@@ | ConvertFrom-Json -ErrorAction Stop
 $attemptNumber=0
 
 function Reply([string]$message,[bool]$awaitGrowth=$false) {
-    @{Message=$message;AwaitGrowth=$awaitGrowth;Attempt=$attemptNumber;CollectedUtc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
+    @{Message=$message;Id=$request.Id;Received=$request.Received;AwaitGrowth=$awaitGrowth;Attempt=$attemptNumber;CollectedUtc=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
 }
 
 function Owns-BitsJob($job) {
@@ -23,7 +23,7 @@ function Same-Transfer($job) {
 function Matching-Files($job) {
     foreach ($file in @($job.FileList)) {
         $other=$null
-        if (([uri]::TryCreate([string]$file.RemoteName,[UriKind]::Absolute,[ref]$other) -and $other -eq $url) -or
+        if (([uri]::TryCreate([string]$file.RemoteName,[UriKind]::Absolute,[ref]$other) -and $other -eq $url) -and
             $file.LocalName -eq [string]$request.LocalName) { return $true }
     }
     return $false
@@ -61,6 +61,7 @@ function Confirm-ActiveUpdate($folder) {
           $old.Url -eq $request.RemoteName -and $old.PolicySource -eq $request.PolicySource -and $old.SystemOwned)
     }
     $proof=$state.ManagedBits187
+    if (!$request.Local068 -and $state.LocalRecovery068) { return $false }
     if ($state.Id -ne $operation.ToString('D') -or $state.StopStatus -or $state.Ended -or
         $state.Status -ne 'Running' -or $state.ManagedSource54 -ne $true -or !$proof -or
         [guid]$proof.Id -ne $id -or [guid]$proof.UpdateId -ne [guid]$request.Proof.UpdateId -or
@@ -127,7 +128,7 @@ try {
     if ($jobs.Count -ne 1) { Reply 'Пропущено · выбранное задание исчезло или не определяется однозначно.'; return }
     $job=$jobs[0]
     if (!(Owns-BitsJob $job) -or !(Same-Transfer $job) -or
-        @($transfers | Where-Object { Matching-Files $_ }).Count -ne 1) {
+        ($request.Automatic -and @($transfers | Where-Object { Matching-Files $_ }).Count -ne 1)) {
         Reply 'Пропущено · изменился состав передачи или обнаружен дубль.'
         return
     }
@@ -153,6 +154,11 @@ try {
         }finally{if($response067){$response067.Close()}}
         return
     }
+    if($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '80070003' -and
+       !(Test-Path -LiteralPath (Split-Path -Parent $request.LocalName) -PathType Container)){
+        Reply 'Нет каталога назначения. Проверьте временный файл и удалите повреждённое задание по GUID для новой загрузки Windows Update.'
+        return
+    }
     $modified=$job.ModificationTime.ToUniversalTime()
     $unknown067=($null -eq $request.Total -and $job.JobState -eq 'TransientError' -and [decimal]$job.BytesTotal -eq [decimal][uint64]::MaxValue)
     if($job.JobState -eq 'TransientError' -and ($unknown067 -or ($job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '80200010'))){
@@ -165,7 +171,7 @@ try {
         Reply 'BITS откладывает передачу по политике · 0x8020003E.'
         return
     }
-    $reconnect=((!$request.Automatic -or $request.Local068 -or $request.Ended068) -and $request.State -eq 'Transferring' -and $job.JobState -eq 'Transferring')
+    $reconnect=((!$request.Automatic -or $request.Local068 -or $request.Ended068 -or $request.Proof) -and $request.State -eq 'Transferring' -and $job.JobState -eq 'Transferring')
     if ([decimal]$job.BytesTransferred -gt [decimal]$request.Received) {
         Reply 'Скачивание уже продолжается. Передача сохранена.'
         return
@@ -174,9 +180,8 @@ try {
     if ($job.JobState -ne $request.State -or (!$reconnect -and !$observedRetry -and $job.JobState -notin 'Suspended','Queued','TransientError') -or
         [decimal]$job.BytesTransferred -lt [decimal]$request.Received -or (!$unknown067 -and [decimal]$job.BytesTotal -ne [decimal]$request.Total) -or
         [decimal]$job.BytesTransferred -ge [decimal]$job.BytesTotal -or
-        (!$reconnect -and ([decimal]$job.BytesTransferred -ne [decimal]$request.Received -or
-        $modified -ne ([datetime]$request.ModifiedUtc).ToUniversalTime()))) {
-        Reply 'Пропущено · состояние, байты или время изменения передачи изменились. Обновите снимок.'
+        (!$reconnect -and [decimal]$job.BytesTransferred -ne [decimal]$request.Received)) {
+        Reply 'Пропущено · состояние или байты передачи изменились. Обновите снимок.'
         return
     }
     if (!$request.Automatic -and $job.JobState -eq 'Queued' -and $request.ManualJobAgeMinutes) {
@@ -195,7 +200,7 @@ try {
 
     if ($request.Automatic) {
         $root=Join-Path $env:ProgramData 'DomainConsoleCSharp'
-        $permitted068=$job.JobState -eq 'Queued' -or (($request.Local068 -or $request.Ended068) -and $job.JobState -in 'Transferring','TransientError')
+        $permitted068=$job.JobState -eq 'Queued' -or (($request.Local068 -or $request.Ended068 -or $request.Proof) -and $job.JobState -in 'Transferring','TransientError')
         if (!$permitted068 -or !(Confirm-ActiveUpdate $root) -or
             (Test-Path -LiteralPath (Join-Path $root ($request.Operation+'\stop-now.flag')))) {
             Reply 'Пропущено · текущее скачивание выбранного пакета не подтверждено.'
@@ -209,23 +214,27 @@ try {
         $marker=Join-Path $controls ($id.ToString('N')+'.attempt')
         # The GUID mutex also covers legacy marker migration and the byte checkpoint.
         $previousBytes=-1L
+        $recent610=$false
         $nextNumber=1
         foreach ($checkpoint in @($marker,(Join-Path $controls ($id.ToString('N')+'.retry')))) {
             if (!(Test-Path -LiteralPath $checkpoint)) { continue }
             if ((Get-Item -LiteralPath $checkpoint -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
                 throw 'Отметка предыдущей попытки BITS является ссылкой.'
             }
+            if ([IO.File]::GetLastWriteTimeUtc($checkpoint) -gt [DateTime]::UtcNow.AddMinutes(-15)) { $recent610=$true }
             $saved=[IO.File]::ReadAllText($checkpoint).Trim()
             if ($saved -notmatch '^([0-9]+)(?:,([0-9]+))?$') { throw 'Повреждена отметка BITS.' }
             $previousBytes=[Math]::Max($previousBytes,[long]$Matches[1])
             $number=if ($Matches[2]) { [int]$Matches[2] } elseif ($checkpoint -eq $marker) { 1 } else { 2 }
             $nextNumber=[Math]::Max($nextNumber,($number+1))
         }
-        if ([decimal]$job.BytesTransferred -le $previousBytes) {
+        if ([decimal]$job.BytesTransferred -lt $previousBytes -or
+            ([decimal]$job.BytesTransferred -eq $previousBytes -and ($recent610 -or $nextNumber -gt 2))) {
             $attemptNumber=$nextNumber-1
             Reply 'Автоматическая попытка уже была. Рост после неё не подтверждён.'
             return
         }
+        if ([decimal]$job.BytesTransferred -gt $previousBytes) { $nextNumber=1 }
         $active=@($transfers | ForEach-Object { $_.JobId.ToString('N') })
         Get-ChildItem -LiteralPath $controls -File | Where-Object {
             $_.Extension -in '.attempt','.retry' -and
@@ -235,8 +244,7 @@ try {
     }
 
     if ($request.Automatic -and
-        ($modified -ne ([datetime]$request.ModifiedUtc).ToUniversalTime() -or
-         [decimal]$job.BytesTransferred -ne [decimal]$request.Received)) {
+        ([decimal]$job.BytesTransferred -ne [decimal]$request.Received)) {
         Reply 'Передача изменилась. Восстановление пропущено.'
         return
     }
@@ -246,7 +254,6 @@ try {
         if($last068.Count -ne 1 -or $last068[0].JobId -ne $id -or !(Owns-BitsJob $last068[0]) -or
            !(Same-Transfer $last068[0]) -or $last068[0].JobState -ne $request.State -or
            $last068[0].BytesTransferred -ne $request.Received -or $last068[0].BytesTotal -ne $request.Total -or
-           $last068[0].ModificationTime.ToUniversalTime() -ne $modified -or
            (Test-Path -LiteralPath (Join-Path $root ($request.Operation+'\stop-now.flag')))){
             Reply 'Передача изменилась перед продолжением. Изменений нет.'
             return
