@@ -6,12 +6,15 @@ namespace DomainConsole;
 internal sealed record Resume068(string Endpoint,string Body,DateTimeOffset Until);
 public sealed partial class RemoteService {
  internal readonly ConcurrentDictionary<string,Resume068> resume068=new(StringComparer.OrdinalIgnoreCase);
+ internal readonly ConcurrentDictionary<string,DateTimeOffset> defender611=new(StringComparer.OrdinalIgnoreCase);
  internal string SharedActivity068(TargetRecord target){
+  var probe=defender611.TryRemove(Identity40.EndpointKey(target),out var due)&&due>DateTimeOffset.UtcNow?"$dcDefender611=$true\n":"";
+  if(Sample255.Request.Value=="BITS · наблюдение")probe="# BITS-FIRST611\n"+probe;
   if(!resume068.TryRemove(target.Host,out var request)||DateTimeOffset.UtcNow>=request.Until||
-     request.Endpoint!=Identity40.EndpointKey(target)||TransportBudget41.Paused)return LiveUpdateScript;
+     request.Endpoint!=Identity40.EndpointKey(target)||TransportBudget41.Paused)return probe+LiveUpdateScript;
   // Only piggyback on an already scheduled observation. The client revalidates
   // both the saved job and the transfer before touching this one GUID.
-  return "$result610=$null;$receipt068='';try{$result610=(& {\n"+BitsResumeScript187(request.Body)+
+  return probe+"$result610=$null;$receipt068='';try{$result610=(& {\n"+BitsResumeScript187(request.Body)+
    "\n}|ConvertFrom-Json);$receipt068=$result610.Message}catch{$receipt068=$_.Exception.Message}\n"+
    LiveUpdateScript.Replace("BitsPolicy219=($policyNotes","Receipt068=$receipt068;ReceiptId610=[string]$result610.Id;ReceiptAttempt610=[int]$result610.Attempt;ReceiptBytes610=[long]$result610.Received;BitsPolicy219=($policyNotes");
  }
@@ -50,15 +53,17 @@ public partial class MainWindow {
      !DateTimeOffset.TryParse(proof.ObservedUtc,out var seen)||seen>at||at-seen>TimeSpan.FromHours(72))return false;
   var item=live.Downloads.FirstOrDefault(x=>x.Id==proof.Id);
   if(item==null||item.State is not ("Queued" or "Transferring" or "TransientError")||
-     item.Code.Equals("0x80200010",StringComparison.OrdinalIgnoreCase)||BitsPolicyBlocked219(item)||
-     !WsusBits187(item,live)||item.RemoteName!=proof.Url||item.LocalName!=proof.LocalName||item.Total!=proof.Total||
+     BitsPolicyBlocked219(item)||
+     !Leader611(item,live)||item.RemoteName!=proof.Url||item.LocalName!=proof.LocalName||item.Total!=proof.Total||
      item.Received<proof.Bytes||live.PolicySource!=proof.PolicySource||
-     !bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||sample.Seen!=at||sample.Gap234||
-     sample.Samples<Limits234.Get("samples")||at-sample.Changed<TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180)))return false;
+     !bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||sample.Seen!=at||sample.Gap234)return false;
   string endpoint=Identity40.EndpointKey(target);
+  bool retry611=item.State=="TransientError"&&item.Code=="0x80200010"&&sample.Speed==0&&
+   !(bitsAutoRequests187.TryGetValue(row.Host+"|"+id,out var sent611)&&sent611.Endpoint==endpoint&&sent611.Bytes==item.Received);
+  if(!retry611&&(sample.Samples<Limits234.Get("samples")||at-sample.Changed<TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180))))return false;
   if(RecoveryWaiting610(row,endpoint,id,item.Received,at))return false;
   string body=JsonSerializer.Serialize(new{item.Id,item.State,item.Received,item.Total,item.RemoteName,item.LocalName,item.ModifiedUtc,
-   live.PolicySource,Proof=proof,Operation=state.Id,Automatic=true,Ended068=true,Owner068=RemoteService.ConsoleId37,At068=at});
+   downloadSettings231.Foreground611,downloadSettings231.LowerDuplicate611,live.PolicySource,Proof=proof,Operation=state.Id,Automatic=true,Network611=retry611,Ended068=true,Owner068=RemoteService.ConsoleId37,At068=at});
   remote.resume068[row.Host]=new(endpoint,body,at.AddSeconds(90));
   return true;
 

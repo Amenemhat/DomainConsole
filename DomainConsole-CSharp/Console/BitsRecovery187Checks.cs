@@ -55,6 +55,11 @@ public partial class MainWindow {
    live.Downloads.Add(duplicate);
    if(Eligible())throw new Exception("BITS recovery was allowed for an ambiguous file.");
    if(!ManualEligible())throw new Exception("Explicit GUID unavailable for a duplicate");
+   download.Priority="Foreground";duplicate.Priority="High";duplicate.Received=8;
+   if(!Leader611(download,live)||Leader611(duplicate,live))throw new Exception("Stalled dominant BITS transfer was not isolated");
+   duplicate.State="Transferring";
+   if(Leader611(download,live))throw new Exception("Competing movement ignored");
+   duplicate.State="Queued";duplicate.Received=download.Received;download.Priority=duplicate.Priority="";
    duplicate.LocalName+=".other";
    if(!Eligible())throw new Exception("A common URL blocked an independent target");
    duplicate.LocalName=download.LocalName;duplicate.RemoteName+=".other";

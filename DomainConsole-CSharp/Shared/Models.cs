@@ -13,6 +13,8 @@ namespace DomainConsole.Shared {
   public int TransferHours234 {get;set;}=12;
   public int PackageMinutes234 {get;set;}=25;
   public int EffectMinutes234 {get;set;}=3;
+  public bool Foreground611 {get;set;}
+  public bool LowerDuplicate611 {get;set;}
   public int RecoverMinutes068 {get;set;}
   public int SampleSeconds234 {get;set;}=60;
   public bool Recovery610 {get;set;}
@@ -38,6 +40,7 @@ namespace DomainConsole.Shared {
  public class StepResult {public CacheResult50 Cache50 {get;set;}public int? UpdatesFound50 {get;set;}public string Kind {get;set;}="";public int? NativeExitCode {get;set;}public string Name {get;set;}="";public int ExitCode {get;set;}public string Started {get;set;}="";public string Ended {get;set;}="";public string Error {get;set;}="";}
  public class InstalledUpdate45 {public string Id {get;set;}="";public int Revision {get;set;}public string Title {get;set;}="";public string At {get;set;}="";}
  public sealed class ManagedBitsTransfer {
+  public string Error611 {get;set;}="";
   public string Id {get;set;}="";
   public string UpdateId {get;set;}="";
   public int Revision {get;set;}

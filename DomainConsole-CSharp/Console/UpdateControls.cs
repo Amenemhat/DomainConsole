@@ -34,15 +34,13 @@ public partial class MainWindow {
   }
   if(!CurrentHost(row.Host)||!CurrentEndpoint(endpoint)||!CurrentIdentity(endpoint))return;
   MicrosoftBox.IsChecked=false;RebootBox.IsChecked=false;
-  string saved066="";
+  object? saved066=null;
   if(Guid.TryParse(id,out var guid066)&&bits187.TryGetValue(BitsKey187(row.Host,guid066),out var point066)&&
      point066.Endpoint==Identity40.EndpointKey(endpoint)&&point066.PreviousBytes066>=0&&point066.Seen-point066.PreviousAt066>=TimeSpan.FromSeconds(10)&&
      DateTimeOffset.UtcNow-point066.Seen<TimeSpan.FromSeconds(30)&&DateTimeOffset.UtcNow>=point066.Seen){
-   saved066="$dcRecent066="+PowerShellBridge.Literal(id)+";$dcAt066="+PowerShellBridge.Literal(point066.Seen.ToString("o"))+
-    ";$dcReceived066="+point066.Bytes+";$dcDelta066="+(point066.Bytes-point066.PreviousBytes066)+";\n";
+   saved066=new {At=point066.Seen.ToString("o"),Received=point066.Bytes,Delta=point066.Bytes-point066.PreviousBytes066};
   }
-  var code=saved066+"$dcBitsDiagnostics187=$true;$dcSelectedBits187="+PowerShellBridge.Literal(id)+";\n"+DownloadDiagnosticScript;
-  var result=await remote.CommandBits610(endpoint,code);
+  var result=await ManualBits611(endpoint,id,"Диагностика",new {Verb611="Diagnostics",Id=id,Recent=saved066});
   if(closing)return;
   var text=new TextBox{Text=result,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
   new Window{Owner=this,Title=row.Name+" · Диагностика BITS",Width=760,Height=510,Content=text,WindowStartupLocation=WindowStartupLocation.CenterOwner}.Show();

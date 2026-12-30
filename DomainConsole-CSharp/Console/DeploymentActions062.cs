@@ -7,7 +7,7 @@ public partial class MainWindow {
      !IdentityMatches061(cache.Report,snap)||snap.Identity58 is not {UseWUServer:1} id||
      !SearchCompatible061(target.Host,new RemoteState{ManagedSource54=true,Selection061=1,Server061=id.Server,UpdateSource54="WSUS"}))return null;
   var eligible=EligibleUpdates209(cache.Report);
-  var keys=cache.Report.RequiredUpdates.Where(u=>u.Superseded54!=true).Select(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision))
+  var keys=cache.Report.RequiredUpdates.Select(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision))
    .Where(k=>eligible.Contains(k)&&(scope==null||scope.Updates.Count==0||scope.Updates.Contains(k,StringComparer.OrdinalIgnoreCase))).Distinct().ToList();
   return keys.Count==0?null:new(){Server=id.Server,ClientId=id.SusClientId,ReportKey210=ApprovalReportKey210(cache),Updates=keys};
  }
@@ -55,7 +55,7 @@ public partial class MainWindow {
   await Submit(new(){new(){Name="Назначения WUA · локальный каталог",Kind="PowerShell",Code=script}},"Commands",focusOnly:true,explicitTarget223:row);
  }
  static string ActionScript062(WsusReport report,string server){
-  var keys=report.RequiredUpdates.Where(u=>u.Superseded54!=true&&!u.PriorRevision210&&u.Revision>0&&
+  var keys=report.RequiredUpdates.Where(u=>u.Revision>0&&
    Guid.TryParse(u.Id,out var id)&&id!=Guid.Empty).Select(u=>Guid.Parse(u.Id).ToString("D")+":"+u.Revision).Distinct().ToArray();
   if(keys.Length==0)throw new InvalidOperationException("Нет назначений для проверки.");
   int total066=keys.Length;keys=keys.Take(16).ToArray();

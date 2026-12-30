@@ -10,6 +10,8 @@ using DomainConsole.Shared;
 namespace DomainConsole.Agent {
  public sealed class ExistingUpdateTransfer {
   public string Id { get; set; }
+  public string Priority {get;set;}
+  public string Error611 {get;set;}
   public string[] Urls { get; set; }
   public long Bytes { get; set; }
   public long Total { get; set; }
@@ -23,10 +25,12 @@ namespace DomainConsole.Agent {
 
  internal static partial class Program {
   const int OperationInProgress = unchecked((int)0x80240009);
-  const string InspectUpdateTransfers = DomainConsole.Shared.Readiness231.SidScript+@"
+  const string InspectUpdateTransfers = DomainConsole.Shared.Readiness231.SidScript+"\n"+Readiness231.RestorePriority611+@"
 $ErrorActionPreference='Stop'
 Import-Module BitsTransfer -ErrorAction Stop
-$jobs = @(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {
+$queue611 = @(Get-BitsTransfer -AllUsers -ErrorAction Stop)
+try{Restore-DcPriority611 $queue611}catch{Write-Verbose $_.Exception.Message}
+$jobs = @($queue611 | Where-Object {
     $_.DisplayName -eq 'WU Client Download' -and
     $_.JobState -in @('Queued','Connecting','Transferring','TransientError','Transferred','Suspended','Error')
 } | ForEach-Object {
@@ -35,7 +39,8 @@ $jobs = @(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {
     $owned = $false; $ownerError061 = ''
     try { $owned = (Test-DcSystem061 $_.OwnerAccount) } catch { $ownerError061=$_.Exception.Message }
     @{ Id = [string]$_.JobId; Urls = @($files | ForEach-Object { [string]$_.RemoteName })
-       Bytes = [long]$_.BytesTransferred; Total = $total; Files = $files.Count
+       Error611 = $(if($_.JobState -eq 'TransientError' -and $_.Error.ErrorCode){'0x'+([int]$_.Error.ErrorCode).ToString('X8')})
+       Priority = [string]$_.Priority; Bytes = [long]$_.BytesTransferred; Total = $total; Files = $files.Count
        State = [string]$_.JobState; LocalName = [string]($files | Select-Object -First 1).LocalName
        ModifiedUtc = $_.ModificationTime.ToUniversalTime().ToString('o'); SystemOwned = $owned; OwnerError061 = $ownerError061 }
 })
@@ -100,6 +105,18 @@ $snapshot
    catch(Exception e){Log("Не удалось прочитать снимок BITS · "+e.Message);return transfers066=null;}
    finally{sampled066=Stopwatch.StartNew();}
   }
+  internal static ExistingUpdateTransfer Leader611(ExistingUpdateTransfer[] matches,HashSet<string> urls,string source){
+   if(matches==null||matches.Length==0||matches.Any(x=>!Bound066(x,urls,source)))return null;
+   if(matches.Length==1)return matches[0];
+   var lead=matches.OrderByDescending(x=>x.Bytes).First();
+   if(urls.Count!=1||string.IsNullOrEmpty(source)||string.IsNullOrEmpty(lead.LocalName)||
+      lead.Total<=lead.Bytes||lead.Bytes<=0||lead.State is not ("Queued" or "Transferring" or "TransientError"))return null;
+   var levels=new[]{"Low","Normal","High","Foreground"};
+   if(matches.Any(x=>x.Total!=lead.Total||!string.Equals(x.LocalName,lead.LocalName,StringComparison.OrdinalIgnoreCase)||
+      !levels.Contains(x.Priority)||Array.IndexOf(levels,x.Priority)>Array.IndexOf(levels,lead.Priority)||
+      (x!=lead&&(x.Bytes>=lead.Bytes||x.Id==lead.Id||x.State!="Queued"))))return null;
+   return lead;
+  }
   static bool Bound066(ExistingUpdateTransfer t,HashSet<string> urls,string source) {
    if(!t.SystemOwned||!Guid.TryParse(t.Id,out var id)||id==Guid.Empty||t.Files!=urls.Count||
       t.Files==0||t.Urls?.Length!=t.Files||t.Bytes<0)return false;
@@ -157,6 +174,7 @@ $snapshot
    dynamic search = session.CreateUpdateSearcher();
    search.ServerSelection = source;
    search.Online = false;
+   if (source == 1 || source == 0 && State.ManagedSource54 == true) search.IncludePotentiallySupersededUpdates = true;
    State.LocalRefreshes066++;
    var callback = new UpdateCallback();
    string key = "UpdateID='" + id.ToString("D") + "' and RevisionNumber=" + revision;
@@ -235,12 +253,12 @@ $snapshot
      var transfers=inspect?ReadUpdateTransfers(prefix):Array.Empty<ExistingUpdateTransfer>();
      if(Cancelled())return null;
      var hits=transfers?.Where(t=>HasObservedUrl(t,urls)).ToArray();
-     var candidate066=hits?.Length==1&&Bound066(hits[0],urls,State.ManagedSource54==true?wsusSource:"")?hits[0]:null;
+     var candidate066=Leader611(hits,urls,State.ManagedSource54==true?wsusSource:"");
      bool same=previous==null||candidate066?.Id==previous.Id;
      bool active=candidate066!=null&&same&&Moving066(candidate066);
      staleTransfer=transfers==null&&previous!=null&&!unreadable;
      unreadable=transfers==null;
-     string why=unreadable?"Unreadable":hits.Length>1?"Ambiguous":!same?"Changed":candidate066==null?
+     string why=unreadable?"Unreadable":hits.Length>1&&candidate066==null?"Ambiguous":!same?"Changed":candidate066==null?
       (hits.Length==0?"NoMatch":"Unbound"):candidate066.State;
      string key=id.ToString("D")+":"+revision;
      if(inspect){
@@ -278,7 +296,7 @@ $snapshot
     if (State.Stage != stage || State.WaitPhase207 != waitPhase) Stage(stage, waitPhase);
     var now = DateTime.UtcNow;
     if (!staleTransfer) State.ManagedBits187 = State.ManagedSource54 == true && match != null && match.Files==1 && match.Urls?.Length == 1
-     ? new ManagedBitsTransfer { Id = match.Id, UpdateId = id.ToString("D"), Revision = revision,
+     ? new ManagedBitsTransfer { Id = match.Id, Error611=match.Error611, UpdateId = id.ToString("D"), Revision = revision,
        Url = match.Urls[0], ObservedUtc = now.ToString("o"), State = match.State, Bytes = match.Bytes, Total = match.Total,
        LocalName = match.LocalName, ModifiedUtc = match.ModifiedUtc, SystemOwned = match.SystemOwned, PolicySource = wsusSource }
      : null;

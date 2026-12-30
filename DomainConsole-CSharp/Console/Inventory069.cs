@@ -20,13 +20,13 @@ public partial class MainWindow {
  void PaintAgent069(ComputerRow row){
   var r=RegistrationFor069(row);
   AgentState069.Text=r==null||r.Version.Length==0?"":"SYSTEM "+r.Version+(Older069(r)?" ↑":"");
-  AgentState069.ToolTip=r==null?"Нет данных":r.Reason+" · "+Display36.Date(r.At.ToString("o"))+"\nКомплект 1.0.0.7 · "+r.Hash;
+  AgentState069.ToolTip=r==null?"Нет данных":r.Reason+" · "+Display36.Date(r.At.ToString("o"))+"\nКомплект 1.0.0.8 · "+r.Hash;
   AgentState069.Foreground=Theme.Tone(Older069(r)?"Warning":"Info");
  }
  string AgentTotals069(){
   var active=Computers.Where(x=>!x.Target.AdDisabled).Select(RegistrationFor069).ToArray();
   int current=active.Count(x=>x?.Current==true),old=active.Count(Older069);
-  return $"SYSTEM 1.0.0.7 · актуальных {current} · устаревших {old} · прочих или без данных {active.Length-current-old}\n";
+  return $"SYSTEM 1.0.0.8 · актуальных {current} · устаревших {old} · прочих или без данных {active.Length-current-old}\n";
  }
  string SkipUpgrade069(ComputerRow row){
   if(!Computers.Contains(row)||row.Target.AdDisabled||ConnectionStore.Disconnected54(row.Host)||!ConnectionFresh(row.Host))return "Нет подтверждённой связи или ПК отключён";
@@ -43,9 +43,9 @@ public partial class MainWindow {
   if(count==0){Notify("Среди отмеченных ПК нет доступных свободных агентов с подтверждённой прежней версией.");return;}
   var preview=new Window{Owner=this,Title=$"Отмечено {rows.Length} · к обновлению SYSTEM {count}",Width=590,Height=400,WindowStartupLocation=WindowStartupLocation.CenterOwner};
   var summary=new DockPanel{Margin=new(12)};preview.Content=summary;
-  var apply=new Button{Content="Обновить свободные агенты до 1.0.0.7",Padding=new(10,6,10,6)};
+  var apply=new Button{Content="Обновить свободные агенты до 1.0.0.8",Padding=new(10,6,10,6)};
   apply.Click+=(_,_)=>preview.DialogResult=true;DockPanel.SetDock(apply,Dock.Bottom);summary.Children.Add(apply);
-  summary.Children.Add(new ListBox{ItemsSource=rows.Select(x=>x.row.Host+" · "+(SkipUpgrade069(x.row) is {Length:>0} reason?reason:RegistrationFor069(x.row)?.Version+" → 1.0.0.7")).ToList()});
+  summary.Children.Add(new ListBox{ItemsSource=rows.Select(x=>x.row.Host+" · "+(SkipUpgrade069(x.row) is {Length:>0} reason?reason:RegistrationFor069(x.row)?.Version+" → 1.0.0.8")).ToList()});
   if(preview.ShowDialog()!=true)return;
   var output=new TextBox{IsReadOnly=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap};
   var stop=new Button{Content="Остановить после текущего ПК"};
@@ -65,7 +65,7 @@ public partial class MainWindow {
     try{
      await remote.UpgradeFree069(target,CancellationToken.None);
      updated++;why="Регистрация обновлена";
-     RememberAgent069(target,at,"1.0.0.7",RemoteService.Package069,why,true);
+     RememberAgent069(target,at,"1.0.0.8",RemoteService.Package069,why,true);
      ConfirmAgent064(target,at);
     }catch(Exception e){
      unconfirmed++;why="Обновление не подтверждено · "+ShortConnectionError(e.Message);

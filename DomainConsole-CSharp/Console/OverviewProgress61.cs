@@ -9,6 +9,8 @@ public sealed class OverviewRun61 {
  public string LastFull {get;set;}="";
  public string Phase {get;set;}="Обзор ещё не выполнялся";
  public string Error {get;set;}="";
+ public int Ambiguous611 {get;set;}
+ public int Unsent611 {get;set;}
  public int Total {get;set;}
  public int Processed {get;set;}
  public int? ReportsRead {get;set;}
@@ -33,10 +35,12 @@ public partial class MainWindow {
   OverviewProgress.Text=current?overviewRun61.Phase+(overviewRun61.Total>0?" · обработано "+overviewRun61.Processed+" / "+overviewRun61.Total+(overviewRun61.ReportsRead is int reports?" · отчётов "+reports:""):""):"Обзор выбранного WSUS ещё не выполнялся";
   OverviewDetails61.Content=current&&overviewRun61.Ended.Length>0?"Итоги · "+Display36.Date(overviewRun61.Ended):"Обзор WSUS · подробности";
  }
- string OverviewDetailsText61()=>AgentTotals069()+"Сервер: "+overviewRun61.Server+"\n"+overviewRun61.Phase+"\nНачало: "+Display36.Date(overviewRun61.Started)+"\nЗавершение: "+Display36.Date(overviewRun61.Ended)+"\nПоследний полный обзор: "+Display36.Date(overviewRun61.LastFull)+"\nПоследний частичный обзор: "+Display36.Date(overviewRun61.LastPartial)+"\nОбработано: "+overviewRun61.Processed+" из "+overviewRun61.Total+(overviewRun61.ReportsRead is int reports?"; отчётов прочитано: "+reports:"")+"; не найдено: "+overviewRun61.Missing+"; ошибок: "+overviewRun61.Errors+(overviewRun61.Error.Length>0?"\nПричина: "+overviewRun61.Error:"")+"\nСледующий автоматический обзор: "+(!overviewSettings.Automatic?"выключен":overviewPaused||TransportBudget41.Paused?"приостановлен":Display36.Date(nextOverview.ToString("o")))+"\nСводки читаются общим запросом; эффективные одобрения уточняются пакетами. Подключения к клиентам, поиск и установка обновлений не выполняются."+History062();
+ string OverviewDetailsText61()=>AgentTotals069()+"Сервер: "+overviewRun61.Server+"\n"+overviewRun61.Phase+"\nНачало: "+Display36.Date(overviewRun61.Started)+"\nЗавершение: "+Display36.Date(overviewRun61.Ended)+"\nПоследний полный обзор: "+Display36.Date(overviewRun61.LastFull)+"\nПоследний частичный обзор: "+Display36.Date(overviewRun61.LastPartial)+"\nОбработано: "+overviewRun61.Processed+" из "+overviewRun61.Total+(overviewRun61.ReportsRead is int reports?"; отчётов прочитано: "+reports:"")+"; не найдено: "+overviewRun61.Missing+"; ошибок: "+(overviewRun61.Errors-overviewRun61.Ambiguous611)+" · неоднозначно "+overviewRun61.Ambiguous611+" · не отправлено "+overviewRun61.Unsent611+" · в очереди "+overviewRun61.Pending062+(overviewRun61.Error.Length>0?"\nПричина: "+overviewRun61.Error:"")+"\nСледующий автоматический обзор: "+(!overviewSettings.Automatic?"выключен":overviewPaused||TransportBudget41.Paused?"приостановлен":Display36.Date(nextOverview.ToString("o")))+"\nСводки читаются общим запросом; эффективные одобрения уточняются пакетами. Подключения к клиентам, поиск и установка обновлений не выполняются."+History062();
  void OverviewDetails61_Click(object sender,RoutedEventArgs e){
   if(overviewWindow61!=null){RenderOverview61();overviewWindow61.Activate();return;}
   var window=new Window{Owner=this,Title="Обзор WSUS",Width=580,Height=380,WindowStartupLocation=WindowStartupLocation.CenterOwner};
-  overviewWindow61=window;overviewText61=new TextBox{Text=OverviewDetailsText61(),IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new(12)};window.Content=overviewText61;window.Closed+=(s,a)=>{overviewWindow61=null;overviewText61=null;};window.Show();
+  overviewWindow61=window;overviewText61=new TextBox{Text=OverviewDetailsText61(),IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new(12)};var dock=new DockPanel();var actions=new Button{Content="Команды сервера WSUS…",Margin=new(12,0,12,8)};
+  actions.Click+=(_,_)=>ServerActions611(window);
+  DockPanel.SetDock(actions,Dock.Bottom);dock.Children.Add(actions);dock.Children.Add(overviewText61);window.Content=dock;window.Closed+=(s,a)=>{overviewWindow61=null;overviewText61=null;};window.Show();
  }
 }

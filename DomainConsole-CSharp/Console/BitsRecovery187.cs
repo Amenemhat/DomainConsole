@@ -23,15 +23,15 @@ public sealed partial class RemoteService {
  }
 
  public async Task<string> ResumeBits187(TargetRecord target,BackgroundDownload download,LiveUpdateActivity live,
-  ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes,bool observed219=false,bool head067=false) {
+  ManagedBitsTransfer? proof,string operation,bool automatic,int manualJobAgeMinutes,bool observed219=false,bool head067=false,bool foreground611=false,bool lower611=false) {
   using var lane=PollingControl43.Manual56("control");
   using var read=automatic?PollingControl43.Read():null;
   using var timeout=new CancellationTokenSource(Limits234.Seconds("bitsRead"));
   if(Local(target))RequireLocalAdmin();
   var input=JsonSerializer.Serialize(new {
    download.Id,download.State,download.Received,download.Total,download.RemoteName,download.LocalName,
-   download.ModifiedUtc,live.PolicySource,Automatic=automatic,Proof=proof,Operation=operation,ManualJobAgeMinutes=manualJobAgeMinutes,
-   Observed219=observed219,Head067=head067
+   download.ModifiedUtc,live.PolicySource,Automatic=automatic,Network611=automatic&&download.State=="TransientError"&&download.Code=="0x80200010",Proof=proof,Operation=operation,ManualJobAgeMinutes=manualJobAgeMinutes,
+   Foreground611=foreground611,LowerDuplicate611=lower611,Observed219=observed219,Head067=head067
   });
   var script=Readiness231.SidScript+"\n$input060="+PowerShellBridge.Literal(input)+"\n"+Compatible069;
   return await PowerShellBridge.Execute(Invoke(target,script),timeout.Token);
@@ -65,7 +65,8 @@ try{
  if((Get-FileHash -LiteralPath $exe069 -Algorithm SHA256).Hash -ne $sha069){throw 'Контрольная сумма агента не совпадает'}
  $ver069=[version](Get-Item -LiteralPath $exe069).VersionInfo.FileVersion
  $arg069=$input060|ConvertFrom-Json
- if($ver069 -lt [version]'1.0.0.4' -or $ver069 -gt [version]'1.0.0.7'){throw 'Версия не подтверждает поддержку управления BITS. Замена отложена до освобождения агента'}
+ if($ver069 -lt [version]'1.0.0.4' -or $ver069 -gt [version]'1.0.0.8'){throw 'Версия не подтверждает поддержку управления BITS. Замена отложена до освобождения агента'}
+ if($arg069.Verb611 -and $ver069 -lt [version]'1.0.0.8'){throw 'Требуется агент SYSTEM 1.0.0.8 для этой команды. Действующее задание сохранено.'}
  if($arg069.Automatic){
   $op069=([guid]$arg069.Operation).ToString('D')
   if(Test-Path -LiteralPath (Join-Path $root ($op069+'\stop-now.flag'))){throw 'Задание остановлено'}
@@ -108,6 +109,8 @@ try{
  if($exe069 -and $instance069.Definition.Actions.Item(1).Path -ne $exe069){throw 'Регистрация изменилась'}
  $sent069=$true
  $worker=$instance069.Run('bits060-'+$key)
+ $gate.Dispose()
+ if($guard069){$guard069.Dispose();$guard069=$null}
  $clock=[Diagnostics.Stopwatch]::StartNew()
  do{
   if([IO.File]::Exists($reply)){[IO.File]::ReadAllText($reply);return}
@@ -127,6 +130,7 @@ public partial class MainWindow {
  sealed record BitsReceipt187(string Id,string Endpoint,long Bytes,string Text,bool Accepted);
  sealed record BitsAutoRequest187(Guid Id,string Endpoint,long Bytes,int Count,DateTimeOffset Sent,bool Final=false);
  readonly Dictionary<(string Host,Guid Id),BitsSample187> bits187=new();
+ readonly Dictionary<(string Host,Guid Id),string> events611=new();
  readonly Dictionary<string,BitsReceipt187> bitsReceipts187=new(StringComparer.OrdinalIgnoreCase);
  const string Requests069="bits-checkpoint069.json";
  readonly Dictionary<string,BitsAutoRequest187> bitsAutoRequests187=new(Store.Read(Requests069,new Dictionary<string,BitsAutoRequest187>())
@@ -158,16 +162,31 @@ public partial class MainWindow {
    var speed=follows?(download.Received-old!.Bytes)/Math.Max(1,(at-old.Seen).TotalSeconds):0;
    bool gap=follows&&at-old!.Seen>Limits234.Seconds("gap");
    if(gap){changed=at;follows=false;speed=0;}
+   bool stall611=follows&&old!.Samples+1>=Limits234.Get("samples")&&at-changed>=TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180));
+   string stage611=download.State switch{
+    "Error" or "TransientError"=>"Ошибка BITS · "+download.Code,
+    "Transferred"=>"Передача BITS завершена",
+    "Suspended"=>"Передача приостановлена",
+    _ when stall611=>"BITS · подтверждён простой",
+    _ when !follows||gap=>"Начато наблюдение BITS",
+    _ when download.Received>old!.Bytes=>"Рост",
+    _=>events611.GetValueOrDefault(key,"Ожидание")
+   };
+   var previous611=events611.GetValueOrDefault(key);
+   if(stage611!=previous611&&stage611!="Рост")
+    Event31(host,"change611",download.Id+"|"+live.CollectedUtc,stage611,download.State is "Error" or "TransientError"?"Warning":"Info",
+     download.Id+" · "+Display36.Date(live.CollectedUtc)+" · "+download.Received+" байт · "+download.Error+" "+download.Context611,scope:download.Id);
+   events611[key]=stage611;
    if(old!=null&&old.Endpoint==identity&&old.File==download.LocalName&&old.Url==download.RemoteName&&download.Received>old.Bytes&&
-      (gap||old.State!="Transferring"||old.Samples>=Limits234.Get("samples"))){
+      (previous611!="Рост"||bitsReceipts187.GetValueOrDefault(host) is {Accepted:true} requested611&&requested611.Id==download.Id)){
     bool requested=bitsReceipts187.TryGetValue(host,out var receipt610)&&receipt610.Id==download.Id&&receipt610.Accepted;
     Event31(host,"growth610",download.Id+"|"+download.Received,"Подтверждён рост байтов BITS","Info",
-      download.Id+" · +"+(download.Received-old.Bytes).ToString("N0")+" байт · "+(requested?"после запроса продолжения":"инициатор не установлен"),scope:download.Id);
+      download.Id+" · +"+(download.Received-old.Bytes).ToString("N0")+" байт · замеры "+old.Seen.ToLocalTime().ToString("HH:mm:ss")+"–"+at.ToLocalTime().ToString("HH:mm:ss")+" · "+(requested?"после запроса продолжения":"инициатор не установлен"),scope:download.Id);
    }
    if(gap)bitsPolls219[host]=now+TimeSpan.FromSeconds(Math.Min(Limits234.Get("sample"),Limits234.Get("gap")));
    bits187[key]=new(identity,download.State,download.RemoteName,download.LocalName,download.Received,at,changed,follows&&download.Received==old!.Bytes?old.Samples+1:1,speed,gap,follows&&!gap?old!.Bytes:-1,follows&&!gap?old!.Seen:default);
   }
-  foreach(var key in bits187.Keys.Where(k=>k.Host==host.ToUpperInvariant()&&!present.Contains(k.Id)).ToArray())bits187.Remove(key);
+  foreach(var key in bits187.Keys.Where(k=>k.Host==host.ToUpperInvariant()&&!present.Contains(k.Id)).ToArray()){bits187.Remove(key);events611.Remove(key);}
   if(!bitsReceipts187.TryGetValue(host,out var receipt)||receipt.Endpoint!=identity)return;
   if(!receipt.Accepted){
    if(!bitsPending187.Contains(host)&&!live.Downloads.Any(d=>d.Id==receipt.Id&&d.Received<=receipt.Bytes))bitsReceipts187.Remove(host);
@@ -180,6 +199,15 @@ public partial class MainWindow {
    bitsReceipts187[host]=receipt with {Text=receipt.Text+" Задание больше не видно в BITS. Результат обновления уточняется в Windows Update.",Accepted=false};
  }
 
+ internal static bool Leader611(BackgroundDownload d,LiveUpdateActivity live){
+  if(!WsusBits187(d,live,true))return false;
+  string[] levels={"Low","Normal","High","Foreground"};
+  var matches=live.Downloads.Where(x=>x.LocalName.Equals(d.LocalName,StringComparison.OrdinalIgnoreCase)&&
+    Uri.TryCreate(x.RemoteName,UriKind.Absolute,out var uri)&&uri.Equals(new Uri(d.RemoteName))).ToArray();
+  return matches.Count(x=>x.Id==d.Id)==1&&matches.Where(x=>x.Id!=d.Id).All(x=>
+    WsusBits187(x,live,true)&&x.Total==d.Total&&d.Total>0&&x.State=="Queued"&&x.Received<d.Received&&
+    levels.Contains(x.Priority)&&Array.IndexOf(levels,x.Priority)<=Array.IndexOf(levels,d.Priority));
+ }
  static bool WsusBits187(BackgroundDownload download,LiveUpdateActivity live,bool explicitGuid=false)=>
   live.UseWsus&&download.SystemOwned&&download.Files==1&&download.LocalName.Length>0&&download.Received>=0
   &&(download.Total>download.Received||download.Total==null&&download.State=="TransientError")&&Uri.TryCreate(download.RemoteName,UriKind.Absolute,out var file)
@@ -214,7 +242,7 @@ public partial class MainWindow {
   }
   var admission=Admission231.Check(Action231.Resume,live,now);
   if(!admission.Allowed)return admission.Reason;
-  if(!WsusBits187(download,live,manual)||!Guid.TryParse(download.Id,out var id)||id==Guid.Empty)
+  if(!(manual?WsusBits187(download,live,true):Leader611(download,live))||!Guid.TryParse(download.Id,out var id)||id==Guid.Empty)
    return "Принадлежность передачи Windows Update и источнику WSUS не подтверждена либо найден дубль.";
   if(BitsPolicyBlocked219(download))return "Передача отложена политикой BITS.";
   if(manual&&download.State=="Transferring")return "";
@@ -244,12 +272,12 @@ public partial class MainWindow {
      ||!DateTimeOffset.TryParse(proof.ObservedUtc,out var at)||at>now||now-at>=TimeSpan.FromSeconds(90)){
    return;
   }
-  var download=new BackgroundDownload{Id=proof.Id,State=proof.State,Received=proof.Bytes,Total=proof.Total,
+  var download=new BackgroundDownload{Id=proof.Id,Code=proof.Error611??"",State=proof.State,Received=proof.Bytes,Total=proof.Total,
    RemoteName=proof.Url,LocalName=proof.LocalName,ModifiedUtc=proof.ModifiedUtc,SystemOwned=proof.SystemOwned,Files=1};
   var live=new LiveUpdateActivity{UseWsus=true,PolicySource=proof.PolicySource,CollectedUtc=proof.ObservedUtc,Downloads=new(){download}};
   if(!WsusBits187(download,live)||ManualPreparationPending(row.Host)||ForeignControl37(row.Host)||stopping259.ContainsKey(row.Host)||row.Target.State.StopStatus.Length>0){ResetJobBits187(row.Host);return;}
   if(backgroundUpdates.TryGetValue(row.Host,out var snapshot069)&&FreshBitsActivity187(snapshot069,now,out var captured069)&&
-     captured069>=at&&snapshot069.Downloads.Any(x=>x.Id!=proof.Id&&(x.LocalName.Equals(proof.LocalName,StringComparison.OrdinalIgnoreCase)&&x.RemoteName==proof.Url))){
+     captured069>=at&&!snapshot069.Downloads.Any(x=>x.Id==proof.Id&&Leader611(x,snapshot069))){
    ResetJobBits187(row.Host);return;
   }
   var key=Identity40.EndpointKey(endpoint);
@@ -261,7 +289,9 @@ public partial class MainWindow {
   var sample=new BitsSample187(key,proof.State,proof.Url,proof.LocalName,proof.Bytes,at,unchanged?old!.Changed:at,unchanged?old!.Samples+1:1,0,same&&at-old!.Seen>Limits234.Seconds("gap"));
   bitsJobSamples187[row.Host]=(id,sample);
   var stopped=TimeSpan.FromMinutes(Math.Clamp(settings.NoMovementMinutes,5,180));
-  if(bitsPending187.Contains(row.Host)||sample.Gap234||sample.Samples<Limits234.Get("samples")||at-sample.Changed<stopped)return;
+  bool retry611=proof.State=="TransientError"&&proof.Error611=="0x80200010"&&(!same||unchanged)&&
+   !(bitsAutoRequests187.TryGetValue(row.Host+"|"+id,out var sent611)&&sent611.Endpoint==key&&sent611.Bytes==proof.Bytes);
+  if(bitsPending187.Contains(row.Host)||sample.Gap234||!retry611&&(sample.Samples<Limits234.Get("samples")||at-sample.Changed<stopped))return;
   if(RecoveryWaiting610(row,key,id,proof.Bytes,at))return;
   await ApplyBits187(row,endpoint,download,live,proof,row.JobId,true);
  }
@@ -389,7 +419,7 @@ public partial class MainWindow {
   try{
    bitsReceipts187[row.Host]=new(download.Id,key,download.Received,"Передаём запрос на продолжение скачивания…",false);
    if(IsCurrent(row))UpdateWsusStage();
-   var json=await remote.ResumeBits187(endpoint,download,live,proof,operation,automatic,manualJobAgeMinutes);
+   var json=await remote.ResumeBits187(endpoint,download,live,proof,operation,automatic,manualJobAgeMinutes,foreground611:downloadSettings231.Foreground611,lower611:downloadSettings231.LowerDuplicate611);
    if(!CurrentEndpoint(endpoint)){
     RecordBitsReceipt187(row,endpoint,download.Id,download.Received,
      "Подключение изменилось после отправки запроса. Исход продолжения скачивания не подтверждён.","Warning",notify:!automatic);

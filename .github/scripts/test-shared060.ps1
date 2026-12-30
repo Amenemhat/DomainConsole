@@ -36,7 +36,7 @@ try{
    $dcConnectWatch=[Diagnostics.Stopwatch]::StartNew()
    $response064=& $upgrade064 | ConvertFrom-Json
    if(!$response064.Confirmed064 -or $response064.Status -ne 'Ready' -or
-      $response064.Version069 -ne '1.0.0.7' -or $response064.Id069 -ne $hash){
+      $response064.Version069 -ne '1.0.0.8' -or $response064.Id069 -ne $hash){
      throw "Inline upgrade failed $($response064.Status) $($response064.Version069) $($response064.Reason069) $($response064.Reason)"
    }
   }finally{$cancel064.Dispose();$env:DC_CANCEL060=$oldEvent064}
@@ -199,7 +199,7 @@ try{
  Write-Output "PASS actual SYSTEM $($snapshot.PrincipalSid061), WUA Installer and SystemInfo read"
  if(!$snapshot.Complete -or !$snapshot.Reboot.BootUtc -or !$snapshot.Activity.CollectedUtc -or
     (Get-ScheduledTask -TaskName 'DomainConsoleCSharp-Snapshot41' -ErrorAction SilentlyContinue)){throw ("Snapshot incomplete "+$snapshot.Error)}
- if((Get-Item $source).VersionInfo.FileVersion -ne '1.0.0.7'){throw 'Agent build sequence mismatch'}
+ if((Get-Item $source).VersionInfo.FileVersion -ne '1.0.0.8'){throw 'Agent build sequence mismatch'}
  function Read063($part063){[IO.File]::ReadAllText((Join-Path $smoke ($part063+'.ps1'))).Replace('HASH060',$hash)}
  function Idle063 {
   $end063=[datetime]::UtcNow.AddSeconds(15)

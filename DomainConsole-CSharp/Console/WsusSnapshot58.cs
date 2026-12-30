@@ -11,6 +11,7 @@ public sealed class WsusServerRecord58 {
  public string Error {get;set;}="";
 }
 public sealed class WsusServerSnapshot58 {
+ [System.Text.Json.Serialization.JsonIgnore] internal readonly Dictionary<string,WsusRequiredUpdate37> Catalog611=new(StringComparer.OrdinalIgnoreCase);
  public string Server {get;set;}="";
  public string CollectedUtc {get;set;}="";
  public string ReceivedUtc {get;set;}="";
@@ -43,10 +44,23 @@ public sealed partial class RemoteService {
  public async Task<List<OverviewReply>> ReadWsusDetails58(WsusSettings settings,List<ComputerRow> rows,WsusServerSnapshot58 snapshot,CancellationToken token){
   using var read=PollingControl43.Read();using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(90));
   var wanted=rows.Select(r=>new{Host=r.Host,Name=ConnectionStore.WsusName(r.Host),Id=snapshot.Find(ConnectionStore.WsusName(r.Host)).Single().Id}).ToList();
-  string script="$wanted58=ConvertFrom-Json -InputObject "+PowerShellBridge.Literal(JsonSerializer.Serialize(wanted))+";$port="+settings.Port+";$ssl="+(settings.Ssl?"$true":"$false")+";"+RequiredUpdatesScript31+"\n$dcBatch061=$true\n"+DetailsScript58;
-  var json=await PowerShellBridge.Execute("# DC-REPORT252\n"+Invoke(settings.Host,script),timeout.Token);
+  // Share only immutable catalog attributes within this pass. Group-specific revisions are resolved per target.
+  var known611=string.Join(",",snapshot.Catalog611.Keys.Where(k=>Guid.TryParse(k,out _)).Select(PowerShellBridge.Literal));
+  string script="$wanted58=ConvertFrom-Json -InputObject "+PowerShellBridge.Literal(JsonSerializer.Serialize(wanted))+";$port="+settings.Port+";$ssl="+(settings.Ssl?"$true":"$false")+";"+RequiredUpdatesScript31+"\n$dcBatch061=$true\n"+"\nforeach($k611 in @("+known611+")){$known611[$k611]=$true}\n"+DetailsScript58;
+  string json;
+  try{json=await PowerShellBridge.Execute("# DC-REPORT252\n"+Invoke(settings.Host,script),timeout.Token);}
+  catch(OperationCanceledException) when(!token.IsCancellationRequested){throw new TimeoutException("Истёк срок чтения пакета WSUS");}
   var replies=JsonSerializer.Deserialize<List<OverviewReply>>(json,Store.Options)??throw new Exception("Пустой ответ одобрений WSUS");
   foreach(var reply in replies.Where(r=>r.Error.Length==0&&r.Report!=null)){
+   var items=reply.Report!.RequiredUpdates;
+   for(int i=0;i<items.Count;i++){
+    var item=items[i];
+    if(item.Reference611){
+     if(!snapshot.Catalog611.TryGetValue(item.Id,out var metadata))throw new System.IO.InvalidDataException("Потеряны сведения о ревизии WSUS");
+     items[i]=metadata.ForTarget611(item.State);
+    }else if(item.Shared611&&item.LinkError611.Length==0&&item.Content062.Length>0)
+     snapshot.Catalog611[item.Id]=item.ForTarget611("");
+   }
    var wantedRow=wanted.Single(r=>r.Host.Equals(reply.Host,StringComparison.OrdinalIgnoreCase));
    var summary=snapshot.Records.Single(r=>r.Id==wantedRow.Id).Summary!;var report=reply.Report!;
    report.FullDomainName=summary.FullDomainName;report.LastReportedUtc=summary.LastReportedUtc;report.LastSyncUtc=summary.LastSyncUtc;report.LastSyncResult=summary.LastSyncResult;

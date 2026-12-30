@@ -352,6 +352,7 @@ public partial class MainWindow {
     if(run is {ReportOnly217:false}&&status is ("WsusHealthy" or "Success")&&(!run.Finished||run.Kind!=status)){
      run.Kind=status;CompleteScenario215(candidate,run,"Готовность подтверждена свежими данными",true);continue;
     }
+    if(status is ("Needed" or "Compare" or "Discrepancy")&&WaitingForContent210(reportCache.GetValueOrDefault(candidate.Host),now))continue;
     if(run is {RetrySearch:true}&&status is ("Error" or "SyncError" or "Warning" or "Stale" or "Compare" or "Discrepancy" or "Needed"))
      status=run.Kind;
     if(run is {Finished:true,Resolved217:false}&&run.RetrySeriesAt>now)continue;

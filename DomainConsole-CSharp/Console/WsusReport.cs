@@ -1,7 +1,7 @@
 using DomainConsole.Shared;
 namespace DomainConsole;
-public sealed class WsusRequiredUpdate37 {public string Content062 {get;set;}="";public List<string> Replacements061 {get;set;}=new();public bool? Superseded54 {get;set;}public bool PriorRevision210 {get;set;}public string Publication54 {get;set;}="";public string Id {get;set;}="";public int Revision {get;set;}public string Title {get;set;}="";public string KB {get;set;}="";public string State {get;set;}="";}
-public sealed class WsusReport {
+public sealed partial class WsusRequiredUpdate37 {public string Content062 {get;set;}="";public List<string> Replacements061 {get;set;}=new();public bool? Superseded54 {get;set;}public bool AssignedRevision210 {get;set;}public bool PriorRevision210 {get;set;}public string Publication54 {get;set;}="";public string Id {get;set;}="";public int Revision {get;set;}public string Title {get;set;}="";public string KB {get;set;}="";public string State {get;set;}="";}
+public sealed partial class WsusReport {
  [System.Text.Json.Serialization.JsonIgnore] public string Search061 {get;set;}="";
  public string ComputerTargetId209 {get;set;}="";
  public List<WsusRequiredUpdate37> RequiredUpdates {get;set;}=new();public bool RequiredListComplete {get;set;}public string RequiredListError {get;set;}="";
@@ -43,6 +43,11 @@ public sealed class WsusReport {
   if(offers==null&&!reviewing&&ApprovedFailedCount>0&&ApprovedFailedCount!=FailedCount)
    lines.Add("С неудачей последней попытки: "+ApprovedFailedCount);
   var packageDetails=new List<string>();
+  if(Raw611!=null)foreach(var excluded in Raw611.Where(x=>x.Reason611.Length>0))
+   packageDetails.Add(excluded.Title+" · "+excluded.Id+" · рев. "+excluded.Revision+" · "+excluded.Content062+" · "+excluded.Reason611);
+  packageDetails.AddRange(Removed611);
+  if(SignatureNote611.Length>0)packageDetails.Add(SignatureNote611);
+  foreach(var item in RequiredUpdates.Where(x=>x.LinkError611.Length>0))packageDetails.Add("Связи замен не прочитаны · "+item.LinkError611);
 
   if(offers is {Count:>0}){
    lines.Add("## Необходимые обновления · "+offers.Count);
@@ -57,7 +62,7 @@ public sealed class WsusReport {
    lines.Add(offers==null&&!reviewing?"## Необходимые обновления · "+NeededCount:"## Исходный отчёт WSUS · "+NeededCount);
    lines.Add("Без отметки о замене "+updates.Count(u=>u.Superseded54==false)+" · есть замена "+updates.Count(u=>u.Superseded54==true)+
     " · нет данных "+(updates.Count(u=>u.Superseded54==null)+Math.Max(0,NeededCount.Value-updates.Count)));
-   lines.Add("Наличие замены не подтверждает её установку или отклонение исходного пакета.");
+   lines.Add("К установке учитываются только назначения этого ПК. Наличие замены не отменяет одобрение.");
    int number=0;
    foreach(var update in updates){
     string title=update.Title.Length>0?update.Title:"Название не получено";
@@ -67,8 +72,8 @@ public sealed class WsusReport {
     string content=update.Content062 switch{
      "Ready"=>"готово","NotReady"=>"ещё не готово","Failed"=>"ошибка, проверьте файлы на WSUS",
      "Canceled" or "Cancelled"=>"загрузка отменена",null or ""=>"не проверено",_=>update.Content062};
-    lines.Add((++number)+". "+title+" · назначено к установке · WSUS · "+content+" · на ПК · "+state+(update.Superseded54 switch{true=>" · есть замена",false=>" · без отметки о замене",_=>" · замена неизвестна"})+
-     (update.PriorRevision210?" · есть одобрение старой ревизии":""));
+    lines.Add((++number)+". "+title+" · назначено к установке · WSUS · "+content+" · на ПК · "+state+(update.Superseded54 switch{true=>" · есть замена, одобрение сохранено",false=>" · без отметки о замене",_=>" · замена неизвестна"})+
+     (update.PriorRevision210?" · одобрена предыдущая ревизия":""));
     if(update.Superseded54==true)packageDetails.Add("Замена для "+title+" · "+
      (update.Replacements061 is {Count:>0}?string.Join(" / ",update.Replacements061):"связанные пакеты не получены"));
     if(update.Id.Length>0)packageDetails.Add("Позиция WSUS "+number+" · UpdateID: "+update.Id+

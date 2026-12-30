@@ -17,6 +17,28 @@ public sealed partial class RemoteService {
    throw new InvalidOperationException("WSUS вернул назначение без корректного идентификатора или ревизии.");
   return approved;
  }
+ // The same UpdateID can be approved at different revisions for different groups.
+ // Cache only the resolution for this effective group within one WSUS request.
+ const string AssignedRevision210="""
+$assigned210=@{}
+function Get-AssignedRevision210($entry,$update){
+ if(!$update.HasStaleUpdateApprovals){return $update}
+ $group210=$entry.GetUpdateApprovalTargetGroup()
+ if($null -eq $group210){throw 'WSUS не вернул группу действующего одобрения.'}
+ $key210=[string]$update.Id.UpdateId+':'+$update.Id.RevisionNumber+':'+$group210.Id
+ if($assigned210.ContainsKey($key210)){return $assigned210[$key210]}
+ $versions210=@($update.GetRelatedUpdates([Microsoft.UpdateServices.Administration.UpdateRelationship]::AllRevisionsOfThisUpdate))+@($update)
+ $matched210=@($versions210|Sort-Object {$_.Id.RevisionNumber} -Unique|Where-Object {
+  $candidate210=$_
+  @($candidate210.GetUpdateApprovals($group210)|Where-Object {
+   [string]$_.Action -eq 'Install' -and $_.UpdateId.RevisionNumber -eq $candidate210.Id.RevisionNumber
+  }).Count -gt 0
+ })
+ if($matched210.Count -ne 1){throw 'Не определена единственная одобренная ревизия WSUS для группы.'}
+ if($assigned210.Count -lt 512){$assigned210[$key210]=$matched210[0]}
+ return $matched210[0]
+}
+""";
  internal const string EffectiveUpdatesScript210="""
 $ErrorActionPreference='Stop'
 [void][Reflection.Assembly]::LoadWithPartialName('Microsoft.UpdateServices.Administration')
@@ -28,22 +50,14 @@ $scope.UpdateApprovalActions=[Microsoft.UpdateServices.Administration.UpdateAppr
 $scope.IncludedInstallationStates=[Microsoft.UpdateServices.Administration.UpdateInstallationStates]::Unknown -bor [Microsoft.UpdateServices.Administration.UpdateInstallationStates]::NotInstalled -bor [Microsoft.UpdateServices.Administration.UpdateInstallationStates]::Downloaded -bor [Microsoft.UpdateServices.Administration.UpdateInstallationStates]::Failed
 $entries=@($target.GetUpdateInstallationInfoPerUpdate($scope)|Where-Object {[string]$_.UpdateApprovalAction -eq 'Install'})
 if($entries.Count -gt 500){throw 'WSUS вернул больше 500 действующих назначений для одного клиента; проверка прервана.'}
+
+"""+AssignedRevision210+"\n"+"""
 $approved=@(foreach($entry in $entries){
  $update=$entry.GetUpdate()
- $revisions=@($update)
- if($update.HasStaleUpdateApprovals){
-  $effectiveGroup=$entry.GetUpdateApprovalTargetGroup()
-  if($null -eq $effectiveGroup){throw 'WSUS не вернул группу действующего одобрения.'}
-  $revisions=@($update.GetRelatedUpdates([Microsoft.UpdateServices.Administration.UpdateRelationship]::AllRevisionsOfThisUpdate))+@($update)
-  $revisions=@($revisions|Where-Object {
-   $revision=$_
-   @($revision.GetUpdateApprovals($effectiveGroup)|Where-Object {
-    [string]$_.Action -eq 'Install' -and $_.UpdateId.RevisionNumber -eq $revision.Id.RevisionNumber
-   }).Count -gt 0
-  })
- }
+ $revisions=@(Get-AssignedRevision210 $entry $update)
  foreach($revision in $revisions){
-  if(!$revision.IsDeclined -and [string]$revision.PublicationState -eq 'Published'){
+  if(!$revision.IsDeclined -and [string]$revision.PublicationState -eq 'Published' -and
+     ($revision.State -eq 'Ready' -or $entry.UpdateInstallationState -eq 'Downloaded')){
    @{Id=[string]$revision.Id.UpdateId;Revision=[int]$revision.Id.RevisionNumber;Title=$revision.Title}
   }
  }
@@ -57,9 +71,12 @@ public partial class MainWindow {
  readonly Dictionary<string,(DateTimeOffset At,string Key)> noApprovals210=new(StringComparer.OrdinalIgnoreCase);
  static readonly TimeSpan ApprovalEvidenceAge210=TimeSpan.FromHours(4);
 
+ static string ApprovalItemKey210(WsusRequiredUpdate37 u,string? content=null)=>
+  WsusInstallScope209.UpdateKey(u.Id,u.Revision)+":"+u.Superseded54+":"+u.PriorRevision210+":"+u.Publication54+
+  ":"+u.State+":"+(content??u.Content062)+":"+u.AssignedRevision210;
  static string ApprovalReportKey210(CachedWsusReport cache)=>cache.Server+"|"+cache.Report.ComputerTargetId209+
   "|"+cache.Report.NeededCount+"|"+cache.Report.ApprovedUnknownCount+"|"+cache.Report.ApprovedFailedCount+"|"+
-  string.Join(",",cache.Report.RequiredUpdates.Select(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision)+":"+u.Superseded54+":"+u.PriorRevision210+":"+u.Publication54+":"+u.State)
+  string.Join(",",(cache.Report.Raw611??cache.Report.RequiredUpdates).Select(u=>ApprovalItemKey210(u))
    .OrderBy(key=>key,StringComparer.OrdinalIgnoreCase));
 
  static bool ApprovalEvidenceFresh210(string at,DateTimeOffset now)=>DateTimeOffset.TryParse(at,out var observed)&&
@@ -169,6 +186,7 @@ public partial class MainWindow {
  }
  bool NeedsOfferReview210(ComputerRow row,WsusReport report)=>ReviewReason060(row,report).Length!=0;
  string ReviewReason060(ComputerRow row,WsusReport report){
+  if(OnlyServerWait210(report))return "";
   string reason=PackageReason060(report);
   if(reason.Length>0)return reason;
   var entry=HostJobs39(row.Host).FirstOrDefault(candidate=>IsWsusJob(candidate.Job)&&

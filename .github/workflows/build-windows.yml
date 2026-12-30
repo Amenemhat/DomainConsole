@@ -24,6 +24,9 @@ jobs:
         run: |
           python -c "import sys,hashlib;sys.path.insert(0,'.github/scripts');from acceptance_gate import load_registry,Path;p=Path('docs/acceptance'); print('registry063',load_registry(p)[1],hashlib.sha256((p/'release-batches.json').read_bytes()).hexdigest())"
           python -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Verify targeted SYSTEM control on isolated transfers
+        shell: pwsh
+        run: ./.github/scripts/test-control611.ps1
       - name: Verify error reference data and reproducibility
         shell: pwsh
         run: |
@@ -967,6 +970,7 @@ jobs:
           $env:TEMP=$folder; $env:TMP=$folder
           Add-Type 'namespace Microsoft.UpdateServices.Administration { [System.Flags] public enum ApprovedStates {LatestRevisionApproved=1,HasStaleUpdateApprovals=2} [System.Flags] public enum UpdateApprovalActions {Install=1} [System.Flags] public enum UpdateInstallationStates {NotInstalled=1,Downloaded=2,Failed=4,Unknown=8} public class UpdateScope {public ApprovedStates ApprovedStates;public UpdateApprovalActions UpdateApprovalActions;public UpdateInstallationStates IncludedInstallationStates;} }'
           . (Join-Path $folder 'required-updates31.ps1')
+          & ./.github/scripts/test-overview611.ps1 -Template (Join-Path $folder 'required-updates31.ps1')
           $target=[pscustomobject]@{}
           $target|Add-Member ScriptMethod GetUpdateInstallationInfoPerUpdate {param($scope)
             if([int]$scope.ApprovedStates -ne 3 -or $scope.UpdateApprovalActions -ne 'Install'){throw 'Approval scope missing'}
@@ -981,9 +985,10 @@ jobs:
             [pscustomobject]@{Title='Approved replacement';Revision=201;Action='Install';Declined=$false}
             [pscustomobject]@{Title='Not assigned to this client';Revision=200;Action='NotApproved';Declined=$false}
             [pscustomobject]@{Title='Declined';Revision=200;Action='Install';Declined=$true}
+            [pscustomobject]@{Title='Approved but not ready';Revision=202;Action='Install';Declined=$false;NotReady=$true}
           )
           $entries=@(foreach($update in $updates){
-            $metadata=[pscustomobject]@{Id=[pscustomobject]@{UpdateId=[guid]::NewGuid();RevisionNumber=$update.Revision};Title=$update.Title;HasStaleUpdateApprovals=$false;IsDeclined=$update.Declined;IsSuperseded=[bool]$update.Superseded;PublicationState='Published'}
+            $metadata=[pscustomobject]@{Id=[pscustomobject]@{UpdateId=[guid]::NewGuid();RevisionNumber=$update.Revision};Title=$update.Title;State=$(if($update.NotReady){'NotReady'}else{'Ready'});HasStaleUpdateApprovals=$false;IsDeclined=$update.Declined;IsSuperseded=[bool]$update.Superseded;PublicationState='Published'}
             $entry=[pscustomobject]@{UpdateApprovalAction=$update.Action;Metadata=$metadata}
             $entry|Add-Member ScriptMethod GetUpdate { $this.Metadata }
             $entry

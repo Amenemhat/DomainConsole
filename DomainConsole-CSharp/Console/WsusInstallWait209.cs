@@ -21,12 +21,22 @@ public partial class MainWindow {
  readonly Dictionary<string,(DateTimeOffset At,string ServerId)> verifiedAliases209=new(StringComparer.OrdinalIgnoreCase);
 
 
+ internal const string ContentWait210="Готовых назначений к установке нет";
+ static bool ServerWait210(WsusRequiredUpdate37 u)=>u is {State:"NotInstalled",Content062:"NotReady",Publication54:"Published"}&&
+  (!u.PriorRevision210||u.AssignedRevision210);
+ internal static bool OnlyServerWait210(WsusReport report)=>report.NeededCount>0&&report.RequiredComplete&&report.RequiredListComplete&&
+  report.RequiredUpdates.Count==report.NeededCount&&report.RequiredError.Length==0&&report.ApprovedUnknownCount==0&&
+  report.FailedCount==0&&report.ApprovedFailedCount==0&&report.InstalledPendingRebootCount==0&&report.RequiredUpdates.All(ServerWait210);
+ bool WaitingForContent210(CachedWsusReport? cache,DateTimeOffset now)=>
+  cache is {Found:true,LookupMissing53:false,LookupError53.Length:0}&&CacheMatches(cache)&&
+  cache.Report.LastSyncResult=="Succeeded"&&FreshInstallReport209(cache.Report,now)&&OnlyServerWait210(cache.Report);
+
  static List<string> EligibleUpdates209(WsusReport report){
   if(report.NeededCount is null or <=0||!report.RequiredComplete||!report.RequiredListComplete||
      report.RequiredUpdates.Count!=report.NeededCount||report.RequiredError.Length>0||report.ApprovedUnknownCount>0)
    return new();
   return report.RequiredUpdates
-   .Where(u=>u.Publication54=="Published"&&!u.PriorRevision210&&u.State is ("NotInstalled" or "Downloaded"))
+   .Where(u=>u.Publication54=="Published"&&(!u.PriorRevision210||u.AssignedRevision210)&&(report.Raw611==null||u.Ready611)&&!ServerWait210(u)&&u.State is ("NotInstalled" or "Downloaded"))
    .Select(u=>WsusInstallScope209.UpdateKey(u.Id,u.Revision)).Where(key=>key.Length>0)
    .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(key=>key,StringComparer.OrdinalIgnoreCase).ToList();
  }
@@ -41,6 +51,7 @@ public partial class MainWindow {
   if(reboot.Required==true||report.InstalledPendingRebootCount>0)return "требуется перезагрузка";
   if(report.FailedCount>0||report.ApprovedFailedCount>0)return "есть ошибка обновления · см. журнал";
   if(report.LastSyncResult is "Failed" or "FailedWithErrors")return "последний поиск WSUS завершился ошибкой";
+  if(OnlyServerWait210(report))return ContentWait210;
   if(LostObservation51(row.Host)||ConnectionStore.Disconnected54(row.Host))return "клиент недоступен для текущей проверки";
   if(backgroundUpdates.TryGetValue(row.Host,out var activity)&&FreshActivity(activity)){
    if(activity.ServicingActive231)return "CBS выполняет обслуживание Windows";
@@ -54,7 +65,7 @@ public partial class MainWindow {
   if(policy.Disabled)return "автообновления отключены политикой клиента";
   if(IdentityConflict58(row.Host))return "требуется сверка идентичности WSUS";
   var reportedKeys=EligibleUpdates209(report);
-  if(verifiedOffers==null&&(reportedKeys.Count==0||report.RequiredUpdates.All(update=>update.Superseded54==true)))
+  if(verifiedOffers==null&&reportedKeys.Count==0)
    return AutoServiceEnabled?"проверяет «Авто»":"автосверка выключена";
   var eligible=verifiedOffers?.Select(update=>WsusInstallScope209.UpdateKey(update.Id,update.Revision)).ToList()??reportedKeys;
   var prior=installWatches209.GetValueOrDefault(row.Host);
@@ -82,7 +93,7 @@ public partial class MainWindow {
   !row.Target.AdDisabled&&!ConnectionStore.Disconnected54(row.Host)&&CacheMatches(cache)&&
   cache.Found&&cache.LookupError53.Length==0&&liveReports.Contains(row.Host)&&
   cache.Report.LastSyncResult=="Succeeded"&&FreshInstallReport209(cache.Report,now)&&
-  cache.Report.InstalledPendingRebootCount==0&&Independent066(cache.Report)&&
+  cache.Report.InstalledPendingRebootCount==0&&!OnlyServerWait210(cache.Report)&&Independent066(cache.Report)&&
   Guid.TryParse(cache.Report.ComputerTargetId209,out var id)&&id!=Guid.Empty&&
   (cache.Report.NeededCount>0||NeedsOfferReview210(row,cache.Report));
 
@@ -239,6 +250,10 @@ public partial class MainWindow {
    var updates=effective.Select(update=>WsusInstallScope209.UpdateKey(update.Id,update.Revision))
     .Where(key=>key.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
    if(updates.Count==0){
+    if(report.NeededCount>0){
+     Explain("Нет готовых назначений · ожидается обновление данных WSUS");
+     return null;
+    }
     noApprovals210[row.Host]=(DateTimeOffset.UtcNow,reportKey);
     return null;
    }
@@ -246,6 +261,7 @@ public partial class MainWindow {
    var independentKeys=IndependentKeys066(report);
    var toInstall=mayInstall?updates.Where(key=>
     (report.ApprovedFailedCount==0||independentKeys.Contains(key))&&
+    (report.Raw611==null||reportedKeys.Contains(key))&&
     (policy.ManualInstall||reportedKeys.Contains(key)||watch.EffectiveKeys210.Contains(key)&&watch.EffectiveSeen210<previous))
     .ToList():new List<string>();
    if(!watch.EffectiveKeys210.Order(StringComparer.OrdinalIgnoreCase).SequenceEqual(updates.Order(StringComparer.OrdinalIgnoreCase))){

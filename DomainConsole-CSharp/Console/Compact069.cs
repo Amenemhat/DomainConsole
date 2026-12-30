@@ -75,6 +75,24 @@ public partial class MainWindow {
    line=line.Replace("Обновление 1 из 1 · ","").Replace("Скачано ","").Replace(" МБ"," МиБ");
    if(state?.Progress is null or 0){CurrentProgressMotion.Visibility=Visibility.Collapsed;CurrentProgress.IsIndeterminate=false;CurrentProgress.Value=0;}
   }
+  if(active&&state?.Stage.StartsWith("Скачив",StringComparison.OrdinalIgnoreCase)==true&&
+     live!=null&&FreshActivity(live)&&live.Downloads.Count>0&&!LostObservation51(row.Host)&&!readFailures34.ContainsKey(ResultKey069(row))){
+   var proof611=state.LastTransfer068;
+   var file611=proof611==null?null:live.Downloads.FirstOrDefault(x=>x.Id==proof611.Id&&x.RemoteName==proof611.Url&&
+     x.Total==proof611.Total&&x.LocalName==proof611.LocalName&&x.Received>=proof611.Bytes&&WsusBits187(x,live,true));
+   if(file611!=null&&file611.Total>0&&Guid.TryParse(file611.Id,out var id611)&&
+      bits187.TryGetValue(BitsKey187(row.Host,id611),out var sample611)&&sample611.Bytes==file611.Received&&
+      DateTimeOffset.TryParse(live.CollectedUtc,out var at611)&&sample611.Seen==at611&&
+      DateTimeOffset.TryParse(proof611!.ObservedUtc,out var proofAt611)&&
+      DateTimeOffset.TryParse(state.StageStarted,out var start611)&&proofAt611>=start611&&proofAt611<=at611){
+    double percent611=100d*file611.Received/file611.Total.Value;
+    line=$"BITS · {file611.Id[..8]} · {percent611:F1}% · {file611.Received/1048576d:F1} / {file611.Total.Value/1048576d:F1} МиБ · "+
+     (sample611.Gap234||sample611.PreviousBytes066<0?"скорость уточняется":$"{sample611.Speed/1024:F1} КиБ/с")+" · "+Display36.Date(live.CollectedUtc);
+    detail=line+"\nWUA · "+detail;
+    CurrentProgress.IsIndeterminate=false;CurrentProgress.Value=percent611;
+   }else{line="WUA · "+line;detail="WUA · "+detail+"\nПривязка передачи BITS к текущему этапу не подтверждена.";}
+   OperationDetail38.ToolTip=detail;
+  }
   stageTitle069=more?"":CurrentStage.Text;
   if(!more)CurrentStage.Text=FitTitle069(stageTitle069,CurrentStage.ActualWidth);
   if(line==full||line.StartsWith(full+" · "))line="";
@@ -135,7 +153,9 @@ public partial class MainWindow {
     Uri.TryCreate(y.RemoteName,UriKind.Absolute,out var other)&&uri.Equals(other)));
   BackgroundSummary.Text="Фоновая активность · BITS "+live.Downloads.Count+" · снимок "+Display36.Date(live.CollectedUtc)+(FreshActivity(live)?"":" · сохранённый");
   if(duplicates&&FreshActivity(live)){
-   BackgroundRelation.Text="Совпадают источник и путь · автоматическая докачка этих дублей отложена · выберите GUID вручную";
+   BackgroundRelation.Text=files610.FirstOrDefault(x=>Leader611(x,live)&&files610.Any(y=>x.Id!=y.Id&&y.LocalName==x.LocalName&&y.RemoteName==x.RemoteName)) is {} leader611?
+    "Один файл · при подтверждённом простое проверим "+leader611.Id+" · остальные передачи сохранены":
+    "Один файл · ведущая передача не определена · доступен ручной выбор GUID";
    BackgroundRelation.ToolTip=BackgroundRelation.Text+" · причина появления второго задания неизвестна";
    BackgroundRelation.Foreground=Theme.Tone("Warning");
   }else BackgroundRelation.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");

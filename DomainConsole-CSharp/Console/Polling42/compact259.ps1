@@ -9,7 +9,9 @@ try{$sid061=$token061.User.Value}finally{$token061.Dispose()}
 $clock=[Diagnostics.Stopwatch]::StartNew();$errors=@();$parts=@{};$worker=$null
 try{
  if($run.Dispatcher060 -and $sid061 -ne 'S-1-5-18'){throw 'Исполнитель запущен вне SYSTEM. Сбор отменён.'}
- foreach($part in @('Reboot','Activity')){
+ $order=@('Reboot','Activity')
+ if([IO.File]::ReadAllText((Join-Path $path 'Activity.ps1')).Contains('# BITS-FIRST611')){$order=@('Activity','Reboot')}
+ foreach($part in $order){
   Save-State @{Id=$run.Id;Phase=$part;StartedUtc=$run.StartedUtc;UpdatedUtc=[DateTime]::UtcNow.ToString('o');Supervisor=$PID}
   if(Test-Path -LiteralPath (Join-Path $path 'cancel.flag')){$errors+='Запрошена остановка служебного сборщика';break}
   # One process, one bounded runspace at a time. The existing SYSTEM task
@@ -35,7 +37,7 @@ try{
    $raw=$ps.EndInvoke($pending)
    $parts[$part]=($raw|ConvertFrom-Json -ErrorAction Stop)
    if(!$parts[$part].CollectedUtc){throw 'Нет времени получения данных'}
-   if($part -eq 'Reboot'){$raw|Set-Content -LiteralPath (Join-Path $path 'Reboot.json') -Encoding UTF8}
+   $raw|Set-Content -LiteralPath (Join-Path $path ($part+'.json')) -Encoding UTF8
   }catch{$errors+=($part+' · '+$_.Exception.Message)}
   finally{if(!$pending -or $pending.IsCompleted){$ps.Dispose()}}
   if($pending -and !$pending.IsCompleted){break}

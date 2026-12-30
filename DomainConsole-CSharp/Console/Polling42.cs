@@ -51,6 +51,13 @@ public sealed partial class RemoteService {
    last=admission.IndexOf("  if(($mode -eq 'Read' -or !$upgrade)",first,StringComparison.Ordinal);
    admission=admission.Remove(first,last-first).Replace("$package=@@PACKAGE@@","")
     .Replace("  if($upgrade -and $mode -eq 'Get' -and $run){$run.Failures=0;$run.NextUtc='';$run.Error='';Save-Run}","");
+   // Do not ship the Stop/Reset command branches to result-only readers.
+   // Preserve the collector's own 45/65 second limits.
+   admission=admission.Replace("$mode -in @('Stop','Reset') -or $age -ge 45","$age -ge 45")
+    .Replace("$(if($mode -in @('Stop','Reset')){'Stopping'}else{'Busy'})","'Busy'")
+    .Replace("if($mode -in @('Stop','Reset')){'Запрошено штатное завершение сборщика'}elseif","if")
+    .Replace("if($mode -in @('Stop','Reset')){[IO.File]::WriteAllText((Join-Path $path 'cancel.flag'),'cancel')}","")
+    .Replace("($mode -eq 'Read' -or !$upgrade) -and ","");
    collect=r=a="";
   }
   if(mode is "Shared" or "Direct" or "Read"){
@@ -59,7 +66,7 @@ public sealed partial class RemoteService {
    int to=admission.IndexOf("  if($run -and !$run.Accounted -and",from,StringComparison.Ordinal);
    admission=admission.Remove(from,to-from);
    admission=string.Join("\n",admission.Split('\n').Where(line=>!line.TrimStart().StartsWith("#")&&
-    !line.TrimStart().StartsWith("if($mode -eq 'Inspect'){@{Status=")).Select(line=>line.TrimEnd()));
+    !line.TrimStart().StartsWith("if($mode -eq 'Inspect'){@{Status=")).Select(line=>mode=="Read"?line.Trim():line.TrimEnd()));
   }
   return admission.Replace("@@FAILURES@@",Limits234.Get("failures").ToString())
    .Replace("@@BACK1@@",Limits234.Get("back1").ToString()).Replace("@@BACK2@@",Limits234.Get("back2").ToString())
@@ -119,6 +126,11 @@ public sealed partial class RemoteService {
      await window069.Dispatcher.InvokeAsync(()=>window069.RememberAgent069(target,start064,root.GetProperty("Version069").GetString()??"",root.GetProperty("Id069").GetString()??"",why069,root.GetProperty("Confirmed064").GetBoolean()));
     if(root.TryGetProperty("Confirmed064",out var confirmed064)&&confirmed064.ValueKind==JsonValueKind.True&&ClientWire064.Window is {} window064)
      await window064.Dispatcher.InvokeAsync(()=>window064.ConfirmAgent064(target,start064));
+    if(root.TryGetProperty("PartialBits611",out var early611)&&early611.ValueKind==JsonValueKind.Object&&
+       !deadline.IsCancellationRequested&&ClientWire064.Window is {} window611){
+     var json611=early611.GetRawText();
+     await window611.Dispatcher.InvokeAsync(()=>window611.EarlyActivity611(target,json611));
+    }
     trace.Record(root);if(root.GetProperty("Status").GetString()=="Busy"&&root.TryGetProperty("PartialReboot255",out var partial)&&partial.ValueKind==JsonValueKind.Object&&trace.FirstFlags()&&!deadline.IsCancellationRequested) Partial255?.Invoke(target,partial.GetRawText());var status=root.GetProperty("Status").GetString()??"Unknown";var reason=root.GetProperty("Reason").GetString()??"Причина не получена";
     if(status=="Ready") {deadline.Token.ThrowIfCancellationRequested();string bundle=root.GetProperty("Snapshot").GetRawText();using var parsed=JsonDocument.Parse(bundle);var stamp=parsed.RootElement.GetProperty("CollectedUtc").GetDateTimeOffset();snapshotCache42[key]=(bundle,CacheUntil255(stamp,DateTimeOffset.UtcNow));trace.Stage="Ответ обработан";trace.Finish("Получен снимок");snapshotWait42.TryRemove(key,out _);networkFailures42.TryRemove(key,out _);return bundle;}
     if(status is "Busy" or "Stopping"){ObserveCollector53(key,root,status,reason);mode="Read";

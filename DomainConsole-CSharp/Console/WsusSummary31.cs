@@ -1,10 +1,11 @@
 using System.Windows.Media;
 namespace DomainConsole;
 public sealed partial class RemoteService {
- public const string RequiredUpdatesScript31="""
+ public const string RequiredUpdatesScript31=AssignedRevision210+"\n"+"""
 $dcBatch061=$false
 $dcUpdates061=@{}
 $dcLinks061=@{}
+$known611=@{}
 function Read-RequiredUpdates31($target){
  $result=@{NeededCount=$null;ApprovedUnknownCount=0;ApprovedDownloadedCount=0;ApprovedFailedCount=0;RequiredComplete=$false;RequiredError='';RequiredUpdates=@();RequiredListComplete=$false;RequiredListError=''}
  try {
@@ -18,33 +19,42 @@ function Read-RequiredUpdates31($target){
   $result.NeededCount=$needed.Count;$result.ApprovedDownloadedCount=@($needed|Where-Object {[string]$_.UpdateInstallationState -eq 'Downloaded'}).Count
   $result.ApprovedFailedCount=@($needed|Where-Object {[string]$_.UpdateInstallationState -eq 'Failed'}).Count
   $result.RequiredComplete=$result.ApprovedUnknownCount -eq 0
+  $assignedIds210=@{}
+  foreach($item210 in $infos){$assignedIds210[[string]$item210.UpdateId]=$true}
   $names=@();$nameErrors=@()
-  foreach($info in @($needed|Select-Object -First 200)){
+  foreach($info in $needed){
    try{
     $key061=[string]$info.UpdateId
+    if($known611.ContainsKey($key061)){
+     $names+=@{Id=$key061;State=[string]$info.UpdateInstallationState;Reference611=$true}
+     continue
+    }
     if(!$dcUpdates061.ContainsKey($key061)){
      $update=$info.GetUpdate()
      if($dcUpdates061.Count -lt 512){$dcUpdates061[$key061]=$update}
     }else{$update=$dcUpdates061[$key061]}
+    $latest210=$update
+    $update=Get-AssignedRevision210 $info $latest210
+    $withdrawn611=$update.IsDeclined -or [string]$update.PublicationState -eq 'Expired'
+    $prior210=$update.Id.RevisionNumber -ne $latest210.Id.RevisionNumber
     $revision061=$key061+':'+$update.Id.RevisionNumber
-    if($update.IsSuperseded -and $dcBatch061 -and !$dcLinks061.ContainsKey($revision061) -and $dcLinks061.Count -lt 32){
-     $dcLinks061[$revision061]=@()
+    if($update.IsSuperseded -and !$dcLinks061.ContainsKey($revision061)){
      try{
-      $dcLinks061[$revision061]=@($(foreach($next061 in $update.GetRelatedUpdates([Microsoft.UpdateServices.Administration.UpdateRelationship]::UpdatesThatSupersedeThisUpdate)){
-       $kb061=($next061.KnowledgebaseArticles -join ', KB')
-       if($kb061){$kb061='KB'+$kb061+' '}
-       $kb061+$next061.Title+' · '+$next061.Id.UpdateId+' · рев. '+$next061.Id.RevisionNumber
-      })|Select-Object -First 8)
-     }catch{}
+      $links611=@(foreach($next in $update.GetRelatedUpdates([Microsoft.UpdateServices.Administration.UpdateRelationship]::UpdatesThatSupersedeThisUpdate)){
+       @{Id=[string]$next.Id.UpdateId;Revision=[int]$next.Id.RevisionNumber;Title=$next.Title;Content=[string]$next.State;Publication=[string]$next.PublicationState;Declined=[bool]$next.IsDeclined}
+      })
+      $dcLinks061[$revision061]=@{Items=$links611;Error=''}
+     }catch{$dcLinks061[$revision061]=@{Items=@();Error=$_.Exception.Message}}
     }
+    $links210=@($dcLinks061[$revision061].Items|Where-Object {$_})
     $content062=''
     try{$content062=[string]$update.State}catch{}
-    $names+=@{Content062=$content062;Replacements061=@($dcLinks061[$revision061]|Where-Object {$_});Id=[string]$info.UpdateId;Revision=[int]$update.Id.RevisionNumber;Title=[string]$update.Title;Superseded54=[bool]$update.IsSuperseded;PriorRevision210=[bool]$update.HasStaleUpdateApprovals;Publication54=[string]$update.PublicationState;KB=($update.KnowledgebaseArticles -join ', ');State=[string]$info.UpdateInstallationState}}
+    $names+=@{Content062=$content062;Links611=$links210;LinkError611=[string]$dcLinks061[$revision061].Error;Withdrawn611=[bool]$withdrawn611;Shared611=(!$latest210.HasStaleUpdateApprovals);Id=[string]$info.UpdateId;Revision=[int]$update.Id.RevisionNumber;Title=[string]$update.Title;Superseded54=[bool]$update.IsSuperseded;PriorRevision210=$prior210;AssignedRevision210=$true;Publication54=[string]$update.PublicationState;KB=($update.KnowledgebaseArticles -join ', ');State=[string]$info.UpdateInstallationState}}
    catch{$nameErrors+=$_.Exception.Message}
   }
   $result.RequiredUpdates=@($names);$result.RequiredListComplete=($names.Count -eq $needed.Count)
   if($nameErrors.Count){$result.RequiredListError='Часть названий недоступна: '+$nameErrors[0]}
-  if($needed.Count -gt 200){$result.RequiredListError='Показаны первые 200 обновлений'}
+
  }catch{$result.RequiredError=$_.Exception.Message}
  return $result
 }
@@ -57,6 +67,7 @@ public partial class MainWindow {
   var report=cached.Report;var row=Computers.FirstOrDefault(x=>x.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
   var now=DateTimeOffset.UtcNow;
   string kind=row==null?"":AssessClient41(row).Kind;
+  if(WaitingForContent210(cached,now))return "К установке: 0";
   if(kind=="Discrepancy"&&report.NeededCount>0)return "WSUS: "+report.NeededCount+" · расхождение";
   if(kind=="ReportPending"&&report.NeededCount.HasValue)return "WSUS: "+report.NeededCount+" · прежний отчёт";
   if(row!=null&&EffectiveUpdateViewFor210(row,cached,now) is { } effective)return "К установке: "+effective.Offers.Count;

@@ -4,6 +4,7 @@ namespace DomainConsole;
 
 public partial class MainWindow {
  void VerifyWsusInstallWait209(){
+  VerifyProjection611();
   var now=new DateTimeOffset(2026,1,7,12,0,0,TimeSpan.Zero);
   var policy=new WsusInstallPolicy209{AUOptions=4,Day=0,Hour=3,TimeZoneId=TimeZoneInfo.Utc.Id};
   if(!policy.Windows(now,out var prior,out var next)||prior!=new DateTimeOffset(2026,1,7,3,0,0,TimeSpan.Zero)||next!=prior.AddDays(1)||
@@ -33,7 +34,34 @@ public partial class MainWindow {
   if(EligibleUpdates209(report).Count!=1||
      !InstallWaitText209(row,cache,reboot with{Required=true},now).Contains("перезагрузка"))
    throw new Exception("A supersession marker excluded an approved package or indicated the wrong step before reboot.");
+  old.Content062="NotReady";
+  old.AssignedRevision210=true;
+  old.Replacements061.Add("New package · "+current.Id+" · рев. 201 · не одобрена");
+  var waitingKey=ApprovalReportKey210(cache);
+  var waitingReview=ReviewKey066(report);
+  if(!OnlyServerWait210(report)||EligibleUpdates209(report).Count!=0||
+     !report.Format("fixture","").Contains("не одобрена"))
+   throw new Exception("Server content wait was treated as a client action");
+  old.Content062="Ready";
+  if(OnlyServerWait210(report)||PackageReason060(report)!=""||waitingKey==ApprovalReportKey210(cache)||
+     waitingReview==ReviewKey066(report)||EligibleUpdates209(report).Single()!=WsusInstallScope209.UpdateKey(old.Id,200))
+   throw new Exception("An unapproved successor displaced the approved deployment or retained an empty scan");
+  cache.ReceivedUtc=now.ToString("o");
+  if(!PublishedContent210(cache,now.AddSeconds(-1),waitingKey,ApprovalReportKey210(cache))||
+     PublishedContent210(cache,now,waitingKey,ApprovalReportKey210(cache)))
+   throw new Exception("Content readiness must use fresh server evidence without waiting for a client report");
+  old.PriorRevision210=true;
+  if(EligibleUpdates209(report).Count!=1)throw new Exception("Confirmed previous revision was dropped");
+  old.AssignedRevision210=false;
+  if(EligibleUpdates209(report).Count!=0)throw new Exception("Old cache granted approval for the latest revision");
+  old.PriorRevision210=false;
+  old.Content062="NotReady";old.State="Downloaded";
+  if(OnlyServerWait210(report)||EligibleUpdates209(report).Count!=1)throw new Exception("Local download was ignored");
+  old.State="NotInstalled";old.Replacements061.Clear();
   report.NeededCount=2;report.RequiredUpdates.Add(current);
+  if(OnlyServerWait210(report)||EligibleUpdates209(report).Single()!=WsusInstallScope209.UpdateKey(current.Id,201))
+   throw new Exception("Unrelated package blocked by pending server content");
+  old.Content062="Ready";
   var scope=new WsusInstallScope209{Updates=new(){WsusInstallScope209.UpdateKey(current.Id,current.Revision)}};
   if(scope.Includes(old.Id,old.Revision)||scope.Includes(current.Id,current.Revision-1)||
      !scope.CanInstall(current.Id,current.Revision)||scope.Includes(Guid.NewGuid().ToString(),current.Revision))

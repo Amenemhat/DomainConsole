@@ -117,6 +117,9 @@ public partial class MainWindow {
    if(run!=null&&(run.Scope!=ScenarioScope215(row)||NeedsNewRun217(row,run)))run=null;
    assessment=assessment with{Title=OfferReviewHeadline225(run,AutoInstallAllowed209())};
   }
+  if(!active&&assessment.Activity221==null&&assessment.Kind is ("Needed" or "Discrepancy" or "WsusIncomplete")&&
+     WaitingForContent210(cache,DateTimeOffset.UtcNow))
+   assessment=new("WsusHealthy","По данным WSUS всё установлено","Готовых назначений к установке нет.");
   if(cache?.Found==true&&DateTimeOffset.TryParse(cache.Report.LastReportedUtc,out var reported259)&&
      DateTimeOffset.TryParse(rebootSnapshots.GetValueOrDefault(row.Host)?.BootUtc,out var boot259)&&reported259<boot259)
    assessment=assessment with{Details="Отчёт WSUS получен до последней загрузки Windows.\n"+assessment.Details};
@@ -151,6 +154,7 @@ public partial class MainWindow {
   cache.Report.ReceivedUtc41=cache.ReceivedUtc;
   var recent061=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target));
   cache.Report.Search061=recent061.Target?.State is {SearchCompleted217:true} fact?Counts061(fact):"";
+  if(WaitingForContent210(cache,DateTimeOffset.UtcNow))return cache.Report.Format(cache.Server,cache.Started,Array.Empty<InstalledUpdate45>(),ContentWait210);
   if(ReuseEmpty062(row,cache,DateTimeOffset.UtcNow))return cache.Report.Format(cache.Server,cache.Started,Array.Empty<InstalledUpdate45>(),ComparedText061(cache.Report));
   var effective=EffectiveUpdateViewFor210(row,cache,DateTimeOffset.UtcNow);
   if(effective!=null)return cache.Report.Format(cache.Server,cache.Started,effective.Offers,effective.Caption);

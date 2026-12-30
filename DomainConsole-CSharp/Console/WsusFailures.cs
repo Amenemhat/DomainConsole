@@ -27,16 +27,16 @@ public sealed partial class RemoteService {
   string endpoint=TransportBudget41.Key(target)+"|QueryHistory";
   string key=endpoint+"|"+string.Join(",",failures.Select(f=>f.Id+"."+f.Revision).OrderBy(id=>id));
   var now=DateTimeOffset.UtcNow;
-  if(history061.TryGetValue(endpoint,out var denied)&&denied.Until>now)throw new RemoteDataException(denied.Error);
+
   if(history061.TryGetValue(key,out var hit)&&hit.Until>now)return hit.Body;
   if(history061.Count>=64)foreach(var old in history061.OrderBy(p=>p.Value.Until).Take(16))history061.TryRemove(old.Key,out _);
   try{
-   var json=await PowerShellBridge.Execute("# DC-HISTORY48\n"+Invoke(target,FailureHistoryScript48(failures)),timeout.Token);
+   var json=await Dispatch611(target,new {Verb611="History",Ids=failures.Select(x=>x.Id).Distinct().ToArray()},timeout.Token);
    if(json.Length<=262144)history061[key]=(DateTimeOffset.UtcNow.AddSeconds(30),json,"");
    return json;
   }catch(Exception ex) when(ex.Message.Contains("80070005",StringComparison.OrdinalIgnoreCase)||ex.GetBaseException().HResult==unchecked((int)0x80070005)){
-   var error="История Windows Update недоступна · QueryHistory · 0x80070005 · отказано в доступе. Повтор приостановлен на 15 минут.";
-   history061[endpoint]=(DateTimeOffset.UtcNow.AddMinutes(15),"",error);
+   var error="История Windows Update недоступна · QueryHistory · 0x80070005 · "+ex.Message;
+
    throw new RemoteDataException(error,ex);
   }
  }
