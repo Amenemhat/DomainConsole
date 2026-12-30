@@ -226,6 +226,9 @@ if($lines.Count){[IO.File]::WriteAllText('";
      if(installScope.Match062((string)option.Identity.UpdateID,(int)option.Identity.RevisionNumber,State))searchMatches.Add(position);
     }
    }
+   State.Plan612=null;
+   if(State.SearchMode062=="Install"&&useWsus)
+    searchMatches=Build612((object)result,searchMatches);
    if(installScope!=null&&!reportOnly||State.SearchMode062=="Install"){
     State.OfferedUpdates210=new List<InstalledUpdate45>();
     foreach(int position in searchMatches){
@@ -255,6 +258,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
     return installScope is {RequestReport215:false}&&!Job.AutoInstall54?0:ReportUpdateResult(useWsus);
    }
    void Deferred067(int position,string reason){
+    Mark612(position,"Отложено","",reason);
     dynamic u=result.Updates.Item(position);
     details.Add(new{Id=(string)u.Identity.UpdateID,Revision=(int)u.Identity.RevisionNumber,Title=(string)u.Title,Skipped066=reason});
    }
@@ -265,7 +269,9 @@ if($lines.Count){[IO.File]::WriteAllText('";
      for(int j=i;j<total;j++)Deferred067(searchMatches[j],"Отменено до начала обработки");
      break;
     }
-    dynamic update=result.Updates.Item(searchMatches[i]);
+    int pos612=searchMatches[i];
+    if(State.Plan612?.Any(x=>x.Position==pos612&&x.Phase=="Пропущено")==true||!StillAllowed612(pos612))continue;
+    dynamic update=result.Updates.Item(pos612);
     State.Observation066=""; State.LastTransfer068=null;State.RecoveryDetail068="";State.LocalRecovery068=false;
     if(downloadOnly){
      string key=WsusInstallScope209.UpdateKey((string)update.Identity.UpdateID,(int)update.Identity.RevisionNumber);
@@ -292,7 +298,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
        // No BeginDownload or BeginInstall is outstanding for this package.
        details.Add(new{Id=(string)update.Identity.UpdateID,Revision=(int)update.Identity.RevisionNumber,Title=(string)update.Title,
         Started54=updateStarted54,Ended54=DateTime.UtcNow.ToString("o"),Observation066=State.Observation066,Error=e.Message});
-       deferred066=e;Log(e.Message);
+       Mark612(pos612,"Отложено","",e.Message);deferred066=e;Log(e.Message);
        if(InstallerBusy37()||(bool)Com("Microsoft.Update.SystemInfo").RebootRequired)throw;
        break;
       }
@@ -307,9 +313,11 @@ if($lines.Count){[IO.File]::WriteAllText('";
       dynamic systemInfo=Com("Microsoft.Update.SystemInfo");
       State.RebootRequired=State.RebootRequired||(bool)systemInfo.RebootRequired;
       details.Add(new{Id=id,Revision=revision,Started54=updateStarted54,Ended54=DateTime.UtcNow.ToString("o"),Title=title,ResultCode=2,HResult=0,RebootRequired=State.RebootRequired,InstalledByWindows=true});
+      Mark612(pos612,"Установлено","Windows");
       Log("Штатная установка подтверждена Windows Update: "+title);
       break;
      }
+     if(!StillAllowed612(pos612))break;
      if((bool)update.InstallationBehavior.CanRequestUserInput){Deferred067(searchMatches[i],"Пропущено · требуется участие пользователя");Log("Skipped interactive update: "+title);break;}
      VerifyAutomaticInstall209(source,downloadOnly);
      if(!(bool)update.EulaAccepted)update.AcceptEula();
@@ -320,7 +328,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
       State.UpdateIntents54.Add(intent54);
      }
      if(!(bool)update.IsDownloaded&&!downloadedHere){
-      Stage("Скачивание · "+title);
+      Mark612(pos612,"Скачивание","DomainConsole");Stage("Скачивание · "+title);
       intent54.Phase54="Download";Save();
       dynamic downloader=session.CreateUpdateDownloader();downloader.Updates=one;dynamic downloaded;
       download068=WatchTransfer068((object)update,id,revision,source,prefix);State.LocalRecovery068=false;
@@ -328,7 +336,7 @@ if($lines.Count){[IO.File]::WriteAllText('";
       finally{download068=null;State.ManagedBits187=null;}
       dynamic downloadItem=downloaded.GetUpdateResult(0);
       if((int)downloadItem.ResultCode!=2||(int)downloadItem.HResult!=0){
-       failures++;int hr=(int)downloadItem.HResult;if(hr==0)hr=(int)downloaded.HResult;
+       Mark612(pos612,"Ошибка скачивания");failures++;int hr=(int)downloadItem.HResult;if(hr==0)hr=(int)downloaded.HResult;
        string failure="Не скачано: "+title+"; HRESULT "+ExecutionDiagnosis.Code(hr)+"; ResultCode="+downloadItem.ResultCode+". "+ExecutionDiagnosis.Explain(hr);
        if(hr==unchecked((int)0x80200010))failure+=Network067();
        Log(failure);if(string.IsNullOrEmpty(State.Error))State.Error=failure;ApplyRecommendation(failure);
@@ -342,13 +350,15 @@ if($lines.Count){[IO.File]::WriteAllText('";
       break;
      }
      if(downloadedHere)VerifyAutomaticInstall209(source);
-     Stage("Установка · "+title);
+     if(Cancelled()||!StillAllowed612(pos612))break;
+     Mark612(pos612,"Установка","DomainConsole");Stage("Установка · "+title);
      dynamic installer=session.CreateUpdateInstaller();installer.Updates=one;installer.AllowSourcePrompts=false;
      intent54.Phase54="Install";Save();
      dynamic installed;
      try{installed=AsyncInstall(installer);}
-     catch(UpdateInstallerBusy){installerWasBusy=true;downloadedHere=false;continue;}
+     catch(UpdateInstallerBusy){Mark612(pos612,"Ожидание установщика","Инициатор не установлен");installerWasBusy=true;downloadedHere=false;continue;}
      dynamic item=installed.GetUpdateResult(0);int code=(int)item.ResultCode;
+     Mark612(pos612,code==2?"Установлено":"Ошибка установки","DomainConsole");
      if(code==2){
       State.InstalledCount38++;
       State.OfferedUpdates210?.RemoveAll(u=>u.Id.Equals(id,StringComparison.OrdinalIgnoreCase)&&u.Revision==revision);

@@ -52,7 +52,7 @@ public partial class MainWindow {
      !Guid.TryParse(proof.Id,out var id)||!Guid.TryParse(proof.UpdateId,out _)||proof.Revision<1||
      !DateTimeOffset.TryParse(proof.ObservedUtc,out var seen)||seen>at||at-seen>TimeSpan.FromHours(72))return false;
   var item=live.Downloads.FirstOrDefault(x=>x.Id==proof.Id);
-  if(item==null||item.State is not ("Queued" or "Transferring" or "TransientError")||
+  if(item==null||state.Plan612?.Any(x=>Finished612(x,item,live.CollectedUtc))==true||item.State is not ("Queued" or "Transferring" or "TransientError")||
      BitsPolicyBlocked219(item)||
      !Leader611(item,live)||item.RemoteName!=proof.Url||item.LocalName!=proof.LocalName||item.Total!=proof.Total||
      item.Received<proof.Bytes||live.PolicySource!=proof.PolicySource||

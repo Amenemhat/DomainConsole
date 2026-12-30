@@ -115,6 +115,7 @@ public static class TransportBudget41 {
   string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DomainConsole","Transport41");Directory.CreateDirectory(dir);string path=Path.Combine(dir,match.Groups[1].Value);FileStream gate;
   bool client063=code.Contains("New-PSSession",StringComparison.OrdinalIgnoreCase);
   if(code.StartsWith("# DC-REPORT252",StringComparison.Ordinal))path+=".wsus";
+  else if(Sample255.Active.Value?.ReadDeadline!=null)path+=".result";
   else if(client063){
    // Share the physical shell budget even across job IDs and UI lanes.
    if(manual&&PollingControl43.Lane56.StartsWith("stop195-",StringComparison.Ordinal))path+=".stop";

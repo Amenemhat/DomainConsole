@@ -153,7 +153,8 @@ public partial class MainWindow {
    return serverReports.GetValueOrDefault(row.Host,"Отчёт выбранного компьютера можно прочитать кнопкой «Отчёт WSUS».");
   cache.Report.ReceivedUtc41=cache.ReceivedUtc;
   var recent061=HostJobs39(row.Host).FirstOrDefault(x=>IsWsusJob(x.Job)&&CurrentIdentity(x.Target)&&CurrentEndpoint(x.Target));
-  cache.Report.Search061=recent061.Target?.State is {SearchCompleted217:true} fact?Counts061(fact):"";
+  cache.Report.Search061=recent061.Target?.State is {SearchCompleted217:true} fact?Counts061(fact)+PlanText612(fact):"";
+  if(PlanView612(row,cache) is {} plan)return cache.Report.Format(cache.Server,cache.Started,plan.Offers,plan.Caption);
   if(WaitingForContent210(cache,DateTimeOffset.UtcNow))return cache.Report.Format(cache.Server,cache.Started,Array.Empty<InstalledUpdate45>(),ContentWait210);
   if(ReuseEmpty062(row,cache,DateTimeOffset.UtcNow))return cache.Report.Format(cache.Server,cache.Started,Array.Empty<InstalledUpdate45>(),ComparedText061(cache.Report));
   var effective=EffectiveUpdateViewFor210(row,cache,DateTimeOffset.UtcNow);

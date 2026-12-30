@@ -35,7 +35,7 @@ public partial class MainWindow {
   BackgroundSummary.ToolTip=null;
   var downloadReceipt=bitsReceipts187.GetValueOrDefault(row.Host);
   if(downloadReceipt?.Endpoint!=Identity40.EndpointKey(ConnectionStore.Capture(selected.Target)))downloadReceipt=null;
-  backgroundUpdates.TryGetValue(row.Host,out var live);
+  var live=DisplayBits612(row.Host,backgroundUpdates.GetValueOrDefault(row.Host),out var note612);
   if(live==null||live.Downloads.Count==0)
    BackgroundRelation.Text=backgroundReading.ContainsKey(row.Host)?"Обновляем снимок BITS…":live==null?"Снимок BITS ещё не получен":live.Limitation.Length>0?"Снимок неполный · "+live.Limitation:"Заданий Windows Update в BITS нет · "+Display36.Date(live.CollectedUtc);
   if(live==null||!FreshActivity(live)||selected.Hold064||active&&state!=null&&!state.Stage.Contains("Скачивание",StringComparison.OrdinalIgnoreCase)||
@@ -89,6 +89,10 @@ public partial class MainWindow {
   }
   PaintActions064(selected);
   Compact069(selected,row,active,live);
+  if(note612!=""){
+   BackgroundRelation.Text=note612;BackgroundRelation.ToolTip=note612;
+   if(live?.Downloads.Count==0){BackgroundProgress.Visibility=Visibility.Collapsed;BackgroundSummary.Text="Фоновая активность · скачивание завершено";}
+  }
   RefreshMode39();
   RefreshHeader31(selected);
  }

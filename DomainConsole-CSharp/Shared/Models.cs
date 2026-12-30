@@ -6,6 +6,7 @@ namespace DomainConsole.Shared {
  public class ControlRecord37 {public string Standalone610 {get;set;}="";public int Protocol {get;set;}=1;public string AgentPath37 {get;set;}="";public string OwnerId {get;set;}="";public string OwnerLabel {get;set;}="";public string PlanId {get;set;}="";public string LastJobId {get;set;}="";public string Operation {get;set;}="";public string StartedUtc {get;set;}="";public string UpdatedUtc {get;set;}="";public List<string> JobIds {get;set;}=new List<string>();}
  public class CommandStep { public bool TouchesUpdates {get;set;} public string Name {get;set;}="Новая команда"; public string Kind {get;set;}="CMD"; public string Code {get;set;}=""; }
  public class RemoteJob : System.ComponentModel.INotifyPropertyChanged {
+  public Catalog612 Catalog612 {get;set;}
   public WsusInstallScope209 Review064 {get;set;}=null!;
   public int SearchRetries237 {get;set;}=5; public int[] SearchWait237 {get;set;}=new[]{60,120,300};
   public int AbortSeconds234 {get;set;}=45;
@@ -55,7 +56,29 @@ namespace DomainConsole.Shared {
   public string PolicySource {get;set;}="";
  }
  public enum UpdateWaitPhase {None,Download,Install}
+ public sealed class Catalog612 {
+  public string Job {get;set;}="";
+  public string Target {get;set;}="";
+  public string Received {get;set;}="";
+  public List<PlanItem612> Items {get;set;}=new List<PlanItem612>();
+ }
+ public sealed class PlanItem612 : InstalledUpdate45 {
+  public int Position {get;set;}
+  public int Order {get;set;}
+  public string Phase {get;set;}="Ожидает";
+  public string Reason {get;set;}="";
+  public string Owner {get;set;}="Инициатор не установлен";
+  public string Deadline {get;set;}="";
+  public string Transfer {get;set;}="";
+  public string File {get;set;}="";
+  public string Url {get;set;}="";
+  public List<string> Successors {get;set;}=new List<string>();
+  public string Key()=>WsusInstallScope209.UpdateKey(Id,Revision);
+ }
  public class RemoteState {
+  public string CatalogStamp612 {get;set;}="";
+  public List<PlanItem612> Plan612 {get;set;}
+
   public bool LocalRecovery068 {get;set;}
   public string RecoveryDetail068 {get;set;}="";
   public ManagedBitsTransfer LastTransfer068 {get;set;}

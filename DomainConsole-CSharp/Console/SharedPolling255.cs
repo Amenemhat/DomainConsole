@@ -18,23 +18,32 @@ public sealed partial class RemoteService {
     (!snapshotCache42.TryGetValue(TransportBudget41.Key(target),out var cache610)||
       cache610.Until-Limits234.Seconds("cache")<=DateTimeOffset.UtcNow.AddSeconds(-30));
    if(owner!="BITS · наблюдение")return await LiveUpdates(target,token,refresh);
+   // The BITS subscriber owns one total budget, including joins, busy
+   // replies and follow-up reads. Other consumers retain their own lifetime.
+   using var budget=CancellationTokenSource.CreateLinkedTokenSource(token);
+   budget.CancelAfter(Limits234.Seconds("probe"));
+   var watch=Stopwatch.StartNew();
+   try{
    var key=TransportBudget41.Key(target);
    if(lightweight611.TryRemove(key,out _)&&!Collecting255(target)&&!HasCache255(target)&&
       !networkFailures42.ContainsKey(key)&&!TransportBudget41.Paused&&
       (!snapshotWait42.TryGetValue(key,out var wait)||DateTimeOffset.UtcNow>=wait.Next)){
     using var read=PollingControl43.Read();
-    using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
+    using var timeout=CancellationTokenSource.CreateLinkedTokenSource(budget.Token);
     timeout.CancelAfter(Limits234.Seconds("bitsRead"));
     var json=await Dispatch611(target,new{Verb611="Observe"},timeout.Token);
     return ParseData34<LiveUpdateActivity>(json,"очередь BITS");
    }
    try{
-    var data=await LiveUpdates(target,token,refresh);
+    var data=await LiveUpdates(target,budget.Token,refresh);
     if(data.Downloads.Count==0&&data.Limitation.Length>0)lightweight611[key]=1;
     return data;
    }catch(Exception ex) when(!token.IsCancellationRequested&&
       (ex.Message.Contains("Reboot")||ex.Message.Contains("Сборщик завершился"))){
     lightweight611[key]=1;throw;
+   }
+   }catch(OperationCanceledException) when(budget.IsCancellationRequested&&!token.IsCancellationRequested){
+    throw new PollWait42("ReadTimeout","BITS · истёк общий срок наблюдения "+Limits234.Get("probe")+" с · ожидание "+watch.ElapsedMilliseconds+" мс",Math.Max(1,Limits234.Get("back1")));
    }
   }
   finally{Sample255.Request.Value=previous;}
@@ -65,9 +74,11 @@ internal sealed class Sample255(string key,string? operation=null) {
  internal CancellationTokenSource? ReadDeadline;
  internal bool WasSent=>sends>0;
  internal void Sent(long queue){
-  ReadDeadline?.CancelAfter(Limits234.Seconds("read"));
+  if(sends==0)ReadDeadline?.CancelAfter(Limits234.Seconds("read"));
   ms["Очередь"]=ms.GetValueOrDefault("Очередь")+queue;sends++;Stage="Запрос PowerShell";
  }
+ internal long Begin612()=>clock.ElapsedMilliseconds;
+ internal void Measure612(string name,long start)=>ms[name+" "+sends]=clock.ElapsedMilliseconds-start;
  internal void Record(JsonElement root){
   void Add(JsonElement obj,string name,string caption){
    if(obj.ValueKind==JsonValueKind.Object&&obj.TryGetProperty(name,out var v)&&v.ValueKind==JsonValueKind.Number&&v.TryGetInt64(out var n))
@@ -89,7 +100,7 @@ internal sealed class Sample255(string key,string? operation=null) {
   if(data.ConnectMs069 is long connect)ms["WinRM"]=connect;
   ms["Чтение состояния"]=data.StateMs067;
   ms["Дополнительные данные"]=data.ExtrasMs067;
-  ms["Передача и запуск"]=Math.Max(0,clock.ElapsedMilliseconds-ms.Values.Sum());
+  ms["Передача и запуск"]=Math.Max(0,clock.ElapsedMilliseconds-ms.Where(p=>!p.Key.StartsWith("PowerShell ")).Sum(p=>p.Value));
  }
  internal string Finish(string result){
   var text=$"{result} · {source} · {Stage} · {clock.ElapsedMilliseconds} мс · запросов передано в PowerShell {sends}";

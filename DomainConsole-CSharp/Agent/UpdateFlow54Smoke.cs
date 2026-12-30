@@ -25,6 +25,17 @@ namespace DomainConsole.Agent {
   static Func<ExistingUpdateTransfer[]> fixtureTransfers54;
   static bool fixtureTimeout066;
   static void UpdateFlow54Smoke(){
+   foreach(bool ready in new[]{true,false}){
+    var a=new PlanItem612{Id=Guid.NewGuid().ToString(),Revision=2,Position=1};
+    var b=new PlanItem612{Id=Guid.NewGuid().ToString(),Revision=2,Position=2};
+    var c=new PlanItem612{Id=Guid.NewGuid().ToString(),Revision=2,Position=3};
+    var independent=new PlanItem612{Id=Guid.NewGuid().ToString(),Revision=2,Position=4,Deadline="2026-12-30T00:00:00Z"};
+    a.Successors.Add(b.Key());b.Successors.Add(c.Key());
+    var items=new List<PlanItem612>{c,independent,a,b};
+    var catalog=new Catalog612();
+    foreach(var item in items)catalog.Items.Add(new PlanItem612{Id=item.Id,Revision=2,Phase=item==c&&!ready?"NotReady":"Ready"});
+    if(string.Join(",",Choose612(items,catalog))!=(ready?"4,3":"4,2"))throw new Exception("Plan612 chain/deadline");
+   }
    var originalJob=Job;var originalState=State;
    try{
     var catalog064=new Session54Fixture();

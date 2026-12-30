@@ -11,7 +11,7 @@ public partial class MainWindow {
  }
  readonly Dictionary<string,Lane062> lanes062=new(StringComparer.OrdinalIgnoreCase);
  readonly Dictionary<string,(string Key,TaskCompletionSource<ReportRead201> Result)> batchReads062=new(StringComparer.OrdinalIgnoreCase);
- readonly Dictionary<string,string> retryKeys062=new(StringComparer.OrdinalIgnoreCase);
+
  readonly List<OverviewRun61> runs062=Store.Read("overview-history062.json",new List<OverviewRun61>());
  string ChannelKey062(WsusSettings settings)=>TransportBudget41.Key(ConnectionStore.Capture(new TargetRecord{Host=settings.Host.Trim()}))+"|"+settings.Port+"|"+settings.Ssl;
  string ReportKey062(ComputerRow row){
@@ -59,7 +59,7 @@ public partial class MainWindow {
     var pending=new List<ComputerRow>();
     foreach(var row in rows){
      if(keys[row.Host]!=ReportKey062(row))continue;
-     if(reportCache.TryGetValue(row.Host,out var cache)&&CacheMatches(cache)&&cache.Found&&cache.LookupError53.Length==0&&
+     if(reportCache.TryGetValue(row.Host,out var cache)&&CacheMatches(cache)&&cache.Found&&Complete612(cache.Report)&&cache.LookupError53.Length==0&&
         DateTimeOffset.TryParse(cache.ReceivedUtc,out var at)&&DateTimeOffset.TryParse(run.Started,out var since)&&at>=since&&
         snapshot.Find(ConnectionStore.WsusName(row.Host)).SingleOrDefault()?.Id.Equals(cache.Report.ComputerTargetId209,StringComparison.OrdinalIgnoreCase)==true){
       map[row.Host]=new(){Host=row.Host,Found=true,Report=cache.Report};continue;
@@ -93,12 +93,12 @@ public partial class MainWindow {
  }
  void Archive062(){
   runs062.RemoveAll(x=>x.Started==overviewRun61.Started||!DateTimeOffset.TryParse(x.Started,out var at)||at<DateTimeOffset.UtcNow.AddDays(-30));
-  var copy=Store.Clone(overviewRun61);
+  var copy=Store.Clone(overviewRun61);copy.Lines612.Clear();
   if(copy.Error.Length>400)copy.Error=copy.Error[..400];
   runs062.Insert(0,copy);
   if(runs062.Count>24)runs062.RemoveRange(24,runs062.Count-24);
   QueueWrite236("overview-history062.json",runs062);
  }
  string History062()=>"\n\nПоследние обзоры\n"+string.Join("\n",runs062.Select(x=>
-  $"{Display36.Date(x.Started)} · {x.Server} · {(x.Ssl062?"HTTPS":"HTTP")} · {x.Phase} · исходно {x.Initial062}, восстановлено {x.Recovered062}, отчётов {x.ReportsRead}/{x.Total}, отсутствуют {x.Missing}, ошибок {x.Errors}, отложено {x.Pending062} · пакетов {x.Batches062} по ≤ {x.BatchSize062}, повторных {x.Retries062} · {x.Error}"));
+  $"{Display36.Date(x.Started)} · {x.Server} · {(x.Ssl062?"HTTPS":"HTTP")} · {x.Phase} · исходно {x.Initial062}, восстановлено {x.Recovered062}, отчётов {x.ReportsRead}/{(x.Snapshot612.Length>0?x.Matched612:x.Total)}, отсутствуют {x.Missing}, ошибок {x.Errors}, отложено {x.Pending062} · пакетов {x.Batches062} по ≤ {x.BatchSize062}, повторных {x.Retries062} · {x.Error}"));
 }

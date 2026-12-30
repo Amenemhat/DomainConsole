@@ -93,6 +93,20 @@ public sealed partial class WsusReport {
 
 public partial class MainWindow {
  internal static void VerifyProjection611(){
+  var ledger=new OverviewRun61{Ended=DateTimeOffset.UtcNow.ToString("o"),Registered612=314,Matched612=314};
+  for(int n=0;n<402;n++)ledger.Lines612.Add(new(){State=n<313?"Read":n==313?"Error":"Missing"});
+  ledger.Count612();
+  if(ledger.Processed!=402||ledger.Missing!=88||ledger.Errors!=1||ledger.ReportsRead!=313)throw new Exception("Overview accounting");
+  var row612=ledger.Lines612[313];
+  row612.Failure("busy",false,DateTimeOffset.UtcNow);
+  if(row612.Attempts!=0)throw new Exception("Unsent request counted");
+  Accept612(ledger,row612,true,true,false);Accept612(ledger,row612,true,true,false);ledger.Count612();
+  if(ledger.Errors!=0||ledger.ReportsRead!=314||ledger.Newer612!=1||ledger.Recovered062!=1||ledger.LastFull=="")throw new Exception("Newer report counted twice");
+  var transfer=new BackgroundDownload{Id=Guid.NewGuid().ToString(),LocalName="a.cab",RemoteName="https://wsus.invalid/a"};
+  var step=new DomainConsole.Shared.PlanItem612{Order=1,Id=Guid.NewGuid().ToString(),Revision=2,Transfer=transfer.Id,Url=transfer.RemoteName,File=transfer.LocalName,Phase="Установка",At=ledger.Ended};
+  if(!Finished612(step,transfer,ledger.Ended))throw new Exception("Old transfer retained");
+  transfer.Id=Guid.NewGuid().ToString();
+  if(Finished612(step,transfer,ledger.Ended))throw new Exception("Adjacent transfer hidden");
   var one=Guid.NewGuid().ToString();var two=Guid.NewGuid().ToString();
   var bad=new LiveUpdateActivity{CollectedUtc=DateTime.UtcNow.AddMinutes(-1).ToString("o"),
    Downloads=new(){new(){Id=one,State="TransientError",Code="0x80070003",Context611="local",LocalName="a.cab"},new(){Id=two,State="Queued",LocalName="a.cab"}}};

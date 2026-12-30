@@ -43,6 +43,11 @@ public partial class MainWindow {
      Guid.TryParse(rebootSnapshots.GetValueOrDefault(row.Host)?.Identity58?.SusClientId,out var client)&&
      client!=Guid.Empty&&client!=id)foreign=true;
   var badge=ReportBadge065.Read(cache,now,ReportPresentation35.FreshHours,foreign);
+  if(!foreign&&badge.Kind is "Needed" or "WsusHealthy"){
+   var plan=PlanView612(row,cache);
+   if(plan!=null)badge=new(plan.Offers.Count>0?"Needed":"WsusHealthy",plan.Caption,plan.Offers.Count);
+   else if(WaitingForContent210(cache,now))badge=new("WsusHealthy",ContentWait210,0);
+  }
   if(badge.Kind is "WsusHealthy" or "Error" or "SyncError" or "Needed" or "Reboot")
    badge=badge with{Stamp=Display36.Date(report.LastReportedUtc)};
   if(badge.Kind=="Reboot"&&rebootSnapshots.TryGetValue(row.Host,out var boot)&&

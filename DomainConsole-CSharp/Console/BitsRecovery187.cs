@@ -65,7 +65,7 @@ try{
  if((Get-FileHash -LiteralPath $exe069 -Algorithm SHA256).Hash -ne $sha069){throw 'Контрольная сумма агента не совпадает'}
  $ver069=[version](Get-Item -LiteralPath $exe069).VersionInfo.FileVersion
  $arg069=$input060|ConvertFrom-Json
- if($ver069 -lt [version]'1.0.0.4' -or $ver069 -gt [version]'1.0.0.8'){throw 'Версия не подтверждает поддержку управления BITS. Замена отложена до освобождения агента'}
+ if($ver069 -lt [version]'1.0.0.4' -or $ver069 -gt [version]'1.0.0.9'){throw 'Версия не подтверждает поддержку управления BITS. Замена отложена до освобождения агента'}
  if($arg069.Verb611 -and $ver069 -lt [version]'1.0.0.8'){throw 'Требуется агент SYSTEM 1.0.0.8 для этой команды. Действующее задание сохранено.'}
  if($arg069.Automatic){
   $op069=([guid]$arg069.Operation).ToString('D')

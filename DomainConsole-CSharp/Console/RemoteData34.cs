@@ -17,6 +17,15 @@ function Read-DcJson34([string]$file){
 }
 $state=Read-DcJson34 (Join-Path $p 'status.json');if($state -and [string]$state.Id -ne $dcJobId34){throw 'DC_DATA_ERROR|status.json|Идентификатор снимка не совпадает с заданием'}
 $stateMs067=$time067.ElapsedMilliseconds
+if($state -and $catalog612 -and !$state.Ended -and $state.Plan612 -and $state.ManagedSource54){
+ $tmp612=Join-Path $p ([Guid]::NewGuid().ToString()+'.tmp')
+ try{
+  $dst612=Join-Path $p 'catalog612.json'
+  [IO.File]::WriteAllText($tmp612,$catalog612)
+  if([IO.File]::Exists($dst612)){[IO.File]::Replace($tmp612,$dst612,$null)}else{[IO.File]::Move($tmp612,$dst612)}
+ }catch{$warnings+='Сведения о назначениях не переданы. '+$_.Exception.Message}
+ finally{if([IO.File]::Exists($tmp612)){Remove-Item -LiteralPath $tmp612 -Force -ErrorAction SilentlyContinue}}
+}
 function Read-DcTail34([string]$file,[int]$limit){
  $stream=$null;try{$stream=New-Object IO.FileStream($file,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete));$count=[int][Math]::Min($stream.Length,$limit);$truncated=$stream.Length -gt $count;$null=$stream.Seek(0,[IO.SeekOrigin]::Begin);$buffer=New-Object byte[] $count;$read=0;while($read -lt $count){$part=$stream.Read($buffer,$read,$count-$read);if($part -le 0){break};$read+=$part};$text=[Text.Encoding]::UTF8.GetString($buffer,0,$read).TrimStart([char]0xFEFF);return $text+$(if($truncated){[Environment]::NewLine+'… Вывод файла ограничен; полный файл доступен кнопкой «Журналы».'}else{''})}finally{if($stream){$stream.Dispose()}}
 }

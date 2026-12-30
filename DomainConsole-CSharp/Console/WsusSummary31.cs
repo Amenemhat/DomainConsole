@@ -67,6 +67,7 @@ public partial class MainWindow {
   var report=cached.Report;var row=Computers.FirstOrDefault(x=>x.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
   var now=DateTimeOffset.UtcNow;
   string kind=row==null?"":AssessClient41(row).Kind;
+  if(row!=null&&PlanView612(row,cached) is {} plan)return "К установке: "+plan.Offers.Count;
   if(WaitingForContent210(cached,now))return "К установке: 0";
   if(kind=="Discrepancy"&&report.NeededCount>0)return "WSUS: "+report.NeededCount+" · расхождение";
   if(kind=="ReportPending"&&report.NeededCount.HasValue)return "WSUS: "+report.NeededCount+" · прежний отчёт";
@@ -81,6 +82,7 @@ public partial class MainWindow {
   if(!reportCache.TryGetValue(host,out var cached)||!CacheMatches(cached))return Theme.Brush("TextMuted");
   var row=Computers.FirstOrDefault(x=>x.Host.Equals(host,StringComparison.OrdinalIgnoreCase));
   var now=DateTimeOffset.UtcNow;
+  if(row!=null&&PlanView612(row,cached) is {} plan)return Theme.Tone(plan.Offers.Count==0?"Success":"Info");
   if(row!=null&&EffectiveUpdateViewFor210(row,cached,now) is { } effective)
    return Theme.Tone(effective.Offers.Count==0?(cached.Report.NeededCount>0?"Warning":"Success"):"Info");
   var report=cached.Report;
