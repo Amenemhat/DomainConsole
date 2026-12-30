@@ -56,12 +56,14 @@ public partial class MainWindow {
      BitsPolicyBlocked219(item)||
      !Leader611(item,live)||item.RemoteName!=proof.Url||item.LocalName!=proof.LocalName||item.Total!=proof.Total||
      item.Received<proof.Bytes||live.PolicySource!=proof.PolicySource||
-     !bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||sample.Seen!=at||sample.Gap234||
-     sample.Samples<Limits234.Get("samples")||at-sample.Changed<TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180)))return false;
+     !bits187.TryGetValue(BitsKey187(row.Host,id),out var sample)||sample.Seen!=at||sample.Gap234)return false;
   string endpoint=Identity40.EndpointKey(target);
+  bool retry611=item.State=="TransientError"&&item.Code=="0x80200010"&&sample.Speed==0&&
+   !(bitsAutoRequests187.TryGetValue(row.Host+"|"+id,out var sent611)&&sent611.Endpoint==endpoint&&sent611.Bytes==item.Received);
+  if(!retry611&&(sample.Samples<Limits234.Get("samples")||at-sample.Changed<TimeSpan.FromMinutes(Math.Clamp(downloadSettings231.NoMovementMinutes,5,180))))return false;
   if(RecoveryWaiting610(row,endpoint,id,item.Received,at))return false;
   string body=JsonSerializer.Serialize(new{item.Id,item.State,item.Received,item.Total,item.RemoteName,item.LocalName,item.ModifiedUtc,
-   downloadSettings231.Foreground611,downloadSettings231.LowerDuplicate611,live.PolicySource,Proof=proof,Operation=state.Id,Automatic=true,Ended068=true,Owner068=RemoteService.ConsoleId37,At068=at});
+   downloadSettings231.Foreground611,downloadSettings231.LowerDuplicate611,live.PolicySource,Proof=proof,Operation=state.Id,Automatic=true,Network611=retry611,Ended068=true,Owner068=RemoteService.ConsoleId37,At068=at});
   remote.resume068[row.Host]=new(endpoint,body,at.AddSeconds(90));
   return true;
 

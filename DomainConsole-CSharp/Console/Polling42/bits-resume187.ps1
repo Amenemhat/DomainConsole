@@ -342,6 +342,11 @@ try {
         }finally{if($response067){$response067.Close()}}
         return
     }
+    if($request.Network611 -and ($job.JobState -ne 'TransientError' -or
+       !$job.Error -or ('{0:X8}' -f [int]$job.Error.ErrorCode) -ne '80200010')){
+        Reply 'Причина сетевой ошибки изменилась. Передача сохранена.'
+        return
+    }
     if(($request.Automatic -and $job.JobState -eq 'TransientError' -or
        $job.Error -and ('{0:X8}' -f [int]$job.Error.ErrorCode) -eq '80070003') -and
        !(Test-Path -LiteralPath (Split-Path -Parent $request.LocalName) -PathType Container)){
@@ -441,6 +446,15 @@ try {
         # Recheck the selected GUID immediately before changing its state.
         $last068=@(Get-BitsTransfer -AllUsers -ErrorAction Stop | Where-Object {Matching-Files $_})
         $group611=$last068
+        if($last068.Count -gt 1){
+            foreach($peer611 in $last068){
+                $seen611=@($transfers|Where-Object JobId -eq $peer611.JobId)
+                if($seen611.Count -ne 1 -or $seen611[0].BytesTransferred -ne $peer611.BytesTransferred -or
+                   $seen611[0].Priority -ne $peer611.Priority -or $seen611[0].JobState -ne $peer611.JobState){
+                    Reply 'Состав или прогресс дублей изменился. Изменений нет.';return
+                }
+            }
+        }
         if(!(Confirm-Leader611 $last068)){Reply 'Состав дублей изменился или выбор не подтверждён. Изменений нет.';return}
         if($last068.Count -gt 1){
             $tmp611=(& "$env:windir\System32\bitsadmin.exe" /gettemporaryname ('{'+$id+'}') 0|Out-String)
@@ -469,7 +483,7 @@ try {
                 $pick611=$job;$desired611='Foreground'
             }elseif(!$request.Foreground611 -and $request.LowerDuplicate611 -and $group611.Count -eq 2 -and $job.Priority -in 'High','Normal'){
                 $smaller611=$group611|Where-Object JobId -ne $id
-                if($smaller611.Priority -eq $job.Priority){
+                if($smaller611.Priority -eq $job.Priority -and $smaller611.BytesTransferred -lt $job.BytesTransferred){
                     $extra611=[Threading.Mutex]::new($false,('Global\DomainConsole-BitsResume-'+([guid]$smaller611.JobId).ToString('N')))
                     $held611=$extra611.WaitOne(0)
                     if($held611){

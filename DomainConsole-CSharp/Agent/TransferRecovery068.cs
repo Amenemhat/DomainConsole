@@ -25,8 +25,10 @@ namespace DomainConsole.Agent {
     string next=t.UpdateId+"|"+t.Revision+"|"+t.Id+"|"+t.Url+"|"+t.LocalName+"|"+t.Total+"|"+t.Bytes;
     bool again=key==next&&now>last&&now-last<=gap;
     last=now;
-    if(!again){key=next;first=now;return false;}
-    if(now-first<stall||attempt==key&&(attempts610>=2||now<retry610))return false;
+    bool immediate=t.State=="TransientError"&&t.Error611=="0x80200010"&&attempt!=next&&
+      (key==null||again);
+    if(!again){key=next;first=now;if(!immediate)return false;}
+    if(!immediate&&now-first<stall||attempt==key&&(attempts610>=2||now<retry610))return false;
     if(attempt!=key)attempts610=0;
     attempts610++;retry610=now+stall;
     attempt=key;return true;
@@ -88,7 +90,7 @@ namespace DomainConsole.Agent {
     Save();
     try{
      var input=Json.Serialize(new {proof.Id,proof.State,Received=proof.Bytes,proof.Total,RemoteName=proof.Url,
-      proof.LocalName,proof.ModifiedUtc,proof.PolicySource,Job.Foreground611,Job.LowerDuplicate611,Automatic=true,Local068=true,Proof=proof,Operation=Job.Id});
+      proof.LocalName,proof.ModifiedUtc,proof.PolicySource,Job.Foreground611,Job.LowerDuplicate611,Automatic=true,Network611=proof.State=="TransientError"&&proof.Error611=="0x80200010",Local068=true,Proof=proof,Operation=Job.Id});
      string script;
      using(var reader=new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Bits060.ps1")))script=reader.ReadToEnd();
      var json=Probe066(Readiness231.SidScript+Readiness231.ServicingScript+"\n"+script.Replace("@@REQUEST@@","'"+input.Replace("'","''")+"'"),12);
@@ -104,7 +106,7 @@ namespace DomainConsole.Agent {
   }
   static ManagedBitsTransfer Proof068(ExistingUpdateTransfer t,string id,int revision,string source){
    if(t==null||!t.SystemOwned||t.Files!=1||t.Urls?.Length!=1||string.IsNullOrEmpty(t.LocalName))return null;
-   return new ManagedBitsTransfer{Id=t.Id,UpdateId=id,Revision=revision,Url=t.Urls[0],ObservedUtc=DateTime.UtcNow.ToString("o"),
+   return new ManagedBitsTransfer{Id=t.Id,Error611=t.Error611,UpdateId=id,Revision=revision,Url=t.Urls[0],ObservedUtc=DateTime.UtcNow.ToString("o"),
     State=t.State,Bytes=t.Bytes,Total=t.Total,LocalName=t.LocalName,ModifiedUtc=t.ModifiedUtc,SystemOwned=true,PolicySource=source};
   }
   static Watch068 WatchTransfer068(object candidate,string id,int rev,string source,string prefix){
@@ -126,6 +128,27 @@ namespace DomainConsole.Agent {
    if(Due(24)||!Due(27)||Due(29)||!Due(32)||Due(34)||Due(37))throw new Exception("Skipped recovery consumed budget or retry overflow");
    sample.State="Suspended";
    if(Due(23))throw new Exception("Operator pause");
+   c=new Checkpoint068();
+   sample.State="TransientError";sample.Error611="0x80200010";
+   if(!Due(0)||Due(1))throw new Exception("Network recovery delay or duplicate");
+   sample.Bytes++;sample.Error611="0x80070003";
+   if(Due(2))throw new Exception("Missing path triggered immediate reconnect");
+   c=new Checkpoint068();sample.State="Queued";
+   for(int i=0;i<30;i++){
+    if(i%2==0){sample.Bytes+=449000;sample.Total=1016126916;sample.State="Transferring";}
+    else sample.State="Queued";
+    if(Due(i*2))throw new Exception("Recovered a progressing job");
+   }
+   if(Due(60)||!Due(62))throw new Exception("Missed prolonged BITS stall");
+   var urls=new HashSet<string>{"http://wsus.invalid/Content/file.cab"};
+   ExistingUpdateTransfer Make(long bytes,string rank)=>new ExistingUpdateTransfer{SystemOwned=true,Id=Guid.NewGuid().ToString(),
+    Files=1,Urls=urls.ToArray(),LocalName="file.cab",Bytes=bytes,Total=1016126916,State="Queued",Priority=rank};
+   var a=Make(920871766,"Foreground");var b=Make(86951571,"High");
+   ExistingUpdateTransfer Pick()=>Leader611(new[]{b,a},urls,"http://wsus.invalid");
+   if(Pick()!=a)throw new Exception("Unambiguous primary missed");
+   b.State="Transferring";if(Pick()!=null)throw new Exception("Active competitor changed");
+   b.State="Queued";b.Bytes=a.Bytes;if(Pick()!=null)throw new Exception("Arbitrary tie break");
+   Console.WriteLine("PASS 611 network, duplicate selection, rotation and sustained stall");
    Console.WriteLine("PASS 068 queued, stalled, moving, gaps, changed GUID and manual pause");
   }
  }

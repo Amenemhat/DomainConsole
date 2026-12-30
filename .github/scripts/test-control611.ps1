@@ -46,6 +46,34 @@ try{
  if(Run611 Delete){throw 'Deleted a moving job'}
  $q.Received++
  if(!(Run611 Delete) -or $queue.Count -ne 1 -or $queue[0].JobId -ne $other.JobId -or $other.Priority -ne 'High' -or $writes -ne 2){throw 'Lost unrelated job'}
+ # Replay the same recovery markers after a fresh load. No desktop or SYSTEM token required.
+ $source=Get-Content (Join-Path $root '../Shared/Readiness231.cs') -Raw -Encoding UTF8
+ $restore=[regex]::Match($source,'(?s)public const string RestorePriority611="""(.*?)""";').Groups[1].Value
+ . ([scriptblock]::Create($restore.Replace('[Security.Principal.WindowsIdentity]::GetCurrent().IsSystem','$true')))
+ $save=Join-Path $fixture ('DomainConsoleCSharp\Controls\priority-'+$script:id+'.json')
+ $queue=@($job,$other)
+ function Save-Fixture611($age,$initiator='Auto611'){
+  @{Id=[string]$script:id;Leader=[string]$script:id;Initiator=$initiator;ChangedUtc=[datetime]::UtcNow.AddMinutes(-$age).ToString('o');Bytes=$job.BytesTransferred;Priority='High';Applied='Foreground'}|
+   ConvertTo-Json|Set-Content -LiteralPath $save -Encoding utf8
+ }
+ $job.Priority='Foreground'
+ Save-Fixture611 0
+ Restore-DcPriority611 $queue
+ if($writes -ne 2){throw 'Premature restoration'}
+ $job.BytesTransferred++
+ Restore-DcPriority611 $queue
+ if($writes -ne 3 -or $job.Priority -ne 'High'){throw 'Growth did not restore priority'}
+ $job.Priority='Foreground'
+ Save-Fixture611 8
+ Restore-DcPriority611 $queue
+ if($writes -ne 4 -or $job.Priority -ne 'High'){throw 'Ineffective boost retained'}
+ $job.Priority='Foreground'
+ Save-Fixture611 8 Manual
+ Restore-DcPriority611 $queue
+ if($writes -ne 4 -or $job.Priority -ne 'Foreground'){throw 'Manual choice overridden'}
+ Save-Fixture611 8
+ Restore-DcPriority611 @($other)
+ if($writes -ne 4 -or (Test-Path $save) -or $other.Priority -ne 'High'){throw 'New GUID inherited priority'}
  'SYSTEM control fixture passed'
 }finally{
  $env:ProgramData=$prior

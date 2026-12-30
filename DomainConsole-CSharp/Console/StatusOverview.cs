@@ -86,7 +86,8 @@ public partial class MainWindow {
     if(!Current())return;
     foreach(var row in valid){
      if(!reportRetries234.Remove(row.Host,out var old)||retryKeys062.GetValueOrDefault(row.Host)!=ReportKey062(row))continue;
-     if(unsent611.Remove(row.Host)){
+     bool first611=unsent611.Remove(row.Host);
+     if(first611){
       run.Processed++;run.Errors++;run.Unsent611=unsent611.Count;
      }
      var reply=replies.GetValueOrDefault(row.Host);
@@ -94,12 +95,14 @@ public partial class MainWindow {
       run.Recovered062++;run.ReportsRead=(run.ReportsRead??0)+1;run.Errors=Math.Max(0,run.Errors-1);
      }else if(reply is {Found:false,Error:""}){
       ApplyOverviewReply53(row,reply,run.Server,false);run.Missing++;run.Errors=Math.Max(0,run.Errors-1);
-     }else if(old.Attempts+1<Limits234.Get("reportAttempts")&&Temporary062(reply?.Error??run.Error))
-      reportRetries234[row.Host]=(old.Server,old.Ssl,old.Attempts+1,DateTimeOffset.UtcNow+Limits234.Minutes("reportRetry"));
+     }else if(old.Attempts+(first611?0:1)<Limits234.Get("reportAttempts")&&Temporary062(reply?.Error??run.Error))
+      reportRetries234[row.Host]=(old.Server,old.Ssl,old.Attempts+(first611?0:1),DateTimeOffset.UtcNow+Limits234.Minutes("reportRetry"));
     }
     run.Pending062=reportRetries234.Count;
     if(run.Errors==0&&run.Unsent611==0){run.Error="";run.Phase="Обзор WSUS восстановлен";run.LastFull=DateTimeOffset.UtcNow.ToString("o");}
-    QueueWrite236("overview-run61.json",run);Archive062();RenderOverview61();RefreshOutcomes();await PersistReportCacheAsync58();
+    QueueWrite236("overview-run61.json",run);Archive062();RenderOverview61();RefreshOutcomes();
+    if(ComputerGrid.SelectedItem is ComputerRow focused&&valid.Contains(focused))ShowCurrent();
+    await PersistReportCacheAsync58();
    }
   }catch(OperationCanceledException){}catch(Exception ex){if(run==overviewRun61){run.Error=ex.Message;reportRetries234.Clear();run.Pending062=0;Archive062();}}finally{retryingReports234=false;}
  }
@@ -125,7 +128,7 @@ public partial class MainWindow {
    foreach(var row in rows){
     var name=ConnectionStore.WsusName(row.Host);var matches=snapshot.Find(name);
     if(name.Length==0){ApplyOverviewReply53(row,new(){Error="Имя клиента ещё не подтверждено для WSUS"},server,false);errors++;overviewRun61.Processed++;continue;}
-    if(matches.Count!=1){ApplyOverviewReply53(row,new(){Found=false,Error=matches.Count>1?"Несколько записей WSUS с этим именем; требуется проверка идентичности":""},server,false);if(matches.Count>1){errors++;overviewRun61.Error="Несколько записей WSUS с этим именем";}else overviewRun61.Missing++;overviewRun61.Processed++;continue;}
+    if(matches.Count!=1){ApplyOverviewReply53(row,new(){Found=false,Error=matches.Count>1?"Несколько записей WSUS с этим именем; требуется проверка идентичности":""},server,false);if(matches.Count>1){errors++;overviewRun61.Ambiguous611++;overviewRun61.Error="Несколько записей WSUS с этим именем";}else overviewRun61.Missing++;overviewRun61.Processed++;continue;}
     var record=matches[0];
     if(record.Summary==null){ApplyOverviewReply53(row,new(){Error=record.Error},server,false);errors++;overviewRun61.Error=record.Error;overviewRun61.Processed++;continue;}
     // Counts across all updates cannot stand in for effective approvals. Keep the last

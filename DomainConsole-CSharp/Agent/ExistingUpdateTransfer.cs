@@ -11,6 +11,7 @@ namespace DomainConsole.Agent {
  public sealed class ExistingUpdateTransfer {
   public string Id { get; set; }
   public string Priority {get;set;}
+  public string Error611 {get;set;}
   public string[] Urls { get; set; }
   public long Bytes { get; set; }
   public long Total { get; set; }
@@ -38,6 +39,7 @@ $jobs = @($queue611 | Where-Object {
     $owned = $false; $ownerError061 = ''
     try { $owned = (Test-DcSystem061 $_.OwnerAccount) } catch { $ownerError061=$_.Exception.Message }
     @{ Id = [string]$_.JobId; Urls = @($files | ForEach-Object { [string]$_.RemoteName })
+       Error611 = $(if($_.JobState -eq 'TransientError' -and $_.Error.ErrorCode){'0x'+([int]$_.Error.ErrorCode).ToString('X8')})
        Priority = [string]$_.Priority; Bytes = [long]$_.BytesTransferred; Total = $total; Files = $files.Count
        State = [string]$_.JobState; LocalName = [string]($files | Select-Object -First 1).LocalName
        ModifiedUtc = $_.ModificationTime.ToUniversalTime().ToString('o'); SystemOwned = $owned; OwnerError061 = $ownerError061 }
@@ -294,7 +296,7 @@ $snapshot
     if (State.Stage != stage || State.WaitPhase207 != waitPhase) Stage(stage, waitPhase);
     var now = DateTime.UtcNow;
     if (!staleTransfer) State.ManagedBits187 = State.ManagedSource54 == true && match != null && match.Files==1 && match.Urls?.Length == 1
-     ? new ManagedBitsTransfer { Id = match.Id, UpdateId = id.ToString("D"), Revision = revision,
+     ? new ManagedBitsTransfer { Id = match.Id, Error611=match.Error611, UpdateId = id.ToString("D"), Revision = revision,
        Url = match.Urls[0], ObservedUtc = now.ToString("o"), State = match.State, Bytes = match.Bytes, Total = match.Total,
        LocalName = match.LocalName, ModifiedUtc = match.ModifiedUtc, SystemOwned = match.SystemOwned, PolicySource = wsusSource }
      : null;

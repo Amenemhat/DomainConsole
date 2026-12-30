@@ -30,7 +30,7 @@ public sealed partial class RemoteService {
   if(Local(target))RequireLocalAdmin();
   var input=JsonSerializer.Serialize(new {
    download.Id,download.State,download.Received,download.Total,download.RemoteName,download.LocalName,
-   download.ModifiedUtc,live.PolicySource,Automatic=automatic,Proof=proof,Operation=operation,ManualJobAgeMinutes=manualJobAgeMinutes,
+   download.ModifiedUtc,live.PolicySource,Automatic=automatic,Network611=automatic&&download.State=="TransientError"&&download.Code=="0x80200010",Proof=proof,Operation=operation,ManualJobAgeMinutes=manualJobAgeMinutes,
    Foreground611=foreground611,LowerDuplicate611=lower611,Observed219=observed219,Head067=head067
   });
   var script=Readiness231.SidScript+"\n$input060="+PowerShellBridge.Literal(input)+"\n"+Compatible069;
@@ -272,7 +272,7 @@ public partial class MainWindow {
      ||!DateTimeOffset.TryParse(proof.ObservedUtc,out var at)||at>now||now-at>=TimeSpan.FromSeconds(90)){
    return;
   }
-  var download=new BackgroundDownload{Id=proof.Id,State=proof.State,Received=proof.Bytes,Total=proof.Total,
+  var download=new BackgroundDownload{Id=proof.Id,Code=proof.Error611??"",State=proof.State,Received=proof.Bytes,Total=proof.Total,
    RemoteName=proof.Url,LocalName=proof.LocalName,ModifiedUtc=proof.ModifiedUtc,SystemOwned=proof.SystemOwned,Files=1};
   var live=new LiveUpdateActivity{UseWsus=true,PolicySource=proof.PolicySource,CollectedUtc=proof.ObservedUtc,Downloads=new(){download}};
   if(!WsusBits187(download,live)||ManualPreparationPending(row.Host)||ForeignControl37(row.Host)||stopping259.ContainsKey(row.Host)||row.Target.State.StopStatus.Length>0){ResetJobBits187(row.Host);return;}
@@ -289,7 +289,9 @@ public partial class MainWindow {
   var sample=new BitsSample187(key,proof.State,proof.Url,proof.LocalName,proof.Bytes,at,unchanged?old!.Changed:at,unchanged?old!.Samples+1:1,0,same&&at-old!.Seen>Limits234.Seconds("gap"));
   bitsJobSamples187[row.Host]=(id,sample);
   var stopped=TimeSpan.FromMinutes(Math.Clamp(settings.NoMovementMinutes,5,180));
-  if(bitsPending187.Contains(row.Host)||sample.Gap234||sample.Samples<Limits234.Get("samples")||at-sample.Changed<stopped)return;
+  bool retry611=proof.State=="TransientError"&&proof.Error611=="0x80200010"&&(!same||unchanged)&&
+   !(bitsAutoRequests187.TryGetValue(row.Host+"|"+id,out var sent611)&&sent611.Endpoint==key&&sent611.Bytes==proof.Bytes);
+  if(bitsPending187.Contains(row.Host)||sample.Gap234||!retry611&&(sample.Samples<Limits234.Get("samples")||at-sample.Changed<stopped))return;
   if(RecoveryWaiting610(row,key,id,proof.Bytes,at))return;
   await ApplyBits187(row,endpoint,download,live,proof,row.JobId,true);
  }
