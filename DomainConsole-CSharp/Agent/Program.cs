@@ -231,12 +231,15 @@ if($lines.Count){[IO.File]::WriteAllText('";
    State.CatalogStamp612="";
    if(State.SearchMode062=="Install"&&useWsus)
     searchMatches=Build612((object)result,searchMatches);
-   if(installScope!=null&&!reportOnly||State.SearchMode062=="Install"){
+   if(useWsus||State.SearchMode062=="Install"){
     State.OfferedUpdates210=new List<InstalledUpdate45>();
     foreach(int position in searchMatches){
      dynamic option=result.Updates.Item(position);
-     State.OfferedUpdates210.Add(new InstalledUpdate45{Id=(string)option.Identity.UpdateID,
-      Revision=(int)option.Identity.RevisionNumber,Title=(string)option.Title});
+     var offer613=new InstalledUpdate45{Id=(string)option.Identity.UpdateID,
+      Revision=(int)option.Identity.RevisionNumber,Title=(string)option.Title};
+     try{offer613.Downloaded613=(bool)option.IsDownloaded;}catch{}
+     try{DateTime end=(DateTime)option.Deadline;if(end.Year>=2000)offer613.Deadline613=end.ToUniversalTime().ToString("o");}catch{}
+     State.OfferedUpdates210.Add(offer613);
     }
    }
    if(useWsus&&!Cancelled()&&Job.Review064!=null)ReviewActions064((object)result,Job.Review064);

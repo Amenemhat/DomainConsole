@@ -54,7 +54,10 @@ public partial class MainWindow {
     "TransientError"=>"Временная ошибка передачи",
     _=>"Ошибка передачи"
    };
-   return new("BITS · "+detail+Progress(waiting),waiting.Error,"Download",false,waiting.State is "Queued" or "Connecting");
+   var icon=waiting.State switch{
+    "Queued" or "Connecting"=>"DownloadWait","Suspended"=>"Pause","Error"=>"Error",_=>"Warning"
+   };
+   return new("BITS · "+detail+Progress(waiting),waiting.Error,icon,false,waiting.State is "Queued" or "Connecting");
   }
   if(live.BitsService221 is "StopPending" or "StartPending" or "PausePending" or "ContinuePending")
    return new("BITS · состояние службы меняется","Состояние службы: "+live.BitsService221+". Очередь BITS пока недоступна.","Warning",false);
@@ -65,8 +68,8 @@ public partial class MainWindow {
    return new("Обнаружены процессы обслуживания Windows",live.InstallationEvidence,"Info",false);
   return null;
 
-  static string Progress(BackgroundDownload download)=>ActivityPercent221(download) is double value?" · "+value.ToString("0.#")+" %":"";
  }
+ static string Progress(BackgroundDownload download)=>ActivityPercent221(download) is double value?" · "+value.ToString("0.#")+" %":"";
 
  static bool InstallerReadAfter221(LiveUpdateActivity live,DateTimeOffset now,DateTimeOffset minimum)=>
   live.InstallerRead221&&DateTimeOffset.TryParse(live.InstallerObservedUtc221,out var observed)&&observed>=minimum&&
@@ -105,7 +108,12 @@ public partial class MainWindow {
    else if(error&&live!=null)
     activity=new("Текущее состояние Windows Update не подтверждено","Снимок активности устарел либо получен до завершения последней операции.","Warning",false);
   }
-  if(activity==null)return status;
+  if(activity==null){
+   if(!currentSnapshot&&live!=null&&DateTimeOffset.TryParse(live.CollectedUtc,out var last)&&last>=since&&last<=now&&
+      live.Downloads.FirstOrDefault(d=>d.SystemOwned&&d.State=="Transferring") is {} saved)
+    return status with{Details=status.Details+"\nПоследний замер BITS · "+Display36.Date(live.CollectedUtc)+Progress(saved)+" · передача не подтверждена"};
+   return status;
+  }
 
   // Observing a process or an in-flight read is not an update result.
   if(!activity.Busy&&activity.Glyph=="Info"&&
@@ -118,7 +126,7 @@ public partial class MainWindow {
    if(activity.Detail.Length>0)checks.Add(new(activity.Detail,"Info","Info"));
    if(source.Length>0)checks.Add(new(source,"Info","Info"));
    if(error)checks.Add(new("Предыдущий результат · "+status.Title,"Warning","Warning"));
-   criteria[0]=criteria[0] with{Text="Обновления · "+activity.Title,Tone=activity.Glyph=="Warning"?"Warning":"Info",Glyph=activity.Glyph,Checks=checks};
+   criteria[0]=criteria[0] with{Text="Обновления · "+activity.Title,Tone=activity.Glyph switch{"Error"=>"Error","Warning" or "Pause"=>"Warning",_=>"Info"},Glyph=activity.Glyph,Checks=checks};
   }
   return status with{Kind=activity.Busy?"Working":status.Kind,Title=activity.Title,Details=detail+"\n"+status.Details,Activity221=activity};
  }

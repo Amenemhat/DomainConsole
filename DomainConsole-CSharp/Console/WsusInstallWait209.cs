@@ -4,6 +4,8 @@ namespace DomainConsole;
 
 public sealed class WsusInstallWatch209 {
  public string Scope {get;set;}="";
+ public Dictionary<string,DateTimeOffset> ReadySince613 {get;set;}=new();
+ public string Binding613 {get;set;}="";
  public string Pending {get;set;}="";
  public DateTimeOffset FirstSeen {get;set;}
  public DateTimeOffset LastReview210 {get;set;}
@@ -82,7 +84,7 @@ public partial class MainWindow {
     return "окно политики началось "+WindowText209(previous)+" · ожидается штатная установка";
    return "следующее окно политики · "+WindowText209(next);
   }
-  return policy.AUOptions==4?"по политике Windows · точное окно установки не подтверждено":"режим установки Windows не подтверждён";
+  return policy.AUOptions==4?WaitCaption613(row,cache,snapshot,now):"режим установки Windows не подтверждён";
  }
 
  static bool FreshInstallReport209(WsusReport report,DateTimeOffset now)=>
@@ -122,7 +124,7 @@ public partial class MainWindow {
 
  void CancelObsoleteInstallations209(){
   var cancelled=queue.Where(item=>item.Job.InstallScope209 is { } scope&&item.Target.Status=="Queued"&&
-   (!AutoServiceEnabled&&!item.Target.Priority234&&!item.Job.Immediate234||scope.ReportServer!=OverviewServer+"|"+activeWsus.Ssl)).ToArray();
+   (!AutoServiceEnabled&&!item.Job.Manual56&&!item.Target.Priority234&&!item.Job.Immediate234||scope.ReportServer!=OverviewServer+"|"+activeWsus.Ssl)).ToArray();
   if(cancelled.Length==0)return;
   foreach(var (job,target) in cancelled){
    target.Status="Cancelled";
@@ -150,7 +152,8 @@ public partial class MainWindow {
   try{
    rows=Computers.Where(r=>!LostObservation51(r.Host)&&!BlockReplay062(r.Host)&&!Returning062(r.Host)&&!stopping259.ContainsKey(r.Host)&&!immediate234.Contains(r.Host)&&!reviews234.Contains(r.Host)&&!steps234.Contains(r.Host)&&!bits234.Contains(r.Host)&&nextInstallRead209.GetValueOrDefault(r.Host)<=now&&
      reportCache.TryGetValue(r.Host,out var cached)&&CanReviewInstall209(r,cached,now)&&!HoldsInstall209(r)&&
-     !ScenarioGovernsInstall215(r,cached,now)&&PolicyDue060(r,now))
+     PolicyDue060(r,now)&&ReviewDue613(r,cached,now)&&(!ScenarioGovernsInstall215(r,cached,now)||
+       scenarios215.GetValueOrDefault(r.Host)?.Paused!=true&&Flexible613(rebootSnapshots.GetValueOrDefault(r.Host)?.UpdatePolicy209,now)))
     .OrderBy(r=>nextInstallRead209.GetValueOrDefault(r.Host))
     .Take(Math.Max(0,Limits234.Batch("review",Computers.Count)-reviews234.Count)).ToList();
   }finally{refreshJobs39=previousIndex;}
@@ -161,7 +164,7 @@ public partial class MainWindow {
   bool requestReport=false,Action<string>? progress=null,Func<bool>? scenarioCurrent=null){
   bool reviewOnly=requestReport;
   bool manual=immediate234.Contains(row.Host);
-  bool Enabled()=>manual?!closing:AutoInstallAllowed209();
+  bool Enabled()=>manual?!closing:AutoInstallAllowed209()&&!Held259(row.Host)&&!Ready613(row)&&!ManualPreparationPending(row.Host);
   if(!manual&&ReuseEmpty062(row,cache,now)){progress?.Invoke(ComparedText061(cache.Report));return null;}
   if(!Enabled()||!CanReviewInstall209(row,cache,now)||HoldsInstall209(row)||!reviews234.Add(row.Host))return null;
   waitingInstall234.Remove(row.Host);installReadLimits209.Remove(row.Host);
@@ -210,7 +213,7 @@ public partial class MainWindow {
     Explain("нужен отчёт WSUS после последней загрузки");return null;
    }
    if(!Enabled())return null;
-   if(!HasScenarioSearchSlot223()){
+   if(!manual&&!HasScenarioSearchSlot223()){
     if(requestReport&&scenarios215.TryGetValue(row.Host,out var waitingSearch))waitingSearch.WaitingLane234="search";
     else waitingInstall234[row.Host]="search";
     Explain("Заняты места поиска Windows Update");return null;
@@ -220,7 +223,10 @@ public partial class MainWindow {
    policyWait060.Remove(row.Host);
    bool hasWindow=policy.Windows(now,out var previous,out var nextWindow);
    bool beforeWindow=hasWindow&&WsusInstallPolicy209.Missed(previous,watch.FirstSeen,reported,now);
-   bool mayInstall=boot<=reported&&(policy.ManualInstall||beforeWindow);
+   var due613=Deadlines613(row,cache,snapshot,now);
+   bool fallback613=Flexible613(policy,now);
+   bool mayInstall=boot<=reported&&(policy.ManualInstall||beforeWindow||
+      fallback613&&(manual||due613.Values.Any(d=>d<=now))&&!NativeBusy613(row.Host,now));
    bool needsReview=reviewOnly;
    if(!mayInstall&&!needsReview){
     if(hasWindow&&nextWindow>now){
@@ -260,6 +266,7 @@ public partial class MainWindow {
    noApprovals210.Remove(row.Host);
    var independentKeys=IndependentKeys066(report);
    var toInstall=mayInstall?updates.Where(key=>
+    (!fallback613||manual||due613.TryGetValue(key,out var due)&&due<=now&&reportedKeys.Contains(key))&&
     (report.ApprovedFailedCount==0||independentKeys.Contains(key))&&
     (report.Raw611==null||reportedKeys.Contains(key))&&
     (policy.ManualInstall||reportedKeys.Contains(key)||watch.EffectiveKeys210.Contains(key)&&watch.EffectiveSeen210<previous))
@@ -279,7 +286,7 @@ public partial class MainWindow {
     else waitingInstall234[row.Host]=lane;
     Explain(lane=="search"?"Заняты места поиска Windows Update":lane=="install"?"Все места установки заняты":"Все места скачивания заняты");return false;
    }
-   if(!Capacity066())return null;
+   if(!manual&&!Capacity066())return null;
    progress?.Invoke("Проверяем занятость установщика Windows");
    if(!backgroundUpdates.TryGetValue(row.Host,out var activity)||!FreshActivity(activity)||ActivityReadDue221(LastActivityRead221(row.Host),DateTimeOffset.UtcNow)){
     if(!manual&&!ActivityDue255(row.Host,target))return null;
@@ -289,7 +296,8 @@ public partial class MainWindow {
    }
    var admission=Admission231.Check(install?Action231.Install:Action231.Search,activity,DateTimeOffset.UtcNow);
    if(!admission.Allowed){Explain(admission.Reason);return null;}
-   if(!Capacity066())return null;
+   if(!Current()||!manual&&install&&NativeBusy613(row.Host,DateTimeOffset.UtcNow))return null;
+   if(!manual&&!Capacity066())return null;
    target.Status="Queued";target.State=null!;target.Output="";
    string name=install?"Авто · установка доступных обновлений WSUS":"Авто · сверка доступных обновлений WSUS";
    var job=new RemoteJob{OutputChannel="WSUS",UpdateSource54="WSUS",ExclusiveMaintenance=true,

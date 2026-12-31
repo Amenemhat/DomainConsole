@@ -73,8 +73,11 @@ public partial class MainWindow {
    }
    if(!manual&&!AutoServiceEnabled&&p.Install){p.Done=true;p.Phase="Автоматическое продолжение выключено";return;}var row=Computers.FirstOrDefault(r=>r.Host.Equals(p.Host,StringComparison.OrdinalIgnoreCase));
    if(row==null||row.Target.AdDisabled){p.Done=true;p.Phase="Требуется действие";p.Detail=row==null?"Компьютер отсутствует в рабочем списке":"Учётная запись отключена в AD";return;}
+   if(!manual&&Ready613(row)&&!HostJobs39(p.Host).Any(e=>IsWsusJob(e.Job)&&ActiveTarget(e.Target))){
+    p.Done=true;p.Phase=ReadyReason613;p.Detail="";SaveMaintenance();return;
+   }
    if(ForeignControl37(p.Host)){p.Done=true;p.Phase="Требуется действие";p.Detail="Управление передано другой консоли; автоматическое продолжение прекращено";return;}
-   var captured=ConnectionStore.Capture(row.Target);bool Current49()=>!closing&&(manual||!TransportBudget41.Paused)&&!generation49.IsCancellationRequested&&!p.Done&&!(PostBootReadinessDeadline(p) is { } deadline&&deadline<=DateTimeOffset.UtcNow)&&(manual||!p.Install||AutoServiceEnabled)&&!row.Target.AdDisabled&&CurrentEndpoint(captured)&&CurrentIdentity(captured)&&maintenancePlans.TryGetValue(p.Host,out var current49)&&ReferenceEquals(current49,p)&&!ForeignControl37(p.Host)&&(manual||!Held259(p.Host)&&(!Recovering067(p)||Until067(p,DateTimeOffset.UtcNow)>DateTimeOffset.UtcNow));if(captured.ConnectionIdentity!=p.Identity){p.Done=true;p.Phase="Требуется действие";p.Detail="Идентичность подключения изменилась; проверьте цель перед продолжением";return;}
+   var captured=ConnectionStore.Capture(row.Target);bool Current49()=>!closing&&(manual||!TransportBudget41.Paused&&!Ready613(row))&&!generation49.IsCancellationRequested&&!p.Done&&!(PostBootReadinessDeadline(p) is { } deadline&&deadline<=DateTimeOffset.UtcNow)&&(manual||!p.Install||AutoServiceEnabled)&&!row.Target.AdDisabled&&CurrentEndpoint(captured)&&CurrentIdentity(captured)&&maintenancePlans.TryGetValue(p.Host,out var current49)&&ReferenceEquals(current49,p)&&!ForeignControl37(p.Host)&&(manual||!Held259(p.Host)&&(!Recovering067(p)||Until067(p,DateTimeOffset.UtcNow)>DateTimeOffset.UtcNow));if(captured.ConnectionIdentity!=p.Identity){p.Done=true;p.Phase="Требуется действие";p.Detail="Идентичность подключения изменилась; проверьте цель перед продолжением";return;}
    if(PostBootReadinessDeadline(p) is { } dueReady&&dueReady<=DateTimeOffset.UtcNow){ExpirePlans44();return;}
    if(PlanExpired44(p,DateTimeOffset.UtcNow)){p.Done=true;p.Phase="Требуется действие";p.Detail="Срок автоматического продолжения истёк";return;}
    if(LostObservation51(p.Host)){p.Detail="Связь потеряна; ожидается отдельная проверка доступности. Клиентское задание не остановлено.";return;}
@@ -220,6 +223,7 @@ public partial class MainWindow {
   if(App.RecoveryPending57||closing||TransportBudget41.Paused||plan.Install&&!AutoServiceEnabled)return;
   var row=Computers.FirstOrDefault(r=>r.Host.Equals(plan.Host,StringComparison.OrdinalIgnoreCase));
   if(row==null||row.Target.AdDisabled||ForeignControl37(plan.Host))return;
+  if(Ready613(row)){plan.Done=true;plan.Phase=ReadyReason613;SaveMaintenance();return;}
   var target=ConnectionStore.Capture(row.Target);
   if(target.ConnectionIdentity!=plan.Identity||!CurrentEndpoint(target)||!CurrentIdentity(target))return;
   if(History.Any(j=>j.Id!=plan.PostBootFallbackJobId&&IsWsusJob(j)&&j.Targets.Any(t=>t.Host.Equals(plan.Host,StringComparison.OrdinalIgnoreCase)&&ActiveTarget(t))))return;

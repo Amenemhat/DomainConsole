@@ -67,6 +67,26 @@ public partial class MainWindow {
    watch.PollResetAttempted51=false;PollingControl43.Pause();await TryResetRebootPoll51(row.Host,watch,target,Reset);if(resets!=1)throw new Exception("Master OFF launched recovery");
    PollingControl43.Resume();AutoServiceEnabled=true;maintenancePlans.Clear();
    var plan=new MaintenancePlan{Host=row.Host,Identity=target.ConnectionIdentity,Phase="Ожидается перезагрузка",BootUtc=boot,Install=true};maintenancePlans[row.Host]=plan;
+   // The prior fixture intentionally left a healthy WSUS report in place.
+   // First verify silence on green, then exercise the original bounded repair on a pending PC.
+   row.SetOutcome("WsusHealthy","готово",ReadBadge065(row,now));
+   var greenPlan=Store.Clone(plan);maintenancePlans[row.Host]=greenPlan;
+   await AdvanceMaintenance(_=>throw new Exception("Green client was polled"),_=>throw new Exception("Green installer was queried"),false,
+     resetProbe53:_=>throw new Exception("Green collector was reset"));
+   if(!greenPlan.Done||greenPlan.Phase!=ReadyReason613||greenPlan.PollRecoveryAttempted53)
+    throw new Exception("Healthy saved plan was not retired locally");
+   var pendingTarget=Store.Clone(target);pendingTarget.Status="Queued";pendingTarget.State=null!;
+   var autoJob=new RemoteJob{OutputChannel="WSUS",InstallScope209=new(),Targets=new(){pendingTarget}};
+   autoJob.Manual56=true;
+   if(SkipAutomatic613(autoJob,pendingTarget)||pendingTarget.Status!="Queued")throw new Exception("Ready blocked manual dispatch");
+   autoJob.Manual56=false;
+   if(!SkipAutomatic613(autoJob,pendingTarget)||pendingTarget.Status!="Cancelled")throw new Exception("Ready retained automatic dispatch");
+   pendingTarget.Status="Running";pendingTarget.State=new(){Status="Running"};
+   if(SkipAutomatic613(autoJob,pendingTarget)||pendingTarget.Status!="Running")throw new Exception("Ready interrupted active work");
+   readyProofs43.Remove(row.Host);
+   reportCache[row.Host].Report.NeededCount=1;
+   row.SetOutcome("Needed","ожидается установка",ReadBadge065(row,now));
+   maintenancePlans[row.Host]=plan;
    await RemoteService.WithCollectorWait53(target,new("Blocked","Три сбоя сборщика подряд: fixture",0),async()=>{
     int planResets=0;Task<string> ResetPlan(TargetRecord _){planResets++;return Task.FromResult("Stopped");}
     repairingCollectors47.Add(row.Host);
@@ -79,7 +99,7 @@ public partial class MainWindow {
     if(planResets!=1||!plan.PollRecoveryAttempted53)throw new Exception("Maintenance collector recovery repeated across restart");
    });
    if(queue.Count!=pending.Count)throw new Exception("Status observation launched work");
-   File.WriteAllText(Path.Combine(Path.GetTempPath(),"ui-release53.txt"),"PASS: same-boot flags at 6m/12h/1d and JSON restart; new boot/partial/positive; heartbeat animation; missing/partial/error WSUS preserves report; new success clears limitation; historical proof survives work but not current error; one durable recovery; OFF; no update submission");
+   File.WriteAllText(Path.Combine(Path.GetTempPath(),"ui-release53.txt"),"PASS: same-boot flags at 6m/12h/1d and JSON restart; new boot/partial/positive; heartbeat animation; missing/partial/error WSUS preserves report; new success clears limitation; historical proof survives work but not current error; healthy plan retired without probes; manual and running work preserved; one durable recovery while pending; OFF; no update submission");
   }finally{
    maintenancePlans.Clear();foreach(var entry in savedPlans)maintenancePlans[entry.Key]=entry.Value;AutoServiceEnabled=savedAuto;SaveMaintenance();
    readFailures34.Remove(row.Host+"|флаги и аптайм");readFailures34.Remove(row.Host+"|фоновая активность");

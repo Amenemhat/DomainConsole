@@ -88,6 +88,11 @@ public partial class MainWindow {
    DiagnosticStage.Visibility=RecommendationButton.Visibility=Visibility.Collapsed;
    if(offline064&&selected.LinkKind!="ManualOff")LinkCheck064.Visibility=Visibility.Visible;
   }
+  var phase613=AssessClient41(selected);
+  if(!offline064&&phase613.StageGlyph613!=null&&!preparing60.ContainsKey(PreparationKey60(selected.Host,"WSUS"))){
+   OperationGlyph38.Kind=phase613.Glyph;
+   OperationGlyph38.Tint=Theme.Tone(phase613.Glyph=="Stale"?"Stale":"Info");
+  }
   PaintActions064(selected);
   Compact069(selected,row,active,live);
   if(note612!=""){

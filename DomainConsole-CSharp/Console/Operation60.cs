@@ -105,7 +105,7 @@ public partial class MainWindow {
      OperationDetail38.Visibility=DiagnosticStage.Visibility=RecommendationButton.Visibility=Visibility.Collapsed;
     CurrentStage.Text=work.Text;
     CurrentStage.Foreground=Theme.Tone(work.Reboot?"Reboot":work.Busy?"Info":"Warning");
-    OperationGlyph38.Kind=work.Reboot?"Reboot":work.Busy?StatusGlyph.ForOperation50(work.Text):"Warning";
+    OperationGlyph38.Kind=work.Reboot?"Reboot":work.Busy?AssessClient41(selected).StageGlyph613??StatusGlyph.ForOperation50(work.Text):"Warning";
     OperationGlyph38.Tint=CurrentStage.Foreground;
    }
    CurrentProgress.Visibility=work.Busy?Visibility.Visible:Visibility.Collapsed;CurrentProgress.IsIndeterminate=false;CurrentProgress.Value=work.Percent??0;CurrentProgressMotion.Visibility=work.Busy&&!work.Interrupted&&!LostObservation51(selected.Host)?Visibility.Visible:Visibility.Collapsed;CurrentProgressMotion.Tag=work.Fast?"fast":"slow";CurrentProgress.ToolTip="Процесс операции; ожидание результата не является процентом установки";

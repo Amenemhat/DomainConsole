@@ -348,7 +348,7 @@ void Sync(RemoteJob job){foreach(var target in job.Targets.Where(t=>!ActiveTarge
    int active=History.Where(j=>!j.Manual56&&!j.IndependentControl).SelectMany(j=>j.Targets).Count(t=>t.Status=="Sending");
    if(limit>0&&active>=limit&&!next.Target.Priority234&&!next.Job.Recovery610&&!next.Job.Manual56&&!next.Job.IndependentControl&&next.Job.Id!=explicitId43)break;
    var pending=queue.ToList();queue.Clear();bool removed=false;foreach(var q in pending){if(!removed&&q==next){removed=true;continue;}queue.Enqueue(q);}
-   if(SkipRepeatBoot061(next.Job,next.Target)){Sync(next.Job);Save();continue;}
+   if(SkipAutomatic613(next.Job,next.Target)||SkipRepeatBoot061(next.Job,next.Target)){Sync(next.Job);Save();continue;}
    if(identityJobs.TryGetValue(next.Job.Id,out var registration))MarkIdentitySending58(registration);
    next.Target.RetryDelivery249=default;next.Target.Status="Sending";Event31(next.Target.Host,"send234",next.Job.Id,"Начата передача","Info",next.Job.Name,scope:next.Job.Id);Sync(next.Job);Save();_=SendOne(next.Job,next.Target);await Task.Yield();
   }}finally{sending=false;}
@@ -365,6 +365,7 @@ void Sync(RemoteJob job){foreach(var target in job.Targets.Where(t=>!ActiveTarge
    .FirstOrDefault();
  }
  void ExpireQueuedWsus(){
+  RetirePending613();
   var now=DateTimeOffset.UtcNow;
   var expired=queue.Where(q=>q.Target.Status=="Queued"&&!q.Job.Manual56&&!q.Job.Recovery610&&!q.Target.Priority234&&q.Target.State==null&&IsWsusJob(q.Job)&&
    q.Job.Steps.Any(s=>s.Kind is "UpdateScan" or "Updates" or "ReportRecovery" or "ReportOnly066" or ReportStep217)&&
@@ -543,15 +544,18 @@ async Task SendOne(RemoteJob job,TargetRecord target,RebootAdmission? admission=
     reportSeverity[entry.Key]=value=="Success"&&!liveReports.Contains(entry.Key)?"Stale":value;
    }
    statusTags207.Clear();
-   var snapshotTime065=DateTimeOffset.UtcNow;
+   var snapshotTime065=DateTimeOffset.UtcNow;bool clocksChanged613=false;
    foreach(var row in Computers){
     row.SetIdentityConflict58(IdentityConflict58(row.Host));
+    clocksChanged613|=UpdateClocks613(row,snapshotTime065);
     RefreshNeeded37(row);RefreshUser37(row);RefreshAddress40(row);
     var status=OverviewStatus(row);
     string link=LinkKind(row.Host);
-    row.SetOutcome(status.Kind,status.Hint,ReadBadge065(row,snapshotTime065));row.SetConnection(link,LinkHint(row),Returning062(row.Host));
+    var result613=AssessClient41(row);
+    row.SetOutcome(status.Kind,status.Hint,ReadBadge065(row,snapshotTime065),result613.StageGlyph613??result613.Activity221?.Glyph);row.SetConnection(link,LinkHint(row),Returning062(row.Host));
     statusTags207[row.Host]=StatusTags(row,row.NavigationKind065,link,row.IdentityConflict58,row.Report065).ToHashSet(StringComparer.OrdinalIgnoreCase);
    }
+   if(clocksChanged613)QueueWrite236(InstallWatchFile209,installWatches209);
    RefreshStatusCounts();RefreshActivity();RefreshRebootHeader();RefreshAttentionButton();
   }finally{
    ReportPresentation35.RefreshHours40=previousHours40;refreshJobs39=null;refreshClientStatus41=null;

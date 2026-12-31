@@ -71,6 +71,7 @@ public partial class MainWindow {
    var host=row.Host;
    if(row.Target.AdDisabled||LostObservation51(host)||backgroundReading.ContainsKey(host)||bitsPending187.Contains(host)||
       stopping259.ContainsKey(host)||ManualPreparationPending(host)||Returning062(host))continue;
+   if(Green613(row.Outcome)&&!active.Contains(host))continue;
    bool visible=Visible610(row);
    if(!visible&&(!AutoInstallAllowed209()||!downloadSettings231.AutomaticRecovery))continue;
    bool known=active.Contains(host)||observedBits219.ContainsKey(host)||
@@ -129,7 +130,7 @@ $s=Get-Content (Join-Path $p 'status.json') -Raw -Encoding UTF8|ConvertFrom-Json
 if($c.OwnerId -ne $owner -or $j.ConsoleId37 -ne $owner -or $id -notin $c.JobIds -or
    $j.Id -ne $id -or $s.Id -ne $id -or [string]$j.PlanId37 -ne $plan -or ($plan -and $c.PlanId -ne $plan) -or
    $s.StageStarted -ne $stage -or $s.Status -ne 'Running' -or $s.Ended -or $s.Stage -notlike 'Скачивание ·*' -or
-   $s.AgentVersion060 -notin '1.0.0.7','1.0.0.8','1.0.0.9' -or !$s.SupportsWuaCancel){
+   $s.AgentVersion060 -notin '1.0.0.7','1.0.0.8','1.0.0.9','1.0.0.10' -or !$s.SupportsWuaCancel){
  throw 'Текущий вызов скачивания не подтверждён для агента 1.0.0.7. Выберите задание в истории.'
 }
 $flag=Join-Path $p 'release-wua610.txt'
