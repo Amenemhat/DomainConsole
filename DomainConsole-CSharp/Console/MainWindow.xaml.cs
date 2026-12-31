@@ -365,6 +365,7 @@ void Sync(RemoteJob job){foreach(var target in job.Targets.Where(t=>!ActiveTarge
    .FirstOrDefault();
  }
  void ExpireQueuedWsus(){
+  RetirePending613();
   var now=DateTimeOffset.UtcNow;
   var expired=queue.Where(q=>q.Target.Status=="Queued"&&!q.Job.Manual56&&!q.Job.Recovery610&&!q.Target.Priority234&&q.Target.State==null&&IsWsusJob(q.Job)&&
    q.Job.Steps.Any(s=>s.Kind is "UpdateScan" or "Updates" or "ReportRecovery" or "ReportOnly066" or ReportStep217)&&

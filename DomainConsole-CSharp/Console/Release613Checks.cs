@@ -38,13 +38,19 @@ public partial class MainWindow {
   offer.Revision++;
   Require(!Downloaded613(report,state),"wrong revision");
   var row=new ComputerRow(new TargetRecord{Host="phase613.invalid",Status="Completed"});
-  row.SetConnection("Connected","ok");
+  row.SetConnection("Connected","ok");row.SetNeeded37(1,true,"WSUS");
   var target=row.Target;
   var job=new RemoteJob{OutputChannel="WSUS",InstallScope209=new()};
   Require(Automatic613(job,target)&&Green613("Success")&&Green613("WsusHealthy")&&!Green613("Needed"),"scope");
   job.Manual56=true;Require(!Automatic613(job,target),"manual priority");
   job.Manual56=false;target.Priority234=true;Require(!Automatic613(job,target),"run now");
   target.Priority234=false;
+  var manualJob=new RemoteJob{Manual56=true,OutputChannel="WSUS",Steps=new(){new(){Kind="Updates"}}};
+  var command=new TargetRecord{Host=row.Host,Status="Submitted"};
+  Require(ManualUpdate613(manualJob,command),"competing manual install");
+  command.Status="Completed";Require(!ManualUpdate613(manualJob,command),"completed manual command");
+  command.Status="Running";manualJob.Steps[0].Kind="Diagnostics";
+  Require(!ManualUpdate613(manualJob,command),"independent diagnostics");
   foreach(var pair in new[]{("Queued","DownloadWait"),("Connecting","DownloadWait"),("Transferring","Download"),
      ("Suspended","Pause"),("TransientError","Warning"),("Error","Error")}){
    var live=new LiveUpdateActivity{CollectedUtc=now.ToString("o"),Downloads=new(){new(){Id=id,SystemOwned=true,State=pair.Item1,Received=651,Total=1000}}};

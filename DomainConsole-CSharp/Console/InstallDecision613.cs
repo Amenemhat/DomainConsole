@@ -6,8 +6,8 @@ public partial class MainWindow {
  static bool Green613(string kind)=>kind is "Success" or "WsusHealthy";
  // An unsent queue entry can mask the underlying result with "Working".
  // Re-evaluate the update evidence independently of that entry at handoff.
- bool Ready613(ComputerRow row,bool handoff=false){
-  if(!handoff&&Green613(row.Outcome))return true;
+ bool Ready613(ComputerRow row){
+  if(Green613(row.Outcome))return true;
   var badge=ReadBadge065(row,DateTimeOffset.UtcNow);
   if(badge.Kind=="Needed"&&badge.Count>0)return false;
   if(badge.Kind=="WsusHealthy")return true;
@@ -18,13 +18,33 @@ public partial class MainWindow {
   !job.Manual56&&!job.Immediate234&&!target.Priority234&&IsWsusJob(job)&&
   (job.InstallScope209!=null||job.AutomaticChild31);
 
- bool SkipAutomatic613(RemoteJob job,TargetRecord target){
+ static bool ManualUpdate613(RemoteJob job,TargetRecord target)=>
+  (job.Manual56||job.Immediate234||target.Priority234)&&ActiveTarget(target)&&
+  IsWsusJob(job)&&job.Steps.Any(step=>step.Kind is "UpdateScan" or "Updates");
+
+ // Drop unsent work even while delivery slots are busy or the link is down.
+ void RetirePending613(){
+  if(queue.Count==0)return;
+  var pending=queue.Where(x=>Automatic613(x.Job,x.Target)).ToArray();
+  bool changed=false;
+  foreach(var (job,target) in pending)
+   if(SkipAutomatic613(job,target,true)){changed=true;Sync(job);}
+  if(!changed)return;
+  int count=queue.Count;
+  while(count-->0){var q=queue.Dequeue();if(q.Target.Status=="Queued")queue.Enqueue(q);}
+  Save();
+ }
+
+ bool SkipAutomatic613(RemoteJob job,TargetRecord target,bool pending=false){
   if(!Automatic613(job,target)||target.Status!="Queued"||target.State!=null)return false;
   var row=Computers.FirstOrDefault(x=>x.Host.Equals(target.Host,StringComparison.OrdinalIgnoreCase));
   if(row==null)return false;
   var scope=job.InstallScope209;
   string reason="";
-  if(Ready613(row,true))reason=ReadyReason613;
+  if(Ready613(row))reason=ReadyReason613;
+  else if(HostJobs39(row.Host).Any(x=>x.Job.Id!=job.Id&&ManualUpdate613(x.Job,x.Target)))
+   reason="Передано управление ручной команде";
+  else if(pending)return false;
   else if(scope?.InstallKeys210 is {Count:>0}){
    if(!reportCache.TryGetValue(row.Host,out var cache)||!CanReviewInstall209(row,cache,DateTimeOffset.UtcNow)||
       !CurrentEndpoint(target)||!CurrentIdentity(target)||IdentityConflict58(row.Host)||ForeignControl37(row.Host)||
@@ -107,7 +127,7 @@ public partial class MainWindow {
   DateTimeOffset.TryParse(state?.SearchEnd061,out var at);
   if(state!=null){
    keys.ExceptWith(state.InstalledUpdates45.Select(OfferKey613));
-   if(DateTimeOffset.TryParse(report.LastReportedUtc,out var reported)&&reported>at&&watch.ReadySince613.Count==0&&
+   if(DateTimeOffset.TryParse(report.LastReportedUtc,out var reported)&&reported>at&&
       HostJobs39(row.Host).FirstOrDefault(x=>x.Target.State==state).Job?.InstallScope209?.ReportKey210!=ApprovalReportKey210(cache))at=reported;
   }
   return Reconcile613(watch,binding,keys,state?.OfferedUpdates210?.Select(OfferKey613),at,now);
