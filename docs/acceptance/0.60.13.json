@@ -1,0 +1,440 @@
+{
+  "schema": 1,
+  "version": "0.60.13",
+  "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+  "run_id": 52942140359,
+  "sha256": "78cabcf75903d827e442adbb9a4b9837407bb9558504a3ce9611bda2f9a8448e",
+  "reviewer": "Codex · Windows CI, проверка логики переходов, снимков WPF и архива",
+  "portable": {
+    "name": "DomainConsole-Windows-x64",
+    "id": 18321113807,
+    "size_in_bytes": 1926201,
+    "digest": "sha256:78cabcf75903d827e442adbb9a4b9837407bb9558504a3ce9611bda2f9a8448e"
+  },
+  "ui": {
+    "name": "DomainConsole-UI-preview",
+    "id": 18319903114,
+    "size_in_bytes": 39618110,
+    "digest": "sha256:807093670806803edf473757749a2909e3837d081ff4672fc11ef43a08a1b438"
+  },
+  "close_issues": [],
+  "limits": "Проверена порция #285, включая сценарии на изолированных Windows. Переходы по времени, признаки готовности, занятости и перезапуска воспроизведены с контрольными данными и проверены по коду. Сквозная установка в рабочем домене и ручная проверка всех сочетаний политик не проводились. Связанные задачи оставлены открытыми.",
+  "issues": [
+    {
+      "issue": 285,
+      "current_requirement": "Приёмка 0.60.13 · автоустановка только для неготовых ПК и единое отображение текущего этапа",
+      "status": "passed",
+      "checks": [
+        {
+          "condition_id": "285.1",
+          "requirement": "**Главное правило.** Автоустановка и автоматическое обслуживание DomainConsole распространяются только на ПК без зелёной галочки итогового статуса обновлений. Готовые ПК обслуживает сама Windows по политикам. Цвет значка связи, давность прямого опроса и возраст серверного отчёта сами по себе не дают основания запускать работу. Отсутствие галочки само по себе тоже не даёт разрешения на установку. Сверять итог при отборе и непосредственно перед отправкой. Если ПК уже стал зелёным, снять неотправленные автоматические действия, не прерывать работающую установку и не затрагивать ручные команды.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "InstallDecision613.cs, Maintenance30.cs, AutomaticScenarios215.cs, MainWindow.xaml.cs, Release53Checks.cs",
+          "scenario": "Зелёный результат при отборе и перед отправкой, смена статуса в очереди",
+          "expected": "**Главное правило.** Автоустановка и автоматическое обслуживание DomainConsole распространяются только на ПК без зелёной галочки итогового статуса обновлений. Готовые ПК обслуживает сама Windows по политикам. Цвет значка связи, давность прямого опроса и возраст серверного отчёта сами по себе не дают основания запускать работу. Отсутствие галочки само по себе тоже не даёт разрешения на установку. Сверять итог при отборе и непосредственно перед отправкой. Если ПК уже стал зелёным, снять неотправленные автоматические действия, не прерывать работающую установку и не затрагивать ручные команды.",
+          "actual": "В проверке сохранённый зелёный план завершился локально без чтения флагов, проверки установщика или сброса сборщика. Снята автоматическая цель Queued. Ручная и выполняющаяся цели сохранены.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/InstallDecision613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.2",
+          "requirement": "Устранить бессрочное ожидание, когда Windows разрешает автоматическую установку, но её точное расписание определить нельзя.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "InstallDecision613.cs, WsusInstallWait209.cs",
+          "scenario": "AUOptions=4 с автоматическим обслуживанием, неизвестной или выключенной политикой",
+          "expected": "Устранить бессрочное ожидание, когда Windows разрешает автоматическую установку, но её точное расписание определить нельзя.",
+          "actual": "Гибкое окно определяется только при разрешённом режиме 4 без известного окна. При отсутствии политики и при запрете проверка вернула false.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/InstallDecision613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.3",
+          "requirement": "При включённом «Авто» разрешать обслуживание, если для конкретного ПК подтверждены источник, назначение Install, готовность файлов и применимость пакета по WUA. Сверять UpdateID и ревизию, учитывать актуальную готовую замену по #210.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "InstallDecision613.cs, WsusInstallWait209.cs, Agent/WsusInstallWait209.cs",
+          "scenario": "Назначение для ПК, второй ID вне предложения и смена ревизии",
+          "expected": "При включённом «Авто» разрешать обслуживание, если для конкретного ПК подтверждены источник, назначение Install, готовность файлов и применимость пакета по WUA. Сверять UpdateID и ревизию, учитывать актуальную готовую замену по #210.",
+          "actual": "Из двух назначений часы получил только совпавший пакет. Перед отправкой список пересекается с действующими назначениями. Агент проверяет область, сервер, клиента и политику.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/InstallDecision613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891382 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891485"
+        },
+        {
+          "condition_id": "285.4",
+          "requirement": "При неизвестном окне дать Windows 30 минут с первого подтверждения готовности конкретного применимого пакета. Время считать по сохранённым данным. Если срок уже истёк, не добавлять ещё 30 минут.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "InstallDecision613.cs, Release613Checks.cs",
+          "scenario": "Первое подтверждение в 07:45, повтор через 29 минут, ранний срок через 8 минут",
+          "expected": "При неизвестном окне дать Windows 30 минут с первого подтверждения готовности конкретного применимого пакета. Время считать по сохранённым данным. Если срок уже истёк, не добавлять ещё 30 минут.",
+          "actual": "Расчёт дал 08:15 для обычного пакета и 07:53 при раннем сроке. У второго пакета свой отсчёт.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/InstallDecision613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.5",
+          "requirement": "Если Windows сама начала скачивание или установку, сопровождать текущую операцию, использовать её прогресс и результат, исключить вторую загрузку и повторную установку. Не менять соседние задания BITS.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "InstallDecision613.cs, ClientActivity221.cs, WsusInstallWait209.cs",
+          "scenario": "В очереди уже есть передача или Windows обслуживает систему",
+          "expected": "Если Windows сама начала скачивание или установку, сопровождать текущую операцию, использовать её прогресс и результат, исключить вторую загрузку и повторную установку. Не менять соседние задания BITS.",
+          "actual": "Проверка занятости действует при отборе, перед постановкой и при передаче установки. Обнаружение активности не изменяет задания BITS. Классификатор различает очередь и передачу.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/InstallDecision613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891428"
+        },
+        {
+          "condition_id": "285.6",
+          "requirement": "Если срок прошёл, пакет всё ещё нужен и совместимой активности нет, автоматически передать установку существующему исполнителю SYSTEM. Соблюдать запреты политики, идентичность ПК, состояние перезагрузки и фактическую занятость установщика. Не запускать автоматическую перезагрузку по факту истечения срока.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "WsusInstallWait209.cs, Dispatch234.cs, Agent/WsusInstallWait209.cs",
+          "scenario": "Проверить путь от наступившего срока до команды Updates и предохранители SYSTEM",
+          "expected": "Если срок прошёл, пакет всё ещё нужен и совместимой активности нет, автоматически передать установку существующему исполнителю SYSTEM. Соблюдать запреты политики, идентичность ПК, состояние перезагрузки и фактическую занятость установщика. Не запускать автоматическую перезагрузку по факту истечения срока.",
+          "actual": "При наличии разрешённых ключей сформирован отдельный путь Updates через штатную очередь. В нём проверяются идентичность, время загрузки, флаги, занятость и разрешения. AutoReboot не задан и отвергается агентом.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/WsusInstallWait209.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891382 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891485"
+        },
+        {
+          "condition_id": "285.7",
+          "requirement": "При известном расписании сохранить правила штатного окна и подтверждённого отставания, учитывать обязательные сроки WSUS. Не сдвигать обязательный срок на 30 минут и не изменять GPO.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "InstallDecision613.cs, WsusInstallWait209.cs, Shared/WsusInstallPolicy209.cs",
+          "scenario": "Фиксированное расписание, пропущенное окно, более ранний Deadline",
+          "expected": "При известном расписании сохранить правила штатного окна и подтверждённого отставания, учитывать обязательные сроки WSUS. Не сдвигать обязательный срок на 30 минут и не изменять GPO.",
+          "actual": "Фиксированное окно исключено из гибкого пути. Сохранён расчёт Missed, в гибком пути более ранний срок сокращает ожидание. Записи в политики не добавлены.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/InstallDecision613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.8",
+          "requirement": "После успешной сверки с оставшимися доступными установками сохранить следующий шаг сценария. Повторный поиск ради поддержания статуса не нужен.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "AutomaticScenarios215.cs, Dispatch234.cs, InstallDecision613.cs",
+          "scenario": "Поиск завершён, применимый пакет остался",
+          "expected": "После успешной сверки с оставшимися доступными установками сохранить следующий шаг сценария. Повторный поиск ради поддержания статуса не нужен.",
+          "actual": "При сохранённом сроке для Needed повторный сценарий поиска пропускается. Срок проверяется независимым проходом AdvanceInstallWaiting209.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/AutomaticScenarios215.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891382 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891485"
+        },
+        {
+          "condition_id": "285.9",
+          "requirement": "Не обнулять начало ожидания из-за нового отчёта с тем же назначением, обзора WSUS, перезапуска консоли или появления другого пакета. При отзыве, смене ревизии или подтверждённой установке пересчитать только затронутые позиции.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "InstallDecision613.cs, WsusInstallWait209.cs, Release613Checks.cs",
+          "scenario": "Сохранение и восстановление часов, перестановка пакетов, новая ревизия и смена источника",
+          "expected": "Не обнулять начало ожидания из-за нового отчёта с тем же назначением, обзора WSUS, перезапуска консоли или появления другого пакета. При отзыве, смене ревизии или подтверждённой установке пересчитать только затронутые позиции.",
+          "actual": "Клонирование через Store и повтор без смены ключей сохранили время. Другой пакет получил собственный срок. Отозванная ревизия и старая привязка удалены.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/InstallDecision613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891428"
+        },
+        {
+          "condition_id": "285.10",
+          "requirement": "Использовать уже полученные сведения SYSTEM, WUA, BITS и общего обзора WSUS. Ожидание, обновление интерфейса и пересчёт очереди не добавляют клиентских опросов, задач планировщика или повторных поисков.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "InstallDecision613.cs, MainWindow.xaml.cs, Agent/Program.cs",
+          "scenario": "Повторный пересчёт до наступления срока, обычный и медленный сбор",
+          "expected": "Использовать уже полученные сведения SYSTEM, WUA, BITS и общего обзора WSUS. Ожидание, обновление интерфейса и пересчёт очереди не добавляют клиентских опросов, задач планировщика или повторных поисков.",
+          "actual": "Вычисление использует текущие снимки и результат того же поиска SYSTEM. В коде расчёта отсутствуют удалённые вызовы и запуск задач. Нагрузка проверена отдельно на Windows.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/InstallDecision613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891386"
+        },
+        {
+          "condition_id": "285.11",
+          "requirement": "Показать следующее действие и его срок, например «Ожидается установка Windows · автозапуск консолью в 10:45». При фактическом препятствии указать причину. Различать время решения консоли и расписание Windows.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "WsusInstallWait209.cs, InstallDecision613.cs",
+          "scenario": "Проследить текст при выключенном «Авто», ожидании и наступившем сроке",
+          "expected": "Показать следующее действие и его срок, например «Ожидается установка Windows · автозапуск консолью в 10:45». При фактическом препятствии указать причину. Различать время решения консоли и расписание Windows.",
+          "actual": "Ветви возвращают время решения консоли, отсутствие подтверждения, паузу или состояние проверки. При подтверждённой занятости выводится причина.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/WsusInstallWait209.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.12",
+          "requirement": "Сохранить немедленное ручное управление, включая «Проверить обновления», «Установить обновления», «Выполнить сейчас», диагностику и «Стоп». Зелёная галочка и срок автоматики не блокируют команды. Исключить повторное действие при совпадении ручного и автоматического запуска.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "InstallDecision613.cs, MainWindow.xaml.cs, WsusInstallWait209.cs, Immediate234.cs",
+          "scenario": "Ручной запуск и приоритетная цель, одновременная установка, завершённая команда и диагностика",
+          "expected": "Сохранить немедленное ручное управление, включая «Проверить обновления», «Установить обновления», «Выполнить сейчас», диагностику и «Стоп». Зелёная галочка и срок автоматики не блокируют команды. Исключить повторное действие при совпадении ручного и автоматического запуска.",
+          "actual": "Verify613 исключил ручной и приоритетный запуск из автоматического снятия. Конкурирующая установка распознана, завершённая команда и диагностика не блокируют. Отдельно проверен адресный Стоп.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/InstallDecision613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891428"
+        },
+        {
+          "condition_id": "285.13",
+          "requirement": "Проверить те же переходы для автоматических и групповых сценариев, сохранённых планов, восстановления после обрыва, перезапуска консоли и продолжения после перезагрузки ПК. Не запускать завершённый или отменённый шаг по запоздалому событию.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/209#issuecomment-8249020397",
+          "code": "Maintenance30.cs, PostReboot28.cs, AutomaticRecovery30.cs, Recovery610.cs, InstallDecision613.cs",
+          "scenario": "Проверить продолжение плана после перезапуска, остановки, новой загрузки и восстановление очереди",
+          "expected": "Проверить те же переходы для автоматических и групповых сценариев, сохранённых планов, восстановления после обрыва, перезапуска консоли и продолжения после перезагрузки ПК. Не запускать завершённый или отменённый шаг по запоздалому событию.",
+          "actual": "Готовность повторно проверяется для каждой цели. Восстановление учитывает отметку загрузки, действующее задание и завершённый шаг. Ветка отмены затрагивает только неотправленную цель. В тесте ожидания на неготовом ПК после восстановления плана через Store счётчик сбросов остался равным одному.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/Maintenance30.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891382 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891485"
+        },
+        {
+          "condition_id": "285.14",
+          "requirement": "Один раз рассчитать для ПК на одной версии данных текущий этап, значок, цвет, подтверждение, время, число пакетов и подсказку. Согласованно отображать на основной плашке, в дереве AD, «Последних», шапке, сводках и открытых списках. Связь, прошлую ошибку WSUS и исходный отчёт сохранять отдельно.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "ClientAssessment41.cs, Phase613.cs, MainWindow.xaml.cs, ComputerRow.cs",
+          "scenario": "Сравнить передачу этапа из оценки в дерево, последние строки, карточку и выборки",
+          "expected": "Один раз рассчитать для ПК на одной версии данных текущий этап, значок, цвет, подтверждение, время, число пакетов и подсказку. Согласованно отображать на основной плашке, в дереве AD, «Последних», шапке, сводках и открытых списках. Связь, прошлую ошибку WSUS и исходный отчёт сохранять отдельно.",
+          "actual": "Конкретный этап передаётся вместе с оценкой строки. Отдельные данные о связи и ошибках отчёта сохранены. Verify613 проверяет значок, число и подсказку.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/ClientAssessment41.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.15",
+          "requirement": "Передавать конкретный этап фоновой активности BITS/WUA, включая штатную работу Windows после завершения команды консоли. При свежей передаче в случае А везде синяя стрелка скачивания.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "ClientActivity221.cs, Release613Checks.cs",
+          "scenario": "SYSTEM BITS Transferring, получено 651 из 1000, поиск окончен",
+          "expected": "Передавать конкретный этап фоновой активности BITS/WUA, включая штатную работу Windows после завершения команды консоли. При свежей передаче в случае А везде синяя стрелка скачивания.",
+          "actual": "Для свежей передачи классификатор и строка показали Download. Дополнительная стрелка перед количеством отсутствует.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/ClientActivity221.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.16",
+          "requirement": "Когда известен текущий этап, исключить повторное угадывание по тексту старого задания. Синий треугольник оставить для выполняющейся операции без более точного обозначения.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "ComputerRow.cs, Phase613.cs",
+          "scenario": "В известном этапе находится ПК с ранее завершённым заданием",
+          "expected": "Когда известен текущий этап, исключить повторное угадывание по тексту старого задания. Синий треугольник оставить для выполняющейся операции без более точного обозначения.",
+          "actual": "DisplayOutcome51 берёт переданный конкретный этап раньше резервного определения по строке прежней операции.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/ComputerRow.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.17",
+          "requirement": "Есть необходимые обновления без подтверждённого этапа — синяя информационная иконка. Количество пакетов не доказывает передачу.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "StatusGlyph.cs, ClientAssessment41.cs, Release613Checks.cs",
+          "scenario": "Одно необходимое обновление без сведений о текущей операции",
+          "expected": "Есть необходимые обновления без подтверждённого этапа — синяя информационная иконка. Количество пакетов не доказывает передачу.",
+          "actual": "Формы Needed и Download различаются. Для Needed оценка возвращает Info.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/StatusGlyph.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.18",
+          "requirement": "Различать «Ожидание скачивания» и «Ожидание установки». Для ожидания использовать синие часы с точной подсказкой. Не выдумывать срок запуска.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "Phase613.cs, StatusGlyph.cs, StatusFilters207.cs",
+          "scenario": "Проверить очередь передачи, подключение и скачанный пакет",
+          "expected": "Различать «Ожидание скачивания» и «Ожидание установки». Для ожидания использовать синие часы с точной подсказкой. Не выдумывать срок запуска.",
+          "actual": "Ожидания скачивания и установки имеют разные ключи DownloadWait и InstallWait, отображаются часами. Активная передача не попадает в очередь.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/Phase613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.19",
+          "requirement": "Учитывать скачанное по WSUS и WUA с привязкой к ПК, пакету, ревизии и времени. В случае Б при отсутствии более новых противоречащих данных — часы, «Скачано, ожидается установка», число 1, источник и время отчёта. Повторно скачивать ничего не требуется.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "Phase613.cs, Agent/Program.cs, Release613Checks.cs",
+          "scenario": "WSUS Downloaded, новое противоречащее WUA, затем подтверждение и чужая ревизия",
+          "expected": "Учитывать скачанное по WSUS и WUA с привязкой к ПК, пакету, ревизии и времени. В случае Б при отсутствии более новых противоречащих данных — часы, «Скачано, ожидается установка», число 1, источник и время отчёта. Повторно скачивать ничего не требуется.",
+          "actual": "Отчёт подтвердил ожидание установки. Новое отрицательное WUA сняло его. Положительное WUA принято только при совпадении ключа. Для строки проверены часы и число 1.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/Phase613.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.20",
+          "requirement": "Различать очередь, подключение, передачу, приостановку, подтверждённый застой и ошибку BITS. Подробные переходы в #221.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "ClientActivity221.cs, Release613Checks.cs",
+          "scenario": "Проверить состояния BITS и ветку подтверждённого отсутствия роста",
+          "expected": "Различать очередь, подключение, передачу, приостановку, подтверждённый застой и ошибку BITS. Подробные переходы в #221.",
+          "actual": "Queued и Connecting дали часы, Transferring стрелку, Suspended паузу, TransientError предупреждение и Error ошибку. Ветка застоя использует историю замеров.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/ClientActivity221.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.21",
+          "requirement": "При подтверждённом завершении передачи немедленно убрать активную стрелку. При начале установки показать синий куб. Старый снимок загрузки не возвращает предыдущую фазу.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "ClientActivity221.cs, Phase613.cs, ComputerRow.cs",
+          "scenario": "Переход от скачивания через ожидание к установке и готовности",
+          "expected": "При подтверждённом завершении передачи немедленно убрать активную стрелку. При начале установки показать синий куб. Старый снимок загрузки не возвращает предыдущую фазу.",
+          "actual": "В последовательности проверок значок сменился на Install, затем на Success. Старый снимок активности исключается по времени.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/ClientActivity221.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.22",
+          "requirement": "Устаревший снимок показывать с временем последнего подтверждения. Не имитировать активность, не объявлять остановку по одному таймауту. Сохранить историю и последний известный процент.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "ClientActivity221.cs, Release613Checks.cs",
+          "scenario": "Повторная классификация снимка через 91 секунду, таймаут наблюдения",
+          "expected": "Устаревший снимок показывать с временем последнего подтверждения. Не имитировать активность, не объявлять остановку по одному таймауту. Сохранить историю и последний известный процент.",
+          "actual": "Просроченный снимок не выдаётся за текущую фазу. Последнее известное наблюдение остаётся в подробностях с отметкой времени.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/ClientActivity221.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.23",
+          "requirement": "Синхронно обновлять значки фильтров, счётчики, фактическое содержимое выборки и «Требуют внимания» по тем же данным. Проверить #207.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "StatusFilters207.cs, StatusFilters207Checks.cs, MainWindow.xaml.cs",
+          "scenario": "Быстрые фильтры, список внимания и выборка на 450 строках",
+          "expected": "Синхронно обновлять значки фильтров, счётчики, фактическое содержимое выборки и «Требуют внимания» по тем же данным. Проверить #207.",
+          "actual": "Ожидания читаются из той же оценки. Проверки фильтров на Windows сверяют наборы строк и счётчики при смене фильтра и области.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/StatusFilters207.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.24",
+          "requirement": "Количество необходимых обновлений показывать отдельным числом без дополнительной стрелки. Сохранить подсказку, открытие списка и обозначение неполного количества.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "ComputerRow.cs, RequiredUpdates37.cs, Release37Checks.cs",
+          "scenario": "Счётчик при движении, ожидании, неполном количестве и готовности",
+          "expected": "Количество необходимых обновлений показывать отдельным числом без дополнительной стрелки. Сохранить подсказку, открытие списка и обозначение неполного количества.",
+          "actual": "Для одного пакета текст равен 1, для готового ПК пуст. Неполный счётчик сохраняет ≥, подсказку и действие открытия списка.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/ComputerRow.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+        },
+        {
+          "condition_id": "285.25",
+          "requirement": "Пересчитывать затронутые строки и открытые представления по уже полученным событиям, при восстановлении кэша и истечении актуальности. Включить невыбранные ПК. Не требовать клика, переключения строки, повторной проверки или дополнительных обращений к ПК и WSUS.",
+          "source": "https://github.com/Amenemhat/DomainConsole/issues/180#issuecomment-8249767374",
+          "code": "MainWindow.xaml.cs, ClientAssessment41.cs, StatusFilters207.cs",
+          "scenario": "Проверить повторный проход по всем ПК, смену фазы и истечение срока без выбора строки",
+          "expected": "Пересчитывать затронутые строки и открытые представления по уже полученным событиям, при восстановлении кэша и истечении актуальности. Включить невыбранные ПК. Не требовать клика, переключения строки, повторной проверки или дополнительных обращений к ПК и WSUS.",
+          "actual": "RefreshOutcomes проходит и по невыбранным ПК, обновляет привязки и фильтры. Пересчёт работает с данными в памяти, клиентских обращений для отображения нет.",
+          "result": "passed",
+          "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+          "evidence": "https://github.com/Amenemhat/DomainConsole/blob/7370961d6d3cc921553fb45ed8e46155e5507410/DomainConsole-CSharp/Console/MainWindow.xaml.cs · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891386"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "single-instance",
+      "expected": "Один экземпляр и восстановление состояния после повторного запуска",
+      "actual": "Windows запускает консоль повторно с историей. Проверка загрузки окна и восстановления данных завершена.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+    },
+    {
+      "id": "two-consoles",
+      "expected": "Остановка адресная, соседняя сессия сохраняется",
+      "actual": "Сравнение двух экземпляров в WinRM включает отмену и повторное обращение к соседней сессии. Контроль чужого задания и адресной остановки пройден.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891386 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891428"
+    },
+    {
+      "id": "reboot-mid-operation",
+      "expected": "Незавершённое действие не выполняется повторно вслепую",
+      "actual": "Пройдены проверки контрольной точки, восстановления после прерывания процесса, квитанций и переходов при смене загрузки. Использованы изолированные процессы и подстановка состояния перезагрузки.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891382"
+    },
+    {
+      "id": "collector-remove-enable-recover",
+      "expected": "Нет лишних регистраций и повторов при восстановлении сборщика",
+      "actual": "Проверены работа без предустановленной задачи, повторный сбор с общей регистрацией, управляемое обслуживание SYSTEM и обработка повреждённого снимка.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891386 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891428"
+    },
+    {
+      "id": "offline-and-reconnect",
+      "expected": "Возврат связи сохраняет актуальное состояние",
+      "actual": "В сценариях Windows проверены потеря подтверждения, восстановление чтения и отбрасывание устаревших данных. Физический VPN не отключался.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891382"
+    },
+    {
+      "id": "polling-master-off",
+      "expected": "Остановка опроса сохраняет ручное управление",
+      "actual": "Проверены отмена чтений и ручное управление. Просмотрено повторное условие перед постановкой автоустановки при остановленном поколении.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891386 · https://github.com/Amenemhat/DomainConsole/actions/runs/52940891428"
+    },
+    {
+      "id": "status-evidence-consistency",
+      "expected": "Один этап в представлениях на одинаковых данных",
+      "actual": "Verify613 на Windows проверяет переходы BITS, новые и устаревшие сведения, ожидание установки, установку и готовность.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+    },
+    {
+      "id": "ui-all-modes-themes-sizes",
+      "expected": "Компоненты отрисованы в трёх темах и разных размерах",
+      "actual": "Выполнены автоматическая отрисовка WPF, проверка размещения, тем и режимов, сохранены материалы интерфейса.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359/artifacts/18319903114"
+    },
+    {
+      "id": "selection-scroll-preservation",
+      "expected": "Обновление данных сохраняет контекст оператора",
+      "actual": "Проверены выбор и фильтры на 450 строках и сохранение состояния окна в тестах WPF.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359 · https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359/artifacts/18319903114"
+    },
+    {
+      "id": "full-command-output",
+      "expected": "Потоки вывода, коды и причины отказа доступны независимо от прогресса",
+      "actual": "Windows-проверки перенаправления вывода и обработки ненулевого кода в двух режимах прошли.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+    },
+    {
+      "id": "cache-reset-failure-and-restoration",
+      "expected": "Сбой очистки не скрывает первичную ошибку, состояние служб восстанавливается",
+      "actual": "Проверки резервной копии, отказов очистки и восстановления после таймаута прошли с подстановкой служб без изменения производственной среды.",
+      "result": "passed",
+      "commit": "7370961d6d3cc921553fb45ed8e46155e5507410",
+      "evidence": "https://github.com/Amenemhat/DomainConsole/actions/runs/52942140359"
+    }
+  ],
+  "polling": 52940891386,
+  "stop": 52940891428,
+  "wsus_run": 52940891382,
+  "wsus_observation_run": 52940891485,
+  "source_tree": "954ee8da1a449bb43bdacf4c2a30ce3b3380e6ec",
+  "test_commit": "0d291072c10d614cb5eae9a98bef3fe6f57ffc7c",
+  "observations": [
+    "На main просмотрены снимки WPF из DomainConsole-UI-preview, 313 PNG в архиве. Сопоставлены ui-release40 (4 режима, 3 темы, узкое и широкое окно), ui-wsus065 и ui-operation60-wait. Для PC-000 галочка согласована в карточке, дереве и последних. Для PC-004 рядом с информационным значком указано 2. Состояния BITS дополнительно проверены программно в Verify613.",
+    "ui-release53.txt подтверждает отсутствие чтений для готового плана, сохранение ручной команды и текущего задания, один сброс в отдельном сценарии на неготовом ПК после восстановления из Store.",
+    "ui-status-filters207.txt · 450 ПК, семь счётчиков, ноль транспортных обращений при фильтрации и навигации. Четыре переключения за 6,3 мс на стенде.",
+    "ui-dispatch-234.txt · из 401 имитации сборщика 400 завершились за 2 мс при одном заблокированном. Для ручной цели при остановленном фоновом опросе одна имитация отправки за 11 мс.",
+    "ui-release39-performance.txt · 450 ПК, 1006 заданий и 10 000 событий. Пять пересчётов от 10,83 до 26,76 мс, без чтений с диска и без уведомлений неизменённых строк. ui-attention52.txt подтверждает сохранение выделения и прокрутки при обновлении.",
+    "13 сравнений опроса на Windows. В сравнении 0.60.12 и 0.60.13 при 25 читателях по одному сбору за замер. Обе версии сделали по 2 запроса в обычном режиме и 7 в замедленном. После отмены другая сессия осталась доступна. https://github.com/Amenemhat/DomainConsole/actions/runs/52940891386/job/163906540956",
+    "После восстановления поиска тот же клиент подтвердил свежий отчёт на изолированной роли WSUS Windows Server 2022 через 3,4 с после запроса и Windows Server 2025 примерно через 8 мин. Время является результатом этих запусков, без гарантии для домена. На Server 2025 один из способов запроса вернул ненулевой код, приёмка выполнена по фактической отметке сервера.",
+    "Дополнительные прогоны Stop, WSUS и сравнения нагрузки выполнялись до слияния на том же дереве Git. Сборка выпуска, повторная проверка интерфейса и упаковка выполнены на main."
+  ],
+  "registry_sha256": "0081508980d3f3c061588b4ec2e0db7ddee3605c5996a22ab600e07e6c71e54e",
+  "batch_plan_sha256": "48dabc99688f6ed7e1b9f72ca1eb1653a90aefdb72522f813026cae484d60414",
+  "reviewed_at": "2026-12-31T10:07:39.894991+00:00"
+}
