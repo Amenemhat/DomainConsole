@@ -67,6 +67,8 @@ public partial class MainWindow {
   if(run is {Finished:true,Resolved217:false}&&run.RetrySeriesAt>now&&run.Scope==ScenarioScope215(row)&&kind is not ("Working" or "Reboot"))
    return "Серия "+run.Exhaustions+" завершена "+ScenarioTime215(run.Completed217)+" · попыток "+run.Attempts+
     " · повторная оценка "+ScenarioTime215(run.RetrySeriesAt)+" · "+run.Detail;
+  if(kind=="Needed"&&run is {Finished:true,Resolved217:true}&&reportCache.TryGetValue(row.Host,out var cache613))
+   return InstallWaitText209(row,cache613,RebootViewFor40(row),now);
   if(kind=="Reboot")return RebootPollSummary203(row,now);
   if(kind!="Working"&&BitsScenarioSummary219(row,now) is {Length:>0} bits)return bits;
   if(run!=null&&run.Scope==ScenarioScope215(row)&&

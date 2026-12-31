@@ -5,11 +5,13 @@ using System.Windows.Controls;
 using DomainConsole.Shared;
 namespace DomainConsole;
 public sealed record ClientAssessment41(string Kind,string Title,string Details){
+ public UpdateWaitPhase Wait613 {get;init;}
+ public string? StageGlyph613 {get;init;}
  public ClientActivity221? Activity221 {get;init;}
  public bool InstallationSucceeded51 {get;init;}
- public string HeadlineTone51=>InstallationSucceeded51?"Success":Activity221 is {Glyph:"Warning"}?"Warning":Activity221!=null?"Info":Tone;
+ public string HeadlineTone51=>InstallationSucceeded51?"Success":Activity221 is {Glyph:"Error"}?"Error":Activity221 is {Glyph:"Warning" or "Pause"}?"Warning":Activity221!=null?"Info":Tone;
  public string Tone=>Kind switch{"Success" or "WsusHealthy"=>"Success","Reboot"=>"Reboot","Error" or "SyncError"=>"Error","Needed" or "Working" or "ReportPending"=>"Info","Stale"=>"Stale","Unknown" or "WsusIncomplete"=>"Unknown",_=>"Warning"};
- public string Glyph=>Activity221?.Glyph??(Kind switch{"Success" or "WsusHealthy"=>"Success","Error" or "SyncError"=>"Error","Reboot"=>"Reboot","Working"=>"Working","Needed" or "ReportPending"=>"Info","Stale"=>"Stale","Unknown" or "WsusIncomplete"=>"Unknown",_=>"Warning"});
+ public string Glyph=>StageGlyph613??Activity221?.Glyph??(Kind switch{"Success" or "WsusHealthy"=>"Success","Error" or "SyncError"=>"Error","Reboot"=>"Reboot","Working"=>"Working","Needed" or "ReportPending"=>"Info","Stale"=>"Stale","Unknown" or "WsusIncomplete"=>"Unknown",_=>"Warning"});
 }
 public static class ClientReadiness41 {
  public static string IPv4(string value){if(!IPAddress.TryParse(value,out var ip))return "";if(ip.IsIPv4MappedToIPv6)ip=ip.MapToIPv4();return ip.AddressFamily==AddressFamily.InterNetwork?ip.ToString():"";}
@@ -132,6 +134,7 @@ public partial class MainWindow {
      assessment.Kind is ("Success" or "WsusHealthy" or "Needed")&&PlanView612(row,cache) is {} planned612)
    assessment=planned612.Offers.Count==0?new("WsusHealthy","План установки выполнен",planned612.Caption):
     new("Needed","К установке "+planned612.Offers.Count,planned612.Caption);
+  assessment=Phase613(row,assessment,cache,state,active,observation!=null);
   return row.Target.AdDisabled?new("AdDisabled","Учётная запись компьютера отключена в AD",assessment.Title+"\n"+assessment.Details):assessment;
  }
  const string Healthy069="По данным WSUS необходимых обновлений нет";

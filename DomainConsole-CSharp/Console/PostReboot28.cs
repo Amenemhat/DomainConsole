@@ -162,6 +162,10 @@ public partial class MainWindow {
    return false;
   }
   if(Covered())return;
+  if(!watch.ExplicitScan51&&Computers.FirstOrDefault(x=>x.Host==host) is {} bootRow613&&
+     reportCache.TryGetValue(host,out var current613)&&!Criteria45.Newer(watch.LastBootUtc,current613.Report.LastReportedUtc)&&Ready613(bootRow613)){
+   FinishBoot061(host,watch,ReadyReason613);return;
+  }
   var live=await (activityProbe49??remote.LiveUpdates)(target);
   if(!watch.Scan||!rebootWatches.TryGetValue(host,out var currentWatch49)||!ReferenceEquals(watch,currentWatch49)||closing||TransportBudget41.Paused||generation49.IsCancellationRequested||watch.Done||!CurrentEndpoint(target)||!CurrentIdentity(target)||auto49!=AutoServiceEnabled||Held259(host)||Covered())return;
   var admission=Admission231.Check(Action231.Search,live,DateTimeOffset.UtcNow);

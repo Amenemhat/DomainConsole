@@ -19,7 +19,7 @@ public partial class MainWindow {
   ClientActivity221? Status(DateTimeOffset cpu=default,DateTimeOffset failure=default,Func<BackgroundDownload,bool>? stalled=null)=>
    ClassifyActivity221(live,cpu,now,failure==default?failed:failure,stalled);
 
-  if(Status() is not {Busy:false,WaitingForDownload:true,Glyph:"Download"}||Status()?.Title.Contains("24")!=true)
+  if(Status() is not {Busy:false,WaitingForDownload:true,Glyph:"DownloadWait"}||Status()?.Title.Contains("24")!=true)
    throw new Exception("A queued BITS job should show its current partial download without claiming that the transfer is running");
   live.InstallerBusy=true;
   live.Limitation="Очередь BITS не прочитана";
@@ -31,7 +31,7 @@ public partial class MainWindow {
   live.InstallerBusy=false;
   live.Limitation="";
   download.State="Transferring";
-  if(Status() is not {Busy:true,Glyph:"Download"}||Status(stalled:_=>true) is not {Busy:false,Glyph:"Download"})
+  if(Status() is not {Busy:true,Glyph:"Download"}||Status(stalled:_=>true) is not {Busy:false,Glyph:"Warning"})
    throw new Exception("An advancing and a stalled BITS transfer must have different status");
   download.State="Transferred";
   download.Received=1000;

@@ -37,6 +37,7 @@ public partial class MainWindow {
    try{
    var host=entry.Key;var p=entry.Value;bool Current47()=>!p.Done&&!Returning062(host)&&!Held259(host)&&!LostObservation51(host)&&!closing&&!TransportBudget41.Paused&&!generation47.IsCancellationRequested&&(AutomaticReportRecoveryEnabled||p.JobId.Length>0)&&CurrentEndpoint(p.Target)&&CurrentIdentity(p.Target)&&p.Server==OverviewServer&&ssl47==activeWsus.Ssl&&CurrentEndpoint(serverTarget47)&&reportRecoveries.TryGetValue(host,out var current47)&&ReferenceEquals(current47,p)&&!p.Done;p.Next=DateTimeOffset.UtcNow+Limits234.Seconds("retry");
    if(!DateTimeOffset.TryParse(p.CreatedUtc,out var created)||DateTimeOffset.UtcNow-created>Limits234.Hours("reportHours")){p.Done=true;p.Phase="Требуется действие";p.Detail="Срок наблюдения за отчётностью истёк. Переданное задание не прерывалось.";return;}
+   if(p.JobId.Length==0&&Computers.FirstOrDefault(r=>r.Host==host) is {} row613&&Ready613(row613)){p.Done=true;p.Phase=ReadyReason613;return;}
    var existing=History.FirstOrDefault(j=>j.Id==p.JobId);
    if(existing==null&&p.JobId.Length>0){p.Done=true;p.Phase="Требуется действие";p.Detail="Запрос отсутствует в истории. Повторная отправка исключена.";return;}
    if(existing!=null){var result=existing.Targets.FirstOrDefault(t=>t.Host.Equals(host,StringComparison.OrdinalIgnoreCase));if(result!=null&&ActiveTarget(result)){p.Phase="Восстановление отчётности выполняется";return;}if(result!=null&&TerminalSuccess(result)){

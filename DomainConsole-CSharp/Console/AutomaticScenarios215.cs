@@ -233,6 +233,10 @@ public partial class MainWindow {
      run.Paused=false;scenarios215[candidate.Host]=run.AfterStop259();Hold259(candidate.Host,now);upgraded=true;continue;
     }
     if(run?.Paused==true)continue;
+    if(preferred==null&&string.IsNullOrEmpty(run?.JobId)&&Green613(candidate.Outcome)){
+     if(run is {Finished:false}&&run.StepStarted==default)CompleteScenario215(candidate,run,ReadyReason613,true);
+     continue;
+    }
     if(run!=null&&run.FirstDue060==default){run.FirstDue060=run.Started==default?now:run.Started;upgraded=true;}
     if(run is {Extended223:false}){UpgradeScenario223(run,now);upgraded=true;}
     if(run!=null&&run.Scope!=ScenarioScope215(candidate)){scenarios215.Remove(candidate.Host);upgraded=true;run=null;}
@@ -309,7 +313,8 @@ public partial class MainWindow {
         EffectiveUpdateViewFor210(candidate,reportCache[candidate.Host],now) is {Offers.Count:>0});
       if(consistent&&status is ("WsusHealthy" or "Success" or "Needed")){
        run.Kind=status;
-       CompleteScenario215(candidate,run,status=="Needed"?"Свежий отчёт согласован · ожидается установка по политике":
+       if(status=="Needed"&&UpdateClocks613(candidate,now))QueueWrite236(InstallWatchFile209,installWatches209);
+       CompleteScenario215(candidate,run,status=="Needed"?InstallWaitText209(candidate,reportCache[candidate.Host],RebootViewFor40(candidate),now):
         "Готовность подтверждена свежим отчётом",true);
        continue;
       }
@@ -363,6 +368,8 @@ public partial class MainWindow {
     if(CurrentReportWait61(candidate.Host) is {} wait&&!ReportWaitExpired61(wait))continue;
     if(HostJobs39(candidate.Host).Any(x=>IsWsusJob(x.Job)&&ActiveTarget(x.Target)))continue;
     if(status=="Reboot")continue; // Dedicated boot observation uses the regular client snapshot.
+    if(preferred==null&&status=="Needed"&&reportCache.TryGetValue(candidate.Host,out var waiting613)&&
+       rebootSnapshots.TryGetValue(candidate.Host,out var snap613)&&Deadlines613(candidate,waiting613,snap613,now).Count>0)continue;
     if(status=="Needed"&&run is not {RetrySearch:true}&&
        (!reportCache.TryGetValue(candidate.Host,out var needed)||!CanReviewInstall209(candidate,needed,now)||
         EffectiveUpdateViewFor210(candidate,needed,now)!=null))continue;
@@ -419,6 +426,7 @@ public partial class MainWindow {
   run.WaitingSince234=default;run.WaitingLane234="";
   var generation=PollingControl43.Token;
   bool Current()=>(manual?!closing:AutoInstallAllowed209())&&(manual||!run.Paused)&&!generation.IsCancellationRequested&&Computers.Contains(row)&&
+   (manual||!Green613(row.Outcome)&&!ManualPreparationPending(row.Host)&&!Held259(row.Host))&&
    !row.Target.AdDisabled&&!ConnectionStore.Disconnected54(row.Host)&&
    ScenarioScope215(row)==run.Scope&&ReferenceEquals(run,scenarios215.GetValueOrDefault(row.Host));
   void Progress(string message){if(Current()){run.Detail=message;PaintScenario215(row);}}

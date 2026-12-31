@@ -14,8 +14,8 @@ public partial class MainWindow {
   (Errors207,"Ошибки","Error","ErrorText"),
   (Warnings207,"Предупреждения","Warning","AttentionIcon39"),
   ("Reboot","Нужна перезагрузка","Reboot","RebootText"),
-  (DownloadWait207,"Ожидание скачивания","Download","InfoText"),
-  (InstallWait207,"Ожидание установки","Install","InfoText"),
+  (DownloadWait207,"Ожидание скачивания","FilterDownloadWait","InfoText"),
+  (InstallWait207,"Ожидание установки","FilterInstallWait","InfoText"),
   ("Unreachable","Нет связи","Unreachable","TextMuted"),
   ("Access","Нет доступа","Access","WarningText")
  };
@@ -44,8 +44,10 @@ public partial class MainWindow {
   if(!row.Target.AdDisabled&&(badge.Error||!row.Hold064&&primary is ("Error" or "SyncError")))yield return Errors207;
   if(conflict||primary is ("Warning" or "Discrepancy" or "WsusIncomplete" or "Stale" or "NoWsus"))yield return Warnings207;
   if(row.Target.AdDisabled||row.Hold064)yield break;
-  var activity=AssessClient41(row).Activity221;
-  var wait=activity==null?ReadWaitPhase207(row.Host):activity.WaitingForDownload?UpdateWaitPhase.Download:UpdateWaitPhase.None;
+  var assessment=AssessClient41(row);
+  var wait=assessment.Wait613;
+  if(assessment.Activity221?.Glyph=="Error"&&!badge.Error&&primary is not ("Error" or "SyncError"))yield return Errors207;
+  if(assessment.Activity221?.Glyph is "Warning" or "Pause"&&!conflict&&primary is not ("Warning" or "Discrepancy" or "WsusIncomplete" or "Stale" or "NoWsus"))yield return Warnings207;
   if(wait==UpdateWaitPhase.Download)yield return DownloadWait207;
   if(wait==UpdateWaitPhase.Install)yield return InstallWait207;
  }
@@ -101,6 +103,7 @@ public partial class MainWindow {
     var content=new StackPanel{Orientation=Orientation.Horizontal};
     content.Children.Add(icon);content.Children.Add(count);
     var button=new ToggleButton{Content=content,Tag=key,Style=(Style)FindResource("StatusToggle207")};
+    System.Windows.Automation.AutomationProperties.SetName(button,label);
     button.Click+=(s,e)=>SetStatusFilter207(key,button.IsChecked==true);
     StatusIcons207.Children.Add(button);
     entry=(button,count);statusButtons207.Add(key,entry);
