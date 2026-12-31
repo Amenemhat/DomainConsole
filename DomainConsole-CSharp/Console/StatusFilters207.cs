@@ -43,7 +43,11 @@ public partial class MainWindow {
   if(!row.Target.AdDisabled&&!row.Booting064&&link is ("Connected" or "Unreachable" or "Access")&&link!=primary)yield return link;
   if(!row.Target.AdDisabled&&(badge.Error||!row.Hold064&&primary is ("Error" or "SyncError")))yield return Errors207;
   if(conflict||primary is ("Warning" or "Discrepancy" or "WsusIncomplete" or "Stale" or "NoWsus"))yield return Warnings207;
-  if(row.Target.AdDisabled||row.Hold064)yield break;
+  if(row.Target.AdDisabled)yield break;
+  if(row.Hold064){
+   if(row.DisplayOutcome51=="InstallWait")yield return InstallWait207;
+   yield break;
+  }
   var assessment=AssessClient41(row);
   var wait=assessment.Wait613;
   if(assessment.Activity221?.Glyph=="Error"&&!badge.Error&&primary is not ("Error" or "SyncError"))yield return Errors207;
